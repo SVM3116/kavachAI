@@ -13,6 +13,9 @@ const DeveloperPanel = lazy(() => import('./pages/dashboard/DeveloperPanel').the
 const ComplaintModule = lazy(() => import('./pages/modules/ComplaintModule').then(m => ({ default: m.ComplaintModule })));
 const ComplaintRegistryPage = lazy(() => import('./pages/ComplaintRegistryPage').then(m => ({ default: m.ComplaintRegistryPage })));
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
+const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
+const DisclaimerPage = lazy(() => import('./pages/DisclaimerPage').then(m => ({ default: m.DisclaimerPage })));
 
 // Components
 import { Sidebar } from './components/layout/Sidebar';
@@ -159,6 +162,10 @@ export const App = () => {
               </ProtectedRoute>
             }
           />
+
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms-and-conditions" element={<TermsPage />} />
+          <Route path="/disclaimer" element={<DisclaimerPage />} />
         </Route>
 
         {/* Fallback Catch-All */}

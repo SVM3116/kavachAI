@@ -59,12 +59,34 @@ async def seed_role_permissions():
             logger.info("Role permissions exist, skipping seed", extra={"rows": count})
 
 async def init_db():
-    """Creates all tables and seeds default data."""
+    """Creates all tables, applies Phase 3 schema migrations, and seeds default data."""
     from app.models.models import Base
+    from sqlalchemy import text
     async with engine.begin() as conn:
+        # Phase 3 Safe PostgreSQL Schema Auto-Migration
+        await conn.execute(text("""
+            DO $$ 
+            BEGIN 
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.columns 
+                    WHERE table_name='complaints' AND column_name='case_reference_number'
+                ) THEN 
+                    ALTER TABLE complaints RENAME COLUMN case_reference_number TO complaint_reference_number;
+                END IF;
+            END $$;
+        """))
+        await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verification_method VARCHAR(50) DEFAULT 'MANUAL_SIGNATURE' NOT NULL;"))
+        await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verification_status VARCHAR(50) DEFAULT 'RECORDED' NOT NULL;"))
+        await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verified_at TIMESTAMP WITH TIME ZONE NULL;"))
         await conn.run_sync(Base.metadata.create_all)
-    logger.info("All database tables created/verified")
+    logger.info("All database tables created/verified & Phase 3 schema migrated")
     await seed_role_permissions()
+
+
+async def get_db():
+    """FastAPI Async DB session dependency."""
+    async with AsyncSessionLocal() as session:
+        yield session
 
 
 

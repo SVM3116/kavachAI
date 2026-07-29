@@ -6,7 +6,10 @@ import { useLanguage } from '../context/LanguageContext';
 import { StateEmblem } from '../components/common/StateEmblem';
 import { KspLogo } from '../components/common/KspLogo';
 import { LanguageSwitch } from '../components/common/LanguageSwitch';
-import { Eye, EyeOff, Shield, Home } from 'lucide-react';
+import axios from 'axios';
+import { API_BASE_URL } from '../config';
+import { initRecaptcha, sendFirebasePhoneOtp } from '../config/firebase';
+import { Eye, EyeOff, Shield, Home, Mail, Phone, CheckCircle } from 'lucide-react';
 import '../styles/variables.css';
 import '../styles/global.css';
 import '../styles/auth.css';
@@ -19,6 +22,32 @@ export const LoginPage = () => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [verifStep, setVerifStep] = useState('email'); // 'email' | 'mobile'
+  const [unverifiedUser, setUnverifiedUser] = useState(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [mobileNum, setMobileNum] = useState('');
+  const [otpMsg, setOtpMsg] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+
+  const [resendTimer, setResendTimer] = useState(30);
+  const [canResend, setCanResend] = useState(false);
+
+  React.useEffect(() => {
+    let timer;
+    if (showOtpModal && resendTimer > 0) {
+      timer = setInterval(() => {
+        setResendTimer((prev) => {
+          if (prev <= 1) {
+            setCanResend(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [showOtpModal, resendTimer]);
 
   const {
     register,
@@ -31,12 +60,114 @@ export const LoginPage = () => {
 
   const onSubmit = async (data) => {
     setAuthError('');
-    const inputId = data.kgidNumber || data.kgidNumber;
+    const inputId = data.kgidNumber;
     const result = await login(inputId, data.password);
     if (result.success) {
       navigate(from, { replace: true });
+    } else if (result.requiresVerification && result.user) {
+      setUnverifiedUser(result.user);
+      if (!result.user.isEmailVerified) {
+        setVerifStep('email');
+        setShowOtpModal(true);
+        handleSendOtp(result.user.email);
+      } else if (!result.user.isMobileVerified) {
+        setVerifStep('mobile');
+        setMobileNum(result.user.mobileNumber || '');
+        setShowOtpModal(true);
+      }
     } else {
-      setAuthError(t('login.invalidCredentials'));
+      setAuthError(result.error || t('login.invalidCredentials'));
+    }
+  };
+
+  const handleSendOtp = async (email) => {
+    try {
+      setOtpLoading(true);
+      setCanResend(false);
+      setResendTimer(30);
+      const res = await axios.post(`${API_BASE_URL}/api/v1/otp/send-email-otp`, { email });
+      setOtpMsg(res.data.message || (language === 'kn' ? 'OTP ಯಶಸ್ವಿಯಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ.' : 'Verification OTP sent to your email. Valid for 5 minutes.'));
+    } catch (err) {
+      setOtpMsg(err.response?.data?.detail || (language === 'kn' ? 'OTP ಕಳುಹಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to send OTP.'));
+      setCanResend(true);
+      setResendTimer(0);
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!otpCode || otpCode.length < 6) return;
+    try {
+      setOtpLoading(true);
+      const res = await axios.post(`${API_BASE_URL}/api/v1/otp/verify-email-otp`, {
+        key: unverifiedUser.email,
+        otp: otpCode
+      });
+      if (res.data && res.data.status === 'success') {
+        const updated = { ...unverifiedUser, isEmailVerified: true };
+        setUnverifiedUser(updated);
+        localStorage.setItem('kavach_user', JSON.stringify(updated));
+        if (!unverifiedUser.isMobileVerified) {
+          setVerifStep('mobile');
+          setMobileNum(unverifiedUser.mobileNumber || '');
+          setOtpCode('');
+          setOtpMsg('Email verified successfully! Please verify your mobile number.');
+        } else {
+          setShowOtpModal(false);
+          navigate(from, { replace: true });
+        }
+      }
+    } catch (err) {
+      setOtpMsg(err.response?.data?.detail || 'Invalid OTP code.');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const [firebaseConfirmation, setFirebaseConfirmation] = useState(null);
+  const [smsOtp, setSmsOtp] = useState('');
+
+  const handleSendFirebaseSms = async () => {
+    if (!mobileNum || mobileNum.length < 10) return;
+    try {
+      setOtpLoading(true);
+      setOtpMsg(language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...' : 'Sending SMS OTP to your mobile handset...');
+      const recaptchaVerifier = initRecaptcha('recaptcha-container');
+      const confirmationResult = await sendFirebasePhoneOtp(mobileNum, recaptchaVerifier);
+      setFirebaseConfirmation(confirmationResult);
+      setOtpMsg(language === 'kn' ? 'ನಿಮ್ಮ ಮೊಬೈಲ್‌ಗೆ SMS OTP ಯಶಸ್ವಿಯಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ!' : 'SMS OTP sent successfully to your mobile handset!');
+    } catch (err) {
+      console.error('Phone Auth error:', err);
+      setOtpMsg(err.message || (language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Failed to send SMS OTP. Please try again.'));
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleConfirmFirebaseOtp = async () => {
+    try {
+      setOtpLoading(true);
+      let idToken = null;
+      if (firebaseConfirmation && smsOtp && smsOtp.length >= 6) {
+        const userCredential = await firebaseConfirmation.confirm(smsOtp);
+        idToken = await userCredential.user.getIdToken();
+      }
+      const res = await axios.post(`${API_BASE_URL}/api/v1/otp/verify-officer-mobile-otp`, {
+        kgidNumber: unverifiedUser.kgidNumber,
+        mobileNumber: mobileNum || unverifiedUser.mobileNumber || '',
+        firebaseIdToken: idToken
+      });
+      if (res.data && res.data.status === 'success') {
+        const updated = { ...unverifiedUser, isMobileVerified: true, status: 'active' };
+        localStorage.setItem('kavach_user', JSON.stringify(updated));
+        setShowOtpModal(false);
+        navigate(from, { replace: true });
+      }
+    } catch (err) {
+      setOtpMsg(err.message || err.response?.data?.detail || 'Invalid SMS OTP code or verification failed.');
+    } finally {
+      setOtpLoading(false);
     }
   };
 
@@ -142,13 +273,7 @@ export const LoginPage = () => {
               )}
             </div>
 
-            {/* Form row (Remember me) */}
-            <div className="auth-form-row">
-              <label className="auth-checkbox-label">
-                <input type="checkbox" style={{ accentColor: 'var(--color-saffron)' }} />
-                <span>{t('login.rememberMe')}</span>
-              </label>
-            </div>
+
 
             {/* Error Message */}
             {authError && (
@@ -178,6 +303,190 @@ export const LoginPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Email OTP Verification Modal Overlay */}
+      {showOtpModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(11, 25, 44, 0.85)',
+          backdropFilter: 'blur(6px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 10000,
+          padding: '1.5rem'
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: '16px',
+            maxWidth: '420px',
+            width: '100%',
+            padding: '2rem',
+            boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
+            textAlign: 'center'
+          }}>
+            <div style={{
+              width: '56px',
+              height: '56px',
+              borderRadius: '50%',
+              backgroundColor: 'rgba(11, 25, 44, 0.08)',
+              color: 'var(--color-navy)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 1rem auto'
+            }}>
+              {verifStep === 'email' ? <Mail size={28} /> : <Phone size={28} />}
+            </div>
+
+            <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '6px' }}>
+              {verifStep === 'email' ? t('verification.emailTitle') : t('verification.mobileTitle')}
+            </h3>
+            <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', marginBottom: '1.25rem', lineHeight: '1.5' }}>
+              {verifStep === 'email' ? (
+                <>{t('verification.emailSubtitle')}<br /><strong style={{ color: 'var(--color-navy)' }}>{unverifiedUser?.email}</strong></>
+              ) : (
+                <>{t('verification.mobileSubtitle')}<br /><strong style={{ color: 'var(--color-navy)' }}>{unverifiedUser?.kgidNumber}</strong></>
+              )}
+            </p>
+
+            {otpMsg && (
+              <div style={{
+                fontSize: '12px',
+                padding: '8px 12px',
+                borderRadius: '6px',
+                background: otpMsg.includes('Invalid') || otpMsg.includes('Failed') ? 'rgba(185, 28, 28, 0.08)' : 'rgba(26, 122, 74, 0.08)',
+                color: otpMsg.includes('Invalid') || otpMsg.includes('Failed') ? 'var(--color-error)' : 'var(--color-success)',
+                marginBottom: '1rem',
+                fontWeight: '600'
+              }}>
+                {otpMsg}
+              </div>
+            )}
+
+            {verifStep === 'email' ? (
+              <>
+                <div style={{ marginBottom: '1.25rem' }}>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder={t('verification.otpPlaceholder')}
+                    style={{
+                      width: '100%',
+                      textAlign: 'center',
+                      fontSize: '22px',
+                      fontWeight: '800',
+                      letterSpacing: '6px',
+                      padding: '12px',
+                      borderRadius: '8px',
+                      border: '2px solid var(--color-navy)',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ flex: 1, fontSize: '13px', fontWeight: '600' }}
+                    onClick={() => handleSendOtp(unverifiedUser?.email)}
+                    disabled={otpLoading || (!canResend && resendTimer > 0)}
+                  >
+                    {otpLoading
+                      ? (language === 'kn' ? 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...' : 'Sending OTP...')
+                      : (!canResend && resendTimer > 0)
+                        ? (language === 'kn' ? `${resendTimer}s ಗಳಲ್ಲಿ ಮರುಕಳುಹಿಸಿ` : `Resend OTP in ${resendTimer}s`)
+                        : (language === 'kn' ? 'OTP ಮರುಕಳುಹಿಸಿ' : 'Resend OTP')
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ flex: 1 }}
+                    onClick={handleVerifyOtp}
+                    disabled={otpLoading || otpCode.length < 6}
+                  >
+                    {t('verification.verifyButton')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div id="recaptcha-container"></div>
+                {!firebaseConfirmation ? (
+                  <>
+                    <div style={{
+                      marginBottom: '1.25rem',
+                      padding: '12px 16px',
+                      borderRadius: '8px',
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid var(--color-border)',
+                      textAlign: 'center'
+                    }}>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: '600', marginBottom: '4px' }}>
+                        {language === 'kn' ? 'ನೋಂದಾಯಿತ ಅಧಿಕೃತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Registered Official Mobile Number'}
+                      </div>
+                      <div style={{ fontSize: '20px', fontWeight: '800', color: 'var(--color-navy)', letterSpacing: '2px' }}>
+                        +91 {unverifiedUser?.mobileNumber || mobileNum || '—'}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ width: '100%', padding: '0.85rem', fontWeight: '700' }}
+                      onClick={handleSendFirebaseSms}
+                      disabled={otpLoading || mobileNum.length < 10}
+                    >
+                      {language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಿ' : 'Send SMS OTP'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ marginBottom: '1.25rem' }}>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={smsOtp}
+                        onChange={(e) => setSmsOtp(e.target.value.replace(/\D/g, ''))}
+                        placeholder="Enter 6-digit SMS OTP"
+                        style={{
+                          width: '100%',
+                          textAlign: 'center',
+                          fontSize: '22px',
+                          fontWeight: '800',
+                          letterSpacing: '6px',
+                          padding: '12px',
+                          borderRadius: '8px',
+                          border: '2px solid var(--color-navy)',
+                          outline: 'none'
+                        }}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ width: '100%', padding: '0.85rem', fontWeight: '700' }}
+                      onClick={handleConfirmFirebaseOtp}
+                      disabled={otpLoading || smsOtp.length < 6}
+                    >
+                      {otpLoading ? (language === 'kn' ? 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...' : 'Verifying SMS OTP...') : (language === 'kn' ? 'SMS OTP ಪರಿಶೀಲಿಸಿ' : 'Verify Mobile SMS OTP')}
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

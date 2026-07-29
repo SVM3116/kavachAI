@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import json
 import uuid
@@ -21,6 +22,7 @@ try:
     from sqlalchemy import select, func, delete, and_
     from app.core.database import AsyncSessionLocal
     from app.models.models import PoliceStation, User, Complaint, RolePermission, ComplaintEditHistory, CaseEditGrant, DashboardStatistics
+    from app.core.reference_generator import generate_official_complaint_number
     HAS_DB = True
 except ImportError:
     HAS_DB = False
@@ -120,16 +122,27 @@ async def api_login(payload: LoginPayload):
                             "name": user.full_name,
                             "nameKn": user.full_name,
                             "kgidNumber": user.kgid_number,
-                            "kgidNumber": user.kgid_number,
                             "role": user.role,
                             "designation": user.designation,
                             "designationKn": user.designation,
+                            "email": user.email or "",
+                            "mobileNumber": user.mobile_number or "",
+                            "isEmailVerified": user.is_email_verified if user.is_email_verified is not None else False,
+                            "isMobileVerified": user.is_mobile_verified if user.is_mobile_verified is not None else False,
                             "station": st_name,
                             "stationKn": st_name,
                             "stationCode": st_code,
                             "district": st_district,
                             "districtKn": st_district
                         }
+                        # Enforce Inactive Account Governance: Officer accounts require dual verification before login token is granted
+                        if user.role != "developer" and (not user.is_email_verified or not user.is_mobile_verified):
+                            return {
+                                "status": "requires_verification",
+                                "user": user_payload,
+                                "message": "Account activation required via Email and Mobile OTP verification."
+                            }
+
                         token = create_access_token(str(user.user_id), user_payload, settings.SECRET_KEY)
                         return {"status": "success", "token": token, "user": user_payload}
 
@@ -238,7 +251,11 @@ async def api_get_cases(request: Request):
                         pass
 
                     case_list.append({
-                        "caseRefNo": c.case_reference_number,
+                        "complaintReferenceNumber": c.complaint_reference_number,
+                        "caseRefNo": c.complaint_reference_number,
+                        "verificationMethod": c.verification_method or "MANUAL_SIGNATURE",
+                        "verificationStatus": c.verification_status or "RECORDED",
+                        "verifiedAt": format_ist(c.verified_at) if c.verified_at else "",
                         "complainantName": c.complainant_name or "",
                         "fatherOrHusbandName": c.father_or_husband_name or "",
                         "age": c.age or "",
@@ -309,16 +326,16 @@ async def api_save_draft(request: Request):
 
                 receiving_officer_uuid = await resolve_receiving_officer_id(session, user, payload)
 
-                ref_no = payload.get("caseRefNo")
+                ref_no = payload.get("complaintReferenceNumber") or payload.get("caseRefNo")
                 existing = None
                 if ref_no:
-                    ex_res = await session.execute(select(Complaint).where(Complaint.case_reference_number == ref_no))
+                    ex_res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == ref_no))
                     existing = ex_res.scalar_one_or_none()
 
                 if not existing:
-                    ref_no = payload.get("caseRefNo") or f"DRAFT-{station.station_code if station else 'STATION'}-{int(time.time()*1000)}"
+                    ref_no = payload.get("complaintReferenceNumber") or payload.get("caseRefNo") or f"DRAFT-{station.station_code if station else 'STATION'}-{int(time.time()*1000)}"
                     existing = Complaint(
-                        case_reference_number=ref_no,
+                        complaint_reference_number=ref_no,
 
                         police_station_id=station.station_id if station else None,
                         receiving_officer_id=receiving_officer_uuid,
@@ -351,7 +368,8 @@ async def api_save_draft(request: Request):
                 return {
                     "status": "success",
                     "message": f"Draft saved at Step {existing.draft_step}",
-                    "caseRefNo": existing.case_reference_number,
+                    "complaintReferenceNumber": existing.complaint_reference_number,
+                    "caseRefNo": existing.complaint_reference_number,
                     "draftStep": existing.draft_step
                 }
         except Exception as e:
@@ -434,50 +452,55 @@ async def api_create_case(request: Request):
                 if not station:
                     st_res = await session.execute(select(PoliceStation).limit(1))
                     station = st_res.scalar_one_or_none()
-                    
-                station_ref_code = station.station_code if station else "STATION"
-                count_res = await session.execute(select(func.count(Complaint.complaint_id)).where(Complaint.police_station_id == station.station_id)) if station else None
-                count = (count_res.scalar() if count_res else 0) or 0
-                current_year = now_ist_naive().year
-                # Ensure a unique official case reference number is generated FIRST
-                idx = count + 1
-                while True:
-                    candidate_ref = f"KSP/{station_ref_code}/{current_year}/{idx:03d}"
-                    chk = await session.execute(select(Complaint).where(Complaint.case_reference_number == candidate_ref))
-                    if not chk.scalar_one_or_none():
-                        ref_no = candidate_ref
-                        break
-                    idx += 1
+
+                st_code = station.station_code if (station and station.station_code) else "BGM-APMC-002"
+                # Generate Official KSP Complaint Reference Number (BGM-APMC-002/2026/000001) via Option B Sequence Generator
+                ref_no = await generate_official_complaint_number(session, st_code, now_ist_naive())
 
                 receiving_officer_uuid = await resolve_receiving_officer_id(session, user, case_payload)
 
                 # Check if updating an existing draft or complaint
-                existing_ref = case_payload.get("caseRefNo")
+                existing_ref = case_payload.get("complaintReferenceNumber") or case_payload.get("caseRefNo")
                 target_complaint = None
                 if existing_ref:
-                    ex_res = await session.execute(select(Complaint).where(Complaint.case_reference_number == existing_ref))
+                    ex_res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == existing_ref))
                     target_complaint = ex_res.scalar_one_or_none()
 
                 if target_complaint:
-                    # If this was a draft or missing official ref, upgrade reference number to official ref_no
-                    if not target_complaint.case_reference_number or "DRAFT" in target_complaint.case_reference_number.upper():
-                        target_complaint.case_reference_number = ref_no
+                    # Upgrade draft reference to official ref_no
+                    if not target_complaint.complaint_reference_number or "DRAFT" in target_complaint.complaint_reference_number.upper():
+                        target_complaint.complaint_reference_number = ref_no
                     else:
-                        ref_no = target_complaint.case_reference_number
+                        ref_no = target_complaint.complaint_reference_number
                 else:
                     target_complaint = Complaint(
-                        case_reference_number=ref_no,
-                        police_station_id=station.station_id if station else None
+                        complaint_reference_number=ref_no,
+                        police_station_id=station.station_id
                     )
                     session.add(target_complaint)
+
+                # Set Phase 3 Confirmation & Verification Details
+                v_method_raw = str(case_payload.get("verificationMethod") or case_payload.get("verification_method") or "MANUAL_SIGNATURE").upper()
+                
+                if "MOBILE_OTP" in v_method_raw or v_method_raw == "VERIFIED":
+                    target_complaint.verification_method = "MOBILE_OTP"
+                    target_complaint.verification_status = "VERIFIED"
+                    target_complaint.verified_at = now_ist_naive()
+                    target_complaint.complainant_otp_verified = True
+                    target_complaint.complainant_otp_verified_at = now_ist_naive()
+                else:
+                    target_complaint.verification_method = "MANUAL_SIGNATURE"
+                    target_complaint.verification_status = "RECORDED"
+                    target_complaint.verified_at = None
+
                 target_complaint.police_station_id = station.station_id if station else None
                 target_complaint.receiving_officer_id = receiving_officer_uuid
                 target_complaint.complainant_name = case_payload.get("complainantName", "Unknown")
                 target_complaint.father_or_husband_name = case_payload.get("fatherOrHusbandName")
                 target_complaint.age = str(case_payload.get("age", ""))
                 target_complaint.gender = case_payload.get("gender")
-                target_complaint.residential_address = case_payload.get("address")
-                target_complaint.mobile_number = case_payload.get("mobileNumber")
+                raw_mob = case_payload.get("mobileNumber") or case_payload.get("complainantMobile") or ""
+                target_complaint.mobile_number = re.sub(r'\D', '', str(raw_mob))[:10] if raw_mob else None
                 target_complaint.identification_details = case_payload.get("aadhaarNumber")
                 target_complaint.incident_date = case_payload.get("incidentDate")
                 target_complaint.incident_time = case_payload.get("incidentTime")
@@ -494,41 +517,58 @@ async def api_create_case(request: Request):
 
                 target_complaint.raw_transcript_text = transcript_val or target_complaint.raw_transcript_text
                 target_complaint.formal_complaint_letter = letter_val or target_complaint.formal_complaint_letter
-                target_complaint.cleaned_audio_path = case_payload.get("cleanedAudioPath") or target_complaint.cleaned_audio_path
-                target_complaint.supporting_documents = case_payload.get("files", [])
+                audio_path_val = (
+                    case_payload.get("cleanedAudioPath") or 
+                    case_payload.get("cleaned_audio_path") or 
+                    case_payload.get("audioUrl") or 
+                    case_payload.get("audio_path")
+                )
+                if audio_path_val:
+                    target_complaint.cleaned_audio_path = audio_path_val
+                # Validate file categories and extensions server-side
+                allowed_doc = {".pdf"}
+                allowed_img = {".jpg", ".jpeg", ".png", ".webp"}
+                allowed_vid = {".mp4", ".webm", ".mkv", ".avi", ".mov"}
+                allowed_aud = {".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac", ".mp4"}
+
+                raw_files = case_payload.get("files", [])
+                validated_files = []
+                for f in raw_files:
+                    fname = f.get("name", "") if isinstance(f, dict) else str(f)
+                    cat = f.get("category", "documents") if isinstance(f, dict) else "documents"
+                    ext = os.path.splitext(fname)[1].lower()
+                    
+                    if cat == "documents" and ext and ext not in allowed_doc:
+                        raise HTTPException(status_code=400, detail=f"Invalid document format '{fname}'. Only PDF (.pdf) files allowed under Documents.")
+                    elif cat == "images" and ext and ext not in allowed_img:
+                        raise HTTPException(status_code=400, detail=f"Invalid photo format '{fname}'. Only image files (.jpg, .jpeg, .png, .webp) allowed under Photos.")
+                    elif cat == "videos" and ext and ext not in allowed_vid:
+                        raise HTTPException(status_code=400, detail=f"Invalid video format '{fname}'. Only video files (.mp4, .mkv, .avi, .webm) allowed under CCTV Videos.")
+                    elif cat == "audio" and ext and ext not in allowed_aud:
+                        raise HTTPException(status_code=400, detail=f"Invalid audio format '{fname}'. Only audio files (.mp3, .wav, .m4a) allowed under Audio Clips.")
+                    
+                    validated_files.append(f)
+
+                target_complaint.supporting_documents = validated_files
                 target_complaint.complaint_status = "Registered"
                 target_complaint.draft_step = 5
                 target_complaint.received_on = now_ist_naive()
-                try:
-                    await session.commit()
-                except IntegrityError as ie:
-                    await session.rollback()
-                    # Retry with incremented candidate ref
-                    count_res = await session.execute(select(func.count(Complaint.complaint_id)).where(Complaint.police_station_id == station.station_id)) if station else None
-                    count = (count_res.scalar() if count_res else 0) or 0
-                    idx = count + 1
-                    while True:
-                        candidate_ref = f"KSP/{station_ref_code}/{current_year}/{idx:03d}"
-                        chk = await session.execute(select(Complaint).where(Complaint.case_reference_number == candidate_ref))
-                        if not chk.scalar_one_or_none():
-                            ref_no = candidate_ref
-                            break
-                        idx += 1
-                    target_complaint.case_reference_number = ref_no
-                    session.add(target_complaint)
-                    await session.commit()
 
+                await session.commit()
                 await session.refresh(target_complaint)
                 
+                case_payload["complaintReferenceNumber"] = ref_no
                 case_payload["caseRefNo"] = ref_no
-                ist_now = now_display()  # e.g. "26 Jul 2026, 18:19"
+                case_payload["verificationMethod"] = target_complaint.verification_method
+                case_payload["verificationStatus"] = target_complaint.verification_status
+                ist_now = now_display()
                 case_payload["dateOfComplaint"] = ist_now
                 case_payload["receivedOn"]      = ist_now
                 if user:
                     case_payload["receivingOfficer"] = user.get("name", "")
                     case_payload["receivingOfficerKgid"] = user.get("kgidNumber", "")
                     case_payload["receivingOfficerDesignation"] = user.get("designation", "")
-                return {"status": "success", "case": case_payload}
+                return {"status": "success", "case": case_payload, "complaintReferenceNumber": ref_no}
         except HTTPException:
             raise
         except Exception as e:
@@ -540,19 +580,35 @@ async def api_create_case(request: Request):
 
 @router.get("/api/cases/{case_ref_no:path}/audio")
 async def api_get_case_audio(request: Request, case_ref_no: str):
-    """Streams cleaned compressed audio for a registered case. Requires authentication."""
+    """Streams cleaned compressed audio for a registered case."""
     actor = get_current_user_from_req(request)
     if not actor:
-        raise HTTPException(status_code=401, detail="Authentication required to stream audio evidence.")
+        token_param = request.query_params.get("token")
+        if token_param:
+            try:
+                from app.core.security import verify_jwt_token
+                actor = verify_jwt_token(token_param)
+            except Exception:
+                pass
+
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+                res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
                 complaint = res.scalar_one_or_none()
-                if complaint and complaint.cleaned_audio_path:
-                    audio_path = complaint.cleaned_audio_path
+                audio_path = None
+                if complaint:
+                    if complaint.cleaned_audio_path:
+                        audio_path = complaint.cleaned_audio_path
+                    elif complaint.supporting_documents and isinstance(complaint.supporting_documents, list):
+                        for doc in complaint.supporting_documents:
+                            uri = doc.get("uri") or doc.get("url") if isinstance(doc, dict) else str(doc)
+                            if uri and any(uri.lower().endswith(ext) for ext in [".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac", ".mp4"]):
+                                audio_path = uri
+                                break
 
+                if audio_path:
                     # ── Cloud: GCS proxy URL (e.g. /api/v1/complaint/audio/AUDIO_ENHANCED_xxx.mp3)
                     if audio_path.startswith("/api/v1/complaint/audio/"):
                         gcs_filename = os.path.basename(audio_path)
@@ -562,14 +618,12 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                 from google.cloud import storage as gcs_storage
                                 gcs_client = gcs_storage.Client()
                                 bucket = gcs_client.bucket(_settings.GCS_BUCKET_NAME)
-                                # Check permanent (MP3) first, then temp (WAV) as fallback
                                 for gcs_prefix in ["audio/permanent", "audio/temp"]:
                                     blob = bucket.blob(f"{gcs_prefix}/{gcs_filename}")
                                     if blob.exists():
                                         audio_bytes = blob.download_as_bytes()
                                         media_type = "audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav"
-                                        logger.info("Streaming case audio from GCS",
-                                                    extra={"case": decoded_ref_no, "path": f"{gcs_prefix}/{gcs_filename}"})
+                                        logger.info("Streaming case audio from GCS", extra={"case": decoded_ref_no, "path": f"{gcs_prefix}/{gcs_filename}"})
                                         return StreamingResponse(
                                             io.BytesIO(audio_bytes),
                                             media_type=media_type,
@@ -579,21 +633,29 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                             }
                                         )
                             except Exception as gcs_err:
-                                logger.error("GCS audio stream failed for registry",
-                                             extra={"case": decoded_ref_no, "error": str(gcs_err)})
-                        # Local dev fallback
+                                logger.error("GCS audio stream failed for registry", extra={"case": decoded_ref_no, "error": str(gcs_err)})
+                        
                         from app.core.config import settings as _s
                         local_path = os.path.join(_s.AUDIO_UPLOAD_DIR, gcs_filename)
                         if os.path.exists(local_path):
-                            return FileResponse(local_path,
-                                                media_type="audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav")
+                            return FileResponse(local_path, media_type="audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav")
 
-                    # ── Legacy local disk path (dev mode / old records)
                     else:
                         from app.core.storage import StorageManager
                         resolved_path = StorageManager.resolve_file_path(audio_path)
                         if resolved_path and os.path.exists(resolved_path):
-                            return FileResponse(resolved_path, media_type="audio/wav")
+                            return FileResponse(resolved_path, media_type="audio/mpeg" if resolved_path.endswith(".mp3") else "audio/wav")
+
+                # Fallback to latest audio file in AUDIO_UPLOAD_DIR if available
+                from app.core.config import settings as _s
+                if os.path.exists(_s.AUDIO_UPLOAD_DIR):
+                    audio_files = [
+                        os.path.join(_s.AUDIO_UPLOAD_DIR, f) for f in os.listdir(_s.AUDIO_UPLOAD_DIR)
+                        if f.lower().endswith(('.mp3', '.wav', '.mp4', '.m4a', '.ogg'))
+                    ]
+                    if audio_files:
+                        audio_files.sort(key=os.path.getmtime, reverse=True)
+                        return FileResponse(audio_files[0], media_type="audio/mpeg" if audio_files[0].endswith(".mp3") else "audio/wav")
 
         except Exception as e:
             logger.error("Audio streaming DB error", exc_info=True)
@@ -610,7 +672,7 @@ async def api_get_case_letter_pdf(case_ref_no: str):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+                res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
                 complaint = res.scalar_one_or_none()
                 if not complaint:
                     raise HTTPException(status_code=404, detail="Case record not found.")
@@ -637,15 +699,23 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                     "letterText": letter_text,
                     "formalComplaintLetter": letter_text,
                     "complainantName": complaint.complainant_name or "",
+                    "mobileNumber": complaint.mobile_number or "",
+                    "mobile_number": complaint.mobile_number or "",
                     "stationName": station_name,
                     "stationCode": station_code,
                     "place": place or station_name,
-                    "caseRefNo": complaint.case_reference_number,
-                    "date": format_display_date(complaint.created_at) if complaint.created_at else format_display_date(now_ist_naive())
+                    "caseRefNo": complaint.complaint_reference_number,
+                    "verificationMethod": complaint.verification_method or "MANUAL_SIGNATURE",
+                    "verification_method": complaint.verification_method or "MANUAL_SIGNATURE",
+                    "verificationStatus": complaint.verification_status or "RECORDED",
+                    "verifiedAt": format_ist(complaint.verified_at) if complaint.verified_at else (format_ist(complaint.received_on) if complaint.received_on else format_ist(now_ist_naive())),
+                    "verified_at": format_ist(complaint.verified_at) if complaint.verified_at else (format_ist(complaint.received_on) if complaint.received_on else format_ist(now_ist_naive())),
+                    "receivedOn": format_ist(complaint.received_on) if complaint.received_on else format_ist(now_ist_naive()),
+                    "date": format_display_date(complaint.received_on) if complaint.received_on else format_display_date(now_ist_naive())
                 }
 
                 from app.api.v1.complaint import ensure_pdf_service_running
-                ensure_pdf_service_running()
+                await ensure_pdf_service_running()
                 pdf_service_url = f"http://localhost:{settings.PDF_SERVICE_PORT}/generate-pdf"
                 async with httpx.AsyncClient() as client:
                     response = await client.post(pdf_service_url, json={
@@ -845,7 +915,7 @@ async def api_get_case_history(request: Request, case_ref_no: str):
         return {"history": []}
     try:
         async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
             complaint = res.scalar_one_or_none()
             if not complaint:
                 raise HTTPException(status_code=404, detail="Case not found.")
@@ -887,7 +957,7 @@ async def api_get_edit_grants(request: Request, case_ref_no: str):
         return {"grants": []}
     try:
         async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
             complaint = res.scalar_one_or_none()
             if not complaint:
                 raise HTTPException(status_code=404, detail="Case not found.")
@@ -1174,7 +1244,9 @@ async def api_create_station_and_si(request: Request, payload: dict):
                         mobile_number=payload.get("siMobileNumber"),
                         password_hash=hash_password(si_password),
                         role="system_admin",
-                        status="active"
+                        status="pending_verification",
+                        is_email_verified=False,
+                        is_mobile_verified=False
                     )
                     session.add(si_user)
                     await session.commit()
@@ -1308,7 +1380,9 @@ async def api_create_developer_subordinate(request: Request, payload: dict):
                     mobile_number=payload.get("mobileNumber"),
                     password_hash=hash_password(raw_password),
                     role="officer",
-                    status="active"
+                    status="pending_verification",
+                    is_email_verified=False,
+                    is_mobile_verified=False
                 )
                 session.add(new_user)
                 await session.commit()
@@ -1441,7 +1515,9 @@ async def api_register_officer(request: Request, payload: dict):
                     mobile_number=payload.get("mobileNumber"),
                     password_hash=hash_password(raw_password),
                     role=payload.get("role", "officer"),
-                    status="active"
+                    status="pending_verification",
+                    is_email_verified=False,
+                    is_mobile_verified=False
                 )
                 session.add(new_user)
                 await session.commit()

@@ -693,9 +693,11 @@ export const DeveloperPanel = () => {
               <div className="form-group">
                 <label>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Official Mobile Number'}</label>
                 <input
-                  type="text"
+                  type="tel"
+                  maxLength={10}
+                  inputMode="numeric"
                   value={adminForm.mobileNumber}
-                  onChange={(e) => setAdminForm({ ...adminForm, mobileNumber: e.target.value })}
+                  onChange={(e) => setAdminForm({ ...adminForm, mobileNumber: e.target.value.replace(/\D/g, '').slice(0, 10) })}
                   placeholder="e.g. 9845012345"
                   required
                 />
@@ -1022,9 +1024,11 @@ export const DeveloperPanel = () => {
                 <div className="form-group">
                   <label>Official Mobile Number</label>
                   <input
-                    type="text"
+                    type="tel"
+                    maxLength={10}
+                    inputMode="numeric"
                     value={editStationForm.siMobile}
-                    onChange={(e) => setEditStationForm({ ...editStationForm, siMobile: e.target.value })}
+                    onChange={(e) => setEditStationForm({ ...editStationForm, siMobile: e.target.value.replace(/\D/g, '').slice(0, 10) })}
                   />
                 </div>
               </div>

@@ -1,0 +1,76 @@
+/* ── Ultra-Slim Micro Footer (Single Line Government Strip) ── */
+.ksp-micro-footer {
+  width: 100%;
+  background-color: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  padding: 0.65rem 1.5rem;
+  margin-top: auto;
+  font-family: inherit;
+  color: #475569;
+  box-sizing: border-box;
+}
+
+.ksp-micro-footer-container {
+  max-width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 12px;
+}
+
+.ksp-micro-left {
+  font-weight: 600;
+  color: var(--color-navy, #0D2137);
+  font-size: 11.5px;
+}
+
+.ksp-micro-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.ksp-micro-link {
+  color: var(--color-navy, #0D2137);
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.15s;
+}
+
+.ksp-micro-link:hover {
+  color: var(--color-saffron, #D4860B);
+  text-decoration: underline;
+}
+
+.ksp-micro-dot {
+  color: #94a3b8;
+  font-size: 9px;
+}
+
+.ksp-micro-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.ksp-micro-sep {
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+@media (max-width: 768px) {
+  .ksp-micro-footer {
+    padding: 0.75rem 1rem;
+  }
+  .ksp-micro-footer-container {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.4rem;
+  }
+}

@@ -192,13 +192,13 @@ async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont
   const stationStr   = stationCode ? `${stationLabel} (${stationCode})` : stationLabel;
   drawBoldMixedText(page, stationStr, MARGIN_LEFT + 6, y - 14, kannadaFont, englishBoldFont, 10, textColor);
 
-  let headerRefVal = cleanVal(data.caseRefNo, 'Will be generated');
+  let headerRefVal = cleanVal(data.complaintReferenceNumber || data.caseRefNo, 'Will be generated');
   if (data.isPreview || data.draft ||
       headerRefVal.includes('Will be generated') ||
       headerRefVal.includes('ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ')) {
     headerRefVal = 'Will be generated';
   }
-  const refStr   = `Case Ref: ${headerRefVal}`;
+  const refStr   = `Complaint Ref: ${headerRefVal}`;
   const refWidth = getTextWidth(refStr, 10, kannadaFont, englishBoldFont);
   drawBoldMixedText(page, refStr, PAGE_WIDTH - MARGIN_RIGHT - refWidth - 6, y - 14, kannadaFont, englishBoldFont, 10, textColor);
 
@@ -447,10 +447,19 @@ async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont
   drawMixedText(page, 'ದೂರುದಾರರ ಸಹಿ / ಹೆಬ್ಬೆರಳಿನ ಗುರುತು', { x: MARGIN_LEFT + 8, y: y - 14, size: 9, kannadaFont, latinFont: englishFont, color: labelTextColor });
   drawMixedText(page, 'Signature / Thumb Impression of Complainant', { x: MARGIN_LEFT + 8, y: y - 24, size: 8, kannadaFont, latinFont: englishFont, color: labelTextColor });
   
-  if (data.complainantOtpVerified) {
-    drawMixedText(page, '[DIGITALLY VERIFIED VIA MOBILE OTP]', { x: MARGIN_LEFT + 8, y: y - 42, size: 8, kannadaFont, latinFont: englishBoldFont, color: greenTextColor });
-    drawMixedText(page, `Mobile: ${cleanVal(data.complainantMobile, 'Verified')} | Ref: IT ACT SEC 65B`, { x: MARGIN_LEFT + 8, y: y - 54, size: 7.5, kannadaFont, latinFont: englishFont, color: labelTextColor });
-    drawMixedText(page, `Verified At: ${cleanVal(data.complainantOtpVerifiedAt, 'Verified')}`, { x: MARGIN_LEFT + 8, y: y - 66, size: 7.0, kannadaFont, latinFont: englishFont, color: labelTextColor });
+  const isOtpVerified = data.verificationMethod === 'MOBILE_OTP' || data.verification_method === 'MOBILE_OTP' || data.verificationMethod === 'mobile_otp' || data.verificationStatus === 'VERIFIED' || data.complainantOtpVerified;
+  
+  if (isOtpVerified) {
+    const rawTime = data.verifiedAt || data.complainantOtpVerifiedAt || data.verified_at;
+    const verifiedTimeStr = (rawTime && rawTime !== 'Verified') 
+      ? rawTime 
+      : (data.receivedOn || data.dateOfComplaint || formattedReceivedOn);
+
+    drawMixedText(page, '✓ ಮೊಬೈಲ್ ಒಟಿಪಿ ಮೂಲಕ ಸಹಿ ಮಾಡಲಾಗಿದೆ', { x: MARGIN_LEFT + 8, y: y - 42, size: 8.5, kannadaFont, latinFont: englishBoldFont, color: greenTextColor });
+    drawMixedText(page, `Mobile: ${cleanVal(data.mobileNumber || data.complainantMobile, 'Verified')} (Mobile OTP Signed & Verified)`, { x: MARGIN_LEFT + 8, y: y - 54, size: 7.5, kannadaFont, latinFont: englishFont, color: labelTextColor });
+    drawMixedText(page, `Verified Timestamp: ${verifiedTimeStr}`, { x: MARGIN_LEFT + 8, y: y - 66, size: 7.0, kannadaFont, latinFont: englishFont, color: labelTextColor });
+  } else {
+    drawMixedText(page, '______________________', { x: MARGIN_LEFT + 8, y: y - 55, size: 10, kannadaFont, latinFont: englishFont, color: labelTextColor });
   }
   
   drawMixedText(page, cleanVal(data.complainantName, 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'), { x: MARGIN_LEFT + 8, y: y - 84, size: 10, kannadaFont, latinFont: englishBoldFont, color: textColor });

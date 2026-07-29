@@ -37,7 +37,8 @@ class User(Base):
     mobile_number     = Column(String(20), nullable=True)
     is_email_verified = Column(Boolean, default=False)
     is_mobile_verified= Column(Boolean, default=False)
-    google_sub_id     = Column(String(100), nullable=True)
+    email_verified_at = Column(DateTime, nullable=True)
+    mobile_verified_at= Column(DateTime, nullable=True)
     status            = Column(String(20), default="active")
     created_at        = Column(DateTime, default=now_ist_naive)
 
@@ -46,26 +47,41 @@ class User(Base):
     complaints  = relationship("Complaint", back_populates="receiving_officer")
 
 
+class StationComplaintSequence(Base):
+    """Atomic station-wise annual complaint sequence generator table."""
+    __tablename__ = "station_complaint_sequences"
+
+    station_code     = Column(String(50), primary_key=True)
+    sequence_year    = Column(Integer, primary_key=True)
+    current_sequence = Column(Integer, default=0, nullable=False)
+    updated_at       = Column(DateTime, default=now_ist_naive, onupdate=now_ist_naive)
+
+
 class Complaint(Base):
     __tablename__ = "complaints"
 
-    complaint_id          = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    case_reference_number = Column(String(64), unique=True, nullable=False, index=True)
-    police_station_id     = Column(UUID(as_uuid=True), ForeignKey("policestations.station_id", ondelete="RESTRICT"), nullable=False)
-    receiving_officer_id  = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
+    complaint_id               = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    complaint_reference_number = Column(String(64), unique=True, nullable=False, index=True)
+    police_station_id          = Column(UUID(as_uuid=True), ForeignKey("policestations.station_id", ondelete="RESTRICT"), nullable=False)
+    receiving_officer_id       = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
     
-    received_on           = Column(DateTime, default=now_ist_naive)
-    jurisdiction_details  = Column(String(255), default="Yes Within Jurisdiction")
+    received_on                = Column(DateTime, default=now_ist_naive)
+    jurisdiction_details       = Column(String(255), default="Yes Within Jurisdiction")
+
+    # Confirmation & Verification Details (Phase 3)
+    verification_method        = Column(String(50), nullable=False, default="MANUAL_SIGNATURE")
+    verification_status        = Column(String(50), nullable=False, default="RECORDED")
+    verified_at                = Column(DateTime, nullable=True)
 
     # Complainant Details (PDF Sec 2)
-    complainant_name       = Column(String(255), nullable=True)
-    father_or_husband_name = Column(String(255), nullable=True)
-    age                    = Column(String(20), nullable=True)
-    gender                 = Column(String(20), nullable=True)
-    residential_address    = Column(Text, nullable=True)
-    mobile_number          = Column(String(20), nullable=True)
-    identification_details = Column(String(255), nullable=True)
-    complainant_otp_verified = Column(Boolean, default=False)
+    complainant_name            = Column(String(255), nullable=True)
+    father_or_husband_name      = Column(String(255), nullable=True)
+    age                         = Column(String(20), nullable=True)
+    gender                      = Column(String(20), nullable=True)
+    residential_address         = Column(Text, nullable=True)
+    mobile_number               = Column(String(20), nullable=True)
+    identification_details      = Column(String(255), nullable=True)
+    complainant_otp_verified    = Column(Boolean, default=False)
     complainant_otp_verified_at = Column(DateTime, nullable=True)
 
     # Incident Details (PDF Sec 3)

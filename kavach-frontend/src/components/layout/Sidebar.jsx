@@ -115,9 +115,16 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
         {(!isCollapsed || isMobileOpen) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflow: 'hidden' }}>
             <KspLogo 
-              size={28} 
+              size={32} 
               className="sidebar-logo" 
-              style={{ border: '1px solid var(--color-saffron)', borderRadius: '4px', cursor: 'pointer' }}
+              style={{
+                background: '#ffffff',
+                padding: '4px',
+                borderRadius: '6px',
+                border: '1.5px solid var(--color-saffron, #D4860B)',
+                boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)',
+                cursor: 'pointer'
+              }}
               onClick={() => setIsCollapsed(!isCollapsed)} 
               title={t('appName')}
             />
@@ -155,45 +162,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
         </button>
       </div>
 
-      {/* User Profile Card */}
-      <div className="sidebar-profile-card" style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '0.75rem',
-        padding: '0.85rem 1rem',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-        backgroundColor: 'var(--color-navy-dark)'
-      }}>
-        <div className="sidebar-profile-avatar" style={{
-          width: '36px', height: '36px', fontSize: '15px', borderRadius: '6px',
-          background: 'var(--color-saffron)', color: '#0b192c',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontWeight: '800', flexShrink: 0, marginTop: '2px'
-        }}>
-          {user.name ? user.name.charAt(0).toUpperCase() : 'O'}
-        </div>
-        
-        {(!isCollapsed || isMobileOpen) && (
-          <div className="sidebar-profile-details" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <div className="sidebar-profile-name" style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--color-white)', lineHeight: '1.2', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {language === 'kn' ? (user.nameKn || user.name) : user.name}
-            </div>
-            <div className="sidebar-profile-role" style={{ fontSize: '11px', color: 'var(--color-saffron-light)', fontWeight: '600', lineHeight: '1.2', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {language === 'kn' ? (user.designationKn || user.designation) : user.designation}
-            </div>
-            {(user.kgidNumber || user.kgidNumber) && (
-              <div className="sidebar-profile-badge-id" style={{ fontSize: '10px', color: 'var(--color-text-muted)', lineHeight: '1.2', display: 'block' }}>
-                {user.kgidNumber || user.kgidNumber}
-              </div>
-            )}
-            {(user.station || user.stationKn) && (
-              <div className="sidebar-profile-station" style={{ fontSize: '10.5px', color: 'var(--color-saffron)', fontWeight: '600', lineHeight: '1.2', marginTop: '1px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={language === 'kn' ? (user.stationKn || user.station) : user.station}>
-                {language === 'kn' ? (user.stationKn || user.station) : user.station}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+
 
       {/* Nav Links — Integrated Logout as Final Navigation Item */}
       <div className="sidebar-nav" style={{ flex: 1, padding: '0.5rem 0' }}>

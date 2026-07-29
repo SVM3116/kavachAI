@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { INCIDENT_NATURES } from '../../data/hardcoded';
-import { Printer, ArrowLeft, ArrowRight, AlertCircle, Save, FileText, CheckCircle2, UserCheck, Building, MapPin, Tag } from 'lucide-react';
+import { Printer, ArrowLeft, ArrowRight, AlertCircle, Save, FileText, CheckCircle, CheckCircle2, UserCheck, Building, MapPin, Tag } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { fmtISTDate } from '../../utils/istTime';
@@ -145,34 +145,10 @@ ${narrativeBody}
 (${signatoryName})`;
   };
 
-  const handlePrint = async () => {
-    try {
-      const response = await axios.post(`${API_BASE_URL}/api/v1/complaint/pdf/letter`, {
-        place: metaPlace,
-        date: metaDate,
-        bodyText: `ಗೆ,\n${recipientText}\n\nಫಿರ್ಯಾದಿದಾರರು: ${complainantLine}\n\nಮಾನ್ಯರೇ,\n\nವಿಷಯ: ${subjectText}\n\n${narrativeBody}\n\nಧನ್ಯವಾದಗಳೊಂದಿಗೆ,\n\nತಮ್ಮ ವಿಶ್ವಾಸಿ,\n\n(${signatoryName})`
-      }, {
-        responseType: 'blob'
-      });
+  const [isApproved, setIsApproved] = useState(false);
 
-      const file = new Blob([response.data], { type: 'application/pdf' });
-      const fileURL = URL.createObjectURL(file);
-      
-      const pdfWindow = window.open();
-      if (pdfWindow) {
-        pdfWindow.location.href = fileURL;
-      } else {
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `complaint_letter_${metaPlace.replace(/\s+/g, '_')}.pdf`;
-        link.click();
-      }
-      
-      setPrintTriggered(true);
-    } catch (err) {
-      console.error("Failed to generate PDF letter:", err);
-      alert(language === 'kn' ? "ದೂರು ಪತ್ರ ಪಿಡಿಎಫ್ ರಚಿಸಲು ವಿಫಲವಾಗಿದೆ." : "Failed to generate PDF complaint letter.");
-    }
+  const handleApprove = () => {
+    setIsApproved(true);
   };
 
   const handleNext = () => {
@@ -610,20 +586,27 @@ ${narrativeBody}
 
           <button
             type="button"
-            onClick={handlePrint}
+            onClick={handleApprove}
             className="btn btn-primary"
             disabled={!isLetterFilled()}
-            style={{ backgroundColor: 'var(--color-saffron)', color: 'var(--color-navy)', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+            style={{ 
+              backgroundColor: isApproved ? 'var(--color-success)' : 'var(--color-saffron)', 
+              color: isApproved ? '#ffffff' : 'var(--color-navy)', 
+              display: 'inline-flex', 
+              alignItems: 'center', 
+              gap: '0.5rem',
+              fontWeight: '700'
+            }}
           >
-            <Printer size={16} />
-            <span>{t('complaint.approveLetter')}</span>
+            <CheckCircle size={16} />
+            <span>{isApproved ? (language === 'kn' ? '✓ ಪತ್ರ ಅನುಮೋದಿಸಲಾಗಿದೆ' : '✓ Letter Approved') : (language === 'kn' ? 'ಪತ್ರ ಅನುಮೋದಿಸಿ' : 'Approve Letter')}</span>
           </button>
 
           <button
             type="button"
             onClick={handleNext}
             className="btn btn-secondary"
-            disabled={!printTriggered}
+            disabled={!isApproved}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
           >
             <span>{language === 'kn' ? 'ಮುಂದೆ' : 'Next'}</span>

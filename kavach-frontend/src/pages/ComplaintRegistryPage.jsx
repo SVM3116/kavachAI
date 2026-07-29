@@ -506,7 +506,7 @@ export const ComplaintRegistryPage = () => {
     } finally { setSaving(false); }
   };
 
-  const handlePrint = async () => {
+  const handlePrintRegistrationPdf = async () => {
     if (!selectedCase || !token) return;
     setLoadingPdf(true);
     try {
@@ -517,12 +517,12 @@ export const ComplaintRegistryPage = () => {
       );
       const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const w = window.open(); if (w) w.location.href = url;
-      else { const a = document.createElement('a'); a.href = url; a.download = `complaint_${selectedCase.caseRefNo.replace(/\//g,'_')}.pdf`; a.click(); }
-    } catch { alert('Failed to generate print PDF.'); }
+      else { const a = document.createElement('a'); a.href = url; a.download = `registration_${selectedCase.caseRefNo.replace(/\//g,'_')}.pdf`; a.click(); }
+    } catch { alert(language === 'kn' ? 'ನೋಂದಣಿ ಪ್ರತಿ ಮುದ್ರಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to generate registration PDF.'); }
     finally { setLoadingPdf(false); }
   };
 
-  const handleLetter = async () => {
+  const handlePrintLetterPdf = async () => {
     if (!selectedCase || !token) return;
     setLoadingPdf(true);
     try {
@@ -531,9 +531,9 @@ export const ComplaintRegistryPage = () => {
         { responseType: 'blob', headers: { Authorization: `Bearer ${token}` } }
       );
       const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-      const a = document.createElement('a');
-      a.href = url; a.download = `letter_${selectedCase.caseRefNo.replace(/\//g,'_')}.pdf`; a.click();
-    } catch { alert('Failed to generate complaint letter PDF.'); }
+      const w = window.open(); if (w) w.location.href = url;
+      else { const a = document.createElement('a'); a.href = url; a.download = `letter_${selectedCase.caseRefNo.replace(/\//g,'_')}.pdf`; a.click(); }
+    } catch { alert(language === 'kn' ? 'ದೂರು ಪತ್ರ ಮುದ್ರಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to generate complaint letter PDF.'); }
     finally { setLoadingPdf(false); }
   };
 
@@ -543,9 +543,14 @@ export const ComplaintRegistryPage = () => {
     const isEdit = mode === 'edit';
 
     // Resolved audio URL
-    const audioSrc = c.cleanedAudioPath 
+    const rawAudioSrc = c.cleanedAudioPath 
       ? (c.cleanedAudioPath.startsWith('http') ? c.cleanedAudioPath : `${API_BASE_URL}/${c.cleanedAudioPath.replace(/^\//, '')}`)
       : (c.audioUrl ? c.audioUrl : `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`);
+
+    const authToken = token || localStorage.getItem('kavach_token');
+    const audioSrc = authToken && !rawAudioSrc.includes('token=') 
+      ? `${rawAudioSrc}${rawAudioSrc.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}` 
+      : rawAudioSrc;
 
     // Supporting docs
     const rawDocs = Array.isArray(c.supportingDocs) ? c.supportingDocs
@@ -612,13 +617,13 @@ export const ComplaintRegistryPage = () => {
               </>
             ) : (
               <>
-                <button onClick={handlePrint} disabled={loadingPdf}
-                  style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <Printer size={14} /> Print Complaint
+                <button onClick={handlePrintLetterPdf} disabled={loadingPdf}
+                  style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--color-navy)', background: 'var(--color-navy)', color: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Printer size={14} /> {language === 'kn' ? 'ದೂರು ಪತ್ರ ಮುದ್ರಿಸಿ' : 'Print Complaint Letter'}
                 </button>
-                <button onClick={handleLetter} disabled={loadingPdf}
+                <button onClick={handlePrintRegistrationPdf} disabled={loadingPdf}
                   style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <Download size={14} /> Download Complaint Letter
+                  <Printer size={14} /> {language === 'kn' ? 'ನೋಂದಣಿ ಪ್ರತಿ ಮುದ್ರಿಸಿ' : 'Print Registration Copy'}
                 </button>
                 {(hasEditGrant) && (
                   <button onClick={startEditing}
@@ -707,8 +712,22 @@ export const ComplaintRegistryPage = () => {
         {/* Section 2 — Official Audio Statement Recording */}
         <Card style={{ marginBottom: '16px' }}>
           <SectionHeader title="Official Audio Statement Recording" />
-          <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
-            <audio controls src={audioSrc} style={{ width: '100%', outline: 'none' }} />
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
+            <audio key={audioSrc} controls preload="metadata" style={{ width: '100%', outline: 'none' }}>
+              <source src={audioSrc} type="audio/mpeg" />
+              <source src={audioSrc} type="audio/wav" />
+              Your browser does not support the audio element.
+            </audio>
+            <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
+              <a
+                href={audioSrc}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--color-navy)', textDecoration: 'none' }}
+              >
+                🔊 Open / Download Official Audio Statement ↗
+              </a>
+            </div>
           </div>
         </Card>
 
@@ -850,9 +869,9 @@ export const ComplaintRegistryPage = () => {
           </Card>
         )}
 
-        {/* Section 7 — AI Transcript */}
+        {/* Section 7 — Statement Transcript */}
         <Card style={{ marginBottom: '16px' }}>
-          <SectionHeader title="AI Transcript" />
+          <SectionHeader title={language === 'kn' ? 'ಹೇಳಿಕೆಯ ಪಠ್ಯ' : 'Statement Transcript'} />
           {c.rawTranscriptText ? (
             <div style={{
               background: '#ffffff',
@@ -977,7 +996,7 @@ export const ComplaintRegistryPage = () => {
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid var(--color-border)' }}>
                 {[
-                  language === 'kn' ? 'ಉಲ್ಲೇಖ / ಕರಡು ಸಂಖ್ಯೆ' : 'Ref / Draft ID',
+                  language === 'kn' ? 'ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ' : 'Complaint Ref No',
                   language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರು' : 'Complainant',
                   activeTab === 'drafts' ? (language === 'kn' ? 'ಉಳಿಸಿದ ಹಂತ' : 'Saved Step') : (language === 'kn' ? 'ಸ್ವರೂಪ' : 'Nature'),
                   language === 'kn' ? 'ದಿನಾಂಕ' : 'Date',
@@ -992,11 +1011,25 @@ export const ComplaintRegistryPage = () => {
             </thead>
             <tbody>
               {filteredCases.length > 0 ? filteredCases.map((c, idx) => (
-                <tr key={c.caseRefNo || idx} style={{ borderBottom: '1px solid var(--color-border)', transition: 'background 0.15s' }}
+                <tr key={c.complaintReferenceNumber || c.caseRefNo || idx} style={{ borderBottom: '1px solid var(--color-border)', transition: 'background 0.15s' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
                   onMouseLeave={e => e.currentTarget.style.background = ''}>
                   <td style={{ padding: '9px 14px' }}>
-                    <span style={{ fontWeight: '800', fontSize: '12px', color: 'var(--color-navy)', letterSpacing: '0.02em', display: 'block' }}>{c.caseRefNo || '—'}</span>
+                    <span style={{ fontWeight: '800', fontSize: '12px', color: 'var(--color-navy)', letterSpacing: '0.02em', display: 'block' }}>
+                      {c.complaintReferenceNumber || c.caseRefNo || '—'}
+                    </span>
+                    {((c.verificationMethod || c.verification_method || '').toUpperCase().includes('MOBILE_OTP') ||
+                      (c.verificationStatus || c.verification_status || '').toUpperCase() === 'VERIFIED' ||
+                      c.complainant_otp_verified === true ||
+                      c.complainantOtpVerified === true) ? (
+                      <span style={{ fontSize: '9.5px', color: '#15803d', fontWeight: '700', background: '#dcfce7', padding: '1px 5px', borderRadius: '3px', marginTop: '2px', display: 'inline-block' }}>
+                        ✓ Mobile OTP Verified
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: '9.5px', color: '#475569', fontWeight: '600', background: '#f1f5f9', padding: '1px 5px', borderRadius: '3px', marginTop: '2px', display: 'inline-block' }}>
+                        Manual Signature
+                      </span>
+                    )}
                   </td>
                   <td style={{ padding: '9px 14px', fontSize: '13px', color: 'var(--color-text)', fontWeight: '500' }}>
                     {c.complainantName || (activeTab === 'drafts' ? (language === 'kn' ? 'ಕರಡು ಹೇಳಿಕೆ' : 'Draft Statement') : '—')}
@@ -1081,11 +1114,12 @@ export const ComplaintRegistryPage = () => {
                 )}
               </div>
               <div style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b', marginBottom: '4px' }}>
-                👤 {c.complainantName || (activeTab === 'drafts' ? (language === 'kn' ? 'ಕರಡು ಹೇಳಿಕೆ' : 'Draft Statement') : '—')}
+                {c.complainantName || (activeTab === 'drafts' ? (language === 'kn' ? 'ಕರಡು ಹೇಳಿಕೆ' : 'Draft Statement') : '—')}
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginBottom: '10px', display: 'flex', gap: '12px' }}>
-                <span>📅 {fmtDate(c.dateOfComplaint)}</span>
-                <span>👮 {c.receivingOfficer || (language === 'kn' ? 'ಅಧಿಕಾರಿ' : 'Officer')}</span>
+              <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginBottom: '10px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <span>{fmtDate(c.dateOfComplaint)}</span>
+                <span style={{ fontSize: '10px', color: '#94a3b8' }}>•</span>
+                <span>{c.receivingOfficer || (language === 'kn' ? 'ಅಧಿಕಾರಿ' : 'Officer')}</span>
               </div>
               <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                 {activeTab === 'drafts' ? (

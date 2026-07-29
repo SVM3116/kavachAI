@@ -1,38 +1,45 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { Shield } from 'lucide-react';
+import '../../styles/footer.css';
 
 export const Footer = () => {
   const { language } = useLanguage();
 
-  const text = {
-    copyright: {
-      en: "© 2026 Karnataka State Police. All Rights Reserved.",
-      kn: "© 2026 ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್. ಸರ್ವಾಧಿಕಾರಗಳನ್ನು ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ."
-    },
-    warning: {
-      en: "AUTHORIZED PERSONNEL ONLY — ALL ACTIVITIES ARE AUDIT LOGGED",
-      kn: "ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿಗೆ ಮಾತ್ರ ಪ್ರವೇಶ — ಎಲ್ಲಾ ಚಟುವಟಿಕೆಗಳನ್ನು ಆಡಿಟ್ ಮಾಡಲಾಗುತ್ತದೆ"
-    },
-    version: {
-      en: "Version 1.8.0 • Support: kavachai.official.ksp@gmail.com",
-      kn: "ಆವೃತ್ತಿ 1.8.0 • ಸಹಾಯವಾಣಿ: kavachai.official.ksp@gmail.com"
-    }
-  };
-
   return (
-    <footer className="footer no-print">
-      <div className="footer-left">
-        {language === 'kn' ? text.copyright.kn : text.copyright.en}
-      </div>
-      <div className="footer-center">
-        <Shield size={13} className="footer-security-icon" />
-        <span>{language === 'kn' ? text.warning.kn : text.warning.en}</span>
-      </div>
-      <div className="footer-right">
-        {language === 'kn' ? text.version.kn : text.version.en}
+    <footer className="ksp-micro-footer no-print">
+      <div className="ksp-micro-footer-container">
+        
+        {/* Left: Copyright & Branding */}
+        <div className="ksp-micro-left">
+          © 2026 {language === 'kn' ? 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KSP)' : 'Karnataka State Police (KSP)'}
+        </div>
+
+        {/* Center: Legal Policy Links */}
+        <div className="ksp-micro-center">
+          <Link to="/privacy-policy" className="ksp-micro-link">
+            {language === 'kn' ? 'ಗೌಪ್ಯತೆ ನೀತಿ' : 'Privacy Policy'}
+          </Link>
+          <span className="ksp-micro-dot">•</span>
+          <Link to="/terms-and-conditions" className="ksp-micro-link">
+            {language === 'kn' ? 'ನಿಯಮಗಳು & ಷರತ್ತುಗಳು' : 'Terms & Conditions'}
+          </Link>
+          <span className="ksp-micro-dot">•</span>
+          <Link to="/disclaimer" className="ksp-micro-link">
+            {language === 'kn' ? 'ಹಕ್ಕುತ್ಯಾಗ' : 'Disclaimer'}
+          </Link>
+        </div>
+
+        {/* Right: Technical Support */}
+        <div className="ksp-micro-right">
+          <span>{language === 'kn' ? 'ಬೆಂಬಲ:' : 'Support:'} +91 7975464020</span>
+          <span className="ksp-micro-sep">|</span>
+          <span>kavachai.official.ksp@gmail.com</span>
+        </div>
+
       </div>
     </footer>
   );
 };
+
 export default Footer;

@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   ArrowLeft, Eye, Save, FileText, Camera, Video, Mic, Plus, Trash2,
   Shield, User, Calendar, MapPin, CheckCircle, FileCheck, ShieldCheck,
-  Building2, Clock, Check, Printer
+  Building2, Clock, Check, Printer, AlertTriangle
 } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
@@ -21,6 +21,15 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
   const [uploadedFiles, setUploadedFiles] = useState(regFormDetails?.files || []);
   const [evidenceFileObjects, setEvidenceFileObjects] = useState(regFormDetails?.evidenceFiles || []);
   const [incidentNatures, setIncidentNatures] = useState(FALLBACK_INCIDENT_NATURES);
+
+  const [fileErrorModal, setFileErrorModal] = useState({
+    show: false,
+    fileName: '',
+    categoryName: '',
+    allowedTypes: '',
+    messageEn: '',
+    messageKn: ''
+  });
 
   useEffect(() => {
     fetchMetaLookup().then(meta => {
@@ -69,34 +78,91 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
 
   const getAcceptTypes = () => {
     switch (activeCategory) {
-      case 'images': return 'image/*,.jpg,.jpeg,.png,.webp,.gif';
-      case 'videos': return 'video/*,.mp4,.mkv,.avi,.mov,.webm';
-      case 'audio': return 'audio/*,.wav,.mp3,.m4a,.aac,.ogg';
-      case 'documents': default: return '.pdf,.doc,.docx,.txt,.csv,.xlsx';
+      case 'documents': return 'application/pdf,.pdf';
+      case 'images': return 'image/jpeg,image/png,image/jpg,image/webp,.jpg,.jpeg,.png,.webp';
+      case 'videos': return 'video/mp4,video/webm,video/mkv,video/avi,video/quicktime,.mp4,.webm,.mkv,.avi,.mov';
+      case 'audio': return 'audio/mp3,audio/wav,audio/mpeg,audio/ogg,audio/m4a,video/mp4,.mp3,.wav,.m4a,.ogg,.mp4';
+      default: return 'application/pdf,.pdf';
     }
   };
 
   const handleAddEvidenceFiles = (e) => {
     if (e.target.files && e.target.files.length > 0) {
       const newRawFiles = Array.from(e.target.files);
-      const newFileItems = newRawFiles.map(f => {
-        let cat = activeCategory;
-        const ext = f.name.split('.').pop().toLowerCase();
-        if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) cat = 'images';
-        else if (['mp4', 'mkv', 'avi', 'mov', 'webm'].includes(ext)) cat = 'videos';
-        else if (['wav', 'mp3', 'm4a', 'aac', 'ogg'].includes(ext)) cat = 'audio';
-        else if (['pdf', 'doc', 'docx', 'txt'].includes(ext)) cat = 'documents';
+      const validFileItems = [];
+      const validRawFiles = [];
 
-        return {
+      const docExts = ['pdf'];
+      const imgExts = ['jpg', 'jpeg', 'png', 'webp'];
+      const vidExts = ['mp4', 'webm', 'mkv', 'avi', 'mov'];
+      const audExts = ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac', 'mp4'];
+
+      for (const f of newRawFiles) {
+        const ext = f.name.split('.').pop().toLowerCase();
+
+        if (activeCategory === 'documents') {
+          if (!docExts.includes(ext)) {
+            setFileErrorModal({
+              show: true,
+              fileName: f.name,
+              categoryName: 'Documents / PDF',
+              allowedTypes: 'PDF (.pdf)',
+              messageEn: `Only PDF documents (.pdf) can be uploaded under Documents.`,
+              messageKn: `ದಾಖಲೆಗಳ ವಿಭಾಗದಲ್ಲಿ ಪಿಡಿಎಫ್ (.pdf) ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+            });
+            continue;
+          }
+        } else if (activeCategory === 'images') {
+          if (!imgExts.includes(ext)) {
+            setFileErrorModal({
+              show: true,
+              fileName: f.name,
+              categoryName: 'Photos',
+              allowedTypes: 'JPG, PNG, WEBP',
+              messageEn: `Only Image files (.jpg, .jpeg, .png, .webp) can be uploaded under Photos.`,
+              messageKn: `ಫೋಟೋಗಳ ವಿಭಾಗದಲ್ಲಿ ಚಿತ್ರ ಫೈಲ್‌ಗಳನ್ನು (.jpg, .png, .webp) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+            });
+            continue;
+          }
+        } else if (activeCategory === 'videos') {
+          if (!vidExts.includes(ext)) {
+            setFileErrorModal({
+              show: true,
+              fileName: f.name,
+              categoryName: 'CCTV Video',
+              allowedTypes: 'MP4, WEBM, MKV, AVI, MOV',
+              messageEn: `Only Video files (.mp4, .webm, .mkv, .avi) can be uploaded under CCTV Videos.`,
+              messageKn: `ಸಿಸಿಟಿವಿ ವೀಡಿಯೊಗಳ ವಿಭಾಗದಲ್ಲಿ ವೀಡಿಯೊ ಫೈಲ್‌ಗಳನ್ನು (.mp4, .mkv, .avi) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+            });
+            continue;
+          }
+        } else if (activeCategory === 'audio') {
+          if (!audExts.includes(ext)) {
+            setFileErrorModal({
+              show: true,
+              fileName: f.name,
+              categoryName: 'Audio Clip',
+              allowedTypes: 'MP3, WAV, M4A, MP4, OGG',
+              messageEn: `Only Audio files (.mp3, .wav, .m4a, .mp4) can be uploaded under Audio Clips.`,
+              messageKn: `ಆಡಿಯೋ ವಿಭಾಗದಲ್ಲಿ ಧ್ವನಿ ಫೈಲ್‌ಗಳನ್ನು (.mp3, .wav, .m4a, .mp4) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+            });
+            continue;
+          }
+        }
+
+        validFileItems.push({
           name: f.name,
           size: f.size,
-          category: cat,
+          category: activeCategory,
           fileObj: f
-        };
-      });
+        });
+        validRawFiles.push(f);
+      }
 
-      setUploadedFiles(prev => [...prev, ...newFileItems]);
-      setEvidenceFileObjects(prev => [...prev, ...newRawFiles]);
+      if (validFileItems.length > 0) {
+        setUploadedFiles(prev => [...prev, ...validFileItems]);
+        setEvidenceFileObjects(prev => [...prev, ...validRawFiles]);
+      }
     }
   };
 
@@ -240,7 +306,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
                   {language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರ ಹೆಸರು' : 'COMPLAINANT NAME'} *
                 </label>
-                <input type="text" {...register('complainantName', { required: 'Name is required' })} placeholder={language === 'kn' ? 'ಹೆಸರನ್ನು ನಮೂದಿಸಿ' : 'Full Name of Complainant'} style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem' }} />
+                <input type="text" {...register('complainantName', { required: 'Name is required' })} placeholder={language === 'kn' ? 'ಹೆಸರನ್ನು ನಮೂದಿಸಿ' : 'Full Name of Complainant'} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
                 {errors.complainantName && <span className="error-message">{errors.complainantName.message}</span>}
               </div>
 
@@ -248,7 +314,23 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
                   {language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'MOBILE NUMBER'} *
                 </label>
-                <input type="text" {...register('mobileNumber', { required: 'Mobile is required' })} placeholder="10-digit mobile number" style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem' }} />
+                <input 
+                  type="tel"
+                  maxLength={10}
+                  inputMode="numeric"
+                  {...register('mobileNumber', { 
+                    required: language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಅಗತ್ಯವಿದೆ' : 'Mobile number is required',
+                    pattern: {
+                      value: /^[0-9]{10}$/,
+                      message: language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯು ಕಟ್ಟುನಿಟ್ಟಾಗಿ 10 ಅಂಕಿಗಳನ್ನು ಹೊಂದಿರಬೇಕು' : 'Mobile number must contain exactly 10 numeric digits'
+                    },
+                    onChange: (e) => {
+                      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    }
+                  })} 
+                  placeholder={language === 'kn' ? '10-ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : '10-digit mobile number'} 
+                  style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} 
+                />
                 {errors.mobileNumber && <span className="error-message">{errors.mobileNumber.message}</span>}
               </div>
 
@@ -256,7 +338,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
                   {language === 'kn' ? 'ತಂದೆ / ಪತಿಯ ಹೆಸರು' : "FATHER'S / HUSBAND'S NAME"}
                 </label>
-                <input type="text" {...register('fatherOrHusbandName')} placeholder={language === 'kn' ? 'ತಂದೆ ಅಥವಾ ಪತಿಯ ಹೆಸರು' : "Father or Husband's Name"} style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem' }} />
+                <input type="text" {...register('fatherOrHusbandName')} placeholder={language === 'kn' ? 'ತಂದೆ ಅಥವಾ ಪತಿಯ ಹೆಸರು' : "Father or Husband's Name"} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
               </div>
             </div>
 
@@ -265,7 +347,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
                   {language === 'kn' ? 'ವಯಸ್ಸು' : 'AGE'}
                 </label>
-                <input type="number" {...register('age')} min="0" max="120" placeholder="e.g. 35" style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem' }} />
+                <input type="number" {...register('age')} min="0" max="120" placeholder="e.g. 35" style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
               </div>
 
               <div className="form-group">
@@ -294,7 +376,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
                   {language === 'kn' ? 'ಗುರುತಿನ ಚೀಟಿ ಸಂಖ್ಯೆ' : 'IDENTIFICATION / AADHAAR NO.'}
                 </label>
-                <input type="text" {...register('aadhaarNumber')} placeholder={language === 'kn' ? 'ಉದಾ: 1234 5678 9012' : 'e.g. 1234 5678 9012'} style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem' }} />
+                <input type="text" {...register('aadhaarNumber')} placeholder={language === 'kn' ? 'ಉದಾ: 1234 5678 9012' : 'e.g. 1234 5678 9012'} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
               </div>
             </div>
 
@@ -331,7 +413,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 <input
                   type="date"
                   {...register('incidentDate', { required: 'Incident date is required' })}
-                  style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem' }}
+                  style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }}
                   onClick={(e) => {
                     try {
                       e.target.showPicker();
@@ -388,7 +470,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
                   {language === 'kn' ? 'ಘಟನೆ ನಡೆದ ಸ್ಥಳ' : 'INCIDENT LOCATION'} *
                 </label>
-                <input type="text" {...register('incidentLocation', { required: 'Incident location is required' })} placeholder={language === 'kn' ? 'ಘಟನೆ ನಡೆದ ಸ್ಥಳದ ಹೆಸರು' : 'Exact Location of Incident'} style={{ width: '100%', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem' }} />
+                <input type="text" {...register('incidentLocation', { required: 'Incident location is required' })} placeholder={language === 'kn' ? 'ಘಟನೆ ನಡೆದ ಸ್ಥಳದ ಹೆಸರು' : 'Exact Location of Incident'} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
                 {errors.incidentLocation && <span className="error-message">{errors.incidentLocation.message}</span>}
               </div>
 
@@ -643,6 +725,114 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
         </div>
 
       </form>
+
+      {/* ── Sleek Professional KSP Theme Matched File Type Error Modal ────────────────────────────── */}
+      {fileErrorModal.show && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(11, 25, 44, 0.65)',
+          backdropFilter: 'blur(5px)',
+          zIndex: 99999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1.25rem'
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            maxWidth: '440px',
+            width: '100%',
+            padding: '1.5rem',
+            boxShadow: '0 20px 40px -15px rgba(11, 25, 44, 0.3)',
+            border: '1px solid #cbd5e1',
+            borderTop: '4px solid var(--color-saffron)',
+            textAlign: 'center',
+            position: 'relative'
+          }}>
+            <div style={{
+              width: '50px',
+              height: '50px',
+              borderRadius: '50%',
+              background: '#fff7ed',
+              border: '1.5px solid #fed7aa',
+              color: '#d97706',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 1rem'
+            }}>
+              <AlertTriangle size={24} />
+            </div>
+
+            <h3 style={{ fontSize: '17px', fontWeight: '700', color: 'var(--color-navy)', margin: '0 0 0.4rem 0' }}>
+              {language === 'kn' ? 'ಅನೂರ್ಜಿತ ಫೈಲ್ ರೂಪಾಂತರ' : 'Invalid File Format'}
+            </h3>
+
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '6px',
+              padding: '0.65rem 0.85rem',
+              margin: '0.85rem 0',
+              fontSize: '12.5px',
+              color: '#334155',
+              wordBreak: 'break-all'
+            }}>
+              <span style={{ fontWeight: '700', color: '#c2410c', display: 'block', fontSize: '11px', textTransform: 'uppercase', marginBottom: '2px' }}>
+                {language === 'kn' ? 'ಆಯ್ಕೆಮಾಡಿದ ಫೈಲ್:' : 'Selected File:'}
+              </span>
+              📁 {fileErrorModal.fileName}
+            </div>
+
+            <p style={{ fontSize: '13.5px', lineHeight: '1.5', color: '#475569', margin: '0 0 1rem 0' }}>
+              {fileErrorModal.messageEn}
+              {language === 'kn' && (
+                <span style={{ display: 'block', marginTop: '4px', fontWeight: '500', color: '#1e293b' }}>
+                  {fileErrorModal.messageKn}
+                </span>
+              )}
+            </p>
+
+            <div style={{
+              background: '#fff7ed',
+              border: '1px solid #fed7aa',
+              borderRadius: '6px',
+              padding: '0.5rem 0.75rem',
+              fontSize: '12px',
+              color: '#9a3412',
+              fontWeight: '600',
+              marginBottom: '1.25rem'
+            }}>
+              💡 {language === 'kn' ? 'ಅನುಮತಿಸಲಾದ ಮಾದರಿಗಳು:' : 'Allowed Formats:'} {fileErrorModal.allowedTypes}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFileErrorModal({ ...fileErrorModal, show: false })}
+              style={{
+                width: '100%',
+                padding: '0.65rem 1.25rem',
+                background: 'var(--color-navy)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '6px',
+                fontWeight: '700',
+                fontSize: '13.5px',
+                cursor: 'pointer',
+                boxShadow: '0 2px 8px rgba(11, 25, 44, 0.25)',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              {language === 'kn' ? 'ಸರಿ (ಅರ್ಥವಾಯಿತು)' : 'Acknowledge & Close'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

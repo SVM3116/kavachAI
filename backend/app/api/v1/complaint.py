@@ -703,20 +703,25 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
     from sqlalchemy import select
 
     enriched = dict(payload)
-    case_ref_no = payload.get("caseRefNo") or payload.get("case_reference_number")
+    case_ref_no = payload.get("complaintReferenceNumber") or payload.get("caseRefNo") or payload.get("case_reference_number")
 
     if case_ref_no:
         try:
             async with AsyncSessionLocal() as session:
                 # Fetch the complaint record
                 res = await session.execute(
-                    select(Complaint).where(Complaint.case_reference_number == case_ref_no)
+                    select(Complaint).where(Complaint.complaint_reference_number == case_ref_no)
                 )
                 complaint = res.scalar_one_or_none()
 
                 if complaint:
                     # Merge core complaint fields (always authoritative from DB)
-                    enriched["caseRefNo"] = complaint.case_reference_number
+                    enriched["complaintReferenceNumber"] = complaint.complaint_reference_number
+                    enriched["caseRefNo"] = complaint.complaint_reference_number
+                    enriched["verificationMethod"] = complaint.verification_method or "MANUAL_SIGNATURE"
+                    enriched["verification_method"] = complaint.verification_method or "MANUAL_SIGNATURE"
+                    enriched["verificationStatus"] = complaint.verification_status or "RECORDED"
+                    enriched["verifiedAt"] = format_ist(complaint.verified_at) if complaint.verified_at else ""
                     enriched["complainantName"] = complaint.complainant_name or payload.get("complainantName", "")
                     enriched["fatherOrHusbandName"] = complaint.father_or_husband_name or payload.get("fatherOrHusbandName", "")
                     enriched["age"] = complaint.age or payload.get("age", "")

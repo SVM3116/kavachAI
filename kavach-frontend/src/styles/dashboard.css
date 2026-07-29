@@ -1,7 +1,16 @@
 /* Dashboard Grid Layouts */
+.dashboard-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 1.5rem;
+}
+
 .dashboard-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   gap: 1.5rem;
   width: 100%;
   box-sizing: border-box;
@@ -51,6 +60,7 @@
   .dashboard-grid-2,
   .dashboard-split,
   .dashboard-stats-grid,
+  .station-dashboard-grid,
   .dev-grid-2 {
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 1rem !important;

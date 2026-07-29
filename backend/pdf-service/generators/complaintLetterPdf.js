@@ -242,14 +242,23 @@ async function generateComplaintLetterPdf(pdfDoc, kannadaFont, englishFont, engl
       drawBoldMixedText(page, cleanHeader, marginX, y, kannadaFont, boldFont, size, fontColor);
       y -= lineSpacing;
     } else if (isSignatoryHeading) {
-      y -= 6;
-      checkPageSpace(3 * lineSpacing);
+      y -= 10;
+      const isMobileOtp = (
+        data.verificationMethod === 'MOBILE_OTP' || 
+        data.verification_method === 'MOBILE_OTP' || 
+        data.verificationMethod === 'mobile_otp' ||
+        data.verification_method === 'mobile_otp'
+      );
       
-      // Right-aligned "ತಮ್ಮ ವಿಶ್ವಾಸಿ," heading
+      const requiredLines = isMobileOtp ? 5 : 4;
+      checkPageSpace(requiredLines * lineSpacing);
+      
+      // 1. Right-aligned "ತಮ್ಮ ವಿಶ್ವಾಸಿ," heading
       const sigWidth = getTextWidth(trimmed, size, kannadaFont, boldFont);
       const sigX = 595 - marginX - sigWidth;
       drawBoldMixedText(page, trimmed, sigX, y, kannadaFont, boldFont, size, fontColor);
-      
+      y -= (lineSpacing + 4); // Advance Y down properly!
+
       // Search forward past empty lines to locate the signatory complainant name line
       let nameLine = null;
       let nextIdx = i + 1;
@@ -262,7 +271,38 @@ async function generateComplaintLetterPdf(pdfDoc, kannadaFont, englishFont, engl
         nextIdx++;
       }
 
-      y -= 1.8 * lineSpacing; // Vertical space for physical signature
+      if (isMobileOtp) {
+        const greenColor = rgb(21/255, 128/255, 61/255);
+        const subTextColor = rgb(100/255, 116/255, 139/255);
+
+        // Line 1: ✓ ಮೊಬೈಲ್ ಒಟಿಪಿ ಮೂಲಕ ಸಹಿ ಮಾಡಲಾಗಿದೆ
+        const line1Text = "✓ ಮೊಬೈಲ್ ಒಟಿಪಿ ಮೂಲಕ ಸಹಿ ಮಾಡಲಾಗಿದೆ";
+        const l1Width = getTextWidth(line1Text, 11, kannadaFont, boldFont);
+        const l1X = 595 - marginX - l1Width;
+        drawBoldMixedText(page, line1Text, l1X, y, kannadaFont, boldFont, 11, greenColor);
+        y -= 16;
+
+        // Line 2: ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: XXXXXXXXXX (Mobile OTP Signed)
+        const mobNum = data.mobileNumber || data.mobile_number || data.complainantMobile || data.mobile || '—';
+        const line2Text = `ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: ${mobNum} (Mobile OTP Signed)`;
+        const l2Width = getTextWidth(line2Text, 9.5, kannadaFont, englishFont);
+        const l2X = 595 - marginX - l2Width;
+        drawMixedText(page, line2Text, { x: l2X, y, size: 9.5, kannadaFont, latinFont: englishFont, color: subTextColor });
+        y -= 14;
+
+        // Line 3: ದೃಢೀಕರಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ: 29 Jul 2026, 20:14:22
+        const rawTime = data.verifiedAt || data.verified_at || data.complainantOtpVerifiedAt || data.receivedOn;
+        const timeVal = (rawTime && rawTime !== 'Verified')
+          ? rawTime
+          : (data.date || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }));
+        const line3Text = `ದೃಢೀಕರಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ: ${timeVal}`;
+        const l3Width = getTextWidth(line3Text, 9.0, kannadaFont, englishFont);
+        const l3X = 595 - marginX - l3Width;
+        drawMixedText(page, line3Text, { x: l3X, y, size: 9.0, kannadaFont, latinFont: englishFont, color: subTextColor });
+        y -= 18;
+      } else {
+        y -= 2.2 * lineSpacing; // Vertical space for physical signature
+      }
 
       if (nameLine) {
         checkPageSpace(lineSpacing);

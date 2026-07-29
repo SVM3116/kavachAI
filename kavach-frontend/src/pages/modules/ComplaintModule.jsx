@@ -227,7 +227,7 @@ export const ComplaintModule = () => {
           station_name: user?.stationKn || user?.station || "",
           district_name: user?.districtKn || user?.district || ""
         },
-        { timeout: 90000 }
+        { timeout: 180000 }
       );
       if (response.data && response.data.status === "success") {
         setLetterText(response.data.complaint_letter);
@@ -240,7 +240,7 @@ export const ComplaintModule = () => {
       console.error("Letter generation failed:", err);
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       const errorMsg = isTimeout
-        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು 90 ಸೆಕೆಂಡುಗಳಿಗಿಂತ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ. ದಯವಿಟ್ಟು "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.' : 'Server taking longer than expected (90s timeout). Please click Retry to try again.')
+        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು 3 ನಿಮಿಷಗಳಿಗಿಂತ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ. ದಯವಿಟ್ಟು "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.' : 'Server taking longer than expected (3m timeout). Please click Retry to try again.')
         : err.message;
       setLetterError(language === 'kn' ? "ದೂರು ಪತ್ರ ರಚಿಸಲು ವಿಫಲವಾಗಿದೆ: " + errorMsg : "Letter generation failed: " + errorMsg);
     } finally {
@@ -263,7 +263,7 @@ export const ComplaintModule = () => {
           complaint_letter: fullLetterText,
           model: extractionModel
         },
-        { timeout: 90000 }
+        { timeout: 180000 }
       );
 
       if (response.data && response.data.status === "success") {
@@ -276,7 +276,7 @@ export const ComplaintModule = () => {
       console.error(err);
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       const msg = isTimeout
-        ? (language === 'kn' ? 'ವಿವರಗಳ ವಿಶ್ಲೇಷಣೆ 90 ಸೆಕೆಂಡು ಮೀರಿದೆ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಹಸ್ತಚಾಲಿತವಾಗಿ ಭರ್ತಿ ಮಾಡಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Extraction timed out (90s). Please fill details manually or try again.')
+        ? (language === 'kn' ? 'ವಿವರಗಳ ವಿಶ್ಲೇಷಣೆ 3 ನಿಮಿಷ ಮೀರಿದೆ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಹಸ್ತಚಾಲಿತವಾಗಿ ಭರ್ತಿ ಮಾಡಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Extraction timed out (3m). Please fill details manually or try again.')
         : (language === 'kn' ? 'ಸ್ವಯಂ-ಭರ್ತಿ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಹಸ್ತಚಾಲಿತವಾಗಿ ಭರ್ತಿ ಮಾಡಿ.' : 'Auto-fill failed. Please fill in the details manually.');
       setWarningMessage(msg);
       setExtractedData({});
@@ -353,7 +353,7 @@ export const ComplaintModule = () => {
       {step < 5 && getStepTracker()}
 
       {/* Sticky Audio Player Evidence Banner — sticky top:64px below TopNavbar */}
-      {stickyAudioUrl && step < 4 && (
+      {stickyAudioUrl && step < 4 && !loading && (
         <StickyAudioPlayer
           audioUrl={stickyAudioUrl}
           fileName={stickyAudioFileName}
@@ -364,7 +364,12 @@ export const ComplaintModule = () => {
 
       {/* Global Police Workstation Processing Overlay */}
       {loading && (
-        <PoliceWorkstationLoading mode={loadingMode} message={loadingMessage} />
+        <PoliceWorkstationLoading 
+          mode={loadingMode} 
+          message={loadingMessage} 
+          audioUrl={stickyAudioUrl || audioUrl}
+          audioFileName={stickyAudioFileName}
+        />
       )}
 
       {/* Dynamic Step View Rendering */}

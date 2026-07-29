@@ -268,7 +268,7 @@ export const AudioCapture = ({
       prepData.append('apply_cleaning', 'false');
       const prepResp = await axios.post(`${API_BASE_URL}/api/v1/complaint/preprocess_audio`, prepData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 90000
+        timeout: 180000
       });
       if (prepResp.data && prepResp.data.status === 'success') {
         const mp3ProxyPath = prepResp.data.preview_audio_path;
@@ -308,7 +308,7 @@ export const AudioCapture = ({
     try {
       const response = await axios.post(`${API_BASE_URL}/api/v1/complaint/preprocess_audio`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 120000
+        timeout: 180000
       });
       if (response.data && response.data.status === 'success') {
         const wavPath = response.data.cleaned_audio_path;   // WAV → transcription
@@ -363,7 +363,7 @@ export const AudioCapture = ({
         prepData.append('apply_cleaning', 'false');
         const prepResp = await axios.post(`${API_BASE_URL}/api/v1/complaint/preprocess_audio`, prepData, {
           headers: { 'Content-Type': 'multipart/form-data' },
-          timeout: 90000
+          timeout: 180000
         });
         if (prepResp.data && prepResp.data.status === 'success') {
           finalCleanedPath = prepResp.data.cleaned_audio_path;
@@ -386,7 +386,7 @@ export const AudioCapture = ({
 
       const response = await axios.post(`${API_BASE_URL}/api/v1/complaint/transcribe`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 90000
+        timeout: 180000
       });
 
       if (response.data && response.data.status === 'success') {
@@ -420,7 +420,7 @@ export const AudioCapture = ({
       console.error('Statement transcription failed:', err);
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       const errorMsg = isTimeout
-        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು 90 ಸೆಕೆಂಡುಗಳಿಗಿಂತ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Server taking longer than expected (90s timeout). Please click to retry.')
+        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು 3 ನಿಮಿಷಗಳಿಗಿಂತ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Server taking longer than expected (3m timeout). Please click to retry.')
         : err.message;
       setError(language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲು ವಿಫಲವಾಗಿದೆ: ' + errorMsg : 'Transcription failed: ' + errorMsg);
     } finally {
@@ -438,9 +438,9 @@ export const AudioCapture = ({
   return (
     <div className="step-container">
       {isPreprocessing ? (
-        <PoliceWorkstationLoading mode="audio" />
+        <PoliceWorkstationLoading mode="audio" audioUrl={audioUrl} />
       ) : processing ? (
-        <PoliceWorkstationLoading mode="transcription" />
+        <PoliceWorkstationLoading mode="transcription" audioUrl={audioUrl} />
       ) : showTranscriptView ? (
         <div className="transcript-display-section" style={{
           textAlign: 'left',

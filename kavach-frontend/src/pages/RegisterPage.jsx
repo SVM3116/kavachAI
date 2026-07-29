@@ -411,10 +411,12 @@ export const RegisterPage = () => {
             <div className="form-group">
               <label>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Official Mobile Number'}</label>
               <input
-                type="text"
+                type="tel"
+                maxLength={10}
+                inputMode="numeric"
                 placeholder={language === 'kn' ? 'ಉದಾ. 9845011223' : 'e.g. 9845011223'}
                 value={formData.mobileNumber}
-                onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value.replace(/\D/g, '').slice(0, 10) })}
               />
             </div>
           </div>
@@ -497,9 +499,11 @@ export const RegisterPage = () => {
                 <div className="form-group">
                   <label style={{ fontSize: '12px', fontWeight: '600' }}>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Official Mobile Number'}</label>
                   <input
-                    type="text"
+                    type="tel"
+                    maxLength={10}
+                    inputMode="numeric"
                     value={editForm.mobileNumber}
-                    onChange={(e) => setEditForm({ ...editForm, mobileNumber: e.target.value })}
+                    onChange={(e) => setEditForm({ ...editForm, mobileNumber: e.target.value.replace(/\D/g, '').slice(0, 10) })}
                     style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--color-border)', fontSize: '13px' }}
                   />
                 </div>

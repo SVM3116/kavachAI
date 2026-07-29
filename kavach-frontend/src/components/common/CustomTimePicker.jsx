@@ -138,8 +138,15 @@ export const CustomTimePicker = ({ value, onChange, disabled }) => {
           placeholder={language === 'kn' ? 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ (12H)' : 'Select incident time (12H)'}
           style={{ 
             width: '100%',
-            cursor: disabled ? 'not-allowed' : 'pointer',
-            paddingRight: '2.5rem'
+            height: '44px',
+            minHeight: '44px',
+            padding: '0.65rem 2.5rem 0.65rem 0.85rem',
+            fontSize: '13.5px',
+            fontWeight: '500',
+            border: '1px solid #cbd5e1',
+            borderRadius: '6px',
+            boxSizing: 'border-box',
+            cursor: disabled ? 'not-allowed' : 'pointer'
           }}
         />
         <Clock 
