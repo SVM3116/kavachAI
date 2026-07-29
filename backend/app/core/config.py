@@ -1,0 +1,131 @@
+"""
+config.py — KavachAI Centralized Application Settings
+Loads from environment variables and .env file.
+Production validations enforce secure defaults.
+"""
+import os
+import logging
+from pathlib import Path
+from pydantic import Field, validator
+
+try:
+    from pydantic_settings import BaseSettings
+except ImportError:
+    try:
+        from pydantic import BaseSettings
+    except ImportError:
+        from pydantic import BaseModel as BaseSettings
+
+logger = logging.getLogger("kavachai.config")
+
+# Locate root .env file
+env_path = Path(__file__).resolve().parent.parent.parent.parent / '.env'
+
+# Application version — single source of truth
+APP_VERSION = "2.1.0"
+
+
+class Settings(BaseSettings):
+    # ── Environment ─────────────────────────────────────────────────────────
+    ENVIRONMENT: str = Field(default_factory=lambda: os.getenv("ENVIRONMENT", "development"))
+
+    # ── Core API Keys & Secrets ─────────────────────────────────────────────
+    GEMINI_API_KEY: str = Field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    SECRET_KEY: str = Field(default_factory=lambda: os.getenv("SECRET_KEY", "kavachai_static_dev_secret_key_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c"))
+
+    # ── Database ────────────────────────────────────────────────────────────
+    DATABASE_URL: str = Field(default_factory=lambda: os.getenv("DATABASE_URL", "postgresql+asyncpg://kavach_user:kavach_pass@localhost:5432/kavach_db"))
+
+    # ── Server Ports & Host ─────────────────────────────────────────────────
+    BACKEND_PORT: int = Field(default_factory=lambda: int(os.getenv("BACKEND_PORT", "8080")))
+    BACKEND_HOST: str = Field(default_factory=lambda: os.getenv("BACKEND_HOST", "0.0.0.0"))
+    PDF_SERVICE_PORT: int = Field(default_factory=lambda: int(os.getenv("PDF_SERVICE_PORT", "3001")))
+    PDF_SERVICE_URL: str = Field(default_factory=lambda: os.getenv("PDF_SERVICE_URL", f"http://localhost:{os.getenv('PDF_SERVICE_PORT', '3001')}/generate-pdf"))
+
+    # ── Storage (GCS for production, local disk for development) ────────────
+    GCS_BUCKET_NAME: str = Field(default="")
+
+    @validator("GCS_BUCKET_NAME", "GEMINI_API_KEY", "SECRET_KEY", "DATABASE_URL", pre=True, always=True)
+    @classmethod
+    def strip_secret_values(cls, v):
+        """Strip trailing whitespace/newlines that Secret Manager may inject."""
+        return str(v).strip() if v is not None else ""
+
+    UPLOAD_DIR: str = Field(default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "storage", "media"))
+    AUDIO_UPLOAD_DIR: str = Field(default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "storage", "media", "audio"))
+
+    # ── FFmpeg Path (system PATH on Linux, configurable on Windows) ─────────
+    FFMPEG_PATH: str = Field(default_factory=lambda: os.getenv("FFMPEG_PATH", "ffmpeg"))
+
+    # ── Security & CORS ─────────────────────────────────────────────────────
+    CORS_ORIGINS: str = Field(default_factory=lambda: os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:8080"))
+
+    # ── Authentication ──────────────────────────────────────────────────────
+    # 480 minutes = 8 hours — designed for police officer shift coverage
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default_factory=lambda: int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480")))
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        if not self.CORS_ORIGINS or self.CORS_ORIGINS.strip() == "*":
+            return ["*"]
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def pdf_service_url(self) -> str:
+        return self.PDF_SERVICE_URL
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.lower() == "production"
+
+    class Config:
+        env_file = str(env_path)
+        env_file_encoding = 'utf-8'
+        extra = 'ignore'
+
+
+settings = Settings()
+
+# ── Production Security Validations ─────────────────────────────────────────
+
+# 1. Secret key must not be the development default
+if settings.is_production and "static_dev_secret_key" in settings.SECRET_KEY:
+    raise ValueError(
+        "[SECURITY] Production environment detected with default SECRET_KEY. "
+        "Set a secure SECRET_KEY via GCP Secret Manager."
+    )
+
+# 2. GCS must be configured in production (ephemeral Cloud Run containers lose local files)
+if settings.is_production and not settings.GCS_BUCKET_NAME:
+    raise ValueError(
+        "[STORAGE] Production environment requires GCS_BUCKET_NAME. "
+        "Cloud Run containers are ephemeral — local file storage will lose data. "
+        "Create a GCS bucket and set GCS_BUCKET_NAME in Secret Manager."
+    )
+
+# 3. CORS must not contain localhost in production
+if settings.is_production and "localhost" in settings.CORS_ORIGINS:
+    logger.warning(
+        "CORS_ORIGINS contains localhost in production. "
+        "This should be replaced with the actual production domain."
+    )
+
+# 4. Gemini API key must be configured
+if settings.is_production and (not settings.GEMINI_API_KEY or "YOUR" in settings.GEMINI_API_KEY):
+    raise ValueError(
+        "[API] Production environment requires a valid GEMINI_API_KEY. "
+        "Set GEMINI_API_KEY via GCP Secret Manager."
+    )
+
+# ── Ensure storage directories exist (for local development) ────────────────
+os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+os.makedirs(settings.AUDIO_UPLOAD_DIR, exist_ok=True)
+
+logger.info(
+    "Configuration loaded",
+    extra={
+        "environment": settings.ENVIRONMENT,
+        "gcs_configured": bool(settings.GCS_BUCKET_NAME),
+        "version": APP_VERSION,
+    }
+)

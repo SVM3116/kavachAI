@@ -1,0 +1,71 @@
+import logging
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy import select, func
+
+from app.core.config import settings
+
+logger = logging.getLogger("kavachai.database")
+
+# Initialize Async Engine & SessionLocal for PostgreSQL with serverless Cloud Run connection pooling
+engine = create_async_engine(
+    settings.DATABASE_URL,
+    echo=False,
+    pool_size=5,
+    max_overflow=5,
+    pool_timeout=30,
+    pool_pre_ping=True
+)
+AsyncSessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+# Default role permissions — seeded once on first startup
+_DEFAULT_PERMISSIONS = [
+    # Developer — full access to everything
+    {"role": "developer", "module": "complaints",  "c": True,  "v": True,  "u": True,  "d": True,  "a": True},
+    {"role": "developer", "module": "users",       "c": True,  "v": True,  "u": True,  "d": True,  "a": True},
+    {"role": "developer", "module": "stations",    "c": True,  "v": True,  "u": True,  "d": True,  "a": True},
+    {"role": "developer", "module": "audit_logs",  "c": False, "v": True,  "u": False, "d": False, "a": False},
+    {"role": "developer", "module": "dashboard",   "c": False, "v": True,  "u": False, "d": False, "a": False},
+    # System Admin (SI) — station-scoped access
+    {"role": "system_admin", "module": "complaints",  "c": True,  "v": True,  "u": True,  "d": True,  "a": True},
+    {"role": "system_admin", "module": "users",       "c": True,  "v": True,  "u": True,  "d": True,  "a": False},
+    {"role": "system_admin", "module": "stations",    "c": False, "v": True,  "u": False, "d": False, "a": False},
+    {"role": "system_admin", "module": "audit_logs",  "c": False, "v": True,  "u": False, "d": False, "a": False},
+    {"role": "system_admin", "module": "dashboard",   "c": False, "v": True,  "u": False, "d": False, "a": False},
+    # Officer — complaint access only
+    {"role": "officer", "module": "complaints",  "c": True,  "v": True,  "u": True,  "d": False, "a": False},
+    {"role": "officer", "module": "users",       "c": False, "v": False, "u": False, "d": False, "a": False},
+    {"role": "officer", "module": "stations",    "c": False, "v": False, "u": False, "d": False, "a": False},
+    {"role": "officer", "module": "audit_logs",  "c": False, "v": False, "u": False, "d": False, "a": False},
+    {"role": "officer", "module": "dashboard",   "c": False, "v": True,  "u": False, "d": False, "a": False},
+]
+
+async def seed_role_permissions():
+    """Seeds default role permissions only if the table is empty (never overwrites custom changes)."""
+    from app.models.models import RolePermission
+    async with AsyncSessionLocal() as session:
+        count_res = await session.execute(select(func.count(RolePermission.permission_id)))
+        count = count_res.scalar()
+        if count == 0:
+            for p in _DEFAULT_PERMISSIONS:
+                session.add(RolePermission(
+                    role=p["role"], module_name=p["module"],
+                    can_create=p["c"], can_view=p["v"],
+                    can_update=p["u"], can_delete=p["d"], can_approve=p["a"]
+                ))
+            await session.commit()
+            logger.info("Role permissions seeded", extra={"rows": len(_DEFAULT_PERMISSIONS)})
+        else:
+            logger.info("Role permissions exist, skipping seed", extra={"rows": count})
+
+async def init_db():
+    """Creates all tables and seeds default data."""
+    from app.models.models import Base
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    logger.info("All database tables created/verified")
+    await seed_role_permissions()
+
+
+
+

@@ -1,0 +1,42 @@
+# ── Environments and Secrets (CRITICAL SECURITY) ────────────────────────────
+.env
+.env.*
+*.env
+
+# ── Python Bytecode & Environments ──────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+
+# ── Windows Binaries (NOT compatible with Linux containers) ─────────────────
+bin/
+*.exe
+
+# ── Dependencies & Build Outputs ────────────────────────────────────────────
+node_modules/
+dist/
+*.egg-info/
+
+# ── Git & Editor Settings ──────────────────────────────────────────────────
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+
+# ── Temporary & Storage Media Files ─────────────────────────────────────────
+storage/media/
+storage/temp/
+tmp/
+*.log
+
+# ── Development-Only Files ──────────────────────────────────────────────────
+run.py
+run.bat
+verify.py
+*.md
+data/

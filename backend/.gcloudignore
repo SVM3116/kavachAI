@@ -1,0 +1,33 @@
+# ── Ignore large files during gcloud builds submit upload ────────────────────
+# This reduces upload from ~563 MB to ~50 MB
+
+# Windows binaries (NOT compatible with Linux)
+bin/
+*.exe
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Node modules (rebuilt in Docker)
+node_modules/
+
+# Git history
+.git/
+
+# Storage and temp files
+storage/
+data/
+tmp/
+*.log
+
+# Dev-only files
+run.py
+run.bat
+verify.py
+
+# Environment files
+.env
+.env.*

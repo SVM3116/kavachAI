@@ -1,0 +1,40 @@
+:root {
+  /* Primary */
+  --color-navy:          #0D2137;   /* Deep navy — primary background, sidebar */
+  --color-navy-dark:     #081728;   /* Darker navy — sidebar hover, header */
+  --color-navy-light:    #163352;   /* Lighter navy — card backgrounds */
+
+  /* Accent */
+  --color-saffron:       #D4860B;   /* Karnataka saffron gold — primary accent */
+  --color-saffron-light: #F0A535;   /* Lighter gold — hover states */
+  --color-saffron-pale:  #FFF3DC;   /* Very pale gold — highlight backgrounds */
+
+  /* Neutrals */
+  --color-white:         #FFFFFF;
+  --color-off-white:     #F5F6FA;   /* Page background */
+  --color-border:        #DDE1EA;   /* Form borders, dividers */
+  --color-text-primary:  #1A1D23;   /* Main text */
+  --color-text-secondary:#5A6275;   /* Secondary/label text */
+  --color-text-muted:    #9AA0AD;   /* Placeholder text */
+
+  /* Status Colors */
+  --color-success:       #1A7A4A;   /* Green — registered, active */
+  --color-warning:       #B45309;   /* Amber — pending, draft */
+  --color-error:         #B91C1C;   /* Red — rejected, suspended */
+  --color-info:          #1D4ED8;   /* Blue — assigned, in progress */
+
+  /* Sidebar */
+  --sidebar-width:       270px;
+  --sidebar-collapsed:   68px;
+  --topnav-height:       56px;
+  
+  /* Touch Accessibility & Responsive Tokens */
+  --touch-target-min:    48px;
+  --container-max-width:  1440px;
+
+  /* Borders & Shadows */
+  --border-radius:       8px;
+  --box-shadow-subtle:   0 2px 6px rgba(0,0,0,0.08);
+  --box-shadow-card:     0 4px 12px rgba(0,0,0,0.06);
+}
+

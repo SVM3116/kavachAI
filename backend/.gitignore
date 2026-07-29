@@ -1,0 +1,20 @@
+# Backend Ignore Rules
+.env
+.env.*
+__pycache__/
+*.pyc
+storage/
+storage/media/*
+storage/temp/*
+bin/
+bin/*.exe
+bin/deep-filter
+bin/ffmpeg
+*.wav
+*.mp3
+*.mp4
+*.m4a
+*.db
+*.sqlite3
+logs/
+*.log

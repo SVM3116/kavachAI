@@ -1,0 +1,192 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { ChevronDown, Check, Search } from 'lucide-react';
+
+/**
+ * Standardized CustomSelect component matching standard UI design reference.
+ * Props:
+ * - value: Selected value string/number
+ * - onChange: (newValue) => void
+ * - options: Array of strings/numbers OR objects [{ value, label, subtitle, secondaryText, name, kgidNumber, designation }]
+ * - placeholder: String placeholder (default: "Select...")
+ * - disabled: Boolean
+ * - searchable: Boolean
+ * - style: Container inline style overrides
+ * - className: Container class name
+ * - label: Optional label text above the dropdown
+ */
+export const CustomSelect = ({
+  value,
+  onChange,
+  options = [],
+  placeholder = 'Select...',
+  disabled = false,
+  searchable = false,
+  style = {},
+  className = '',
+  label = ''
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Normalize options into standard format: { value, label, subtitle }
+  const normalizedOptions = options.map((opt) => {
+    if (typeof opt === 'string' || typeof opt === 'number') {
+      return { value: opt, label: String(opt), subtitle: null };
+    }
+    if (!opt) return { value: '', label: '', subtitle: null };
+    const val = opt.value ?? opt.kgidNumber ?? opt.id ?? '';
+    const mainLabel = opt.label ?? opt.name ?? opt.title ?? String(val);
+    let sub = opt.subtitle ?? opt.secondaryText ?? null;
+    if (!sub && (opt.designation || opt.kgidNumber)) {
+      const parts = [opt.designation, opt.kgidNumber].filter(Boolean);
+      sub = parts.join(' • ');
+    }
+    return { value: val, label: mainLabel, subtitle: sub, raw: opt };
+  });
+
+  const selectedOpt = normalizedOptions.find((o) => String(o.value) === String(value));
+
+  const filteredOptions = normalizedOptions.filter((o) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    const lMatch = String(o.label || '').toLowerCase().includes(q);
+    const sMatch = String(o.subtitle || '').toLowerCase().includes(q);
+    const vMatch = String(o.value || '').toLowerCase().includes(q);
+    return lMatch || sMatch || vMatch;
+  });
+
+  return (
+    <div
+      ref={dropdownRef}
+      className={`custom-select-container ${className}`}
+      style={{ position: 'relative', width: '100%', boxSizing: 'border-box', ...style }}
+    >
+      {label && (
+        <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', display: 'block', marginBottom: '4px', textTransform: 'uppercase' }}>
+          {label}
+        </label>
+      )}
+
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => !disabled && setIsOpen(!isOpen)}
+        style={{
+          width: '100%',
+          padding: '9px 12px',
+          borderRadius: '7px',
+          border: '1px solid var(--color-border)',
+          fontSize: '13px',
+          background: 'var(--color-white)',
+          color: selectedOpt ? 'var(--color-navy)' : 'var(--color-text-secondary)',
+          display: 'flex',
+          alignItems: 'center',
+          justify: 'space-between',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.6 : 1,
+          boxSizing: 'border-box',
+          textAlign: 'left',
+          fontWeight: selectedOpt ? '600' : '400',
+          transition: 'all 0.15s ease'
+        }}
+      >
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginRight: '8px' }}>
+          {selectedOpt ? selectedOpt.label : placeholder}
+        </span>
+        <ChevronDown size={15} style={{ flexShrink: 0, color: 'var(--color-text-secondary)', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+      </button>
+
+      {isOpen && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '105%',
+            left: 0,
+            right: 0,
+            background: '#ffffff',
+            border: '1px solid var(--color-border)',
+            borderRadius: '8px',
+            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
+            zIndex: 9999,
+            maxHeight: '230px',
+            overflowY: 'auto',
+            padding: '4px 0',
+            boxSizing: 'border-box'
+          }}
+        >
+          {(searchable || options.length > 8) && (
+            <div style={{ padding: '6px 8px', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Search size={14} style={{ color: '#94a3b8' }} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search..."
+                style={{ width: '100%', border: 'none', outline: 'none', fontSize: '12px', background: 'transparent' }}
+                autoFocus
+              />
+            </div>
+          )}
+
+          {filteredOptions.length === 0 ? (
+            <div style={{ padding: '10px 12px', fontSize: '12px', color: 'var(--color-text-secondary)', textAlign: 'center' }}>
+              No matches found
+            </div>
+          ) : (
+            filteredOptions.map((opt, idx) => {
+              const isSelected = String(opt.value) === String(value);
+              return (
+                <div
+                  key={idx}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setIsOpen(false);
+                    setSearchQuery('');
+                  }}
+                  style={{
+                    padding: '8px 12px',
+                    cursor: 'pointer',
+                    background: isSelected ? 'rgba(11, 25, 44, 0.06)' : 'transparent',
+                    borderBottom: '1px solid #f8fafc',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justify: 'space-between',
+                    gap: '8px',
+                    transition: 'background 0.1s ease'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = isSelected ? 'rgba(11, 25, 44, 0.08)' : 'rgba(11, 25, 44, 0.03)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = isSelected ? 'rgba(11, 25, 44, 0.06)' : 'transparent')}
+                >
+                  <div style={{ overflow: 'hidden' }}>
+                    <div style={{ fontSize: '13px', fontWeight: isSelected ? '700' : '600', color: isSelected ? 'var(--color-navy)' : 'var(--color-text)' }}>
+                      {opt.label}
+                    </div>
+                    {opt.subtitle && (
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)', marginTop: '1px' }}>
+                        {opt.subtitle}
+                      </div>
+                    )}
+                  </div>
+                  {isSelected && <Check size={14} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default CustomSelect;

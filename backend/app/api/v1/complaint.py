@@ -1,0 +1,894 @@
+import asyncio
+import functools
+import os
+import io
+import time
+import logging
+import httpx
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Request
+from pydantic import BaseModel
+from typing import Optional
+from fastapi.responses import StreamingResponse, FileResponse
+
+from app.core.config import settings
+
+logger = logging.getLogger("kavachai.complaint")
+from app.core.storage import StorageManager
+from app.core.timezone import format_ist, format_ist_date, now_ist, format_display, now_display, now_ist_naive
+from services import (
+    transcribe_audio,
+    extract_complaint_fields,
+    generate_complaint_letter,
+    extract_chronological_fact_list,
+    strip_transcript_metadata
+)
+from audio import (
+    clean_audio_file,
+    get_audio_duration_minutes
+)
+
+router = APIRouter(prefix="/api/v1/complaint", tags=["Complaint AI Model"])
+
+class LetterRequestPayload(BaseModel):
+    transcript: str
+    model: str = "gemini-2.5-flash"
+    station_name: Optional[str] = None
+    district_name: Optional[str] = None
+
+
+class ExtractionPayload(BaseModel):
+    transcript: Optional[str] = None   # no longer used for extraction — kept for backward compat
+    complaint_letter: str               # PRIMARY: approved letter used for all field extraction
+    model: str = "gemini-2.5-flash"
+    fact_list: Optional[str] = None     # deprecated
+
+import uuid
+
+TEMP_DIR = os.path.join(os.path.dirname(settings.UPLOAD_DIR), "temp")
+os.makedirs(TEMP_DIR, exist_ok=True)
+
+MAX_AUDIO_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
+
+@router.post("/preprocess_audio")
+async def preprocess_audio_endpoint(
+    file: UploadFile = File(...),
+    apply_cleaning: bool = Form(True)  # PATH A=True (DeepFilterNet), PATH B=False (convert only)
+):
+    """
+    PATH A (apply_cleaning=True):  DeepFilterNet denoise → WAV (GCS temp, for transcription)
+                                   + FFmpeg WAV→MP3 (GCS temp, for preview + DB)
+    PATH B (apply_cleaning=False): Any format → MP3 directly (GCS temp, for preview + DB)
+    """
+    temp_path = None
+    cleaned_path = None
+    mp3_preview_path = None
+    import subprocess as _sp
+    import shutil
+    try:
+        start_time = time.time()
+        file_ext = os.path.splitext(file.filename)[1].lower() or ".wav"
+
+        # 1. Enforce 50 MB cap
+        content = await file.read()
+        if len(content) > MAX_AUDIO_SIZE_BYTES:
+            raise HTTPException(status_code=400, detail="Audio upload exceeds maximum allowed file size of 50 MB.")
+
+        # 2. Save temp input file
+        unique_id = uuid.uuid4().hex
+        temp_path = os.path.join(TEMP_DIR, f"temp_{unique_id}{file_ext}")
+        with open(temp_path, "wb") as f:
+            f.write(content)
+
+        duration_minutes = get_audio_duration_minutes(temp_path)
+        logger.info("Preprocessing audio",
+                    extra={"apply_cleaning": apply_cleaning, "duration_mins": round(duration_minutes, 2)})
+
+        os.makedirs(settings.AUDIO_UPLOAD_DIR, exist_ok=True)
+        loop = asyncio.get_running_loop()
+
+        # ── PATH A: DeepFilterNet → WAV + preview MP3 ─────────────────────────
+        if apply_cleaning:
+            cleaned_path = await loop.run_in_executor(
+                None,
+                functools.partial(clean_audio_file, temp_path)
+            )
+            latency = time.time() - start_time
+            logger.info("Voice denoising completed", extra={"latency_sec": round(latency, 2)})
+
+            wav_filename = f"AUDIO_ENHANCED_{unique_id}.wav"
+            wav_local = os.path.join(settings.AUDIO_UPLOAD_DIR, wav_filename)
+            src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else temp_path
+            shutil.copy2(src, wav_local)
+
+            # Compress WAV → MP3 for fast preview (kept in GCS temp)
+            mp3_filename = f"AUDIO_ENHANCED_{unique_id}.mp3"
+            mp3_preview_path = os.path.join(TEMP_DIR, f"preview_{unique_id}.mp3")
+            ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local,
+                          "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_preview_path]
+            ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+            preview_mp3_ok = ffmpeg_res.returncode == 0 and \
+                             os.path.exists(mp3_preview_path) and \
+                             os.path.getsize(mp3_preview_path) > 1000
+
+            if settings.GCS_BUCKET_NAME:
+                try:
+                    from google.cloud import storage as gcs_storage
+                    gcs_client = gcs_storage.Client()
+                    bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
+                    # Upload WAV to temp (for transcription)
+                    with open(wav_local, "rb") as wf:
+                        bucket.blob(f"audio/temp/{wav_filename}").upload_from_file(wf, content_type="audio/wav")
+                    logger.info("WAV uploaded to GCS temp", extra={"blob": wav_filename})
+                    # Upload preview MP3 to temp (for fast player preview)
+                    if preview_mp3_ok:
+                        with open(mp3_preview_path, "rb") as mf:
+                            bucket.blob(f"audio/temp/{mp3_filename}").upload_from_file(mf, content_type="audio/mpeg")
+                        logger.info("Preview MP3 uploaded to GCS temp", extra={"blob": mp3_filename})
+                    # Clean up local copies
+                    for p in [wav_local, mp3_preview_path]:
+                        try:
+                            os.remove(p)
+                        except Exception:
+                            pass
+                    mp3_preview_path = None
+                except Exception as gcs_err:
+                    logger.warning("GCS upload failed (will serve from local)", extra={"error": str(gcs_err)})
+            else:
+                # Local dev: keep WAV and MP3 in AUDIO_UPLOAD_DIR
+                if preview_mp3_ok:
+                    shutil.move(mp3_preview_path, os.path.join(settings.AUDIO_UPLOAD_DIR, mp3_filename))
+                    mp3_preview_path = None
+
+            wav_proxy = f"/api/v1/complaint/audio/{wav_filename}"
+            mp3_proxy = f"/api/v1/complaint/audio/{mp3_filename}" if preview_mp3_ok else wav_proxy
+            return {
+                "status": "success",
+                "message": "Audio voice enhancement completed. WAV for transcription, MP3 for preview.",
+                "cleaned_audio_path": wav_proxy,    # WAV — send to transcription
+                "preview_audio_path": mp3_proxy,   # MP3 — use for player preview
+                "cleaning_applied": True,
+                "filename": wav_filename,
+                "latency": round(latency, 2)
+            }
+
+        # ── PATH B: Any format → MP3 (no DeepFilterNet) ───────────────────────
+        else:
+            mp3_filename = f"ORIGINAL_{unique_id}.mp3"
+            mp3_preview_path = os.path.join(TEMP_DIR, f"original_{unique_id}.mp3")
+            ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_path,
+                          "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_preview_path]
+            ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+            latency = time.time() - start_time
+
+            if ffmpeg_res.returncode != 0 or not os.path.exists(mp3_preview_path) or \
+               os.path.getsize(mp3_preview_path) < 1000:
+                raise HTTPException(status_code=500, detail="Audio format conversion failed.")
+
+            if settings.GCS_BUCKET_NAME:
+                try:
+                    from google.cloud import storage as gcs_storage
+                    gcs_client = gcs_storage.Client()
+                    bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
+                    with open(mp3_preview_path, "rb") as mf:
+                        bucket.blob(f"audio/temp/{mp3_filename}").upload_from_file(mf, content_type="audio/mpeg")
+                    logger.info("Original MP3 uploaded to GCS temp", extra={"blob": mp3_filename})
+                    try:
+                        os.remove(mp3_preview_path)
+                    except Exception:
+                        pass
+                    mp3_preview_path = None
+                except Exception as gcs_err:
+                    logger.warning("GCS upload of original MP3 failed", extra={"error": str(gcs_err)})
+            else:
+                shutil.move(mp3_preview_path, os.path.join(settings.AUDIO_UPLOAD_DIR, mp3_filename))
+                mp3_preview_path = None
+
+            mp3_proxy = f"/api/v1/complaint/audio/{mp3_filename}"
+            return {
+                "status": "success",
+                "message": "Audio converted to MP3 (no enhancement applied).",
+                "cleaned_audio_path": mp3_proxy,   # MP3 — send to transcription
+                "preview_audio_path": mp3_proxy,   # MP3 — same for player preview
+                "cleaning_applied": False,
+                "filename": mp3_filename,
+                "latency": round(latency, 2)
+            }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Audio preprocessing failed", exc_info=True)
+        raise HTTPException(status_code=500, detail="Audio preprocessing failed on server.")
+    finally:
+        for p in [temp_path, mp3_preview_path]:
+            if p and os.path.exists(p):
+                try:
+                    os.remove(p)
+                except Exception:
+                    pass
+
+
+@router.get("/audio/{filename}")
+async def serve_cleaned_audio(filename: str):
+    """
+    Streams a DeepFilterNet-cleaned audio file.
+    Checks GCS audio/temp/ (uncompressed WAV for preview) and
+    audio/permanent/ (compressed MP3 for post-transcription/registry).
+    Production: GCS-backed (works across all Cloud Run instances).
+    Development: local AUDIO_UPLOAD_DIR fallback.
+    """
+    safe_filename = os.path.basename(filename)
+    # Accept AUDIO_ENHANCED_ (PATH A cleaned) and ORIGINAL_ (PATH B original)
+    valid_prefix = safe_filename.startswith("AUDIO_ENHANCED_") or safe_filename.startswith("ORIGINAL_")
+    valid_ext = safe_filename.endswith(".wav") or safe_filename.endswith(".mp3")
+    if not valid_prefix or not valid_ext:
+        raise HTTPException(status_code=400, detail="Invalid audio filename")
+
+    media_type = "audio/wav" if safe_filename.endswith(".wav") else "audio/mpeg"
+
+    # ── Production: Stream from GCS ──────────────────────────────────────────
+    if settings.GCS_BUCKET_NAME:
+        try:
+            from google.cloud import storage as gcs_storage
+            gcs_client = gcs_storage.Client()
+            bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
+            # Check temp (WAV preview) first, then permanent (MP3 post-transcription)
+            gcs_paths = [
+                f"audio/temp/{safe_filename}",
+                f"audio/permanent/{safe_filename}",
+            ]
+            for gcs_path in gcs_paths:
+                blob = bucket.blob(gcs_path)
+                if blob.exists():
+                    audio_bytes = blob.download_as_bytes()
+                    logger.info("Serving audio from GCS", extra={"path": gcs_path, "size_bytes": len(audio_bytes)})
+                    return StreamingResponse(
+                        io.BytesIO(audio_bytes),
+                        media_type=media_type,
+                        headers={
+                            "Content-Disposition": f'inline; filename="{safe_filename}"',
+                            "Content-Length": str(len(audio_bytes)),
+                            "Accept-Ranges": "bytes",
+                            "Cache-Control": "public, max-age=3600"
+                        }
+                    )
+            logger.warning("Audio not found in any GCS path", extra={"filename": safe_filename})
+        except Exception as e:
+            logger.error("GCS stream failed, falling back to local", extra={"error": str(e)})
+
+    # ── Dev / Fallback: Serve from local disk with FileResponse (Range Requests for seeking) ──
+    local_path = os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename)
+    if not os.path.exists(local_path):
+        local_path = os.path.join(TEMP_DIR, safe_filename)
+
+    if os.path.exists(local_path):
+        return FileResponse(
+            local_path,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'inline; filename="{safe_filename}"',
+                "Accept-Ranges": "bytes",
+                "Cache-Control": "public, max-age=3600"
+            }
+        )
+
+    raise HTTPException(status_code=404, detail=f"Audio file not found: {safe_filename}")
+
+
+def print_job_start(job_name: str, details: dict):
+    logger.info(f"Job started: {job_name}", extra=details)
+
+def print_job_complete(job_name: str, duration_sec: float, summary_items: dict = None):
+    extra = {"duration_sec": round(duration_sec, 2)}
+    if summary_items:
+        extra.update(summary_items)
+    logger.info(f"Job completed: {job_name}", extra=extra)
+
+@router.post("/transcribe")
+async def transcribe_audio_endpoint(
+    audio_file: Optional[UploadFile] = File(None),
+    cleaned_audio_path: Optional[str] = Form(None),
+    model_name: str = Form("gemini-3.5-flash")
+):
+    """Transcribes audio using Gemini Speech-to-Text Model with server-side disk fallback."""
+    temp_path = None
+    target_path = None
+    should_cleanup = False
+    mp3_temp_path = None   # extra temp file for MP3 compression
+
+    try:
+        start_time = time.time()
+        unique_id = uuid.uuid4().hex
+
+        # ── STEP 1: Resolve audio source ─────────────────────────────────────
+        # Priority 1: Proxy URL from preprocess_audio (GCS-backed, cloud-safe)
+        if cleaned_audio_path and cleaned_audio_path.startswith("/api/v1/complaint/audio/"):
+            gcs_filename = os.path.basename(cleaned_audio_path)
+            if settings.GCS_BUCKET_NAME:
+                try:
+                    from google.cloud import storage as gcs_storage
+                    gcs_client = gcs_storage.Client()
+                    bucket_obj = gcs_client.bucket(settings.GCS_BUCKET_NAME)
+                    # Check audio/temp/ (WAV) first, then audio/permanent/ (MP3)
+                    for gcs_prefix in ["audio/temp", "audio/permanent"]:
+                        blob = bucket_obj.blob(f"{gcs_prefix}/{gcs_filename}")
+                        if blob.exists():
+                            logger.info("Downloading audio from GCS for transcription",
+                                        extra={"path": f"{gcs_prefix}/{gcs_filename}"})
+                            audio_bytes = blob.download_as_bytes()
+                            ext = os.path.splitext(gcs_filename)[1] or ".wav"
+                            temp_path = os.path.join(TEMP_DIR, f"transcribe_{unique_id}{ext}")
+                            with open(temp_path, "wb") as f:
+                                f.write(audio_bytes)
+                            target_path = temp_path
+                            should_cleanup = True
+                            break
+                except Exception as gcs_err:
+                    logger.warning("GCS download failed for transcription",
+                                   extra={"error": str(gcs_err)})
+            # Local dev fallback for proxy URL
+            if not target_path:
+                local_path = os.path.join(settings.AUDIO_UPLOAD_DIR, gcs_filename)
+                local_temp_path = os.path.join(TEMP_DIR, gcs_filename)
+                if os.path.exists(local_path) and os.path.getsize(local_path) > 1000:
+                    target_path = local_path
+                elif os.path.exists(local_temp_path) and os.path.getsize(local_temp_path) > 1000:
+                    target_path = local_temp_path
+
+        # Priority 2: Legacy local disk path (dev mode)
+        elif cleaned_audio_path:
+            resolved_disk_path = StorageManager.resolve_file_path(cleaned_audio_path)
+            if resolved_disk_path and os.path.exists(resolved_disk_path) and \
+               os.path.getsize(resolved_disk_path) > 1000:
+                target_path = resolved_disk_path
+
+        # Priority 3: Directly uploaded audio file
+        if not target_path and audio_file:
+            fname = audio_file.filename or "recording.wav"
+            temp_path = os.path.join(TEMP_DIR, f"transcribe_{unique_id}_{fname}")
+            content = await audio_file.read()
+            if len(content) > MAX_AUDIO_SIZE_BYTES:
+                raise HTTPException(status_code=400,
+                                    detail="Audio upload exceeds maximum allowed file size of 50 MB.")
+            with open(temp_path, "wb") as f:
+                f.write(content)
+            target_path = temp_path
+            should_cleanup = True
+
+        if not target_path or not os.path.exists(target_path):
+            raise HTTPException(status_code=400,
+                                detail="No valid audio file or path provided for transcription.")
+
+        file_size_mb = round(os.path.getsize(target_path) / (1024 * 1024), 2)
+        print_job_start("Audio Transcription (Speech-to-Text ASR)", {
+            "AI Model": model_name,
+            "Target Path": target_path,
+            "File Size": f"{file_size_mb} MB"
+        })
+
+        # ── STEP 2: Transcription — send FULL uncompressed WAV to Gemini ─────
+        loop = asyncio.get_running_loop()
+        try:
+            transcript, latency = await asyncio.wait_for(
+                loop.run_in_executor(
+                    None,
+                    functools.partial(transcribe_audio, settings.GEMINI_API_KEY, model_name, target_path)
+                ),
+                timeout=300.0
+            )
+        except asyncio.TimeoutError:
+            logger.error("Audio transcription timed out",
+                         extra={"file": target_path, "timeout_sec": 300})
+            raise HTTPException(status_code=504,
+                                detail="Audio transcription timed out. Please try a shorter audio file.")
+
+        # ── STEP 3: Post-transcription WAV→MP3 compression ───────────────────
+        # Cloud: download WAV from GCS temp → compress → upload MP3 to GCS permanent → delete WAV
+        # Local: compress local WAV → MP3 in place
+        import subprocess as _sp
+        compressed_audio_path = None
+
+        if cleaned_audio_path and cleaned_audio_path.startswith("/api/v1/complaint/audio/"):
+            gcs_filename = os.path.basename(cleaned_audio_path)
+            if gcs_filename.endswith(".wav") and target_path and os.path.exists(target_path):
+                mp3_filename = os.path.splitext(gcs_filename)[0] + ".mp3"
+                mp3_temp_path = os.path.join(TEMP_DIR, f"mp3_{unique_id}.mp3")
+                ffmpeg_cmd = [
+                    "ffmpeg", "-y", "-i", target_path,
+                    "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k",
+                    mp3_temp_path
+                ]
+                ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+                if ffmpeg_res.returncode == 0 and os.path.exists(mp3_temp_path) and \
+                   os.path.getsize(mp3_temp_path) > 1000:
+                    # Upload MP3 to GCS permanent storage
+                    if settings.GCS_BUCKET_NAME:
+                        try:
+                            from google.cloud import storage as gcs_storage
+                            gcs_cl = gcs_storage.Client()
+                            bkt = gcs_cl.bucket(settings.GCS_BUCKET_NAME)
+                            with open(mp3_temp_path, "rb") as mf:
+                                bkt.blob(f"audio/permanent/{mp3_filename}").upload_from_file(
+                                    mf, content_type="audio/mpeg")
+                            # Set MP3 path FIRST — before attempting WAV deletion
+                            compressed_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                            logger.info("MP3 saved to GCS permanent",
+                                        extra={"mp3": mp3_filename})
+                            # Delete original WAV and temp preview MP3 — non-critical, separate try block
+                            try:
+                                wav_blob = bkt.blob(f"audio/temp/{gcs_filename}")
+                                if wav_blob.exists():
+                                    wav_blob.delete()
+                                    logger.info("WAV deleted from GCS temp",
+                                                extra={"wav": gcs_filename})
+                                preview_mp3_blob = bkt.blob(f"audio/temp/{mp3_filename}")
+                                if preview_mp3_blob.exists():
+                                    preview_mp3_blob.delete()
+                                    logger.info("Preview MP3 deleted from GCS temp",
+                                                extra={"mp3": mp3_filename})
+                            except Exception as del_err:
+                                logger.warning("Temp cleanup from GCS failed (non-critical)",
+                                               extra={"error": str(del_err)})
+                        except Exception as gcs_err:
+                            logger.error("GCS MP3 upload failed", extra={"error": str(gcs_err)})
+                            compressed_audio_path = cleaned_audio_path
+
+                    else:
+                        # Local dev: move MP3 to AUDIO_UPLOAD_DIR, delete WAV, return MP3 proxy URL
+                        import shutil as _shutil
+                        mp3_dest = os.path.join(settings.AUDIO_UPLOAD_DIR, mp3_filename)
+                        _shutil.move(mp3_temp_path, mp3_dest)
+                        mp3_temp_path = None  # already moved, skip finally cleanup
+                        # Delete original WAV locally
+                        wav_local = os.path.join(settings.AUDIO_UPLOAD_DIR, gcs_filename)
+                        if os.path.exists(wav_local):
+                            try:
+                                os.remove(wav_local)
+                            except Exception:
+                                pass
+                        compressed_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                        logger.info("MP3 saved locally (dev mode)", extra={"mp3": mp3_filename})
+
+                else:
+                    logger.warning("FFmpeg MP3 compression failed",
+                                   extra={"stderr": ffmpeg_res.stderr[:200]})
+                    compressed_audio_path = cleaned_audio_path
+            else:
+                # PATH B: Already MP3 (in GCS temp) — promote to permanent
+                mp3_filename = gcs_filename  # ORIGINAL_{uuid}.mp3
+                if settings.GCS_BUCKET_NAME:
+                    try:
+                        from google.cloud import storage as gcs_storage
+                        gcs_cl = gcs_storage.Client()
+                        bkt = gcs_cl.bucket(settings.GCS_BUCKET_NAME)
+                        # Copy from temp to permanent
+                        src_blob = bkt.blob(f"audio/temp/{mp3_filename}")
+                        dst_blob = bkt.blob(f"audio/permanent/{mp3_filename}")
+                        bkt.copy_blob(src_blob, bkt, f"audio/permanent/{mp3_filename}")
+                        compressed_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                        logger.info("PATH B MP3 promoted to GCS permanent", extra={"mp3": mp3_filename})
+                        # Delete from temp
+                        try:
+                            src_blob.delete()
+                        except Exception:
+                            pass
+                    except Exception as gcs_err:
+                        logger.warning("PATH B GCS promotion failed", extra={"error": str(gcs_err)})
+                        compressed_audio_path = cleaned_audio_path
+                else:
+                    # Local dev: MP3 already in AUDIO_UPLOAD_DIR
+                    compressed_audio_path = cleaned_audio_path
+
+        elif cleaned_audio_path:
+            # Local/dev mode: use StorageManager (compresses + deletes WAV locally)
+            compressed_audio_path = StorageManager.compress_wav_to_mp3(cleaned_audio_path)
+
+        total_latency = time.time() - start_time
+        print_job_complete("Audio Transcription (Speech-to-Text ASR)", total_latency, {
+            "Transcript Length": f"{len(transcript)} characters",
+            "Model Used": model_name,
+            "Permanent Storage": compressed_audio_path or "N/A"
+        })
+
+        return {
+            "status": "success",
+            "transcript": transcript,
+            "cleaned_audio_path": compressed_audio_path or cleaned_audio_path,
+            "model_used": model_name,
+            "latency_seconds": round(total_latency, 2)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Transcription failed", exc_info=True)
+        raise HTTPException(status_code=500,
+                            detail="Transcription service encountered an internal error.")
+    finally:
+        # Clean up local temp WAV (downloaded from GCS)
+        if should_cleanup and temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
+        # Clean up local temp MP3 (uploaded to GCS)
+        if mp3_temp_path and os.path.exists(mp3_temp_path):
+            try:
+                os.remove(mp3_temp_path)
+            except Exception:
+                pass
+
+@router.post("/generate_letter")
+async def generate_letter_endpoint(payload: LetterRequestPayload):
+    """Generates Chronological Fact List and Formal Petition Letter."""
+    try:
+        start_time = time.time()
+        resolved_model = payload.model if "gemini" in payload.model else "gemini-2.5-flash"
+
+        print_job_start("AI Complaint Letter Generation", {
+            "AI Model": resolved_model,
+            "Police Station": payload.station_name or "Not Specified",
+            "District": payload.district_name or "Not Specified",
+            "Transcript Length": f"{len(payload.transcript or '')} characters"
+        })
+
+        loop = asyncio.get_event_loop()
+        complaint_letter, fact_list = await loop.run_in_executor(
+            None,
+            functools.partial(
+                generate_complaint_letter,
+                None,
+                payload.transcript,
+                None,  # extracted_fields
+                payload.station_name or "",
+                payload.district_name or "",
+                resolved_model,
+                resolved_model,  # force_model
+            )
+        )
+
+        latency = time.time() - start_time
+        print_job_complete("AI Complaint Letter Generation", latency, {
+            "Letter Length": f"{len(complaint_letter or '')} characters",
+            "Fact List Status": "Extracted Successfully" if fact_list else "None"
+        })
+        
+        return {
+            "status": "success",
+            "complaint_letter": complaint_letter,
+            "fact_list": fact_list,
+            "latency_seconds": round(latency, 2)
+        }
+    except Exception as e:
+        logger.error("Letter generation failed", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/extract_fields")
+async def extract_fields_endpoint(payload: ExtractionPayload):
+    """Extracts structured metadata fields from the approved complaint letter (NOT from transcript)."""
+    try:
+        start_time = time.time()
+        resolved_model = payload.model if "gemini" in payload.model else "gemini-2.5-flash"
+
+        if not payload.complaint_letter or not payload.complaint_letter.strip():
+            raise HTTPException(status_code=400,
+                                detail="complaint_letter is required for field extraction.")
+
+        print_job_start("Metadata Field Extraction (Letter-Based)", {
+            "AI Model": resolved_model,
+            "Letter Length": f"{len(payload.complaint_letter)} characters"
+        })
+
+        loop = asyncio.get_event_loop()
+        # Extract directly from the approved complaint letter — no fact_list, no transcript
+        extracted_fields = await loop.run_in_executor(
+            None,
+            functools.partial(extract_complaint_fields, None, payload.complaint_letter,
+                              resolved_model, resolved_model)
+        )
+        latency = time.time() - start_time
+
+        field_count = len(extracted_fields) if isinstance(extracted_fields, dict) else 0
+        print_job_complete("Metadata Field Extraction (Letter-Based)", latency, {
+            "Extracted Fields Count": f"{field_count} fields structured",
+            "Source": "Approved Complaint Letter"
+        })
+
+        return {
+            "status": "success",
+            "extracted_fields": extracted_fields,
+            "latency_seconds": round(latency, 2)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Field extraction failed", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+async def ensure_pdf_service_running():
+    """Auto-heal: ensure Node.js PDF microservice is active on configured port."""
+    import socket
+    import sys
+    pdf_port = settings.PDF_SERVICE_PORT
+    try:
+        s = socket.socket()
+        s.settimeout(0.5)
+        s.connect(("127.0.0.1", pdf_port))
+        s.close()
+        return True
+    except OSError:
+        pass
+
+    try:
+        import subprocess
+        pdf_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "pdf-service"))
+        if os.path.exists(pdf_dir):
+            env_copy = os.environ.copy()
+            env_copy["PORT"] = str(pdf_port)
+            extra_kwargs = {}
+            if sys.platform == "win32":
+                extra_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            subprocess.Popen(
+                ["node", "index.js"],
+                cwd=pdf_dir,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env_copy,
+                **extra_kwargs,
+            )
+            # Wait for readiness with retry
+            for _ in range(10):
+                await asyncio.sleep(0.5)
+                try:
+                    s = socket.socket()
+                    s.settimeout(0.3)
+                    s.connect(("127.0.0.1", pdf_port))
+                    s.close()
+                    logger.info("PDF service auto-started successfully", extra={"port": pdf_port})
+                    return True
+                except OSError:
+                    continue
+            logger.warning("PDF service auto-start: readiness probe timed out", extra={"port": pdf_port})
+            return True
+    except Exception as e:
+        logger.error("PDF service auto-start failed", exc_info=True)
+    return False
+
+@router.post("/pdf/letter")
+async def generate_pdf_letter_endpoint(payload: dict):
+    """Generates PDF for complaint letter via PDF microservice."""
+    try:
+        start_time = time.time()
+        print_job_start("Official PDF Complaint Letter Generation", {
+            "Document Type": "Complaint Petition Letter (A4 Portrait)",
+            "Place": payload.get("place", "N/A"),
+            "Date": payload.get("date", "N/A"),
+            "Layout Engine": "Full Justified Alignment + Nudi Kannada Font"
+        })
+
+        await ensure_pdf_service_running()
+        pdf_service_url = f"http://localhost:{settings.PDF_SERVICE_PORT}/generate-pdf"
+        async with httpx.AsyncClient() as client:
+            response = await client.post(pdf_service_url, json={
+                "type": "letter",
+                "data": payload
+            }, timeout=30.0)
+            
+            if response.status_code != 200:
+                raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
+            
+            latency = time.time() - start_time
+            content_len_kb = round(len(response.content) / 1024, 2)
+            print_job_complete("Official PDF Complaint Letter Generation", latency, {
+                "PDF File Size": f"{content_len_kb} KB ({len(response.content)} bytes)",
+                "Content-Type": "application/pdf"
+            })
+
+            return StreamingResponse(
+                io.BytesIO(response.content),
+                media_type="application/pdf",
+                headers={"Content-Disposition": "attachment; filename=complaint_letter.pdf"}
+            )
+    except Exception as e:
+        logger.error("Letter PDF generation failed", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/pdf/registration")
+async def generate_pdf_registration_endpoint(request: Request, payload: dict):
+    """
+    Enriches payload from DB (station, officer, edit history) before sending to PDF service.
+    NOTE: receiving_officer_id is NULL for all existing complaints — falls back to JWT user.
+    """
+    from app.core.database import AsyncSessionLocal
+    from app.models.models import Complaint, PoliceStation, User, ComplaintEditHistory
+    from sqlalchemy import select
+
+    enriched = dict(payload)
+    case_ref_no = payload.get("caseRefNo") or payload.get("case_reference_number")
+
+    if case_ref_no:
+        try:
+            async with AsyncSessionLocal() as session:
+                # Fetch the complaint record
+                res = await session.execute(
+                    select(Complaint).where(Complaint.case_reference_number == case_ref_no)
+                )
+                complaint = res.scalar_one_or_none()
+
+                if complaint:
+                    # Merge core complaint fields (always authoritative from DB)
+                    enriched["caseRefNo"] = complaint.case_reference_number
+                    enriched["complainantName"] = complaint.complainant_name or payload.get("complainantName", "")
+                    enriched["fatherOrHusbandName"] = complaint.father_or_husband_name or payload.get("fatherOrHusbandName", "")
+                    enriched["age"] = complaint.age or payload.get("age", "")
+                    enriched["gender"] = complaint.gender or payload.get("gender", "")
+                    enriched["address"] = complaint.residential_address or payload.get("address", "")
+                    enriched["mobileNumber"] = complaint.mobile_number or payload.get("mobileNumber", "")
+                    enriched["aadhaarNumber"] = complaint.identification_details or payload.get("aadhaarNumber", "")
+                    enriched["incidentDate"] = complaint.incident_date or payload.get("incidentDate", "")
+                    enriched["incidentTime"] = complaint.incident_time or payload.get("incidentTime", "")
+                    enriched["incidentLocation"] = complaint.incident_location or payload.get("incidentLocation", "")
+                    enriched["incidentNature"] = complaint.nature_of_incident or payload.get("incidentNature", "")
+                    enriched["incidentDescription"] = complaint.incident_description or payload.get("incidentDescription", "")
+                    enriched["jurisdictionConfirmed"] = complaint.jurisdiction_details or payload.get("jurisdictionConfirmed", "Yes Within Jurisdiction")
+                    enriched["status"] = complaint.complaint_status or payload.get("status", "Registered")
+                    # receivedOn: format complaint.received_on (UTC in DB -> IST string)
+                    db_received_on = format_ist(complaint.received_on) if complaint.received_on else ""
+                    payload_received_on = payload.get("receivedOn") or payload.get("dateOfComplaint") or ""
+                    enriched["receivedOn"] = db_received_on or payload_received_on or now_display()
+                    enriched["formalComplaintLetter"] = (
+                        complaint.formal_complaint_letter or
+                        payload.get("formalComplaintLetter", "")
+                    )
+
+                    # Fetch Police Station
+                    if complaint.police_station_id:
+                        st_res = await session.execute(
+                            select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id)
+                        )
+                        st = st_res.scalar_one_or_none()
+                        if st:
+                            enriched["stationCode"] = st.station_code or ""
+                            enriched["stationName"] = st.station_name or ""
+                            enriched["stationNameKn"] = st.station_name or ""
+                            enriched["district"] = st.district or ""
+                            enriched["districtKn"] = st.district or ""
+
+                    # Fetch Receiving Officer from DB if linked
+                    officer_populated = False
+                    if complaint.receiving_officer_id:
+                        off_res = await session.execute(
+                            select(User).where(User.user_id == complaint.receiving_officer_id)
+                        )
+                        off = off_res.scalar_one_or_none()
+                        if off:
+                            enriched["receivingOfficer"] = off.full_name or ""
+                            enriched["receivingOfficerKn"] = off.full_name or ""
+                            enriched["receivingOfficerKgid"] = off.kgid_number or ""
+                            enriched["receivingOfficerDesignation"] = off.designation or ""
+                            enriched["receivingOfficerDesignationKn"] = off.designation or ""
+                            officer_populated = True
+
+                    # Fallback: receiving_officer_id is NULL in all existing complaints
+                    # Try payload data first (from GET /api/cases which falls back to JWT user)
+                    if not officer_populated:
+                        off_name = payload.get("receivingOfficer") or payload.get("receivingOfficerKn") or ""
+                        off_badge = payload.get("receivingOfficerKgid") or payload.get("receivingOfficerKgid") or ""
+                        off_desig = payload.get("receivingOfficerDesignation") or payload.get("receivingOfficerDesignationKn") or ""
+
+                        # If payload doesn't have officer either, try looking up user by kgid_number from JWT
+                        if not off_name:
+                            try:
+                                from app.api.v1.auth_cases import get_current_user_from_req
+                                jwt_user = get_current_user_from_req(request)
+                                if jwt_user:
+                                    kgid_number = jwt_user.get("kgidNumber") or jwt_user.get("kgidNumber") or ""
+                                    if kgid_number:
+                                        u_res = await session.execute(
+                                            select(User).where(User.kgid_number == kgid_number)
+                                        )
+                                        u = u_res.scalar_one_or_none()
+                                        if u:
+                                            off_name  = u.full_name  or ""
+                                            off_badge = u.kgid_number   or ""
+                                            off_desig = u.designation or ""
+                                    if not off_name:
+                                        off_name  = jwt_user.get("name", "")
+                                        off_badge = jwt_user.get("kgidNumber", jwt_user.get("kgidNumber", ""))
+                                        off_desig = jwt_user.get("designation", jwt_user.get("role", "").replace("_", " ").title())
+                            except Exception:
+                                pass
+
+                        enriched["receivingOfficer"]          = off_name
+                        enriched["receivingOfficerKn"]        = off_name
+                        enriched["receivingOfficerKgid"]     = off_badge
+                        enriched["receivingOfficerDesignation"]   = off_desig
+                        enriched["receivingOfficerDesignationKn"] = off_desig
+                        enriched["complainantOtpVerified"]    = getattr(complaint, "complainant_otp_verified", False)
+                        enriched["complainantOtpVerifiedAt"]  = getattr(complaint, "complainant_otp_verified_at", None).strftime("%Y-%m-%d %H:%M IST") if getattr(complaint, "complainant_otp_verified_at", None) else ""
+                        enriched["complainantMobile"]         = getattr(complaint, "mobile_number", "")
+
+                    # Fix supporting_documents duplicates: deduplicate by (name, size)
+                    raw_files = complaint.supporting_documents or []
+                    seen_files = set()
+                    deduped_files = []
+                    for f in raw_files:
+                        if isinstance(f, dict):
+                            key = (f.get("name", ""), f.get("size", 0))
+                        else:
+                            key = str(f)
+                        if key not in seen_files:
+                            seen_files.add(key)
+                            deduped_files.append(f)
+                    enriched["files"] = deduped_files
+
+                    # Fetch Full Edit History (ordered oldest → newest for chronology) with User JOIN
+                    hist_res = await session.execute(
+                        select(ComplaintEditHistory, User)
+                        .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
+                        .where(ComplaintEditHistory.complaint_id == complaint.complaint_id)
+                        .order_by(ComplaintEditHistory.edited_at.asc())
+                    )
+                    history_rows = hist_res.all()
+                    enriched["editHistory"] = [
+                        {
+                            "editedByName": u.full_name if u else "Officer",
+                            "editedByKgid": u.kgid_number if u else "",
+                            "editedByDesignation": u.designation if u else "",
+                            "editReason": h.edit_reason or "",
+                            "fieldsChanged": h.fields_changed or [],
+                            "editedAt": (
+                                format_ist(h.edited_at)
+                                if h.edited_at else ""
+                            )
+                        }
+                        for h, u in history_rows
+                    ]
+
+                    if history_rows:
+                        last_h, last_u = history_rows[-1]
+                        enriched["lastEditedByName"] = last_u.full_name if last_u else "Officer"
+                        enriched["lastEditedByKgid"] = last_u.kgid_number if last_u else ""
+                        enriched["lastEditedByDesignation"] = last_u.designation if last_u else ""
+                        enriched["lastEditedAt"] = (
+                            format_ist(last_h.edited_at)
+                            if last_h.edited_at else ""
+                        )
+                    else:
+                        enriched["editHistory"] = []
+                        enriched["lastEditedByName"] = ""
+                        enriched["lastEditedByKgid"] = ""
+                        enriched["lastEditedAt"] = ""
+
+        except Exception as e:
+            logger.warning("PDF enrichment from DB failed", exc_info=True)
+            enriched.setdefault("editHistory", [])
+
+    else:
+        enriched.setdefault("editHistory", [])
+
+    try:
+        await ensure_pdf_service_running()
+        pdf_service_url = f"http://localhost:{settings.PDF_SERVICE_PORT}/generate-pdf"
+        async with httpx.AsyncClient() as client:
+            response = await client.post(pdf_service_url, json={
+                "type": "registration",
+                "data": enriched
+            }, timeout=30.0)
+
+            if response.status_code != 200:
+                raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
+
+            import re
+            ref_safe = re.sub(r'[^a-zA-Z0-9_\-]', '_', str(case_ref_no or "complaint"))
+            return StreamingResponse(
+                io.BytesIO(response.content),
+                media_type="application/pdf",
+                headers={"Content-Disposition": f"attachment; filename=complaint_{ref_safe}.pdf"}
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Registration PDF generation failed", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+

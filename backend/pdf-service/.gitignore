@@ -1,0 +1,5 @@
+# PDF Service Ignore Rules
+node_modules/
+.env
+logs/
+*.log

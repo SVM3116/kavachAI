@@ -1,0 +1,1702 @@
+import os
+import time
+import json
+import uuid
+import io
+import logging
+import httpx
+from datetime import datetime, timezone
+import urllib.parse
+
+logger = logging.getLogger("kavachai.auth_cases")
+
+from app.core.timezone import format_ist, format_ist_date, format_ist_stamp, now_ist, now_ist_naive, now_display, format_display, format_display_date
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
+from typing import Optional
+
+try:
+    from sqlalchemy import select, func, delete, and_
+    from app.core.database import AsyncSessionLocal
+    from app.models.models import PoliceStation, User, Complaint, RolePermission, ComplaintEditHistory, CaseEditGrant, DashboardStatistics
+    HAS_DB = True
+except ImportError:
+    HAS_DB = False
+
+from app.core.config import settings
+from app.core.storage import StorageManager
+
+router = APIRouter(tags=["Authentication & Case Management"])
+
+
+
+
+def get_current_user_from_req(request: Request) -> Optional[dict]:
+    auth_header = request.headers.get("Authorization")
+    token = None
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ")[1]
+    else:
+        token = request.query_params.get("token")
+
+    if not token:
+        return None
+    try:
+        from app.core.security import decode_access_token
+        decoded = decode_access_token(token, settings.SECRET_KEY)
+        if decoded:
+            uid = decoded.get("sub") or decoded.get("id") or decoded.get("user_id")
+            decoded["id"] = str(uid) if uid else None
+            decoded["user_id"] = decoded["id"]
+        return decoded
+    except Exception:
+        return None
+
+async def resolve_receiving_officer_id(session, user_dict: dict = None, payload_dict: dict = None) -> Optional[uuid.UUID]:
+    """Dynamically resolves the receiving officer's UUID from JWT user or payload badge/name."""
+    if user_dict:
+        uid_str = user_dict.get("id") or user_dict.get("sub") or user_dict.get("user_id")
+        if uid_str:
+            try:
+                return uuid.UUID(str(uid_str))
+            except Exception:
+                pass
+    badge = (user_dict.get("kgidNumber") if user_dict else None) or (user_dict.get("kgidNumber") if user_dict else None) or (payload_dict.get("receivingOfficerKgid") if payload_dict else None)
+    if badge:
+        res = await session.execute(select(User).where((User.kgid_number == badge) | (User.email == badge)))
+        u = res.scalar_one_or_none()
+        if u:
+            return u.user_id
+    name = (user_dict.get("name") if user_dict else None) or (payload_dict.get("receivingOfficer") if payload_dict else None)
+    if name:
+        res = await session.execute(select(User).where(User.full_name == name))
+        u = res.scalar_one_or_none()
+        if u:
+            return u.user_id
+    return None
+
+class LoginPayload(BaseModel):
+
+    kgidNumber: str
+    password: str
+
+@router.post("/api/auth/login")
+async def api_login(payload: LoginPayload):
+    if HAS_DB:
+        try:
+            from app.core.security import verify_password, create_access_token, hash_password
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(
+                    select(User).where(
+                        (User.kgid_number == payload.kgidNumber) | 
+                        (User.email == payload.kgidNumber)
+                    )
+                )
+                user = res.scalar_one_or_none()
+                if user:
+                    # verify_password handles both bcrypt (new) and legacy SHA-256 (migration)
+                    if verify_password(payload.password, user.password_hash):
+                        # Transparent migration: if password is still stored as SHA-256, re-hash with bcrypt
+                        if not user.password_hash.startswith(("$2b$", "$2a$", "$2y$")):
+                            user.password_hash = hash_password(payload.password)
+                            await session.commit()
+
+                        st_name = ""
+                        st_code = ""
+                        st_district = ""
+                        if user.station_id:
+                            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == user.station_id))
+                            st_obj = st_res.scalar_one_or_none()
+                            if st_obj:
+                                st_name = st_obj.station_name
+                                st_code = st_obj.station_code
+                                st_district = st_obj.district
+
+                        user_payload = {
+                            "id": str(user.user_id),
+                            "user_id": str(user.user_id),
+                            "name": user.full_name,
+                            "nameKn": user.full_name,
+                            "kgidNumber": user.kgid_number,
+                            "kgidNumber": user.kgid_number,
+                            "role": user.role,
+                            "designation": user.designation,
+                            "designationKn": user.designation,
+                            "station": st_name,
+                            "stationKn": st_name,
+                            "stationCode": st_code,
+                            "district": st_district,
+                            "districtKn": st_district
+                        }
+                        token = create_access_token(str(user.user_id), user_payload, settings.SECRET_KEY)
+                        return {"status": "success", "token": token, "user": user_payload}
+
+
+        except Exception as e:
+            logger.error("Auth error", exc_info=True)
+
+    raise HTTPException(status_code=401, detail="Invalid KGID Number or Password")
+
+
+@router.get("/api/auth/me")
+async def api_me(request: Request):
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return {"status": "success", "user": user}
+
+
+@router.post("/api/auth/logout")
+async def api_logout(request: Request):
+    user = get_current_user_from_req(request)
+    return {"status": "success", "message": "Logged out successfully."}
+
+
+@router.get("/api/cases")
+async def api_get_cases(request: Request):
+    user = get_current_user_from_req(request)
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                stmt = select(Complaint).order_by(Complaint.created_at.desc())
+                
+                # Filter by officer station_id if not developer
+                if user and user.get("role") != "developer" and user.get("stationCode"):
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == user["stationCode"]))
+                    st_obj = st_res.scalar_one_or_none()
+                    if st_obj:
+                        stmt = select(Complaint).where(Complaint.police_station_id == st_obj.station_id).order_by(Complaint.created_at.desc())
+                        
+                res = await session.execute(stmt)
+                complaints = res.scalars().all()
+                case_list = []
+                for c in complaints:
+                    st_code = user.get("stationCode", "") if user else ""
+                    st_name = ""
+                    st_district = ""
+                    if c.police_station_id:
+                        st_res2 = await session.execute(select(PoliceStation).where(PoliceStation.station_id == c.police_station_id))
+                        st_obj2 = st_res2.scalar_one_or_none()
+                        if st_obj2:
+                            st_code = st_obj2.station_code
+                            st_name = st_obj2.station_name or ""
+                            st_district = st_obj2.district or ""
+
+                    # Fetch officer details dynamically
+                    off_name = ""
+                    off_badge = ""
+                    off_desig = ""
+                    if c.receiving_officer_id:
+                        off_res = await session.execute(select(User).where(User.user_id == c.receiving_officer_id))
+                        off_obj = off_res.scalar_one_or_none()
+                        if off_obj:
+                            off_name = off_obj.full_name or ""
+                            off_badge = off_obj.kgid_number or ""
+                            off_desig = off_obj.designation or ""
+
+                    if not off_name:
+                        off_name = "Station Duty Officer"
+                        off_badge = "N/A"
+                        off_desig = "Duty Officer"
+
+                    # Deduplicate supporting_documents by (name, size)
+                    raw_files = c.supporting_documents or []
+                    seen_keys = set()
+                    deduped_files = []
+                    for f in raw_files:
+                        if isinstance(f, dict):
+                            key = (f.get("name", ""), f.get("size", 0))
+                        else:
+                            key = str(f)
+                        if key not in seen_keys:
+                            seen_keys.add(key)
+                            deduped_files.append(f)
+
+                    # Fetch last edit info for this complaint
+                    last_edit_name  = ""
+                    last_edit_badge = ""
+                    last_edit_at    = ""
+                    last_edit_reason = ""
+                    try:
+                        le_res = await session.execute(
+                            select(ComplaintEditHistory, User)
+                            .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
+                            .where(ComplaintEditHistory.complaint_id == c.complaint_id)
+                            .order_by(ComplaintEditHistory.edited_at.desc())
+                            .limit(1)
+                        )
+                        le_row = le_res.first()
+                        if le_row:
+                            le, u = le_row
+                            last_edit_name   = u.full_name if u else "Officer"
+                            last_edit_badge  = u.kgid_number if u else ""
+                            last_edit_at     = format_ist(le.edited_at) if le.edited_at else ""
+                            last_edit_reason = le.edit_reason or ""
+                    except Exception:
+                        pass
+
+                    case_list.append({
+                        "caseRefNo": c.case_reference_number,
+                        "complainantName": c.complainant_name or "",
+                        "fatherOrHusbandName": c.father_or_husband_name or "",
+                        "age": c.age or "",
+                        "gender": c.gender or "",
+                        "address": c.residential_address or "",
+                        "mobileNumber": c.mobile_number or "",
+                        "aadhaarNumber": c.identification_details or "",
+                        # Sanitize: strip time if stored as "2026-07-25 16:30" — date input needs "yyyy-MM-dd" only
+                        "incidentDate":  ((c.incident_date or "").split(" ")[0].split("T")[0]).strip(),
+                        "incidentTime":  c.incident_time or "",
+                        "incidentDateTime": f"{((c.incident_date or '').split(' ')[0].split('T')[0]).strip()} {c.incident_time or ''}".strip(),
+                        "incidentLocation": c.incident_location or "",
+                        "incidentNature": c.nature_of_incident or "",
+                        "incidentDescription": c.incident_description or "",
+                        "dateOfComplaint": format_display(c.received_on) if c.received_on else now_display(),
+                        "status": c.complaint_status,
+                        "draftStep": c.draft_step or 1,
+                        "cleanedAudioPath": c.cleaned_audio_path or "",
+                        "rawTranscriptText": c.raw_transcript_text or "",
+                        "formalComplaintLetter": c.formal_complaint_letter or "",
+                        "complaintLetter": c.formal_complaint_letter or "",
+                        "files": deduped_files,
+                        "stationCode": st_code,
+                        "stationName": st_name,
+                        "stationNameKn": st_name,
+                        "district": st_district,
+                        "districtKn": st_district,
+                        "receivingOfficer": off_name,
+                        "receivingOfficerKgid": off_badge,
+                        "receivingOfficerDesignation": off_desig,
+                        "receivingOfficerKn": off_name,
+                        "receivingOfficerDesignationKn": off_desig,
+                        "jurisdictionConfirmed": c.jurisdiction_details or "Yes Within Jurisdiction",
+                        "lastEditedByName": last_edit_name,
+                        "lastEditedByKgid": last_edit_badge,
+                        "lastEditedAt": last_edit_at,
+                        "lastEditedReason": last_edit_reason,
+                        "hasEdits": bool(last_edit_name),
+                    })
+
+
+                return {"status": "success", "cases": case_list}
+
+        except Exception as e:
+            logger.error("Cases fetch error", exc_info=True)
+
+    return {"status": "success", "cases": []}
+
+
+@router.post("/api/cases/draft")
+async def api_save_draft(request: Request):
+
+    """Saves or updates progressive draft complaint in PostgreSQL with draft_step."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+        
+    payload = await request.json()
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                st_code = user.get("stationCode") or payload.get("stationCode")
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
+                station = st_res.scalar_one_or_none()
+                if not station:
+                    st_res = await session.execute(select(PoliceStation).limit(1))
+                    station = st_res.scalar_one_or_none()
+
+                receiving_officer_uuid = await resolve_receiving_officer_id(session, user, payload)
+
+                ref_no = payload.get("caseRefNo")
+                existing = None
+                if ref_no:
+                    ex_res = await session.execute(select(Complaint).where(Complaint.case_reference_number == ref_no))
+                    existing = ex_res.scalar_one_or_none()
+
+                if not existing:
+                    ref_no = payload.get("caseRefNo") or f"DRAFT-{station.station_code if station else 'STATION'}-{int(time.time()*1000)}"
+                    existing = Complaint(
+                        case_reference_number=ref_no,
+
+                        police_station_id=station.station_id if station else None,
+                        receiving_officer_id=receiving_officer_uuid,
+                        complaint_status="Draft"
+                    )
+                    session.add(existing)
+
+                # Update progressive draft fields
+                existing.draft_step = payload.get("draftStep", 1)
+                existing.cleaned_audio_path = payload.get("cleanedAudioPath") or existing.cleaned_audio_path
+                existing.raw_transcript_text = payload.get("rawTranscriptText") or existing.raw_transcript_text
+                existing.formal_complaint_letter = payload.get("formalComplaintLetter") or existing.formal_complaint_letter
+                existing.complainant_name = payload.get("complainantName") or existing.complainant_name
+                existing.father_or_husband_name = payload.get("fatherOrHusbandName") or existing.father_or_husband_name
+                existing.age = str(payload.get("age")) if payload.get("age") else existing.age
+                existing.gender = payload.get("gender") or existing.gender
+                existing.residential_address = payload.get("address") or existing.residential_address
+                existing.mobile_number = payload.get("mobileNumber") or existing.mobile_number
+                existing.identification_details = payload.get("aadhaarNumber") or existing.identification_details
+                existing.incident_date = payload.get("incidentDate") or existing.incident_date
+                existing.incident_time = payload.get("incidentTime") or existing.incident_time
+                existing.incident_location = payload.get("incidentLocation") or existing.incident_location
+                existing.incident_description = payload.get("incidentDescription") or existing.incident_description
+                existing.nature_of_incident = payload.get("incidentNature") or existing.nature_of_incident
+                existing.supporting_documents = payload.get("files") or existing.supporting_documents or []
+
+                await session.commit()
+                await session.refresh(existing)
+
+                return {
+                    "status": "success",
+                    "message": f"Draft saved at Step {existing.draft_step}",
+                    "caseRefNo": existing.case_reference_number,
+                    "draftStep": existing.draft_step
+                }
+        except Exception as e:
+            logger.error("Save draft DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to save draft in database.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.post("/api/cases")
+async def api_create_case(request: Request):
+    user = get_current_user_from_req(request)
+    content_type = request.headers.get("content-type", "")
+    
+    if "multipart/form-data" in content_type:
+        try:
+            form_data = await request.form()
+            case_payload_str = form_data.get("caseData")
+            case_payload = json.loads(case_payload_str) if case_payload_str else {}
+            audio_file = form_data.get("audioFile")
+            if audio_file and hasattr(audio_file, "read") and not case_payload.get("cleanedAudioPath"):
+                contents = await audio_file.read()
+                if contents:
+                    saved_uri = StorageManager.save_file(contents, subfolder="audio", extension="wav")
+                    if saved_uri:
+                        case_payload["cleanedAudioPath"] = saved_uri
+
+            evidence_files = form_data.getlist("evidenceFiles")
+            supporting_docs = []
+
+            if evidence_files:
+                for ef in evidence_files:
+                    if hasattr(ef, "read") and hasattr(ef, "filename") and ef.filename:
+                        ef_bytes = await ef.read()
+                        if ef_bytes:
+                            fname = ef.filename
+                            ext = os.path.splitext(fname)[1].lstrip(".").lower() or "bin"
+                            subfolder = "documents"
+                            if ext in ["jpg", "jpeg", "png", "webp", "gif", "bmp"]:
+                                subfolder = "images"
+                            elif ext in ["mp4", "mkv", "avi", "mov", "webm"]:
+                                subfolder = "videos"
+                            elif ext in ["mp3", "wav", "m4a", "aac", "ogg"]:
+                                subfolder = "audio"
+
+                            saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
+                            if saved_uri:
+                                supporting_docs.append({
+                                    "name": fname,
+                                    "uri": saved_uri,
+                                    "type": subfolder,
+                                    "size": len(ef_bytes)
+                                })
+
+            if not supporting_docs and case_payload.get("files") and isinstance(case_payload["files"], list):
+                supporting_docs = case_payload["files"]
+
+            case_payload["files"] = supporting_docs
+        except Exception as form_err:
+            logger.error("Error parsing multipart form data in create_case", exc_info=True)
+            try:
+                case_payload = await request.json()
+            except Exception:
+                case_payload = {}
+    else:
+        try:
+            case_payload = await request.json()
+        except Exception:
+            case_payload = {}
+        
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                station_code = case_payload.get("stationCode") or (user.get("stationCode") if user else None)
+                station = None
+                if station_code:
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == station_code))
+                    station = st_res.scalar_one_or_none()
+                
+                if not station:
+                    st_res = await session.execute(select(PoliceStation).limit(1))
+                    station = st_res.scalar_one_or_none()
+                    
+                station_ref_code = station.station_code if station else "STATION"
+                count_res = await session.execute(select(func.count(Complaint.complaint_id)).where(Complaint.police_station_id == station.station_id)) if station else None
+                count = (count_res.scalar() if count_res else 0) or 0
+                current_year = now_ist_naive().year
+                # Ensure a unique official case reference number is generated FIRST
+                idx = count + 1
+                while True:
+                    candidate_ref = f"KSP/{station_ref_code}/{current_year}/{idx:03d}"
+                    chk = await session.execute(select(Complaint).where(Complaint.case_reference_number == candidate_ref))
+                    if not chk.scalar_one_or_none():
+                        ref_no = candidate_ref
+                        break
+                    idx += 1
+
+                receiving_officer_uuid = await resolve_receiving_officer_id(session, user, case_payload)
+
+                # Check if updating an existing draft or complaint
+                existing_ref = case_payload.get("caseRefNo")
+                target_complaint = None
+                if existing_ref:
+                    ex_res = await session.execute(select(Complaint).where(Complaint.case_reference_number == existing_ref))
+                    target_complaint = ex_res.scalar_one_or_none()
+
+                if target_complaint:
+                    # If this was a draft or missing official ref, upgrade reference number to official ref_no
+                    if not target_complaint.case_reference_number or "DRAFT" in target_complaint.case_reference_number.upper():
+                        target_complaint.case_reference_number = ref_no
+                    else:
+                        ref_no = target_complaint.case_reference_number
+                else:
+                    target_complaint = Complaint(
+                        case_reference_number=ref_no,
+                        police_station_id=station.station_id if station else None
+                    )
+                    session.add(target_complaint)
+                target_complaint.police_station_id = station.station_id if station else None
+                target_complaint.receiving_officer_id = receiving_officer_uuid
+                target_complaint.complainant_name = case_payload.get("complainantName", "Unknown")
+                target_complaint.father_or_husband_name = case_payload.get("fatherOrHusbandName")
+                target_complaint.age = str(case_payload.get("age", ""))
+                target_complaint.gender = case_payload.get("gender")
+                target_complaint.residential_address = case_payload.get("address")
+                target_complaint.mobile_number = case_payload.get("mobileNumber")
+                target_complaint.identification_details = case_payload.get("aadhaarNumber")
+                target_complaint.incident_date = case_payload.get("incidentDate")
+                target_complaint.incident_time = case_payload.get("incidentTime")
+                target_complaint.incident_location = case_payload.get("incidentLocation")
+                target_complaint.incident_description = case_payload.get("incidentDescription")
+                target_complaint.nature_of_incident = case_payload.get("incidentNature")
+                letter_val = (
+                    case_payload.get("formalComplaintLetter") or 
+                    case_payload.get("complaintLetter") or 
+                    case_payload.get("letterText") or 
+                    case_payload.get("complaint_letter")
+                )
+                transcript_val = case_payload.get("rawTranscriptText") or case_payload.get("transcript") or case_payload.get("transcriptText")
+
+                target_complaint.raw_transcript_text = transcript_val or target_complaint.raw_transcript_text
+                target_complaint.formal_complaint_letter = letter_val or target_complaint.formal_complaint_letter
+                target_complaint.cleaned_audio_path = case_payload.get("cleanedAudioPath") or target_complaint.cleaned_audio_path
+                target_complaint.supporting_documents = case_payload.get("files", [])
+                target_complaint.complaint_status = "Registered"
+                target_complaint.draft_step = 5
+                target_complaint.received_on = now_ist_naive()
+                try:
+                    await session.commit()
+                except IntegrityError as ie:
+                    await session.rollback()
+                    # Retry with incremented candidate ref
+                    count_res = await session.execute(select(func.count(Complaint.complaint_id)).where(Complaint.police_station_id == station.station_id)) if station else None
+                    count = (count_res.scalar() if count_res else 0) or 0
+                    idx = count + 1
+                    while True:
+                        candidate_ref = f"KSP/{station_ref_code}/{current_year}/{idx:03d}"
+                        chk = await session.execute(select(Complaint).where(Complaint.case_reference_number == candidate_ref))
+                        if not chk.scalar_one_or_none():
+                            ref_no = candidate_ref
+                            break
+                        idx += 1
+                    target_complaint.case_reference_number = ref_no
+                    session.add(target_complaint)
+                    await session.commit()
+
+                await session.refresh(target_complaint)
+                
+                case_payload["caseRefNo"] = ref_no
+                ist_now = now_display()  # e.g. "26 Jul 2026, 18:19"
+                case_payload["dateOfComplaint"] = ist_now
+                case_payload["receivedOn"]      = ist_now
+                if user:
+                    case_payload["receivingOfficer"] = user.get("name", "")
+                    case_payload["receivingOfficerKgid"] = user.get("kgidNumber", "")
+                    case_payload["receivingOfficerDesignation"] = user.get("designation", "")
+                return {"status": "success", "case": case_payload}
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Create case DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Database insertion failed: {str(e)}")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.get("/api/cases/{case_ref_no:path}/audio")
+async def api_get_case_audio(request: Request, case_ref_no: str):
+    """Streams cleaned compressed audio for a registered case. Requires authentication."""
+    actor = get_current_user_from_req(request)
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authentication required to stream audio evidence.")
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+                complaint = res.scalar_one_or_none()
+                if complaint and complaint.cleaned_audio_path:
+                    audio_path = complaint.cleaned_audio_path
+
+                    # ── Cloud: GCS proxy URL (e.g. /api/v1/complaint/audio/AUDIO_ENHANCED_xxx.mp3)
+                    if audio_path.startswith("/api/v1/complaint/audio/"):
+                        gcs_filename = os.path.basename(audio_path)
+                        from app.core.config import settings as _settings
+                        if _settings.GCS_BUCKET_NAME:
+                            try:
+                                from google.cloud import storage as gcs_storage
+                                gcs_client = gcs_storage.Client()
+                                bucket = gcs_client.bucket(_settings.GCS_BUCKET_NAME)
+                                # Check permanent (MP3) first, then temp (WAV) as fallback
+                                for gcs_prefix in ["audio/permanent", "audio/temp"]:
+                                    blob = bucket.blob(f"{gcs_prefix}/{gcs_filename}")
+                                    if blob.exists():
+                                        audio_bytes = blob.download_as_bytes()
+                                        media_type = "audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav"
+                                        logger.info("Streaming case audio from GCS",
+                                                    extra={"case": decoded_ref_no, "path": f"{gcs_prefix}/{gcs_filename}"})
+                                        return StreamingResponse(
+                                            io.BytesIO(audio_bytes),
+                                            media_type=media_type,
+                                            headers={
+                                                "Content-Disposition": f'inline; filename="{gcs_filename}"',
+                                                "Content-Length": str(len(audio_bytes))
+                                            }
+                                        )
+                            except Exception as gcs_err:
+                                logger.error("GCS audio stream failed for registry",
+                                             extra={"case": decoded_ref_no, "error": str(gcs_err)})
+                        # Local dev fallback
+                        from app.core.config import settings as _s
+                        local_path = os.path.join(_s.AUDIO_UPLOAD_DIR, gcs_filename)
+                        if os.path.exists(local_path):
+                            return FileResponse(local_path,
+                                                media_type="audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav")
+
+                    # ── Legacy local disk path (dev mode / old records)
+                    else:
+                        from app.core.storage import StorageManager
+                        resolved_path = StorageManager.resolve_file_path(audio_path)
+                        if resolved_path and os.path.exists(resolved_path):
+                            return FileResponse(resolved_path, media_type="audio/wav")
+
+        except Exception as e:
+            logger.error("Audio streaming DB error", exc_info=True)
+
+    raise HTTPException(status_code=404, detail="Audio statement file not found for this case.")
+
+
+
+
+@router.get("/api/cases/{case_ref_no:path}/letter-pdf")
+async def api_get_case_letter_pdf(case_ref_no: str):
+    """Generates and streams Complaint Letter PDF for given case reference number."""
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+                complaint = res.scalar_one_or_none()
+                if not complaint:
+                    raise HTTPException(status_code=404, detail="Case record not found.")
+
+                station_name = "Police Station"
+                station_code = ""
+                place = ""
+                if complaint.police_station_id:
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                    st = st_res.scalar_one_or_none()
+                    if st:
+                        station_name = st.station_name
+                        station_code = st.station_code
+                        place = st.district
+
+                letter_text = (
+                    complaint.formal_complaint_letter or 
+                    complaint.raw_transcript_text or 
+                    "No formal complaint letter text available for this case."
+                )
+
+                payload = {
+                    "bodyText": letter_text,
+                    "letterText": letter_text,
+                    "formalComplaintLetter": letter_text,
+                    "complainantName": complaint.complainant_name or "",
+                    "stationName": station_name,
+                    "stationCode": station_code,
+                    "place": place or station_name,
+                    "caseRefNo": complaint.case_reference_number,
+                    "date": format_display_date(complaint.created_at) if complaint.created_at else format_display_date(now_ist_naive())
+                }
+
+                from app.api.v1.complaint import ensure_pdf_service_running
+                ensure_pdf_service_running()
+                pdf_service_url = f"http://localhost:{settings.PDF_SERVICE_PORT}/generate-pdf"
+                async with httpx.AsyncClient() as client:
+                    response = await client.post(pdf_service_url, json={
+                        "type": "letter",
+                        "data": payload
+                    }, timeout=30.0)
+                    
+                    if response.status_code != 200:
+                        raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
+                        
+                    return StreamingResponse(
+                        io.BytesIO(response.content),
+                        media_type="application/pdf",
+                        headers={"Content-Disposition": f"attachment; filename=complaint_letter_{decoded_ref_no.replace('/', '_')}.pdf"}
+                    )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Case letter PDF error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to generate complaint letter PDF.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.get("/storage/media/{file_path:path}")
+@router.get("/api/media/{file_path:path}")
+async def api_get_media_file(request: Request, file_path: str):
+    """Streams audio, images, PDFs, videos, and documents from unified storage directory."""
+    decoded_path = urllib.parse.unquote(file_path)
+    resolved_path = StorageManager.resolve_file_path(decoded_path)
+    if resolved_path and os.path.exists(resolved_path):
+        ext = os.path.splitext(resolved_path)[1].lstrip(".").lower()
+        media_type = "application/octet-stream"
+        if ext in ["jpg", "jpeg"]:
+            media_type = "image/jpeg"
+        elif ext == "png":
+            media_type = "image/png"
+        elif ext == "webp":
+            media_type = "image/webp"
+        elif ext == "pdf":
+            media_type = "application/pdf"
+        elif ext == "mp4":
+            media_type = "video/mp4"
+        elif ext in ["wav", "mp3", "m4a", "ogg"]:
+            media_type = f"audio/{ext if ext != 'mp3' else 'mpeg'}"
+
+        return FileResponse(resolved_path, media_type=media_type)
+
+    raise HTTPException(status_code=404, detail="Media evidence file not found.")
+
+
+SENIOR_ROLES = {"system_admin", "developer", "Sub-Inspector", "Inspector", "DSP", "SP", "DIG", "IG", "ADG", "DGP"}
+
+EDITABLE_FIELDS_MAP = {
+    "complainantName":       ("complainant_name",       "Complainant Name"),
+    "fatherOrHusbandName":   ("father_or_husband_name", "Father/Husband Name"),
+    "age":                   ("age",                    "Age"),
+    "gender":                ("gender",                 "Gender"),
+    "mobileNumber":          ("mobile_number",          "Mobile Number"),
+    "address":               ("residential_address",    "Address"),
+    "incidentDate":          ("incident_date",          "Incident Date"),
+    "incidentTime":          ("incident_time",          "Incident Time"),
+    "incidentLocation":      ("incident_location",      "Incident Location"),
+    "incidentNature":        ("nature_of_incident",     "Nature of Incident"),
+    "incidentDescription":   ("incident_description",   "Incident Description"),
+    "jurisdictionConfirmed": ("jurisdiction_details",   "Jurisdiction"),
+}
+
+def _is_senior(user: dict) -> bool:
+    if not user:
+        return False
+    role = user.get("role", "")
+    designation = user.get("designation", "")
+    return role in SENIOR_ROLES or designation in SENIOR_ROLES or role in {"system_admin", "developer"}
+
+
+@router.put("/api/cases/{case_ref_no:path}")
+async def api_update_case(request: Request, case_ref_no: str):
+    """Updates complaint with field-level diff tracking, mandatory reason, and permission check."""
+    actor = get_current_user_from_req(request)
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    payload = await request.json()
+
+    edit_reason = (payload.get("editReason") or "").strip()
+    if not edit_reason:
+        raise HTTPException(status_code=400, detail="Edit reason is required. Please provide a reason for making this change.")
+
+    if not HAS_DB:
+        raise HTTPException(status_code=500, detail="Database not available.")
+
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case record not found.")
+
+            # Permission check: senior can edit, registering officer can edit, or active grant exists
+            actor_badge = actor.get("kgidNumber", "")
+            actor_uuid = None
+            if actor and actor.get("id"):
+                try:
+                    actor_uuid = uuid.UUID(actor["id"])
+                except Exception:
+                    actor_uuid = None
+
+            can_edit = _is_senior(actor)
+
+            if not can_edit:
+                # Subordinate officers require an active grant issued by a Senior Officer
+                try:
+                    from sqlalchemy import or_
+                    grant_stmt = (
+                        select(CaseEditGrant)
+                        .outerjoin(User, CaseEditGrant.granted_to_user_id == User.user_id)
+                        .where(
+                            and_(
+                                CaseEditGrant.complaint_id == complaint.complaint_id,
+                                CaseEditGrant.is_active == True,
+                                or_(
+                                    CaseEditGrant.granted_to_user_id == actor_uuid if actor_uuid else False,
+                                    User.kgid_number == actor_badge if actor_badge else False
+                                )
+                            )
+                        )
+                    )
+                    grant_res = await session.execute(grant_stmt)
+                    grant = grant_res.scalar_one_or_none()
+                    can_edit = grant is not None
+                except Exception as ge:
+                    logger.warning("Grant check error", exc_info=True)
+                    can_edit = False
+
+            if not can_edit:
+                raise HTTPException(status_code=403, detail="You do not have permission to edit this case. Access has been revoked or requires senior officer authorization.")
+
+            # Compute field-level diff
+            fields_changed = []
+            for payload_key, (db_attr, label) in EDITABLE_FIELDS_MAP.items():
+                if payload_key in payload:
+                    old_val = str(getattr(complaint, db_attr) or "")
+                    new_val = str(payload[payload_key] or "")
+                    if old_val != new_val:
+                        fields_changed.append({
+                            "field": db_attr,
+                            "label": label,
+                            "old_value": old_val,
+                            "new_value": new_val
+                        })
+                    setattr(complaint, db_attr, payload[payload_key])
+
+            if not fields_changed:
+                return {"status": "no_changes", "message": "No fields were modified."}
+
+            complaint.updated_at = now_ist_naive()
+            await session.flush()
+
+            # Resolve editor user_id
+            editor_uuid = None
+            try:
+                editor_uuid = uuid.UUID(actor.get("id", ""))
+            except Exception:
+                pass
+
+            # Save edit history
+            history = ComplaintEditHistory(
+                complaint_id=complaint.complaint_id,
+                edited_by_user_id=editor_uuid,
+                edit_reason=edit_reason,
+                fields_changed=fields_changed,
+                edited_at=now_ist_naive()
+            )
+            session.add(history)
+            await session.commit()
+
+            return {
+                "status": "success",
+                "message": f"Case {decoded_ref_no} updated successfully. {len(fields_changed)} field(s) changed.",
+                "fieldsChanged": len(fields_changed)
+            }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Update case DB error", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to update case in database.")
+
+
+@router.get("/api/cases/{case_ref_no:path}/history")
+async def api_get_case_history(request: Request, case_ref_no: str):
+    """Returns full chronological edit history for a case."""
+    actor = get_current_user_from_req(request)
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        return {"history": []}
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            hist_res = await session.execute(
+                select(ComplaintEditHistory, User)
+                .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
+                .where(ComplaintEditHistory.complaint_id == complaint.complaint_id)
+                .order_by(ComplaintEditHistory.edited_at.desc())
+            )
+            history_rows = hist_res.all()
+            return {
+                "history": [
+                    {
+                        "historyId": str(h.history_id),
+                        "editedByName": u.full_name if u else "",
+                        "editedByKgid": u.kgid_number if u else "",
+                        "editedByDesignation": u.designation if u else "",
+                        "editReason": h.edit_reason or "",
+                        "fieldsChanged": h.fields_changed or [],
+                        "editedAt": format_ist(h.edited_at)
+                    }
+                    for h, u in history_rows
+                ]
+            }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Case history error", exc_info=True)
+        return {"history": []}
+
+
+@router.get("/api/cases/{case_ref_no:path}/edit-grants")
+async def api_get_edit_grants(request: Request, case_ref_no: str):
+    """Returns all active edit grants for a case."""
+    actor = get_current_user_from_req(request)
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        return {"grants": []}
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            from sqlalchemy.orm import aliased
+            GrantedToUser = aliased(User)
+            GrantedByUser = aliased(User)
+
+            g_res = await session.execute(
+                select(CaseEditGrant, GrantedToUser, GrantedByUser)
+                .outerjoin(GrantedToUser, CaseEditGrant.granted_to_user_id == GrantedToUser.user_id)
+                .outerjoin(GrantedByUser, CaseEditGrant.granted_by_user_id == GrantedByUser.user_id)
+                .where(and_(CaseEditGrant.complaint_id == complaint.complaint_id, CaseEditGrant.is_active == True))
+            )
+            grants = g_res.all()
+            return {
+                "grants": [
+                    {
+                        "grantId": str(g.grant_id),
+                        "grantedToName": gt.full_name if gt else "",
+                        "grantedToKgid": gt.kgid_number if gt else "",
+                        "grantedByName": gb.full_name if gb else "",
+                        "grantedByKgid": gb.kgid_number if gb else "",
+                        "grantedAt": format_ist(g.granted_at)
+                    }
+                    for g, gt, gb in grants
+                ]
+            }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Edit grants error", exc_info=True)
+        return {"grants": []}
+
+
+class EditGrantPayload(BaseModel):
+    grantToKgidNumber: str
+
+@router.post("/api/cases/{case_ref_no:path}/grant-edit")
+async def api_grant_edit_access(request: Request, case_ref_no: str, body: EditGrantPayload):
+    """Senior officer grants edit access for a specific case to a subordinate."""
+    actor = get_current_user_from_req(request)
+    if not actor or not _is_senior(actor):
+        raise HTTPException(status_code=403, detail="Only senior officers can grant edit access.")
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        raise HTTPException(status_code=500, detail="Database not available.")
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            # Find target officer
+            u_res = await session.execute(select(User).where(User.kgid_number == body.grantToKgidNumber))
+            target_user = u_res.scalar_one_or_none()
+            if not target_user:
+                raise HTTPException(status_code=404, detail=f"Officer with badge '{body.grantToKgidNumber}' not found.")
+
+            # Check for existing active grant
+            exist_res = await session.execute(
+                select(CaseEditGrant).where(
+                    and_(
+                        CaseEditGrant.complaint_id == complaint.complaint_id,
+                        CaseEditGrant.granted_to_user_id == target_user.user_id,
+                        CaseEditGrant.is_active == True
+                    )
+                )
+            )
+            if exist_res.scalar_one_or_none():
+                return {"status": "already_granted", "message": "Edit access already active for this officer."}
+
+            granter_uuid = None
+            try:
+                granter_uuid = uuid.UUID(actor.get("id", ""))
+            except Exception:
+                pass
+
+            grant = CaseEditGrant(
+                complaint_id=complaint.complaint_id,
+                granted_to_user_id=target_user.user_id,
+                granted_by_user_id=granter_uuid,
+                granted_at=now_ist_naive(),
+                is_active=True
+            )
+            session.add(grant)
+            await session.commit()
+            return {"status": "success", "message": f"Edit access granted to {target_user.full_name} ({target_user.kgid_number})."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Grant edit error", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to grant edit access.")
+
+
+@router.delete("/api/cases/{case_ref_no:path}/grant-edit/{target_badge}")
+async def api_revoke_edit_access(request: Request, case_ref_no: str, target_badge: str):
+    """Senior officer revokes edit access for a specific case from a subordinate."""
+    actor = get_current_user_from_req(request)
+    if not actor or not _is_senior(actor):
+        raise HTTPException(status_code=403, detail="Only senior officers can revoke edit access.")
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        raise HTTPException(status_code=500, detail="Database not available.")
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            u_res = await session.execute(select(User).where(User.kgid_number == target_badge))
+            target_user = u_res.scalar_one_or_none()
+            if not target_user:
+                raise HTTPException(status_code=404, detail="Officer not found.")
+
+            g_res = await session.execute(
+                select(CaseEditGrant).where(
+                    and_(
+                        CaseEditGrant.complaint_id == complaint.complaint_id,
+                        CaseEditGrant.granted_to_user_id == target_user.user_id,
+                        CaseEditGrant.is_active == True
+                    )
+                )
+            )
+            grant = g_res.scalar_one_or_none()
+            if not grant:
+                return {"status": "not_found", "message": "No active grant found for this officer."}
+
+            grant.is_active = False
+            grant.revoked_at = now_ist_naive()
+            await session.commit()
+            return {"status": "success", "message": "Edit access revoked."}
+            return {"status": "success", "message": f"Edit access revoked from {target_user.full_name}."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Revoke edit error", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to revoke edit access.")
+
+
+
+
+
+@router.delete("/api/cases/{case_ref_no:path}")
+async def api_delete_case(request: Request, case_ref_no: str):
+    """Deletes complaint record from PostgreSQL and purges all physical audio and evidence files from disk."""
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+                complaint = res.scalar_one_or_none()
+                
+                if complaint:
+                    # 1. Purge physical cleaned audio WAV file from disk
+                    if complaint.cleaned_audio_path:
+                        resolved_audio_path = StorageManager.resolve_file_path(complaint.cleaned_audio_path)
+                        if resolved_audio_path and os.path.exists(resolved_audio_path):
+                            try:
+                                os.remove(resolved_audio_path)
+                                logger.info("Deleted physical audio file", extra={"path": resolved_audio_path})
+                            except Exception as fe:
+                                logger.warning("Failed to delete audio file", extra={"path": resolved_audio_path, "error": str(fe)})
+
+                    # 2. Purge physical supporting document files (images, videos, PDFs, audio) from disk
+                    if complaint.supporting_documents and isinstance(complaint.supporting_documents, list):
+                        for doc in complaint.supporting_documents:
+                            doc_uri = doc.get("uri") if isinstance(doc, dict) else (doc.get("path") if isinstance(doc, dict) else str(doc))
+                            if doc_uri:
+                                resolved_doc_path = StorageManager.resolve_file_path(doc_uri)
+                                if resolved_doc_path and os.path.exists(resolved_doc_path):
+                                    try:
+                                        os.remove(resolved_doc_path)
+                                        logger.info("Deleted physical evidence file", extra={"path": resolved_doc_path})
+                                    except Exception as fe:
+                                        logger.warning("Failed to delete evidence file", extra={"path": resolved_doc_path, "error": str(fe)})
+
+                    # 3. Delete database complaint row (Cascades child records automatically)
+                    actor = get_current_user_from_req(request)
+                    await session.delete(complaint)
+                    await session.commit()
+                    logger.info("Case and physical files purged", extra={"case_ref": decoded_ref_no})
+                    return {"status": "success", "message": f"Case {decoded_ref_no} and associated physical files deleted"}
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Delete case DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to delete case record from database.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+
+
+# --- USERS MANAGEMENT ENDPOINTS ---
+
+@router.get("/api/users")
+async def api_get_users(request: Request):
+    user = get_current_user_from_req(request)
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                stmt = select(User).where(User.role == "officer")
+                if user and user.get("stationCode"):
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == user["stationCode"]))
+                    station = st_res.scalar_one_or_none()
+                    if station:
+                        stmt = stmt.where(User.station_id == station.station_id)
+                        
+                res = await session.execute(stmt)
+                db_users = res.scalars().all()
+                
+                mapped_users = []
+                for u in db_users:
+                    mapped_users.append({
+                        "id": str(u.user_id),
+                        "name": u.full_name,
+                        "kgidNumber": u.kgid_number,
+                        "kgidNumber": u.kgid_number,
+                        "designation": u.designation,
+                        "email": u.email or "",
+                        "mobileNumber": u.mobile_number or "",
+                        "role": u.role,
+                        "stationCode": user.get("stationCode") if user else "",
+                        "status": u.status
+                    })
+                return {"status": "success", "users": mapped_users}
+        except Exception as e:
+            logger.error("Get users DB error", exc_info=True)
+
+    return {"status": "success", "users": []}
+
+
+# --- DEVELOPER PROVISIONING ENDPOINTS ---
+
+@router.post("/api/developer/stations")
+async def api_create_station_and_si(request: Request, payload: dict):
+    """Developer endpoint: Provisions a new Police Station + initial Station Inspector (SI)."""
+    user = get_current_user_from_req(request)
+    if not user or user.get("role") != "developer":
+        raise HTTPException(status_code=403, detail="Developer access required.")
+        
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                st_code = payload.get("stationCode")
+                st_name = payload.get("stationName")
+                district = payload.get("district")
+                si_badge_id = payload.get("siKgidNumber")
+                si_name = payload.get("siName")
+                si_password = payload.get("siPassword")
+
+                if not all([st_code, st_name, district, si_badge_id, si_name, si_password]):
+                    raise HTTPException(status_code=400, detail="Missing required station or SI payload fields.")
+
+                # 1. Create or fetch station
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
+                station = st_res.scalar_one_or_none()
+                if not station:
+                    station = PoliceStation(
+                        station_code=st_code,
+                        station_name=st_name,
+                        district=district,
+                        address=payload.get("address", ""),
+                        contact_number=payload.get("contactNumber", "")
+                    )
+                    session.add(station)
+                    await session.commit()
+                    await session.refresh(station)
+
+                # 2. Provision SI Account
+                from app.core.security import hash_password
+                si_res = await session.execute(select(User).where(User.kgid_number == si_badge_id))
+                si_user = si_res.scalar_one_or_none()
+                if not si_user:
+                    si_user = User(
+                        station_id=station.station_id,
+                        kgid_number=si_badge_id,
+                        full_name=si_name,
+                        designation=payload.get("siDesignation", "Sub-Inspector"),
+                        email=payload.get("siEmail"),
+                        mobile_number=payload.get("siMobileNumber"),
+                        password_hash=hash_password(si_password),
+                        role="system_admin",
+                        status="active"
+                    )
+                    session.add(si_user)
+                    await session.commit()
+
+                return {
+                    "status": "success",
+                    "message": f"Police Station '{st_name}' and Station Inspector '{si_name}' provisioned successfully.",
+                    "stationCode": st_code,
+                    "siKgidNumber": si_badge_id
+                }
+        except HTTPException:
+            raise
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            logger.error("Developer provisioning DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Failed to provision police station and SI in database: {str(e)}")
+
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.get("/api/developer/stations")
+
+async def api_get_developer_stations(request: Request):
+    """Developer endpoint: Returns all provisioned Police Stations, their SI admin info, and case counts."""
+    user = get_current_user_from_req(request)
+    if not user or user.get("role") != "developer":
+        raise HTTPException(status_code=403, detail="Developer access required.")
+        
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                st_res = await session.execute(select(PoliceStation).order_by(PoliceStation.created_at.desc()))
+                stations = st_res.scalars().all()
+                
+                # Bulk fetch all users and group by station_id to prevent N+1 query degradation
+                users_res = await session.execute(select(User))
+                all_users = users_res.scalars().all()
+                users_by_station = {}
+                for u in all_users:
+                    if u.station_id:
+                        users_by_station.setdefault(str(u.station_id), []).append(u)
+
+                # Bulk fetch complaint counts grouped by station_id
+                counts_res = await session.execute(
+                    select(Complaint.police_station_id, func.count(Complaint.complaint_id))
+                    .group_by(Complaint.police_station_id)
+                )
+                counts_by_station = {str(st_id): cnt for st_id, cnt in counts_res.all() if st_id}
+
+                station_list = []
+                for st in stations:
+                    st_users = users_by_station.get(str(st.station_id), [])
+                    si_users = [u for u in st_users if u.role == "system_admin"]
+                    sub_users = [u for u in st_users if u.role == "officer"]
+
+                    mapped_sis = [{
+                        "fullName": u.full_name,
+                        "kgidNumber": u.kgid_number,
+                        "kgidNumber": u.kgid_number,
+                        "designation": u.designation,
+                        "email": u.email or "",
+                        "mobileNumber": u.mobile_number or ""
+                    } for u in si_users]
+
+                    mapped_subs = [{
+                        "id": str(u.user_id),
+                        "fullName": u.full_name,
+                        "kgidNumber": u.kgid_number,
+                        "kgidNumber": u.kgid_number,
+                        "designation": u.designation,
+                        "email": u.email or "",
+                        "mobileNumber": u.mobile_number or "",
+                        "status": u.status
+                    } for u in sub_users]
+
+                    cases_count = counts_by_station.get(str(st.station_id), 0)
+
+                    station_list.append({
+                        "stationId": str(st.station_id),
+                        "stationCode": st.station_code,
+                        "stationName": st.station_name,
+                        "district": st.district,
+                        "address": st.address or "",
+                        "contactNumber": st.contact_number or "",
+                        "adminInfo": mapped_sis[0] if mapped_sis else None,
+                        "allAdmins": mapped_sis,
+                        "subordinates": mapped_subs,
+                        "casesCount": cases_count
+                    })
+
+                return {"status": "success", "stations": station_list}
+        except Exception as e:
+            logger.error("Get developer stations DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to fetch developer stations.")
+
+    return {"status": "success", "stations": []}
+
+
+@router.post("/api/developer/subordinates")
+async def api_create_developer_subordinate(request: Request, payload: dict):
+    """Developer endpoint: Adds a subordinate officer to any target Police Station."""
+    user = get_current_user_from_req(request)
+    if not user or user.get("role") != "developer":
+        raise HTTPException(status_code=403, detail="Developer access required.")
+        
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                st_code = payload.get("stationCode")
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
+                station = st_res.scalar_one_or_none()
+                if not station:
+                    raise HTTPException(status_code=404, detail="Police Station not found.")
+
+                from app.core.security import hash_password
+                raw_password = payload.get("password")
+                kgid_number = payload.get("kgidNumber")
+                full_name = payload.get("fullName")
+
+                if not all([raw_password, kgid_number, full_name]):
+                    raise HTTPException(status_code=400, detail="Missing required kgidNumber, fullName, or password.")
+
+                new_user = User(
+                    station_id=station.station_id,
+                    kgid_number=kgid_number,
+                    full_name=full_name,
+                    designation=payload.get("designation", "Constable"),
+                    email=payload.get("email"),
+                    mobile_number=payload.get("mobileNumber"),
+                    password_hash=hash_password(raw_password),
+                    role="officer",
+                    status="active"
+                )
+                session.add(new_user)
+                await session.commit()
+                return {"status": "success", "message": f"Subordinate officer {full_name} added to station {st_code} successfully."}
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Create subordinate DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to create subordinate officer.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+
+@router.delete("/api/developer/stations/{station_code}")
+async def api_delete_developer_station(request: Request, station_code: str):
+    """Developer endpoint: Deletes a station and its associated officers/cases."""
+    user = get_current_user_from_req(request)
+    if not user or user.get("role") != "developer":
+        raise HTTPException(status_code=403, detail="Developer access required.")
+        
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == station_code))
+                station = st_res.scalar_one_or_none()
+                if station:
+                    # Delete complaints
+                    await session.execute(delete(Complaint).where(Complaint.police_station_id == station.station_id))
+                    # Delete users for station (except developer)
+                    await session.execute(delete(User).where(User.station_id == station.station_id, User.role != "developer"))
+                    # Delete station
+                    await session.delete(station)
+                    await session.commit()
+                    return {"status": "success", "message": f"Police Station {station_code} deleted successfully."}
+                raise HTTPException(status_code=404, detail="Station not found.")
+        except Exception as e:
+            logger.error("Delete station DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to delete station profile.")
+
+    return {"status": "success", "message": f"Station {station_code} deleted."}
+
+
+@router.put("/api/developer/stations/{station_code}")
+
+async def api_update_developer_station(request: Request, station_code: str, payload: dict):
+    """Developer endpoint: Updates station metadata and its assigned SI Admin details."""
+    user = get_current_user_from_req(request)
+    if not user or user.get("role") != "developer":
+        raise HTTPException(status_code=403, detail="Developer access required.")
+        
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == station_code))
+                station = st_res.scalar_one_or_none()
+                if not station:
+                    raise HTTPException(status_code=404, detail="Station not found.")
+
+                # Update Station metadata
+                if "stationName" in payload and payload["stationName"]:
+                    station.station_name = payload["stationName"]
+                if "district" in payload and payload["district"]:
+                    station.district = payload["district"]
+                if "address" in payload:
+                    station.address = payload["address"]
+                if "contactNumber" in payload:
+                    station.contact_number = payload["contactNumber"]
+
+                # Update assigned SI Admin details if provided
+                admin_data = payload.get("adminInfo")
+                if admin_data and isinstance(admin_data, dict):
+                    si_res = await session.execute(
+                        select(User).where(
+                            User.station_id == station.station_id,
+                            User.role == "system_admin"
+                        )
+                    )
+                    si_user = si_res.scalar_one_or_none()
+                    if si_user:
+                        if "fullName" in admin_data and admin_data["fullName"]:
+                            si_user.full_name = admin_data["fullName"]
+                        if "designation" in admin_data and admin_data["designation"]:
+                            si_user.designation = admin_data["designation"]
+                        if "email" in admin_data:
+                            si_user.email = admin_data["email"]
+                        if "mobileNumber" in admin_data:
+                            si_user.mobile_number = admin_data["mobileNumber"]
+                        if "password" in admin_data and admin_data["password"]:
+                            from app.core.security import hash_password
+                            si_user.password_hash = hash_password(admin_data["password"])
+
+                await session.commit()
+                return {"status": "success", "message": f"Police Station {station_code} and SI Admin details updated successfully."}
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Update station DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to update station and admin details.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.post("/api/auth/register")
+async def api_register_officer(request: Request, payload: dict):
+    user = get_current_user_from_req(request)
+    if not user or user.get("role") not in ("developer", "system_admin"):
+        raise HTTPException(status_code=403, detail="Only System Admin or Developer can register officer accounts.")
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                target_st_code = user.get("stationCode") if user else payload.get("stationCode")
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == target_st_code))
+                station = st_res.scalar_one_or_none()
+                if not station:
+                    st_res = await session.execute(select(PoliceStation).limit(1))
+                    station = st_res.scalar_one_or_none()
+                
+                from app.core.security import hash_password
+                raw_password = payload.get("password")
+                if not raw_password:
+                    raise HTTPException(status_code=400, detail="Password is required for registration")
+                    
+                new_user = User(
+                    station_id=station.station_id if station else None,
+                    kgid_number=payload.get("kgidNumber"),
+                    full_name=payload.get("fullName"),
+                    designation=payload.get("designation"),
+                    email=payload.get("email"),
+                    mobile_number=payload.get("mobileNumber"),
+                    password_hash=hash_password(raw_password),
+                    role=payload.get("role", "officer"),
+                    status="active"
+                )
+                session.add(new_user)
+                await session.commit()
+                return {"status": "success", "message": "Officer account registered successfully."}
+        except Exception as e:
+            logger.error("Register officer DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to register officer in database.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.put("/api/users/{kgid_number}/status")
+async def api_update_user_status(kgid_number: str, payload: dict, request: Request):
+    actor = get_current_user_from_req(request)
+    if not actor:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    if actor.get("role") not in ("developer", "system_admin"):
+        raise HTTPException(status_code=403, detail="Only system admin or developer can update user status.")
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(User).where(User.kgid_number == kgid_number))
+                target_user = res.scalar_one_or_none()
+                if target_user:
+                    target_user.status = payload.get("status", "active")
+                    await session.commit()
+                    return {"status": "success", "message": f"User status updated to {target_user.status}."}
+                raise HTTPException(status_code=404, detail="User not found.")
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Update user status DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to update user status in database.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+@router.put("/api/users/{kgid_number}/password")
+async def api_reset_user_password(kgid_number: str, payload: dict, request: Request):
+    actor = get_current_user_from_req(request)
+    if not actor:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    # Officers may only reset their own password; admins/developers can reset anyone's
+    if actor.get("role") not in ("developer", "system_admin") and actor.get("kgidNumber") != kgid_number:
+        raise HTTPException(status_code=403, detail="You do not have permission to reset another officer's password.")
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(User).where(User.kgid_number == kgid_number))
+                target_user = res.scalar_one_or_none()
+                if target_user and payload.get("password"):
+                    from app.core.security import hash_password
+                    target_user.password_hash = hash_password(payload["password"])
+                    await session.commit()
+                    return {"status": "success", "message": "User password reset successfully."}
+                raise HTTPException(status_code=404, detail="User not found or missing password.")
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Reset password DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to reset password in database.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+@router.delete("/api/users/{kgid_number}")
+async def api_delete_user(kgid_number: str, request: Request):
+    actor = get_current_user_from_req(request)
+    if not actor:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    if actor.get("role") not in ("developer", "system_admin"):
+        raise HTTPException(status_code=403, detail="Only system admin or developer can delete officers.")
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(User).where(User.kgid_number == kgid_number))
+                target_user = res.scalar_one_or_none()
+                deleted_name = target_user.full_name if target_user else kgid_number
+                await session.execute(delete(User).where(User.kgid_number == kgid_number))
+                await session.commit()
+                return {"status": "success", "message": f"User {kgid_number} deleted."}
+        except Exception as e:
+            logger.error("Delete user DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to delete user from database.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+@router.put("/api/users/{kgid_number}")
+async def api_update_user_details(kgid_number: str, payload: dict, request: Request):
+    """Updates officer details (FullName, Designation, Email, MobileNumber, and optional Password). Requires authorization."""
+    actor = get_current_user_from_req(request)
+    if not actor:
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    if actor.get("role") not in ("developer", "system_admin") and actor.get("kgidNumber") != kgid_number:
+        raise HTTPException(status_code=403, detail="You do not have permission to update another officer's details.")
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(User).where(User.kgid_number == kgid_number))
+                target_user = res.scalar_one_or_none()
+                if not target_user:
+                    raise HTTPException(status_code=404, detail="Officer user not found.")
+                
+                if "fullName" in payload and payload["fullName"]:
+                    target_user.full_name = payload["fullName"]
+                if "designation" in payload and payload["designation"]:
+                    target_user.designation = payload["designation"]
+                if "email" in payload:
+                    target_user.email = payload["email"]
+                if "mobileNumber" in payload:
+                    target_user.mobile_number = payload["mobileNumber"]
+                if "password" in payload and payload["password"]:
+                    from app.core.security import hash_password
+                    target_user.password_hash = hash_password(payload["password"])
+                
+                await session.commit()
+                return {"status": "success", "message": f"Officer {target_user.full_name} details updated successfully."}
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Update user details DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to update officer details in database.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ROLE PERMISSIONS — GET/PUT /api/role-permissions
+# Developer: view + edit. System Admin: view only.
+# ─────────────────────────────────────────────────────────────────────────────
+@router.get("/api/role-permissions")
+async def api_get_role_permissions(request: Request):
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    role = user.get("role", "")
+    if role not in ("developer", "system_admin"):
+        raise HTTPException(status_code=403, detail="Access denied.")
+
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(RolePermission).order_by(RolePermission.role, RolePermission.module_name))
+                perms = res.scalars().all()
+                return {
+                    "status": "success",
+                    "permissions": [
+                        {
+                            "permission_id": str(p.permission_id),
+                            "role": p.role,
+                            "module_name": p.module_name,
+                            "can_create": p.can_create,
+                            "can_view": p.can_view,
+                            "can_update": p.can_update,
+                            "can_delete": p.can_delete,
+                            "can_approve": p.can_approve
+                        }
+                        for p in perms
+                    ]
+                }
+        except Exception as e:
+            logger.error("Role permissions error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to fetch role permissions.")
+    return {"status": "success", "permissions": []}
+
+
+@router.put("/api/role-permissions/{permission_id}")
+async def api_update_role_permission(permission_id: str, payload: dict, request: Request):
+    """Developer only: update a single permission row."""
+    user = get_current_user_from_req(request)
+    if not user or user.get("role") != "developer":
+        raise HTTPException(status_code=403, detail="Only Developer can modify role permissions.")
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(RolePermission).where(RolePermission.permission_id == uuid.UUID(permission_id)))
+                perm = res.scalar_one_or_none()
+                if not perm:
+                    raise HTTPException(status_code=404, detail="Permission not found.")
+                if "can_create" in payload: perm.can_create = payload["can_create"]
+                if "can_view"   in payload: perm.can_view   = payload["can_view"]
+                if "can_update" in payload: perm.can_update = payload["can_update"]
+                if "can_delete" in payload: perm.can_delete = payload["can_delete"]
+                if "can_approve"in payload: perm.can_approve= payload["can_approve"]
+                await session.commit()
+                return {"status": "success", "message": "Permission updated."}
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Update permission error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to update permission.")
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DASHBOARD STATS — GET /api/dashboard/stats
+# All roles can view (scoped by station for SI and officer)
+# ─────────────────────────────────────────────────────────────────────────────
+@router.get("/api/dashboard/stats")
+async def api_get_dashboard_stats(request: Request):
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    role = user.get("role", "")
+
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                # Get station if applicable
+                station = None
+                if user.get("stationCode"):
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == user["stationCode"]))
+                    station = st_res.scalar_one_or_none()
+
+                station_id = station.station_id if station else None
+
+                # Compute live stats from DB
+                base_filter = Complaint.police_station_id == station_id if station_id else True
+                total = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter))).scalar() or 0
+                pending = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Pending Review"))).scalar() or 0
+                registered = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Registered"))).scalar() or 0
+                draft = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Draft"))).scalar() or 0
+
+                # Officers at station
+                officer_filter = User.station_id == station_id if station_id else True
+                officers = (await session.execute(select(func.count(User.user_id)).where(User.role == "officer").where(officer_filter))).scalar() or 0
+
+                # Upsert stats into dashboard_statistics table
+                stats_res = await session.execute(select(DashboardStatistics).where(DashboardStatistics.station_id == station_id))
+                stats_row = stats_res.scalar_one_or_none()
+                if not stats_row:
+                    stats_row = DashboardStatistics(station_id=station_id)
+                    session.add(stats_row)
+                stats_row.total_complaints      = total
+                stats_row.pending_complaints     = pending
+                stats_row.registered_complaints  = registered
+                stats_row.draft_complaints       = draft
+                stats_row.total_officers         = officers
+                stats_row.updated_at             = now_ist_naive()
+                await session.commit()
+
+                return {
+                    "status": "success",
+                    "stats": {
+                        "total_complaints":     total,
+                        "pending_complaints":   pending,
+                        "registered_complaints":registered,
+                        "draft_complaints":     draft,
+                        "total_officers":       officers,
+                        "station":              user.get("station", ""),
+                        "updated_at": format_ist(stats_row.updated_at) if stats_row.updated_at else None
+                    }
+                }
+        except Exception as e:
+            logger.error("Dashboard stats error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to fetch dashboard stats.")
+    return {"status": "success", "stats": {}}

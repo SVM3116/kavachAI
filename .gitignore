@@ -1,0 +1,112 @@
+# ==========================================
+# KavachAI — Official .gitignore Specification
+# ==========================================
+
+# 1. Environment Files & Secrets
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# 2. Storage & Uploaded Media
+backend/storage/
+backend/storage/media/
+backend/storage/media/*
+backend/storage/temp/
+backend/storage/temp/*
+storage/
+media/
+temp/
+.tempmediaStorage/
+
+# 3. Audio & Video Data Files
+data/
+*.wav
+*.mp3
+*.mp4
+*.m4a
+*.ogg
+*.flac
+*.aac
+
+# 4. Binary Executables & Drivers
+backend/bin/
+backend/bin/*.exe
+backend/bin/deep-filter
+backend/bin/ffmpeg
+*.exe
+*.dll
+*.dylib
+
+# 5. Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 6. Node.js & Frontend Build Outputs
+node_modules/
+kavach-frontend/node_modules/
+backend/pdf-service/node_modules/
+dist/
+kavach-frontend/dist/
+dist-ssr/
+*.local
+.vite/
+.oxlintrc.json
+
+# 7. Database & Local Storage Files
+*.db
+*.sqlite
+*.sqlite3
+*.postgres
+
+# 8. Logs & Diagnostics
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 9. IDE & System Artifacts
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.gemini/
+.agents/
