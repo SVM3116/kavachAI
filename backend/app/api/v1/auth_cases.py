@@ -1618,45 +1618,78 @@ async def api_create_station_and_si(request: Request, payload: dict):
                 if not all([st_code, st_name, district, si_badge_id, si_name, si_password]):
                     raise HTTPException(status_code=400, detail="Missing required station or SI payload fields.")
 
-                # 1. Create or fetch station
+                # 1. Pre-validation: Check for Duplicate Station Code
                 st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
-                station = st_res.scalar_one_or_none()
-                if not station:
-                    station = PoliceStation(
-                        station_code=st_code,
-                        station_name=st_name,
-                        district=district,
-                        address=payload.get("address", ""),
-                        contact_number=payload.get("contactNumber", "")
+                existing_st = st_res.scalar_one_or_none()
+                if existing_st:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Police Station Code '{st_code}' is already registered to station '{existing_st.station_name}' in the system database."
                     )
-                    session.add(station)
-                    await session.commit()
-                    await session.refresh(station)
 
-                # 2. Provision SI Account
-                from app.core.security import hash_password
+                # 2. Pre-validation: Check for Duplicate KGID / Police ID (Irrespective of Station)
                 si_res = await session.execute(select(User).where(User.kgid_number == si_badge_id))
-                si_user = si_res.scalar_one_or_none()
-                if not si_user:
-                    si_user = User(
-                        station_id=station.station_id,
-                        kgid_number=si_badge_id,
-                        full_name=si_name,
-                        designation=payload.get("siDesignation", "Sub-Inspector"),
-                        email=payload.get("siEmail"),
-                        mobile_number=payload.get("siMobileNumber"),
-                        password_hash=hash_password(si_password),
-                        role="system_admin",
-                        status="pending_verification",
-                        is_email_verified=False,
-                        is_mobile_verified=False
+                existing_si = si_res.scalar_one_or_none()
+                if existing_si:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"KGID / Police ID '{si_badge_id}' is already registered to officer '{existing_si.full_name}' ({existing_si.designation}). An officer cannot be registered under a duplicate KGID."
                     )
-                    session.add(si_user)
-                    await session.commit()
+
+                # 3. Pre-validation: Check for Duplicate Email
+                si_email = payload.get("siEmail")
+                if si_email:
+                    email_res = await session.execute(select(User).where(User.email == si_email))
+                    existing_email = email_res.scalar_one_or_none()
+                    if existing_email:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Official Email ID '{si_email}' is already registered to officer '{existing_email.full_name}' (KGID: {existing_email.kgid_number})."
+                        )
+
+                # 4. Pre-validation: Check for Duplicate Mobile Number
+                si_mobile = payload.get("siMobileNumber")
+                if si_mobile:
+                    mobile_res = await session.execute(select(User).where(User.mobile_number == si_mobile))
+                    existing_mobile = mobile_res.scalar_one_or_none()
+                    if existing_mobile:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Official Mobile Number '{si_mobile}' is already linked to officer '{existing_mobile.full_name}' (KGID: {existing_mobile.kgid_number})."
+                        )
+
+                # 5. Create Station and Provision SI Account
+                station = PoliceStation(
+                    station_code=st_code,
+                    station_name=st_name,
+                    district=district,
+                    address=payload.get("address", ""),
+                    contact_number=payload.get("contactNumber", "")
+                )
+                session.add(station)
+                await session.commit()
+                await session.refresh(station)
+
+                from app.core.security import hash_password
+                si_user = User(
+                    station_id=station.station_id,
+                    kgid_number=si_badge_id,
+                    full_name=si_name,
+                    designation=payload.get("siDesignation", "Sub-Inspector"),
+                    email=si_email,
+                    mobile_number=si_mobile,
+                    password_hash=hash_password(si_password),
+                    role="system_admin",
+                    status="pending_verification",
+                    is_email_verified=False,
+                    is_mobile_verified=False
+                )
+                session.add(si_user)
+                await session.commit()
 
                 return {
                     "status": "success",
-                    "message": f"Police Station '{st_name}' and Station Inspector '{si_name}' provisioned successfully.",
+                    "message": f"Police Station '{st_name}' ({st_code}) and Station Inspector '{si_name}' (KGID: {si_badge_id}) provisioned successfully.",
                     "stationCode": st_code,
                     "siKgidNumber": si_badge_id
                 }
