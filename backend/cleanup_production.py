@@ -72,9 +72,9 @@ async def cleanup_and_seed_production():
         r = await conn.execute(text("DELETE FROM complaint_edit_history"))
         print(f"   ✅ complaint_edit_history wiped ({r.rowcount} rows)")
 
-        # Clear case edit grants
-        r = await conn.execute(text("DELETE FROM case_edit_grants"))
-        print(f"   ✅ case_edit_grants wiped ({r.rowcount} rows)")
+        # Clear complaint edit grants
+        r = await conn.execute(text("DELETE FROM complaint_edit_grants"))
+        print(f"   ✅ complaint_edit_grants wiped ({r.rowcount} rows)")
 
         # Clear dashboard statistics
         r = await conn.execute(text("DELETE FROM dashboard_statistics"))
@@ -97,7 +97,7 @@ async def cleanup_and_seed_production():
 
         # 4. Final verification
         print("\n📊 Database Status Summary:")
-        for table in ['users', 'policestations', 'complaints', 'complaint_edit_history', 'case_edit_grants', 'dashboard_statistics', 'role_permissions']:
+        for table in ['users', 'policestations', 'complaints', 'complaint_edit_history', 'complaint_edit_grants', 'dashboard_statistics', 'role_permissions']:
             res = await conn.execute(text(f"SELECT COUNT(*) FROM {table}"))
             cnt = res.scalar()
             print(f"   • {table}: {cnt} record(s)")

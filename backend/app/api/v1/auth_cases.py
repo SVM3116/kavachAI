@@ -13,7 +13,7 @@ logger = logging.getLogger("kavachai.auth_cases")
 
 from app.core.timezone import format_ist, format_ist_date, format_ist_stamp, now_ist, now_ist_naive, now_display, format_display, format_display_date
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, File, UploadFile, Form
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from typing import Optional
@@ -21,7 +21,7 @@ from typing import Optional
 try:
     from sqlalchemy import select, func, delete, and_
     from app.core.database import AsyncSessionLocal
-    from app.models.models import PoliceStation, User, Complaint, RolePermission, ComplaintEditHistory, CaseEditGrant, DashboardStatistics
+    from app.models.models import PoliceStation, User, Complaint, RolePermission, ComplaintEditHistory, ComplaintEditGrant, CaseEditGrant, DashboardStatistics
     from app.core.reference_generator import generate_official_complaint_number
     HAS_DB = True
 except ImportError:
@@ -313,7 +313,52 @@ async def api_save_draft(request: Request):
     if not user:
         raise HTTPException(status_code=401, detail="Unauthorized")
         
-    payload = await request.json()
+    content_type = request.headers.get("content-type", "")
+    payload = {}
+    supporting_docs_from_form = []
+
+    if "multipart/form-data" in content_type:
+        try:
+            form_data = await request.form()
+            raw_json = form_data.get("draftData")
+            if raw_json:
+                payload = json.loads(raw_json)
+            
+            evidence_files = form_data.getlist("evidenceFiles")
+            if evidence_files:
+                for ef in evidence_files:
+                    if hasattr(ef, "read") and hasattr(ef, "filename") and ef.filename:
+                        ef_bytes = await ef.read()
+                        if ef_bytes:
+                            fname = ef.filename
+                            ext = os.path.splitext(fname)[1].lstrip(".").lower() or "bin"
+                            subfolder = "documents"
+                            if ext in ["jpg", "jpeg", "png", "webp", "gif", "bmp"]:
+                                subfolder = "images"
+                            elif ext in ["mp4", "mkv", "avi", "mov", "webm"]:
+                                subfolder = "videos"
+                            elif ext in ["mp3", "wav", "m4a", "aac", "ogg"]:
+                                subfolder = "audio"
+
+                            saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
+                            if saved_uri:
+                                supporting_docs_from_form.append({
+                                    "name": fname,
+                                    "uri": saved_uri,
+                                    "url": saved_uri,
+                                    "category": subfolder,
+                                    "type": subfolder,
+                                    "size": len(ef_bytes)
+                                })
+        except Exception as err:
+            logger.error("Error parsing multipart draft payload", exc_info=True)
+            payload = {}
+    else:
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
@@ -343,40 +388,119 @@ async def api_save_draft(request: Request):
                     )
                     session.add(existing)
 
+                def _safe_str(v, max_l):
+                    if not v:
+                        return None
+                    s = str(v).strip()
+                    return s[:max_l] if len(s) > max_l else s
+
                 # Update progressive draft fields
                 existing.draft_step = payload.get("draftStep", 1)
                 existing.cleaned_audio_path = payload.get("cleanedAudioPath") or existing.cleaned_audio_path
                 existing.raw_transcript_text = payload.get("rawTranscriptText") or existing.raw_transcript_text
                 existing.formal_complaint_letter = payload.get("formalComplaintLetter") or existing.formal_complaint_letter
-                existing.complainant_name = payload.get("complainantName") or existing.complainant_name
-                existing.father_or_husband_name = payload.get("fatherOrHusbandName") or existing.father_or_husband_name
-                existing.age = str(payload.get("age")) if payload.get("age") else existing.age
-                existing.gender = payload.get("gender") or existing.gender
+                existing.complainant_name = _safe_str(payload.get("complainantName"), 255) or existing.complainant_name
+                existing.father_or_husband_name = _safe_str(payload.get("fatherOrHusbandName"), 255) or existing.father_or_husband_name
+                existing.age = _safe_str(payload.get("age"), 100) or existing.age
+                existing.gender = _safe_str(payload.get("gender"), 100) or existing.gender
                 existing.residential_address = payload.get("address") or existing.residential_address
-                existing.mobile_number = payload.get("mobileNumber") or existing.mobile_number
-                existing.identification_details = payload.get("aadhaarNumber") or existing.identification_details
-                existing.incident_date = payload.get("incidentDate") or existing.incident_date
-                existing.incident_time = payload.get("incidentTime") or existing.incident_time
+                existing.mobile_number = _safe_str(payload.get("mobileNumber"), 255) or existing.mobile_number
+                existing.identification_details = _safe_str(payload.get("aadhaarNumber"), 255) or existing.identification_details
+                existing.incident_date = _safe_str(payload.get("incidentDate"), 50) or existing.incident_date
+                existing.incident_time = _safe_str(payload.get("incidentTime"), 50) or existing.incident_time
                 existing.incident_location = payload.get("incidentLocation") or existing.incident_location
                 existing.incident_description = payload.get("incidentDescription") or existing.incident_description
-                existing.nature_of_incident = payload.get("incidentNature") or existing.nature_of_incident
-                existing.supporting_documents = payload.get("files") or existing.supporting_documents or []
+                existing.nature_of_incident = _safe_str(payload.get("incidentNature"), 100) or existing.nature_of_incident
+                saved_docs = supporting_docs_from_form or payload.get("files") or payload.get("evidenceFiles") or existing.supporting_documents or []
+                existing.supporting_documents = saved_docs
 
                 await session.commit()
                 await session.refresh(existing)
 
+                saved_case = {
+                    "caseRefNo": existing.complaint_reference_number,
+                    "complaintReferenceNumber": existing.complaint_reference_number,
+                    "draftStep": existing.draft_step,
+                    "status": existing.complaint_status,
+                    "complaint_status": existing.complaint_status,
+                    "rawTranscriptText": existing.raw_transcript_text,
+                    "formalComplaintLetter": existing.formal_complaint_letter,
+                    "cleanedAudioPath": existing.cleaned_audio_path,
+                    "complainantName": existing.complainant_name,
+                    "fatherOrHusbandName": existing.father_or_husband_name,
+                    "age": existing.age,
+                    "gender": existing.gender,
+                    "address": existing.residential_address,
+                    "mobileNumber": existing.mobile_number,
+                    "aadhaarNumber": existing.identification_details,
+                    "incidentDate": existing.incident_date,
+                    "incidentTime": existing.incident_time,
+                    "incidentLocation": existing.incident_location,
+                    "incidentNature": existing.nature_of_incident,
+                    "incidentDescription": existing.incident_description
+                }
                 return {
                     "status": "success",
                     "message": f"Draft saved at Step {existing.draft_step}",
                     "complaintReferenceNumber": existing.complaint_reference_number,
                     "caseRefNo": existing.complaint_reference_number,
-                    "draftStep": existing.draft_step
+                    "draftStep": existing.draft_step,
+                    "case": saved_case
                 }
         except Exception as e:
             logger.error("Save draft DB error", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to save draft in database.")
 
     raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.post("/api/cases/upload-evidence")
+@router.post("/cases/upload-evidence")
+async def api_upload_evidence_file(file: UploadFile = File(...), category: Optional[str] = Form(None), request: Request = None):
+    """
+    Saves an evidence file to disk (/storage/media/) immediately on selection
+    and returns its permanent storage URI.
+    """
+    try:
+        user = get_current_user_from_req(request)
+        ef_bytes = await file.read()
+        if not ef_bytes:
+            raise HTTPException(status_code=400, detail="Empty file bytes.")
+        
+        fname = file.filename or "uploaded_evidence.bin"
+        ext = os.path.splitext(fname)[1].lstrip(".").lower() or "bin"
+        
+        subfolder = "documents"
+        if ext in ["jpg", "jpeg", "png", "webp", "gif", "bmp"]:
+            subfolder = "images"
+        elif ext in ["mp4", "mkv", "avi", "mov", "webm"]:
+            subfolder = "videos"
+        elif ext in ["mp3", "wav", "m4a", "aac", "ogg", "flac"]:
+            subfolder = "audio"
+            
+        cat = category or subfolder
+        saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
+        
+        if not saved_uri:
+            raise HTTPException(status_code=500, detail="Failed to write file to disk storage.")
+            
+        file_info = {
+            "name": fname,
+            "filename": fname,
+            "uri": saved_uri,
+            "url": saved_uri,
+            "category": cat,
+            "type": subfolder,
+            "size": len(ef_bytes)
+        }
+        
+        return {
+            "status": "success",
+            "file": file_info
+        }
+    except Exception as e:
+        logger.error("Error in upload_evidence_file", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/api/cases")
@@ -420,6 +544,8 @@ async def api_create_case(request: Request):
                                 supporting_docs.append({
                                     "name": fname,
                                     "uri": saved_uri,
+                                    "url": saved_uri,
+                                    "category": subfolder,
                                     "type": subfolder,
                                     "size": len(ef_bytes)
                                 })
@@ -549,6 +675,22 @@ async def api_create_case(request: Request):
                     
                     validated_files.append(f)
 
+                if not validated_files and target_complaint.supporting_documents:
+                    validated_files = target_complaint.supporting_documents
+                elif target_complaint.supporting_documents and isinstance(target_complaint.supporting_documents, list):
+                    existing_map = { (doc.get("name") if isinstance(doc, dict) else str(doc)): doc for doc in target_complaint.supporting_documents }
+                    merged_files = []
+                    for vf in validated_files:
+                        if isinstance(vf, dict):
+                            fname = vf.get("name")
+                            if fname in existing_map and isinstance(existing_map[fname], dict):
+                                ex_doc = existing_map[fname]
+                                vf["uri"] = vf.get("uri") or ex_doc.get("uri") or ex_doc.get("url")
+                                vf["url"] = vf.get("url") or ex_doc.get("url") or ex_doc.get("uri")
+                                vf["category"] = vf.get("category") or ex_doc.get("category")
+                        merged_files.append(vf)
+                    validated_files = merged_files
+
                 target_complaint.supporting_documents = validated_files
                 target_complaint.complaint_status = "Registered"
                 target_complaint.draft_step = 5
@@ -638,13 +780,13 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                         from app.core.config import settings as _s
                         local_path = os.path.join(_s.AUDIO_UPLOAD_DIR, gcs_filename)
                         if os.path.exists(local_path):
-                            return FileResponse(local_path, media_type="audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav")
+                            return FileResponse(local_path, media_type="audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav", headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
 
                     else:
                         from app.core.storage import StorageManager
                         resolved_path = StorageManager.resolve_file_path(audio_path)
                         if resolved_path and os.path.exists(resolved_path):
-                            return FileResponse(resolved_path, media_type="audio/mpeg" if resolved_path.endswith(".mp3") else "audio/wav")
+                            return FileResponse(resolved_path, media_type="audio/mpeg" if resolved_path.endswith(".mp3") else "audio/wav", headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
 
                 # Fallback to latest audio file in AUDIO_UPLOAD_DIR if available
                 from app.core.config import settings as _s
@@ -655,7 +797,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                     ]
                     if audio_files:
                         audio_files.sort(key=os.path.getmtime, reverse=True)
-                        return FileResponse(audio_files[0], media_type="audio/mpeg" if audio_files[0].endswith(".mp3") else "audio/wav")
+                        return FileResponse(audio_files[0], media_type="audio/mpeg" if audio_files[0].endswith(".mp3") else "audio/wav", headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
 
         except Exception as e:
             logger.error("Audio streaming DB error", exc_info=True)
@@ -726,16 +868,155 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                     if response.status_code != 200:
                         raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
                         
+                    clean_ref = decoded_ref_no.replace('/', '_')
+                    filename = f"Complaint_Letter_{clean_ref}.pdf"
                     return StreamingResponse(
                         io.BytesIO(response.content),
                         media_type="application/pdf",
-                        headers={"Content-Disposition": f"attachment; filename=complaint_letter_{decoded_ref_no.replace('/', '_')}.pdf"}
+                        headers={"Content-Disposition": f'inline; filename="{filename}"'}
                     )
         except HTTPException:
             raise
         except Exception as e:
             logger.error("Case letter PDF error", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to generate complaint letter PDF.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
+@router.get("/api/cases/{case_ref_no:path}/registration-pdf")
+async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
+    """Streams the official Complaint Registration Record PDF for direct print/download."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
+                c = res.scalar_one_or_none()
+                if not c:
+                    raise HTTPException(status_code=404, detail="Case record not found.")
+
+                st_name = "Police Station"
+                st_code = ""
+                st_district = ""
+                if c.police_station_id:
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == c.police_station_id))
+                    st = st_res.scalar_one_or_none()
+                    if st:
+                        st_name = st.station_name
+                        st_code = st.station_code
+                        st_district = st.district
+
+                off_name = ""
+                off_badge = ""
+                off_desig = ""
+                if c.receiving_officer_id:
+                    off_res = await session.execute(select(User).where(User.user_id == c.receiving_officer_id))
+                    off_obj = off_res.scalar_one_or_none()
+                    if off_obj:
+                        off_name = off_obj.full_name or ""
+                        off_badge = off_obj.kgid_number or ""
+                        off_desig = off_obj.designation or ""
+
+                # Fetch Full Edit History from DB (ordered oldest -> newest) with User JOIN
+                hist_res = await session.execute(
+                    select(ComplaintEditHistory, User)
+                    .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
+                    .where(ComplaintEditHistory.complaint_id == c.complaint_id)
+                    .order_by(ComplaintEditHistory.edited_at.asc())
+                )
+                history_rows = hist_res.all()
+                edit_history_list = [
+                    {
+                        "editedByName": u.full_name if u else "Officer",
+                        "editedByKgid": u.kgid_number if u else "",
+                        "editedByDesignation": u.designation if u else "",
+                        "editReason": h.edit_reason or "",
+                        "fieldsChanged": h.fields_changed or [],
+                        "editedAt": format_ist(h.edited_at) if h.edited_at else ""
+                    }
+                    for h, u in history_rows
+                ]
+
+                last_edited_name = ""
+                last_edited_kgid = ""
+                last_edited_desig = ""
+                last_edited_at = ""
+                if history_rows:
+                    last_h, last_u = history_rows[-1]
+                    last_edited_name = last_u.full_name if last_u else "Officer"
+                    last_edited_kgid = last_u.kgid_number if last_u else ""
+                    last_edited_desig = last_u.designation if last_u else ""
+                    last_edited_at = format_ist(last_h.edited_at) if last_h.edited_at else ""
+
+                payload = {
+                    "complaintReferenceNumber": c.complaint_reference_number,
+                    "caseRefNo": c.complaint_reference_number,
+                    "verificationMethod": c.verification_method or "MANUAL_SIGNATURE",
+                    "verificationStatus": c.verification_status or "RECORDED",
+                    "verifiedAt": format_ist(c.verified_at) if c.verified_at else "",
+                    "complainantName": c.complainant_name or "",
+                    "fatherOrHusbandName": c.father_or_husband_name or "",
+                    "age": c.age or "",
+                    "gender": c.gender or "",
+                    "address": c.residential_address or "",
+                    "mobileNumber": c.mobile_number or "",
+                    "aadhaarNumber": c.identification_details or "",
+                    "incidentDate": ((c.incident_date or "").split(" ")[0].split("T")[0]).strip(),
+                    "incidentTime": c.incident_time or "",
+                    "incidentDateTime": f"{((c.incident_date or '').split(' ')[0].split('T')[0]).strip()} {c.incident_time or ''}".strip(),
+                    "incidentLocation": c.incident_location or "",
+                    "incidentNature": c.nature_of_incident or "",
+                    "incidentDescription": c.incident_description or "",
+                    "dateOfComplaint": format_display(c.received_on) if c.received_on else now_display(),
+                    "status": c.complaint_status,
+                    "cleanedAudioPath": c.cleaned_audio_path or "",
+                    "rawTranscriptText": c.raw_transcript_text or "",
+                    "formalComplaintLetter": c.formal_complaint_letter or "",
+                    "stationCode": st_code,
+                    "stationName": st_name,
+                    "district": st_district,
+                    "receivingOfficer": off_name,
+                    "receivingOfficerKgid": off_badge,
+                    "receivingOfficerDesignation": off_desig,
+                    "editHistory": edit_history_list,
+                    "lastEditedByName": last_edited_name,
+                    "lastEditedByKgid": last_edited_kgid,
+                    "lastEditedByDesignation": last_edited_desig,
+                    "lastEditedAt": last_edited_at,
+                    "files": c.supporting_documents or [],
+                    "attachedDocuments": c.supporting_documents or [],
+                    "supporting_documents": c.supporting_documents or [],
+                }
+
+                from app.api.v1.complaint import ensure_pdf_service_running
+                await ensure_pdf_service_running()
+                pdf_service_url = f"http://localhost:{settings.PDF_SERVICE_PORT}/generate-pdf"
+                async with httpx.AsyncClient() as client:
+                    response = await client.post(pdf_service_url, json={
+                        "type": "registration",
+                        "data": payload
+                    }, timeout=30.0)
+
+                    if response.status_code != 200:
+                        raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
+
+                    clean_ref = decoded_ref_no.replace('/', '_')
+                    filename = f"Complaint_Registration_{clean_ref}.pdf"
+                    return StreamingResponse(
+                        io.BytesIO(response.content),
+                        media_type="application/pdf",
+                        headers={"Content-Disposition": f'inline; filename="{filename}"'}
+                    )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Registration PDF error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to generate registration PDF.")
 
     raise HTTPException(status_code=500, detail="Database session not active.")
 
@@ -792,6 +1073,316 @@ def _is_senior(user: dict) -> bool:
     return role in SENIOR_ROLES or designation in SENIOR_ROLES or role in {"system_admin", "developer"}
 
 
+@router.get("/api/cases/{case_ref_no:path}/history")
+async def api_get_case_history(request: Request, case_ref_no: str):
+    """Returns full chronological edit history for a case."""
+    actor = get_current_user_from_req(request)
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        return {"history": []}
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            hist_res = await session.execute(
+                select(ComplaintEditHistory, User)
+                .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
+                .where(ComplaintEditHistory.complaint_id == complaint.complaint_id)
+                .order_by(ComplaintEditHistory.edited_at.desc())
+            )
+            history_rows = hist_res.all()
+            return {
+                "history": [
+                    {
+                        "historyId": str(h.history_id),
+                        "editedByName": u.full_name if u else "",
+                        "editedByKgid": u.kgid_number if u else "",
+                        "editedByDesignation": u.designation if u else "",
+                        "editReason": h.edit_reason or "",
+                        "fieldsChanged": h.fields_changed or [],
+                        "editedAt": format_ist(h.edited_at)
+                    }
+                    for h, u in history_rows
+                ]
+            }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Case history error", exc_info=True)
+        return {"history": []}
+
+
+@router.get("/api/cases/{case_ref_no:path}/edit-grants")
+async def api_get_edit_grants(request: Request, case_ref_no: str):
+    """Returns all active edit grants for a case."""
+    actor = get_current_user_from_req(request)
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        return {"grants": []}
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            from sqlalchemy.orm import aliased
+            GrantedToUser = aliased(User)
+            GrantedByUser = aliased(User)
+
+            g_res = await session.execute(
+                select(ComplaintEditGrant, GrantedToUser, GrantedByUser)
+                .outerjoin(GrantedToUser, ComplaintEditGrant.granted_to_user_id == GrantedToUser.user_id)
+                .outerjoin(GrantedByUser, ComplaintEditGrant.granted_by_user_id == GrantedByUser.user_id)
+                .where(and_(ComplaintEditGrant.complaint_id == complaint.complaint_id, ComplaintEditGrant.is_active == True))
+            )
+            grants = g_res.all()
+            return {
+                "grants": [
+                    {
+                        "grantId": str(g.grant_id),
+                        "grantedToName": gt.full_name if gt else "",
+                        "grantedToKgid": gt.kgid_number if gt else "",
+                        "grantedByName": gb.full_name if gb else "",
+                        "grantedByKgid": gb.kgid_number if gb else "",
+                        "grantedAt": format_ist(g.granted_at)
+                    }
+                    for g, gt, gb in grants
+                ]
+            }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Edit grants error", exc_info=True)
+        return {"grants": []}
+
+
+class EditGrantPayload(BaseModel):
+    grantToKgidNumber: str
+
+@router.post("/api/cases/{case_ref_no:path}/grant-edit")
+async def api_grant_edit_access(request: Request, case_ref_no: str, body: EditGrantPayload):
+    """Senior officer grants edit access for a specific case to a subordinate."""
+    actor = get_current_user_from_req(request)
+    if not actor or not _is_senior(actor):
+        raise HTTPException(status_code=403, detail="Only senior officers can grant edit access.")
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        raise HTTPException(status_code=500, detail="Database not available.")
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            # Find target officer
+            u_res = await session.execute(select(User).where(User.kgid_number == body.grantToKgidNumber))
+            target_user = u_res.scalar_one_or_none()
+            if not target_user:
+                raise HTTPException(status_code=404, detail=f"Officer with badge '{body.grantToKgidNumber}' not found.")
+
+            # Check for existing active grant
+            exist_res = await session.execute(
+                select(ComplaintEditGrant).where(
+                    and_(
+                        ComplaintEditGrant.complaint_id == complaint.complaint_id,
+                        ComplaintEditGrant.granted_to_user_id == target_user.user_id,
+                        ComplaintEditGrant.is_active == True
+                    )
+                )
+            )
+            if exist_res.scalar_one_or_none():
+                return {"status": "already_granted", "message": "Edit access already active for this officer."}
+
+            granter_uuid = None
+            try:
+                granter_uuid = uuid.UUID(actor.get("id", ""))
+            except Exception:
+                pass
+
+            grant = ComplaintEditGrant(
+                complaint_id=complaint.complaint_id,
+                granted_to_user_id=target_user.user_id,
+                granted_by_user_id=granter_uuid,
+                granted_at=now_ist_naive(),
+                is_active=True
+            )
+            session.add(grant)
+            await session.commit()
+            return {"status": "success", "message": f"Edit access granted to {target_user.full_name} ({target_user.kgid_number})."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Grant edit error", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to grant edit access.")
+
+
+@router.delete("/api/cases/{case_ref_no:path}/grant-edit/{target_badge}")
+async def api_revoke_edit_access(request: Request, case_ref_no: str, target_badge: str):
+    """Senior officer revokes edit access for a specific case from a subordinate."""
+    actor = get_current_user_from_req(request)
+    if not actor or not _is_senior(actor):
+        raise HTTPException(status_code=403, detail="Only senior officers can revoke edit access.")
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if not HAS_DB:
+        raise HTTPException(status_code=500, detail="Database not available.")
+    try:
+        async with AsyncSessionLocal() as session:
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
+            complaint = res.scalar_one_or_none()
+            if not complaint:
+                raise HTTPException(status_code=404, detail="Case not found.")
+
+            u_res = await session.execute(select(User).where(User.kgid_number == target_badge))
+            target_user = u_res.scalar_one_or_none()
+            if not target_user:
+                raise HTTPException(status_code=404, detail="Officer not found.")
+
+            g_res = await session.execute(
+                select(ComplaintEditGrant).where(
+                    and_(
+                        ComplaintEditGrant.complaint_id == complaint.complaint_id,
+                        ComplaintEditGrant.granted_to_user_id == target_user.user_id,
+                        ComplaintEditGrant.is_active == True
+                    )
+                )
+            )
+            grant = g_res.scalar_one_or_none()
+            if not grant:
+                return {"status": "not_found", "message": "No active grant found for this officer."}
+
+            grant.is_active = False
+            grant.revoked_at = now_ist_naive()
+            await session.commit()
+            return {"status": "success", "message": f"Edit access revoked from {target_user.full_name}."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Revoke edit error", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to revoke edit access.")
+
+
+@router.get("/api/cases/{case_ref_no:path}")
+async def api_get_single_case(request: Request, case_ref_no: str):
+    """Retrieves single draft or registered complaint record by reference number with full metadata."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    decoded_ref_no = urllib.parse.unquote(case_ref_no)
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(
+                    select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no)
+                )
+                c = res.scalar_one_or_none()
+                if not c:
+                    raise HTTPException(status_code=404, detail="Case record not found.")
+
+                st_code = user.get("stationCode", "") if user else ""
+                st_name = ""
+                st_district = ""
+                if c.police_station_id:
+                    st_res2 = await session.execute(select(PoliceStation).where(PoliceStation.station_id == c.police_station_id))
+                    st_obj2 = st_res2.scalar_one_or_none()
+                    if st_obj2:
+                        st_code = st_obj2.station_code
+                        st_name = st_obj2.station_name or ""
+                        st_district = st_obj2.district or ""
+
+                # Fetch officer details dynamically
+                off_name = ""
+                off_badge = ""
+                off_desig = ""
+                if c.receiving_officer_id:
+                    off_res = await session.execute(select(User).where(User.user_id == c.receiving_officer_id))
+                    off_obj = off_res.scalar_one_or_none()
+                    if off_obj:
+                        off_name = off_obj.full_name or ""
+                        off_badge = off_obj.kgid_number or ""
+                        off_desig = off_obj.designation or ""
+
+                if not off_name and user:
+                    off_name = user.get("name", "Station Duty Officer")
+                    off_badge = user.get("kgidNumber", "N/A")
+                    off_desig = user.get("designation", "Duty Officer")
+
+                if not off_name:
+                    off_name = "Station Duty Officer"
+                    off_badge = "N/A"
+                    off_desig = "Duty Officer"
+
+                raw_files = c.supporting_documents or []
+                seen_keys = set()
+                deduped_files = []
+                for f in raw_files:
+                    if isinstance(f, dict):
+                        key = (f.get("name", ""), f.get("size", 0))
+                    else:
+                        key = str(f)
+                    if key not in seen_keys:
+                        seen_keys.add(key)
+                        deduped_files.append(f)
+
+                saved_case = {
+                    "caseRefNo": c.complaint_reference_number,
+                    "complaintReferenceNumber": c.complaint_reference_number,
+                    "verificationMethod": c.verification_method or "MANUAL_SIGNATURE",
+                    "verificationStatus": c.verification_status or "RECORDED",
+                    "verifiedAt": format_ist(c.verified_at) if c.verified_at else "",
+                    "complainantName": c.complainant_name or "",
+                    "fatherOrHusbandName": c.father_or_husband_name or "",
+                    "age": c.age or "",
+                    "gender": c.gender or "",
+                    "address": c.residential_address or "",
+                    "mobileNumber": c.mobile_number or "",
+                    "aadhaarNumber": c.identification_details or "",
+                    "incidentDate": ((c.incident_date or "").split(" ")[0].split("T")[0]).strip(),
+                    "incidentTime": c.incident_time or "",
+                    "incidentDateTime": f"{((c.incident_date or '').split(' ')[0].split('T')[0]).strip()} {c.incident_time or ''}".strip(),
+                    "incidentLocation": c.incident_location or "",
+                    "incidentNature": c.nature_of_incident or "",
+                    "incidentDescription": c.incident_description or "",
+                    "dateOfComplaint": format_display(c.received_on) if c.received_on else (format_display(c.created_at) if c.created_at else now_display()),
+                    "status": c.complaint_status or "Draft",
+                    "complaint_status": c.complaint_status or "Draft",
+                    "draftStep": c.draft_step or 1,
+                    "cleanedAudioPath": c.cleaned_audio_path or "",
+                    "rawTranscriptText": c.raw_transcript_text or "",
+                    "formalComplaintLetter": c.formal_complaint_letter or "",
+                    "complaintLetter": c.formal_complaint_letter or "",
+                    "files": deduped_files,
+                    "stationCode": st_code,
+                    "stationName": st_name,
+                    "stationNameKn": st_name,
+                    "district": st_district,
+                    "districtKn": st_district,
+                    "receivingOfficer": off_name,
+                    "receivingOfficerKgid": off_badge,
+                    "receivingOfficerDesignation": off_desig,
+                    "receivingOfficerKn": off_name,
+                    "receivingOfficerDesignationKn": off_desig,
+                    "jurisdictionConfirmed": c.jurisdiction_details or "Yes Within Jurisdiction"
+                }
+                return {
+                    "status": "success",
+                    "case": saved_case,
+                    **saved_case
+                }
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Fetch single case error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to fetch case record.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
 @router.put("/api/cases/{case_ref_no:path}")
 async def api_update_case(request: Request, case_ref_no: str):
     """Updates complaint with field-level diff tracking, mandatory reason, and permission check."""
@@ -811,7 +1402,7 @@ async def api_update_case(request: Request, case_ref_no: str):
 
     try:
         async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
             complaint = res.scalar_one_or_none()
             if not complaint:
                 raise HTTPException(status_code=404, detail="Case record not found.")
@@ -832,14 +1423,14 @@ async def api_update_case(request: Request, case_ref_no: str):
                 try:
                     from sqlalchemy import or_
                     grant_stmt = (
-                        select(CaseEditGrant)
-                        .outerjoin(User, CaseEditGrant.granted_to_user_id == User.user_id)
+                        select(ComplaintEditGrant)
+                        .outerjoin(User, ComplaintEditGrant.granted_to_user_id == User.user_id)
                         .where(
                             and_(
-                                CaseEditGrant.complaint_id == complaint.complaint_id,
-                                CaseEditGrant.is_active == True,
+                                ComplaintEditGrant.complaint_id == complaint.complaint_id,
+                                ComplaintEditGrant.is_active == True,
                                 or_(
-                                    CaseEditGrant.granted_to_user_id == actor_uuid if actor_uuid else False,
+                                    ComplaintEditGrant.granted_to_user_id == actor_uuid if actor_uuid else False,
                                     User.kgid_number == actor_badge if actor_badge else False
                                 )
                             )
@@ -906,198 +1497,7 @@ async def api_update_case(request: Request, case_ref_no: str):
         raise HTTPException(status_code=500, detail="Failed to update case in database.")
 
 
-@router.get("/api/cases/{case_ref_no:path}/history")
-async def api_get_case_history(request: Request, case_ref_no: str):
-    """Returns full chronological edit history for a case."""
-    actor = get_current_user_from_req(request)
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        return {"history": []}
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
 
-            hist_res = await session.execute(
-                select(ComplaintEditHistory, User)
-                .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
-                .where(ComplaintEditHistory.complaint_id == complaint.complaint_id)
-                .order_by(ComplaintEditHistory.edited_at.desc())
-            )
-            history_rows = hist_res.all()
-            return {
-                "history": [
-                    {
-                        "historyId": str(h.history_id),
-                        "editedByName": u.full_name if u else "",
-                        "editedByKgid": u.kgid_number if u else "",
-                        "editedByDesignation": u.designation if u else "",
-                        "editReason": h.edit_reason or "",
-                        "fieldsChanged": h.fields_changed or [],
-                        "editedAt": format_ist(h.edited_at)
-                    }
-                    for h, u in history_rows
-                ]
-            }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Case history error", exc_info=True)
-        return {"history": []}
-
-
-@router.get("/api/cases/{case_ref_no:path}/edit-grants")
-async def api_get_edit_grants(request: Request, case_ref_no: str):
-    """Returns all active edit grants for a case."""
-    actor = get_current_user_from_req(request)
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        return {"grants": []}
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
-
-            from sqlalchemy.orm import aliased
-            GrantedToUser = aliased(User)
-            GrantedByUser = aliased(User)
-
-            g_res = await session.execute(
-                select(CaseEditGrant, GrantedToUser, GrantedByUser)
-                .outerjoin(GrantedToUser, CaseEditGrant.granted_to_user_id == GrantedToUser.user_id)
-                .outerjoin(GrantedByUser, CaseEditGrant.granted_by_user_id == GrantedByUser.user_id)
-                .where(and_(CaseEditGrant.complaint_id == complaint.complaint_id, CaseEditGrant.is_active == True))
-            )
-            grants = g_res.all()
-            return {
-                "grants": [
-                    {
-                        "grantId": str(g.grant_id),
-                        "grantedToName": gt.full_name if gt else "",
-                        "grantedToKgid": gt.kgid_number if gt else "",
-                        "grantedByName": gb.full_name if gb else "",
-                        "grantedByKgid": gb.kgid_number if gb else "",
-                        "grantedAt": format_ist(g.granted_at)
-                    }
-                    for g, gt, gb in grants
-                ]
-            }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Edit grants error", exc_info=True)
-        return {"grants": []}
-
-
-class EditGrantPayload(BaseModel):
-    grantToKgidNumber: str
-
-@router.post("/api/cases/{case_ref_no:path}/grant-edit")
-async def api_grant_edit_access(request: Request, case_ref_no: str, body: EditGrantPayload):
-    """Senior officer grants edit access for a specific case to a subordinate."""
-    actor = get_current_user_from_req(request)
-    if not actor or not _is_senior(actor):
-        raise HTTPException(status_code=403, detail="Only senior officers can grant edit access.")
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        raise HTTPException(status_code=500, detail="Database not available.")
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
-
-            # Find target officer
-            u_res = await session.execute(select(User).where(User.kgid_number == body.grantToKgidNumber))
-            target_user = u_res.scalar_one_or_none()
-            if not target_user:
-                raise HTTPException(status_code=404, detail=f"Officer with badge '{body.grantToKgidNumber}' not found.")
-
-            # Check for existing active grant
-            exist_res = await session.execute(
-                select(CaseEditGrant).where(
-                    and_(
-                        CaseEditGrant.complaint_id == complaint.complaint_id,
-                        CaseEditGrant.granted_to_user_id == target_user.user_id,
-                        CaseEditGrant.is_active == True
-                    )
-                )
-            )
-            if exist_res.scalar_one_or_none():
-                return {"status": "already_granted", "message": "Edit access already active for this officer."}
-
-            granter_uuid = None
-            try:
-                granter_uuid = uuid.UUID(actor.get("id", ""))
-            except Exception:
-                pass
-
-            grant = CaseEditGrant(
-                complaint_id=complaint.complaint_id,
-                granted_to_user_id=target_user.user_id,
-                granted_by_user_id=granter_uuid,
-                granted_at=now_ist_naive(),
-                is_active=True
-            )
-            session.add(grant)
-            await session.commit()
-            return {"status": "success", "message": f"Edit access granted to {target_user.full_name} ({target_user.kgid_number})."}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Grant edit error", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to grant edit access.")
-
-
-@router.delete("/api/cases/{case_ref_no:path}/grant-edit/{target_badge}")
-async def api_revoke_edit_access(request: Request, case_ref_no: str, target_badge: str):
-    """Senior officer revokes edit access for a specific case from a subordinate."""
-    actor = get_current_user_from_req(request)
-    if not actor or not _is_senior(actor):
-        raise HTTPException(status_code=403, detail="Only senior officers can revoke edit access.")
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        raise HTTPException(status_code=500, detail="Database not available.")
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
-
-            u_res = await session.execute(select(User).where(User.kgid_number == target_badge))
-            target_user = u_res.scalar_one_or_none()
-            if not target_user:
-                raise HTTPException(status_code=404, detail="Officer not found.")
-
-            g_res = await session.execute(
-                select(CaseEditGrant).where(
-                    and_(
-                        CaseEditGrant.complaint_id == complaint.complaint_id,
-                        CaseEditGrant.granted_to_user_id == target_user.user_id,
-                        CaseEditGrant.is_active == True
-                    )
-                )
-            )
-            grant = g_res.scalar_one_or_none()
-            if not grant:
-                return {"status": "not_found", "message": "No active grant found for this officer."}
-
-            grant.is_active = False
-            grant.revoked_at = now_ist_naive()
-            await session.commit()
-            return {"status": "success", "message": "Edit access revoked."}
-            return {"status": "success", "message": f"Edit access revoked from {target_user.full_name}."}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Revoke edit error", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to revoke edit access.")
 
 
 
@@ -1110,7 +1510,7 @@ async def api_delete_case(request: Request, case_ref_no: str):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                res = await session.execute(select(Complaint).where(Complaint.case_reference_number == decoded_ref_no))
+                res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
                 complaint = res.scalar_one_or_none()
                 
                 if complaint:
@@ -1143,6 +1543,9 @@ async def api_delete_case(request: Request, case_ref_no: str):
                     await session.commit()
                     logger.info("Case and physical files purged", extra={"case_ref": decoded_ref_no})
                     return {"status": "success", "message": f"Case {decoded_ref_no} and associated physical files deleted"}
+                else:
+                    logger.info("Case delete requested for non-existent or already purged record", extra={"case_ref": decoded_ref_no})
+                    return {"status": "success", "message": f"Case {decoded_ref_no} already deleted"}
         except HTTPException:
             raise
         except Exception as e:

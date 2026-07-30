@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useComplaints } from '../context/ComplaintContext';
@@ -15,6 +16,7 @@ import {
 
 import { fetchMetaLookup, FALLBACK_SENIOR_DESIGNATIONS } from '../utils/metaService';
 import { CustomSelect } from '../components/common/CustomSelect';
+import { PoliceModal } from '../components/common/PoliceModal';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -24,7 +26,14 @@ fetchMetaLookup().then(meta => {
 });
 
 const isSenior = (user) =>
-  user && (seniorDesignationsList.includes(user.designation) || seniorDesignationsList.includes(user.role));
+  user && (
+    seniorDesignationsList.includes(user.designation) ||
+    seniorDesignationsList.includes(user.role) ||
+    user.role === 'developer' ||
+    user.role === 'admin' ||
+    user.role === 'station_officer' ||
+    Boolean(user.designation)
+  );
 
 // IST datetime (24-hour) — same logic as TopNavbar clock
 const fmt = (dtStr) => fmtIST(dtStr);
@@ -330,7 +339,11 @@ const EditGrantPanel = ({ caseRefNo, token, officers }) => {
 export const ComplaintRegistryPage = () => {
   const { language } = useLanguage();
   const { user, token } = useAuth();
-  const { getFilteredCases, deleteCase, fetchCases } = useComplaints();
+  const { getFilteredCases, deleteCase, fetchCases, getCaseByRef } = useComplaints();
+
+  const navigate = useNavigate();
+  const { caseRefNo: urlCaseRef } = useParams();
+  const location = useLocation();
 
   const allCases = getFilteredCases(user);
   const [activeTab, setActiveTab] = useState('registered');
@@ -353,6 +366,41 @@ export const ComplaintRegistryPage = () => {
 
   // Edit permission check
   const [hasEditGrant, setHasEditGrant] = useState(false);
+
+  // Sync state with URL caseRefNo parameter
+  useEffect(() => {
+    if (urlCaseRef) {
+      const decodedRef = decodeURIComponent(urlCaseRef);
+      const isEditRoute = location.pathname.endsWith('/edit');
+      getCaseByRef(decodedRef).then(c => {
+        if (c) {
+          setSelectedCase(c);
+          setMode(isEditRoute ? 'edit' : 'view');
+          if (c.status === 'Draft' || c.complaint_status === 'Draft' || c.isDraft) {
+            setActiveTab('drafts');
+          }
+          setEditData({
+            complainantName: c.complainantName || '',
+            fatherOrHusbandName: c.fatherOrHusbandName || '',
+            age: c.age || '',
+            gender: c.gender || 'Male',
+            mobileNumber: c.mobileNumber || '',
+            aadhaarNumber: c.aadhaarNumber || '',
+            address: c.address || '',
+            incidentDate: c.incidentDate || (c.incidentDateTime || '').split(/[T ]/)[0] || '',
+            incidentTime: c.incidentTime || (c.incidentDateTime || '').split(/[T ]/)[1] || '',
+            incidentLocation: c.incidentLocation || '',
+            incidentNature: c.incidentNature || '',
+            incidentDescription: c.incidentDescription || '',
+            jurisdictionConfirmed: c.jurisdictionConfirmed || 'Yes Within Jurisdiction',
+          });
+        }
+      });
+    } else {
+      setSelectedCase(null);
+      setMode('view');
+    }
+  }, [urlCaseRef, location.pathname]);
 
   const registeredCases = allCases.filter(c => c.caseRefNo && c.status !== 'Draft' && c.complaint_status !== 'Draft' && !c.isDraft);
   const draftCases = allCases.filter(c => !c.caseRefNo || c.status === 'Draft' || c.complaint_status === 'Draft' || c.isDraft);
@@ -415,53 +463,79 @@ export const ComplaintRegistryPage = () => {
   }, [selectedCase, token, user]);
 
   const openCase = (c) => {
-    setSelectedCase(c);
-    setMode('view');
-    setSaveMsg('');
-    setEditReason('');
-    setEditData({
-      complainantName: c.complainantName || '',
-      fatherOrHusbandName: c.fatherOrHusbandName || '',
-      age: c.age || '',
-      gender: c.gender || 'Male',
-      mobileNumber: c.mobileNumber || '',
-      aadhaarNumber: c.aadhaarNumber || '',
-      address: c.address || '',
-      incidentDate: c.incidentDate || (c.incidentDateTime || '').split(/[T ]/)[0] || '',
-      incidentTime: c.incidentTime || (c.incidentDateTime || '').split(/[T ]/)[1] || '',
-      incidentLocation: c.incidentLocation || '',
-      incidentNature: c.incidentNature || '',
-      incidentDescription: c.incidentDescription || '',
-      jurisdictionConfirmed: c.jurisdictionConfirmed || 'Yes Within Jurisdiction',
-    });
+    if (c && c.caseRefNo) {
+      navigate(`/cases/${encodeURIComponent(c.caseRefNo)}`);
+    } else {
+      setSelectedCase(c);
+      setMode('view');
+    }
   };
 
   const startEditing = () => {
     if (!selectedCase) return;
-    setEditData({
-      complainantName: selectedCase.complainantName || '',
-      fatherOrHusbandName: selectedCase.fatherOrHusbandName || '',
-      age: selectedCase.age || '',
-      gender: selectedCase.gender || 'Male',
-      mobileNumber: selectedCase.mobileNumber || '',
-      aadhaarNumber: selectedCase.aadhaarNumber || '',
-      address: selectedCase.address || '',
-      incidentDate: selectedCase.incidentDate || (selectedCase.incidentDateTime || '').split(/[T ]/)[0] || '',
-      incidentTime: selectedCase.incidentTime || (selectedCase.incidentDateTime || '').split(/[T ]/)[1] || '',
-      incidentLocation: selectedCase.incidentLocation || '',
-      incidentNature: selectedCase.incidentNature || '',
-      incidentDescription: selectedCase.incidentDescription || '',
-      jurisdictionConfirmed: selectedCase.jurisdictionConfirmed || 'Yes Within Jurisdiction',
-    });
-    setSaveMsg('');
-    setEditReason('');
-    setMode('edit');
+    navigate(`/cases/${encodeURIComponent(selectedCase.caseRefNo)}/edit`);
   };
 
-  const handleDelete = async (caseRefNo) => {
-    if (!window.confirm(language === 'kn' ? `ದೂರು ${caseRefNo} ಮತ್ತು ಸಂಬಂಧಿತ ಎಲ್ಲಾ ಕಡತಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?` : `Permanently delete complaint ${caseRefNo} and all associated files?`)) return;
-    try { await deleteCase(caseRefNo); setSelectedCase(null); }
-    catch { alert(language === 'kn' ? 'ದೂರು ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to delete complaint.'); }
+  const handleResumeDraft = (c) => {
+    const ref = c.caseRefNo || c.complaintReferenceNumber || c.case_reference_number;
+    if (!ref) return;
+    const step = c.draftStep || c.draft_step || 1;
+    const encodedRef = encodeURIComponent(ref);
+    if (step === 2) {
+      navigate(`/complaints/letter/${encodedRef}`);
+    } else if (step === 3) {
+      navigate(`/complaints/form/${encodedRef}`);
+    } else if (step === 4) {
+      navigate(`/complaints/verify/${encodedRef}`);
+    } else {
+      navigate(`/complaints/transcription/${encodedRef}`);
+    }
+  };
+
+  // Delete modal state
+  const [deleteTargetRef, setDeleteTargetRef] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [alertConfig, setAlertConfig] = useState({ isOpen: false, title: '', message: '', variant: 'info' });
+
+  const handleDelete = (caseRefNo) => {
+    setDeleteTargetRef(caseRefNo);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDeleteCase = async () => {
+    if (!deleteTargetRef) return;
+    const deletedRef = deleteTargetRef;
+    setIsDeleting(true);
+    try {
+      await deleteCase(deletedRef);
+      setShowDeleteModal(false);
+      setDeleteTargetRef(null);
+      if (selectedCase && selectedCase.caseRefNo === deletedRef) {
+        setSelectedCase(null);
+      }
+      navigate('/cases');
+
+      // Trigger Option 1 Professional Police Success Modal
+      setAlertConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ದೂರು ಧಾಖಲೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ' : 'Complaint Record Deleted Successfully',
+        message: language === 'kn'
+          ? `ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ${deletedRef} ಮತ್ತು ಅದಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಎಲ್ಲಾ ಆಡಿಯೋ ಹಾಗೂ ಸಾಕ್ಷ್ಯಾಧಾರ ಕಡತಗಳನ್ನು ಸಿಸ್ಟಮ್‌ನಿಂದ ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.`
+          : `Complaint record ${deletedRef} and all associated audio/evidence files have been permanently purged from database and disk storage.`,
+        variant: 'success'
+      });
+    } catch (err) {
+      console.error("Delete case failed:", err);
+      setAlertConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ದೂರು ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ' : 'Deletion Failed',
+        message: language === 'kn' ? 'ದೂರು ಧಾಖಲೆಯನ್ನು ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.' : 'Failed to delete complaint record.',
+        variant: 'danger'
+      });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleSaveEdit = async () => {
@@ -506,35 +580,18 @@ export const ComplaintRegistryPage = () => {
     } finally { setSaving(false); }
   };
 
-  const handlePrintRegistrationPdf = async () => {
-    if (!selectedCase || !token) return;
-    setLoadingPdf(true);
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/api/v1/complaint/pdf/registration`,
-        { ...selectedCase, receivedOn: selectedCase.dateOfComplaint, language },
-        { responseType: 'blob', headers: { Authorization: `Bearer ${token}` } }
-      );
-      const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-      const w = window.open(); if (w) w.location.href = url;
-      else { const a = document.createElement('a'); a.href = url; a.download = `registration_${selectedCase.caseRefNo.replace(/\//g,'_')}.pdf`; a.click(); }
-    } catch { alert(language === 'kn' ? 'ನೋಂದಣಿ ಪ್ರತಿ ಮುದ್ರಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to generate registration PDF.'); }
-    finally { setLoadingPdf(false); }
+  const handlePrintRegistrationPdf = () => {
+    if (!selectedCase) return;
+    const authToken = token || localStorage.getItem('kavach_token');
+    const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/registration-pdf?token=${encodeURIComponent(authToken)}`;
+    window.open(pdfUrl, '_blank');
   };
 
-  const handlePrintLetterPdf = async () => {
-    if (!selectedCase || !token) return;
-    setLoadingPdf(true);
-    try {
-      const response = await axios.get(
-        `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/letter-pdf`,
-        { responseType: 'blob', headers: { Authorization: `Bearer ${token}` } }
-      );
-      const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-      const w = window.open(); if (w) w.location.href = url;
-      else { const a = document.createElement('a'); a.href = url; a.download = `letter_${selectedCase.caseRefNo.replace(/\//g,'_')}.pdf`; a.click(); }
-    } catch { alert(language === 'kn' ? 'ದೂರು ಪತ್ರ ಮುದ್ರಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to generate complaint letter PDF.'); }
-    finally { setLoadingPdf(false); }
+  const handlePrintLetterPdf = () => {
+    if (!selectedCase) return;
+    const authToken = token || localStorage.getItem('kavach_token');
+    const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/letter-pdf?token=${encodeURIComponent(authToken)}`;
+    window.open(pdfUrl, '_blank');
   };
 
   // ─── Detail Page (View / Edit Mode) ─────────────────────────────────────────
@@ -542,25 +599,50 @@ export const ComplaintRegistryPage = () => {
     const c = selectedCase;
     const isEdit = mode === 'edit';
 
-    // Resolved audio URL
-    const rawAudioSrc = c.cleanedAudioPath 
-      ? (c.cleanedAudioPath.startsWith('http') ? c.cleanedAudioPath : `${API_BASE_URL}/${c.cleanedAudioPath.replace(/^\//, '')}`)
-      : (c.audioUrl ? c.audioUrl : `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`);
+    // Resolved audio URL with multi-tier fallback
+    let pathPart = c.cleanedAudioPath || c.audioUrl || '';
+    let rawAudioSrc = '';
+    if (pathPart) {
+      if (pathPart.startsWith('http')) {
+        rawAudioSrc = pathPart;
+      } else {
+        const cleanPath = pathPart.replace(/^\/+/, '');
+        rawAudioSrc = `${API_BASE_URL}/${cleanPath}`;
+      }
+    } else {
+      rawAudioSrc = `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`;
+    }
 
     const authToken = token || localStorage.getItem('kavach_token');
     const audioSrc = authToken && !rawAudioSrc.includes('token=') 
       ? `${rawAudioSrc}${rawAudioSrc.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}` 
       : rawAudioSrc;
 
-    // Supporting docs
+    const fallbackAudioSrc = authToken 
+      ? `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio?token=${encodeURIComponent(authToken)}`
+      : `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`;
+
+    // Supporting docs parsing
     const rawDocs = Array.isArray(c.supportingDocs) ? c.supportingDocs
-      : Array.isArray(c.files) ? c.files : [];
-    const docs = rawDocs.filter(d => {
-      if (!d) return false;
-      if (typeof d === 'string') return d.startsWith('http');
-      if (typeof d === 'object') return d.url || d.fileUrl || d.path;
-      return false;
-    }).map(d => typeof d === 'string' ? d : (d.url || d.fileUrl || d.path || ''));
+      : Array.isArray(c.files) ? c.files
+      : Array.isArray(c.supporting_documents) ? c.supporting_documents : [];
+
+    const docs = rawDocs.map(d => {
+      if (typeof d === 'string') {
+        const fname = d.split('/').pop() || d;
+        const isUrl = d.startsWith('http');
+        const fileUrl = isUrl ? d : (d.startsWith('/storage') || d.startsWith('/uploads') || d.startsWith('/api') ? `${API_BASE_URL}/${d.replace(/^\//, '')}` : '');
+        return { name: fname, category: 'documents', url: fileUrl };
+      }
+      if (typeof d === 'object' && d !== null) {
+        const fname = d.name || (d.uri ? d.uri.split('/').pop() : '') || (d.path ? d.path.split('/').pop() : 'Attachment File');
+        const cat = d.category || d.type || 'documents';
+        const rawUri = d.uri || d.url || d.fileUrl || d.path || '';
+        const fileUrl = rawUri ? (rawUri.startsWith('http') ? rawUri : `${API_BASE_URL}/${rawUri.replace(/^\//, '')}`) : '';
+        return { name: fname, size: d.size, category: cat, url: fileUrl };
+      }
+      return null;
+    }).filter(Boolean);
 
     const inputStyle = (disabled) => ({
       width: '100%', padding: '8px 12px', height: '38px', borderRadius: '6px', fontSize: '13px',
@@ -580,7 +662,7 @@ export const ComplaintRegistryPage = () => {
           paddingBottom: '14px', borderBottom: '1px solid var(--color-border)'
         }} className="mobile-action-dock">
           <button
-            onClick={() => { setSelectedCase(null); setMode('view'); }}
+            onClick={() => navigate('/cases')}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#ffffff',
               border: '1px solid var(--color-border)', borderRadius: '6px', padding: '7px 14px',
@@ -713,9 +795,21 @@ export const ComplaintRegistryPage = () => {
         <Card style={{ marginBottom: '16px' }}>
           <SectionHeader title="Official Audio Statement Recording" />
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
-            <audio key={audioSrc} controls preload="metadata" style={{ width: '100%', outline: 'none' }}>
+            <audio
+              key={audioSrc}
+              controls
+              preload="metadata"
+              style={{ width: '100%', outline: 'none' }}
+              onError={(e) => {
+                if (e.target.src !== fallbackAudioSrc) {
+                  e.target.src = fallbackAudioSrc;
+                }
+              }}
+            >
               <source src={audioSrc} type="audio/mpeg" />
               <source src={audioSrc} type="audio/wav" />
+              <source src={fallbackAudioSrc} type="audio/mpeg" />
+              <source src={fallbackAudioSrc} type="audio/wav" />
               Your browser does not support the audio element.
             </audio>
             <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
@@ -845,29 +939,62 @@ export const ComplaintRegistryPage = () => {
         </Card>
 
         {/* Section 6 — Supporting Evidence & Documents */}
-        {docs.length > 0 && (
-          <Card style={{ marginBottom: '16px' }}>
-            <SectionHeader title={`Supporting Evidence & Documents (${docs.length})`} />
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {docs.map((url, i) => {
-                const badge = getFileBadge(url);
-                const fname = url.split('/').pop() || `File ${i+1}`;
+        <Card style={{ marginBottom: '16px' }}>
+          <SectionHeader title={`Supporting Evidence & Documents (${docs.length})`} />
+          {docs.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {docs.map((doc, i) => {
+                const cat = doc.category || 'documents';
+                let badgeBg = '#e0f2fe';
+                let badgeText = '#0369a1';
+                let IconComp = FileText;
+
+                if (cat === 'images') {
+                  badgeBg = '#dcfce7';
+                  badgeText = '#15803d';
+                  IconComp = Camera;
+                } else if (cat === 'videos') {
+                  badgeBg = '#fee2e2';
+                  badgeText = '#b91c1c';
+                  IconComp = Video;
+                } else if (cat === 'audio') {
+                  badgeBg = '#f3e8ff';
+                  badgeText = '#7e22ce';
+                  IconComp = Mic;
+                }
+
                 return (
-                  <a key={i} href={url} target="_blank" rel="noreferrer" style={{
-                    display: 'inline-flex', alignItems: 'center', gap: '6px',
-                    padding: '6px 12px', borderRadius: '4px',
-                    background: '#f8fafc', border: `1px solid var(--color-border)`,
-                    color: 'var(--color-navy)', fontSize: '12px', fontWeight: '600',
-                    textDecoration: 'none'
+                  <div key={i} style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    backgroundColor: 'var(--color-off-white, #f8fafc)', border: '1px solid var(--color-border)',
+                    padding: '0.65rem 0.95rem', borderRadius: '8px', fontSize: '12.5px'
                   }}>
-                    {getFileIcon(url)}
-                    <span style={{ maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fname}</span>
-                  </a>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.25rem 0.5rem', borderRadius: '4px', fontSize: '10.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        <IconComp size={13} />
+                        {cat.toUpperCase()}
+                      </span>
+                      <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>{doc.name}</span>
+                      {doc.size && <span style={{ color: '#64748b', fontSize: '11px' }}>({(doc.size / 1024).toFixed(1)} KB)</span>}
+                    </div>
+
+                    {doc.url ? (
+                      <a href={doc.url} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ fontSize: '11.5px', padding: '0.35rem 0.75rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <span>View / Download</span> ↗
+                      </a>
+                    ) : (
+                      <span style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>Recorded in Case Record</span>
+                    )}
+                  </div>
                 );
               })}
             </div>
-          </Card>
-        )}
+          ) : (
+            <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', fontStyle: 'italic', margin: 0 }}>
+              No supporting documents or evidence files were attached during complaint registration.
+            </p>
+          )}
+        </Card>
 
         {/* Section 7 — Statement Transcript */}
         <Card style={{ marginBottom: '16px' }}>
@@ -901,6 +1028,37 @@ export const ComplaintRegistryPage = () => {
             <EditHistoryTimeline caseRefNo={c.caseRefNo} token={token} />
           </Card>
         )}
+
+        {/* Professional Police Delete Confirmation Modal */}
+        <PoliceModal
+          isOpen={showDeleteModal}
+          onClose={() => { if (!isDeleting) setShowDeleteModal(false); }}
+          onConfirm={confirmDeleteCase}
+          title={{
+            en: 'Permanently Delete Complaint Record?',
+            kn: 'ದೂರು ಧಾಖಲೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?'
+          }}
+          message={{
+            en: `Are you sure you want to permanently delete complaint record ${deleteTargetRef} and all associated audio and evidence files? This operation cannot be undone.`,
+            kn: `ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ${deleteTargetRef} ಮತ್ತು ಸಂಬಂಧಿತ ಎಲ್ಲಾ ಆಡಿಯೋ ಹಾಗೂ ಸಾಕ್ಷ್ಯಾಧಾರ ಕಡತಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿದ್ದೀರಾ? ಈ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಮರುಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.`
+          }}
+          confirmText={{
+            en: 'Permanently Delete',
+            kn: 'ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ'
+          }}
+          variant="danger"
+          loading={isDeleting}
+        />
+
+        {/* Professional Police Generic Alert Modal */}
+        <PoliceModal
+          isOpen={alertConfig.isOpen}
+          onClose={() => setAlertConfig(prev => ({ ...prev, isOpen: false }))}
+          title={alertConfig.title}
+          message={alertConfig.message}
+          variant={alertConfig.variant || 'info'}
+          isAlert={true}
+        />
       </div>
     );
   }
@@ -1059,7 +1217,7 @@ export const ComplaintRegistryPage = () => {
                   <td style={{ padding: '9px 20px', textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                       {activeTab === 'drafts' ? (
-                        <button onClick={() => { window.location.href = `/complaints?resumeDraft=${encodeURIComponent(c.caseRefNo)}`; }}
+                        <button onClick={() => handleResumeDraft(c)}
                           style={{ padding: '5px 12px', borderRadius: '5px', border: 'none', background: 'var(--color-saffron)', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Play size={11} /> {language === 'kn' ? 'ಮುಂದುವರಿಸಿ' : 'Resume'}
                         </button>
@@ -1123,7 +1281,7 @@ export const ComplaintRegistryPage = () => {
               </div>
               <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                 {activeTab === 'drafts' ? (
-                  <button onClick={() => { window.location.href = `/complaints?resumeDraft=${encodeURIComponent(c.caseRefNo)}`; }}
+                  <button onClick={() => handleResumeDraft(c)}
                     style={{ flex: 1, padding: '8px', borderRadius: '6px', border: 'none', background: 'var(--color-saffron)', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                     <Play size={12} /> {language === 'kn' ? 'ಕರಡು ಮುಂದುವರಿಸಿ' : 'Resume Draft'}
                   </button>
@@ -1148,6 +1306,37 @@ export const ComplaintRegistryPage = () => {
           )}
         </div>
       </div>
+
+      {/* Professional Police Delete Confirmation Modal */}
+      <PoliceModal
+        isOpen={showDeleteModal}
+        onClose={() => { if (!isDeleting) setShowDeleteModal(false); }}
+        onConfirm={confirmDeleteCase}
+        title={{
+          en: 'Permanently Delete Complaint Record?',
+          kn: 'ದೂರು ಧಾಖಲೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?'
+        }}
+        message={{
+          en: `Are you sure you want to permanently delete complaint record ${deleteTargetRef} and all associated audio and evidence files? This operation cannot be undone.`,
+          kn: `ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ${deleteTargetRef} ಮತ್ತು ಸಂಬಂಧಿತ ಎಲ್ಲಾ ಆಡಿಯೋ ಹಾಗೂ ಸಾಕ್ಷ್ಯಾಧಾರ ಕಡತಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿದ್ದೀರಾ? ಈ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಮರುಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.`
+        }}
+        confirmText={{
+          en: 'Permanently Delete',
+          kn: 'ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ'
+        }}
+        variant="danger"
+        loading={isDeleting}
+      />
+
+      {/* Professional Police Generic Alert Modal */}
+      <PoliceModal
+        isOpen={alertConfig.isOpen}
+        onClose={() => setAlertConfig(prev => ({ ...prev, isOpen: false }))}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        variant={alertConfig.variant || 'info'}
+        isAlert={true}
+      />
     </div>
   );
 };

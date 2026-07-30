@@ -40,10 +40,40 @@ export const ComplaintProvider = ({ children }) => {
     }
   }, [authLoading, user]);
 
+  const extractRawFiles = (data) => {
+    const rawList = [];
+    const seen = new Set();
+    const candidates = [
+      ...(Array.isArray(data?.evidenceFiles) ? data.evidenceFiles : []),
+      ...(Array.isArray(data?.uploadedFiles) ? data.uploadedFiles : []),
+      ...(Array.isArray(data?.files) ? data.files : [])
+    ];
+
+    candidates.forEach(item => {
+      let fileCandidate = null;
+      if (item instanceof File || item instanceof Blob) {
+        fileCandidate = item;
+      } else if (item && typeof item === 'object') {
+        if (item.fileObj instanceof File || item.fileObj instanceof Blob) {
+          fileCandidate = item.fileObj;
+        } else if (item.file instanceof File || item.file instanceof Blob) {
+          fileCandidate = item.file;
+        }
+      }
+
+      if (fileCandidate && !seen.has(fileCandidate)) {
+        seen.add(fileCandidate);
+        rawList.push(fileCandidate);
+      }
+    });
+    return rawList;
+  };
+
   const addCase = async (caseData, audioFile = null) => {
     try {
       let response;
-      const hasEvidence = caseData?.evidenceFiles && Array.isArray(caseData.evidenceFiles) && caseData.evidenceFiles.length > 0;
+      const fileList = extractRawFiles(caseData);
+      const hasEvidence = fileList.length > 0;
       const authHeaders = getAuthHeaders();
 
       // Only upload raw audioFile if we don't already have a valid cleanedAudioPath on server
@@ -72,10 +102,8 @@ export const ComplaintProvider = ({ children }) => {
       }
 
       if (hasEvidence) {
-        caseData.evidenceFiles.forEach(ef => {
-          if (ef instanceof File || ef instanceof Blob) {
-            formData.append("evidenceFiles", ef, ef.name || "evidence_file");
-          }
+        fileList.forEach(ef => {
+          formData.append("evidenceFiles", ef, ef.name || "evidence_file");
         });
       }
 
@@ -95,7 +123,15 @@ export const ComplaintProvider = ({ children }) => {
 
       if (response.data && response.data.status === "success") {
         const savedCase = response.data.case;
-        setCases(prev => [savedCase, ...prev.filter(c => c.caseRefNo !== savedCase.caseRefNo)]);
+        const oldDraftRef = caseData?.caseRefNo || caseData?.complaintReferenceNumber;
+        setCases(prev => [
+          savedCase,
+          ...prev.filter(c => 
+            c.caseRefNo !== savedCase.caseRefNo && 
+            c.complaintReferenceNumber !== savedCase.caseRefNo &&
+            (!oldDraftRef || (c.caseRefNo !== oldDraftRef && c.complaintReferenceNumber !== oldDraftRef))
+          )
+        ]);
         fetchCases();
         return savedCase;
       }
@@ -107,9 +143,29 @@ export const ComplaintProvider = ({ children }) => {
 
   const saveDraft = async (draftData) => {
     try {
-      const response = await axios.post(`${API_BASE_URL}/api/cases/draft`, draftData, {
-        headers: getAuthHeaders()
-      });
+      const fileList = extractRawFiles(draftData);
+      const hasEvidence = fileList.length > 0;
+      const authHeaders = getAuthHeaders();
+
+      let response;
+      if (hasEvidence) {
+        const formData = new FormData();
+        fileList.forEach(ef => {
+          formData.append("evidenceFiles", ef, ef.name || "evidence_file");
+        });
+        formData.append("draftData", JSON.stringify(draftData));
+        response = await axios.post(`${API_BASE_URL}/api/cases/draft`, formData, {
+          headers: {
+            ...authHeaders,
+            'Content-Type': 'multipart/form-data'
+          }
+        });
+      } else {
+        response = await axios.post(`${API_BASE_URL}/api/cases/draft`, draftData, {
+          headers: authHeaders
+        });
+      }
+
       if (response.data && response.data.status === "success") {
         fetchCases();
         return response.data;
@@ -157,8 +213,30 @@ export const ComplaintProvider = ({ children }) => {
     }
   };
 
+  const getCaseByRef = async (caseRefNo) => {
+    if (!caseRefNo) return null;
+    const decoded = decodeURIComponent(caseRefNo);
+    const existing = cases.find(c => c.caseRefNo === decoded || c.caseRefNo === caseRefNo);
+    if (existing) return existing;
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/cases/${encodeURIComponent(decoded)}`, {
+        headers: getAuthHeaders()
+      });
+      if (response.data) {
+        const found = response.data.case || response.data;
+        if (found && found.caseRefNo) {
+          setCases(prev => [found, ...prev.filter(c => c.caseRefNo !== found.caseRefNo)]);
+        }
+        return found;
+      }
+    } catch (e) {
+      console.error("Failed to fetch case by ref:", e);
+    }
+    return null;
+  };
+
   return (
-    <ComplaintContext.Provider value={{ cases, loading, addCase, saveDraft, getFilteredCases, deleteCase, updateCase, fetchCases }}>
+    <ComplaintContext.Provider value={{ cases, loading, addCase, saveDraft, getFilteredCases, deleteCase, updateCase, fetchCases, getCaseByRef }}>
       {children}
     </ComplaintContext.Provider>
   );

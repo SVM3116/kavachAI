@@ -63,6 +63,58 @@
   font-size: 11px;
 }
 
+.ksp-version-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--color-navy, #0D2137);
+  border: 1px solid var(--color-saffron, #D4860B);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-left: 8px;
+  box-shadow: 0 2px 6px rgba(13, 33, 55, 0.2);
+}
+
+.ksp-version-pill:hover {
+  background-color: #162f4c;
+  border-color: #f59e0b;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(212, 134, 11, 0.3);
+}
+
+.ksp-version-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--color-saffron, #D4860B);
+  display: inline-block;
+  box-shadow: 0 0 8px var(--color-saffron, #D4860B);
+  animation: ksp-saffron-pulse 1.8s infinite ease-in-out;
+}
+
+@keyframes ksp-saffron-pulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(212, 134, 11, 0.8);
+    background-color: #D4860B;
+  }
+  70% {
+    transform: scale(1.2);
+    box-shadow: 0 0 0 6px rgba(212, 134, 11, 0);
+    background-color: #F59E0B;
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(212, 134, 11, 0);
+    background-color: #D4860B;
+  }
+}
+
 @media (max-width: 768px) {
   .ksp-micro-footer {
     padding: 0.75rem 1rem;

@@ -73,7 +73,7 @@ export const DisclaimerPage = () => {
           <p style={{ fontSize: '14px' }}>
             {language === 'kn'
               ? 'ಕವಚ AI ಸಿಸ್ಟಮ್ ಕನ್ನಡ ಮತ್ತು ಇಂಗ್ಲಿಷ್ ಧ್ವನಿ ದೂರುಗಳನ್ನು ನಮೂದಿಸಲು ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆ (AI) ಮಾದರಿಯನ್ನು ಬಳಸುತ್ತದೆ. ಅಂತಿಮ ಪ್ರಕರಣ ದಾಖಲೆಯನ್ನು ಸ್ವೀಕರಿಸುವ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಯು ಪರಿಶೀಲಿಸಿ ದೃಢೀಕರಿಸಬೇಕು.'
-              : 'The Kavach AI portal utilizes deep learning speech-to-text models for Kannada and English voice transcription. Transcripts generated automatically serve as drafts and must be reviewed and verified by the receiving station officer prior to FIR filing.'}
+              : 'The Kavach AI portal utilizes deep learning speech-to-text models for Kannada and English voice transcription. Transcripts generated automatically serve as drafts and must be reviewed and verified by the receiving station officer prior to official complaint registration.'}
           </p>
         </section>
 

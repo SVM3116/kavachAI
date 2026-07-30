@@ -33,7 +33,23 @@ const PauseIcon = ({ size = 16, color = 'currentColor' }) => (
 );
 
 // Premium Audio Statement Player Component
+const resolveAudioUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  if (url.startsWith('blob:')) return url;
+  let fullUrl = url;
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+    fullUrl = `${API_BASE_URL}${cleanPath}`;
+  }
+  const token = localStorage.getItem('kavach_token');
+  if (token && !fullUrl.includes('token=')) {
+    fullUrl += `${fullUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+  }
+  return fullUrl;
+};
+
 const CustomAudioPlayer = ({ url, fileName, fileSize }) => {
+  const resolvedSrc = resolveAudioUrl(url);
   return (
     <div style={{
       background: '#ffffff',
@@ -86,7 +102,16 @@ const CustomAudioPlayer = ({ url, fileName, fileSize }) => {
         borderRadius: '8px',
         border: '1px solid var(--color-border)'
       }}>
-        <audio controls src={url} style={{ width: '100%', outline: 'none', height: '40px' }} />
+        <audio
+          controls
+          preload="metadata"
+          key={resolvedSrc}
+          src={resolvedSrc}
+          style={{ width: '100%', outline: 'none', height: '40px' }}
+        >
+          <source src={resolvedSrc} type="audio/mpeg" />
+          <source src={resolvedSrc} type="audio/wav" />
+        </audio>
       </div>
     </div>
   );
@@ -121,6 +146,7 @@ export const AudioCapture = ({
   setLetterError,
   onSaveDraft,
   onAudioPreviewReady,   // callback(url, filename) — tells parent to show StickyAudioPlayer
+  onSTTSuccess,
   setGlobalLoading,
   setGlobalLoadingMode
 }) => {
@@ -155,6 +181,22 @@ export const AudioCapture = ({
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [isRecording, setRecordTime]);
+
+  // Sync showTranscriptView when transcriptText is loaded from DB on F5 refresh
+  useEffect(() => {
+    if (transcriptText && transcriptText.trim().length > 0) {
+      setShowTranscriptView(true);
+    }
+  }, [transcriptText]);
+
+  // Debounced auto-save to PostgreSQL DB whenever officer edits transcriptText
+  useEffect(() => {
+    if (!transcriptText || transcriptText.trim() === '' || !onSaveDraft) return;
+    const saveTimer = setTimeout(() => {
+      onSaveDraft({ rawTranscriptText: transcriptText, draftStep: 1 }, true);
+    }, 1000);
+    return () => clearTimeout(saveTimer);
+  }, [transcriptText]);
 
   const handleStartRecording = async () => {
     // Clear previous audio and transcript
@@ -412,6 +454,16 @@ export const AudioCapture = ({
         setTranscriptText(cleanedText);
         setDetectedLanguage('kn');
         setShowTranscriptView(true);
+
+        if (onSTTSuccess) {
+          await onSTTSuccess(cleanedText, 'kn', data.cleaned_audio_path || finalCleanedPath);
+        } else if (onSaveDraft) {
+          await onSaveDraft({
+            rawTranscriptText: cleanedText,
+            cleanedAudioPath: data.cleaned_audio_path || finalCleanedPath,
+            draftStep: 1
+          });
+        }
       } else {
         throw new Error('Invalid response from server');
       }
@@ -542,6 +594,8 @@ export const AudioCapture = ({
               type="button"
               onClick={() => {
                 setShowTranscriptView(false);
+                setTranscriptText('');
+                window.location.href = '/complaints/new';
               }}
               className="btn btn-outline"
             >
@@ -550,18 +604,6 @@ export const AudioCapture = ({
             </button>
 
             <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-              {onSaveDraft && (
-                <button
-                  type="button"
-                  onClick={() => onSaveDraft({ rawTranscriptText: transcriptText, draftStep: 1 })}
-                  className="btn btn-outline"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-                >
-                  <Save size={16} />
-                  <span>{language === 'kn' ? 'ಕರಡು ಉಳಿಸಿ' : 'Save Draft'}</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={() => {

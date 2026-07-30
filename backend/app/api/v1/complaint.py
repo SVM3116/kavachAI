@@ -218,13 +218,12 @@ async def serve_cleaned_audio(filename: str):
     Development: local AUDIO_UPLOAD_DIR fallback.
     """
     safe_filename = os.path.basename(filename)
-    # Accept AUDIO_ENHANCED_ (PATH A cleaned) and ORIGINAL_ (PATH B original)
-    valid_prefix = safe_filename.startswith("AUDIO_ENHANCED_") or safe_filename.startswith("ORIGINAL_")
-    valid_ext = safe_filename.endswith(".wav") or safe_filename.endswith(".mp3")
-    if not valid_prefix or not valid_ext:
-        raise HTTPException(status_code=400, detail="Invalid audio filename")
+    allowed_exts = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".webm", ".flac", ".mp4"}
+    ext = os.path.splitext(safe_filename)[1].lower()
+    if not ext or ext not in allowed_exts:
+        raise HTTPException(status_code=400, detail="Invalid audio file extension")
 
-    media_type = "audio/wav" if safe_filename.endswith(".wav") else "audio/mpeg"
+    media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
 
     # ── Production: Stream from GCS ──────────────────────────────────────────
     if settings.GCS_BUCKET_NAME:
@@ -257,16 +256,33 @@ async def serve_cleaned_audio(filename: str):
             logger.error("GCS stream failed, falling back to local", extra={"error": str(e)})
 
     # ── Dev / Fallback: Serve from local disk with FileResponse (Range Requests for seeking) ──
-    local_path = os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename)
-    if not os.path.exists(local_path):
+    local_path = StorageManager.resolve_file_path(safe_filename) or StorageManager.resolve_file_path(filename)
+    if not local_path or not os.path.exists(local_path):
+        local_path = os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename)
+    if not local_path or not os.path.exists(local_path):
         local_path = os.path.join(TEMP_DIR, safe_filename)
 
-    if os.path.exists(local_path):
+    # Search recursively for audio files if exact filename is not found
+    if not local_path or not os.path.exists(local_path):
+        search_dirs = [settings.AUDIO_UPLOAD_DIR, os.path.join(settings.UPLOAD_DIR, "audio"), TEMP_DIR]
+        for sdir in search_dirs:
+            if os.path.exists(sdir):
+                found = []
+                for root, _, files in os.walk(sdir):
+                    for f in files:
+                        if f.lower().endswith(('.mp3', '.wav', '.mp4', '.m4a', '.ogg')):
+                            found.append(os.path.join(root, f))
+                if found:
+                    found.sort(key=os.path.getmtime, reverse=True)
+                    local_path = found[0]
+                    break
+
+    if local_path and os.path.exists(local_path):
         return FileResponse(
             local_path,
             media_type=media_type,
             headers={
-                "Content-Disposition": f'inline; filename="{safe_filename}"',
+                "Content-Disposition": f'inline; filename="{os.path.basename(local_path)}"',
                 "Accept-Ranges": "bytes",
                 "Cache-Control": "public, max-age=3600"
             }
@@ -744,6 +760,11 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                         complaint.formal_complaint_letter or
                         payload.get("formalComplaintLetter", "")
                     )
+                    raw_docs = (complaint.supporting_documents if (complaint and complaint.supporting_documents) else None)
+                    if not raw_docs:
+                        raw_docs = payload.get("files") or payload.get("attachedDocuments") or []
+                    enriched["files"] = raw_docs
+                    enriched["attachedDocuments"] = raw_docs
 
                     # Fetch Police Station
                     if complaint.police_station_id:
@@ -884,11 +905,12 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                 raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
 
             import re
-            ref_safe = re.sub(r'[^a-zA-Z0-9_\-]', '_', str(case_ref_no or "complaint"))
+            ref_safe = re.sub(r'[^a-zA-Z0-9_\-]', '_', str(case_ref_no or "UNKNOWN"))
+            filename = f"Complaint_Registration_{ref_safe}.pdf"
             return StreamingResponse(
                 io.BytesIO(response.content),
                 media_type="application/pdf",
-                headers={"Content-Disposition": f"attachment; filename=complaint_{ref_safe}.pdf"}
+                headers={"Content-Disposition": f'inline; filename="{filename}"'}
             )
     except HTTPException:
         raise

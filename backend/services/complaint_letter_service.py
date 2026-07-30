@@ -4,7 +4,7 @@ import httpx
 import json
 import re
 from config.config import config
-from .translation_service import clean_json_wrapping
+from app.core.json_utils import clean_json_wrapping
 
 logger = logging.getLogger("kavachai.letter_service")
 from config.prompts import (

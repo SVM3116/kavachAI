@@ -743,4 +743,12 @@
   }
 }
 
+/* Ensure mobile duty card is strictly hidden on desktop views */
+@media (min-width: 768px) {
+  .mobile-duty-card {
+    display: none !important;
+  }
+}
+
+
 

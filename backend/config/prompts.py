@@ -167,6 +167,11 @@ CRITICAL NARRATIVE COMPLETENESS RULES — DO NOT OMIT RELEVANT FACTS:
 - Include the exact time period or duration of the incident precisely as described, including the date the complainant left and returned or discovered the issue.
 - Note: This completeness requirement works together with, and does not weaken, the anti-fabrication rules. Every fact added must be strictly grounded in the transcript. Do not infer, assume, or add details beyond what the transcript contains.
 
+CRITICAL VERBATIM USER-EDITED TRANSCRIPT PRESERVATION RULES:
+- The input transcript is the FINAL, VERIFIED, USER-EDITED transcript text. You MUST respect all edits made by the police officer verbatim.
+- Cross Numbers / Street Numbers / Addresses: If the transcript contains specific street numbers or cross numbers (e.g. "4th cross", "4th ಕ್ರಾಸ್", "4ನೇ ಕ್ರಾಸ್"), you MUST preserve that exact number verbatim ("4ನೇ ಕ್ರಾಸ್" or "4th ಕ್ರಾಸ್"). DO NOT change "4th cross" to "3rd cross" / "ಮೂರನೇ ಕ್ರಾಸ್" or alter any numbers!
+- Phone Numbers & Quantities: Preserve all phone numbers, mobile numbers, Aadhaar numbers, dates, times, and financial amounts exactly as written in the transcript verbatim.
+
 CRITICAL FORMAT RULES:
 1. You MUST follow the exact format structure below. Do not deviate.
 2. DO NOT include any conversational preamble, introductory sentences, postamble notes, explanation, summary, or markdown code blocks (e.g. ```, ```text).
@@ -242,24 +247,5 @@ Text:
 \"\"\""""
 
 
-# ==========================================
-# 7. English-to-Kannada Translation Prompt
-# ==========================================
 
-
-def get_english_to_kannada_translation_gemini_prompt(english_text: str) -> str:
-    """
-    Returns a Gemini prompt string for translating English police case text
-    into formal Kannada script suitable for official police records.
-    """
-    return f"""You are an expert legal translator for Karnataka Police.
-Translate the following English text into formal Kannada script as used in official police case records and FIRs.
-Preserve all proper nouns (names, places, organisations) in their transliterated Kannada form.
-Do NOT summarise, add, or omit any information. Produce a verbatim translation.
-Return only the Kannada translation text — no JSON, no code blocks, no explanations.
-
-English Text:
-\"\"\"
-{english_text}
-\"\"\""""
 

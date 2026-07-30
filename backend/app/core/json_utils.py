@@ -1,15 +1,12 @@
 import json
 import re
 import logging
-import httpx
-from config.prompts import get_english_to_kannada_translation_gemini_prompt
 
-logger = logging.getLogger("kavachai.translation")
-# Translation utilities for text processing
+logger = logging.getLogger("kavachai.json_utils")
 
 def clean_json_wrapping(text: str) -> str:
     """
-    Strips JSON formatting (like {"transcription": "..."} or {"translation": "..."}) 
+    Strips JSON formatting (like {"transcription": "..."} or {"letter": "..."}) 
     and markdown code blocks to return clean plain text.
     """
     if not text:
@@ -75,58 +72,3 @@ def is_kannada_text(text: str) -> bool:
     if (kannada_chars + latin_chars) == 0:
         return False
     return kannada_chars > 0.05 * (kannada_chars + latin_chars)
-
-def translate_english_to_kannada_gemini(gemini_api_key: str, english_text: str, model_name: str = "gemini-2.5-flash") -> str:
-    """
-    Translates English transcription to Kannada using Google Gemini model via Vertex AI (GCP credits).
-    """
-    if not english_text:
-        return ""
-    
-    english_text = clean_json_wrapping(english_text)
-    prompt = get_english_to_kannada_translation_gemini_prompt(english_text)
-
-    # Primary: Use Vertex AI SDK with GCP credits (asia-south1 Mumbai for gemini-2.5-flash)
-    gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
-    clean_key = (gemini_api_key or os.getenv("GEMINI_API_KEY") or "").strip()
-
-    locations_to_try = []
-    if "2.5-flash" in model_name.lower():
-        locations_to_try = ["asia-south1", "us-central1"]
-    else:
-        locations_to_try = ["us-central1", "asia-south1"]
-
-    for loc in locations_to_try:
-        try:
-            import os
-            from google import genai
-            from google.genai import types
-            client = genai.Client(vertexai=True, project=gcp_project, location=loc)
-            res = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(temperature=0.2)
-            )
-            if res and res.text:
-                return clean_json_wrapping(res.text.strip())
-        except Exception as ex:
-            logger.warning(f"Gemini translation via Vertex AI ({loc}) failed: {str(ex)[:200]}")
-
-    # Fallback: API key
-    if clean_key:
-        try:
-            from google import genai
-            from google.genai import types
-            api_client = genai.Client(api_key=clean_key)
-            res = api_client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(temperature=0.2)
-            )
-            if res and res.text:
-                return clean_json_wrapping(res.text.strip())
-        except Exception as ex:
-            logger.error("Gemini translation via API Key fallback failed", exc_info=True)
-
-    return english_text
-

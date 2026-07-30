@@ -66,7 +66,7 @@ class Complaint(Base):
     receiving_officer_id       = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
     
     received_on                = Column(DateTime, default=now_ist_naive)
-    jurisdiction_details       = Column(String(255), default="Yes Within Jurisdiction")
+    jurisdiction_details       = Column(String(255), nullable=False, default="Yes Within Jurisdiction")
 
     # Confirmation & Verification Details (Phase 3)
     verification_method        = Column(String(50), nullable=False, default="MANUAL_SIGNATURE")
@@ -79,7 +79,7 @@ class Complaint(Base):
     age                         = Column(String(20), nullable=True)
     gender                      = Column(String(20), nullable=True)
     residential_address         = Column(Text, nullable=True)
-    mobile_number               = Column(String(20), nullable=True)
+    mobile_number               = Column(String(255), nullable=True)
     identification_details      = Column(String(255), nullable=True)
     complainant_otp_verified    = Column(Boolean, default=False)
     complainant_otp_verified_at = Column(DateTime, nullable=True)
@@ -109,7 +109,7 @@ class Complaint(Base):
     station           = relationship("PoliceStation", back_populates="complaints")
     receiving_officer = relationship("User", back_populates="complaints")
     edit_history      = relationship("ComplaintEditHistory", back_populates="complaint", cascade="all, delete-orphan", order_by="ComplaintEditHistory.edited_at.desc()")
-    edit_grants       = relationship("CaseEditGrant", back_populates="complaint", cascade="all, delete-orphan")
+    edit_grants       = relationship("ComplaintEditGrant", back_populates="complaint", cascade="all, delete-orphan")
 
 
 class RolePermission(Base):
@@ -144,9 +144,9 @@ class ComplaintEditHistory(Base):
     editor            = relationship("User")
 
 
-class CaseEditGrant(Base):
-    """Controls which officers have been granted edit access to a specific case by a senior officer."""
-    __tablename__ = "case_edit_grants"
+class ComplaintEditGrant(Base):
+    """Controls which officers have been granted edit access to a specific complaint by a senior officer."""
+    __tablename__ = "complaint_edit_grants"
 
     grant_id           = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     complaint_id       = Column(UUID(as_uuid=True), ForeignKey("complaints.complaint_id", ondelete="CASCADE"), nullable=False, index=True)
@@ -160,6 +160,10 @@ class CaseEditGrant(Base):
     complaint         = relationship("Complaint", back_populates="edit_grants")
     granted_to_user   = relationship("User", foreign_keys=[granted_to_user_id])
     granted_by_user   = relationship("User", foreign_keys=[granted_by_user_id])
+
+
+# Alias for backward compatibility
+CaseEditGrant = ComplaintEditGrant
 
 
 class DashboardStatistics(Base):

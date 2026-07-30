@@ -1,14 +1,10 @@
 from .audio_router import (
     transcribe_audio,
 )
-from .translation_service import (
-    translate_english_to_kannada_gemini,
+from app.core.json_utils import (
     is_kannada_text,
     clean_json_wrapping,
 )
-
-# Backwards compatible alias for Gemini translation
-translate_english_to_kannada = translate_english_to_kannada_gemini
 
 from .complaint_letter_service import (
     extract_complaint_fields,

@@ -63,8 +63,24 @@ export const StationDashboard = () => {
     fetchData();
   }, [user, language]);
 
+  // Helper to accurately identify draft complaints vs registered complaints
+  const isDraftCase = (c) => {
+    if (!c) return false;
+    if (c.isDraft === true || c.is_draft === true) return true;
+    if (c.status === 'Draft' || c.complaint_status === 'Draft') return true;
+    if (c.caseRefNo && String(c.caseRefNo).startsWith('DRAFT-')) return true;
+    if (c.complaintReferenceNumber && String(c.complaintReferenceNumber).startsWith('DRAFT-')) return true;
+    return false;
+  };
+
   // Compute Metrics
+  const registeredCases = cases.filter(c => !isDraftCase(c));
+  const draftCases = cases.filter(c => isDraftCase(c));
+
+  const totalRegisteredCount = registeredCases.length;
+  const totalDraftCount = draftCases.length;
   const totalCases = cases.length;
+
   const todayDateStr = fmtISTDate(new Date());
   const todayCases = cases.filter(c => c.dateOfComplaint && fmtISTDate(c.dateOfComplaint) === todayDateStr).length;
 
@@ -144,35 +160,63 @@ export const StationDashboard = () => {
         </div>
       )}
 
-      {/* ── Simple 3 Stat Cards ─────────────────────────────────────────── */}
+      {/* ── 4 Executive Stat Cards Grid (100% Mobile & Multi-Device Responsive) ── */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: '1.25rem',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '1.15rem',
         marginBottom: '1.5rem'
       }}>
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem' }}>
-          <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            {language === 'kn' ? 'ಒಟ್ಟು ದೂರುಗಳು' : 'Total Complaints'}
+        {/* Card 1: Registered Complaints */}
+        <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderLeft: '4px solid #166534', borderRadius: '8px', padding: '1.2rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#166534', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            {language === 'kn' ? 'ದಾಖಲಾದ ದೂರುಗಳು' : 'Registered Complaints'}
           </div>
-          <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--color-navy)', marginTop: '4px' }}>{totalCases}</div>
-          <div style={{ fontSize: '12px', color: '#166534', marginTop: '4px' }}>{language === 'kn' ? 'ಖಾಯಂ ದಾಖಲೆಗಳು' : 'Permanent records'}</div>
+          <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--color-navy)', marginTop: '4px' }}>
+            {totalRegisteredCount}
+          </div>
+          <div style={{ fontSize: '11.5px', color: '#15803d', fontWeight: '600', marginTop: '4px' }}>
+            {language === 'kn' ? 'ಅಧಿಕೃತ ದೂರು ದಾಖಲೆಗಳು' : 'Official Complaint Records'}
+          </div>
         </div>
 
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem' }}>
-          <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+        {/* Card 2: Pending Draft Complaints */}
+        <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderLeft: '4px solid #d97706', borderRadius: '8px', padding: '1.2rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#d97706', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            {language === 'kn' ? 'ಅಪೂರ್ಣ ದೂರುಗಳು' : 'Pending Drafts'}
+          </div>
+          <div style={{ fontSize: '28px', fontWeight: '700', color: '#d97706', marginTop: '4px' }}>
+            {totalDraftCount}
+          </div>
+          <div style={{ fontSize: '11.5px', color: '#b45309', fontWeight: '600', marginTop: '4px' }}>
+            {language === 'kn' ? 'ಸತ್ಯಾಪನೆಗೆ ಕಾಯುತ್ತಿರುವ' : 'In-Progress Filings'}
+          </div>
+        </div>
+
+        {/* Card 3: Today's Complaints */}
+        <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderLeft: '4px solid var(--color-navy)', borderRadius: '8px', padding: '1.2rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             {language === 'kn' ? 'ಇಂದಿನ ದೂರುಗಳು' : "Today's Complaints"}
           </div>
-          <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--color-navy)', marginTop: '4px' }}>{todayCases}</div>
-          <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>{language === 'kn' ? 'ಕಳೆದ 24 ಗಂಟೆಗಳಲ್ಲಿ' : 'Logged in last 24 hours'}</div>
+          <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--color-navy)', marginTop: '4px' }}>
+            {todayCases}
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
+            {language === 'kn' ? 'ಕಳೆದ 24 ಗಂಟೆಗಳಲ್ಲಿ' : 'Logged in last 24 hours'}
+          </div>
         </div>
 
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem' }}>
-          <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+        {/* Card 4: Station Personnel */}
+        <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderLeft: '4px solid #2563eb', borderRadius: '8px', padding: '1.2rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             {language === 'kn' ? 'ಠಾಣೆಯ ಸಿಬ್ಬಂದಿ' : 'Station Personnel'}
           </div>
-          <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--color-navy)', marginTop: '4px' }}>{usersCount}</div>
-          <div style={{ fontSize: '12px', color: '#166534', marginTop: '4px' }}>{language === 'kn' ? 'ಸಕ್ರಿಯ ಸಿಬ್ಬಂದಿ' : 'Active duty staff'}</div>
+          <div style={{ fontSize: '28px', fontWeight: '700', color: 'var(--color-navy)', marginTop: '4px' }}>
+            {usersCount}
+          </div>
+          <div style={{ fontSize: '11.5px', color: '#1e40af', fontWeight: '600', marginTop: '4px' }}>
+            {language === 'kn' ? 'ಸಕ್ರಿಯ ಸಿಬ್ಬಂದಿ' : 'Active duty staff'}
+          </div>
         </div>
       </div>
 
@@ -231,9 +275,9 @@ export const StationDashboard = () => {
                   </tr>
                 ) : (
                   cases.slice(0, 6).map((c) => (
-                    <tr key={c.caseRefNo || Math.random()} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <tr key={c.caseRefNo || c.complaintReferenceNumber || Math.random()} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ fontWeight: '600', color: 'var(--color-navy)', padding: '10px 12px' }}>
-                        {c.caseRefNo}
+                        {c.caseRefNo || c.complaintReferenceNumber}
                       </td>
                       <td style={{ padding: '10px 12px', color: '#1e293b' }}>
                         {c.complainantName}
@@ -281,7 +325,7 @@ export const StationDashboard = () => {
               </div>
             ) : (
               cases.slice(0, 6).map((c) => (
-                <div key={c.caseRefNo || Math.random()} style={{
+                <div key={c.caseRefNo || c.complaintReferenceNumber || Math.random()} style={{
                   background: '#ffffff',
                   border: '1px solid #e2e8f0',
                   borderRadius: '6px',
@@ -289,7 +333,7 @@ export const StationDashboard = () => {
                   marginBottom: '0.75rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '12.5px' }}>{c.caseRefNo}</span>
+                    <span style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '12.5px' }}>{c.caseRefNo || c.complaintReferenceNumber}</span>
                     <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: '#f1f5f9', color: '#475569' }}>
                       {c.incidentNature}
                     </span>
@@ -347,12 +391,25 @@ export const StationDashboard = () => {
                 <span style={{ color: '#475569' }}>{language === 'kn' ? 'ವಂಚನೆ' : 'Fraud / Cyber'}</span>
                 <span style={{ fontWeight: '700', color: 'var(--color-navy)' }}>{categoryCounts.fraud}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
                 <span style={{ color: '#475569' }}>{language === 'kn' ? 'ಇತರ' : 'Other'}</span>
                 <span style={{ fontWeight: '700', color: 'var(--color-navy)' }}>{categoryCounts.other}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0 0 0', fontWeight: '700', fontSize: '13.5px', color: 'var(--color-navy)' }}>
-                <span>{language === 'kn' ? 'ಒಟ್ಟು ದೂರುಗಳು' : 'Total Complaints'}</span>
+
+              {/* Status Breakdown Section */}
+              <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '2px dashed #e2e8f0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                  <span style={{ color: '#166534', fontWeight: '600' }}>{language === 'kn' ? 'ದಾಖಲಾದ ದೂರುಗಳು' : 'Registered Complaints'}</span>
+                  <span style={{ fontWeight: '700', color: '#166534' }}>{totalRegisteredCount}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
+                  <span style={{ color: '#b45309', fontWeight: '600' }}>{language === 'kn' ? 'ಅಪೂರ್ಣ ದೂರುಗಳು' : 'Pending Drafts'}</span>
+                  <span style={{ fontWeight: '700', color: '#d97706' }}>{totalDraftCount}</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0 0 0', fontWeight: '700', fontSize: '13.5px', color: 'var(--color-navy)', borderTop: '1px solid #cbd5e1', marginTop: '4px' }}>
+                <span>{language === 'kn' ? 'ಒಟ್ಟು ಪ್ರಕರಣಗಳು' : 'Total Station Records'}</span>
                 <span>{totalCases}</span>
               </div>
             </div>

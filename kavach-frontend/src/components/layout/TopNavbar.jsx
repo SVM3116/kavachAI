@@ -168,34 +168,7 @@ export const TopNavbar = ({ onToggleMobileSidebar, isSidebarCollapsed, setIsSide
           </div>
         </div>
 
-        {/* COMPACT MOBILE OFFICER PILL BADGE (Mobile Only < 768px) */}
-        <div className="mobile-officer-badge mobile-only" style={{
-          alignItems: 'center',
-          gap: '5px',
-          background: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          borderRadius: '6px',
-          padding: '4px 8px'
-        }} title={`${user?.name || 'ARUN'} (${user?.designation || 'Constable'}) • ${user?.station || 'Udyambag PS'}`}>
-          <div style={{
-            width: '22px',
-            height: '22px',
-            borderRadius: '4px',
-            background: 'var(--color-saffron, #D4860B)',
-            color: '#0D2137',
-            fontSize: '11px',
-            fontWeight: '800',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}>
-            {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
-          </div>
-          <span style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--color-navy, #0D2137)', whiteSpace: 'nowrap' }}>
-            {user?.name ? user.name.split(' ')[0] : 'ARUN'}
-          </span>
-        </div>
+
 
         {/* Live IST Clock */}
         <div className="live-clock desktop-only" style={{ fontSize: '11px', color: '#475569', fontWeight: '600', whiteSpace: 'nowrap' }}>

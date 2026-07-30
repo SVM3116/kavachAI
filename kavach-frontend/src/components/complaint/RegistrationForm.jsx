@@ -18,8 +18,12 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
   const { language } = useLanguage();
   const { user } = useAuth();
 
-  const [uploadedFiles, setUploadedFiles] = useState(regFormDetails?.files || []);
-  const [evidenceFileObjects, setEvidenceFileObjects] = useState(regFormDetails?.evidenceFiles || []);
+  const [uploadedFiles, setUploadedFiles] = useState(
+    regFormDetails?.files || initialData?.files || initialData?.supporting_documents || initialData?.supportingDocs || []
+  );
+  const [evidenceFileObjects, setEvidenceFileObjects] = useState(
+    regFormDetails?.evidenceFiles || initialData?.evidenceFiles || []
+  );
   const [incidentNatures, setIncidentNatures] = useState(FALLBACK_INCIDENT_NATURES);
 
   const [fileErrorModal, setFileErrorModal] = useState({
@@ -65,6 +69,16 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
 
   const watchAddress = watch('address');
 
+  // Debounced auto-save to PostgreSQL DB whenever officer edits form fields (text data only)
+  const watchedFormValues = watch();
+  useEffect(() => {
+    if (!onSaveDraft) return;
+    const saveTimer = setTimeout(() => {
+      onSaveDraft({ ...watchedFormValues, draftStep: 3 }, true);
+    }, 1000);
+    return () => clearTimeout(saveTimer);
+  }, [JSON.stringify(watchedFormValues)]);
+
   const fileInputRef = useRef(null);
   const [activeCategory, setActiveCategory] = useState('documents');
 
@@ -86,7 +100,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
     }
   };
 
-  const handleAddEvidenceFiles = (e) => {
+  const handleAddEvidenceFiles = async (e) => {
     if (e.target.files && e.target.files.length > 0) {
       const newRawFiles = Array.from(e.target.files);
       const validFileItems = [];
@@ -150,32 +164,69 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
           }
         }
 
-        validFileItems.push({
-          name: f.name,
-          size: f.size,
-          category: activeCategory,
-          fileObj: f
-        });
-        validRawFiles.push(f);
+        validRawFiles.push({ file: f, category: activeCategory });
       }
 
-      if (validFileItems.length > 0) {
-        setUploadedFiles(prev => [...prev, ...validFileItems]);
-        setEvidenceFileObjects(prev => [...prev, ...validRawFiles]);
+      if (validRawFiles.length > 0) {
+        const token = localStorage.getItem('kavach_token');
+        const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+
+        const newUploadedItems = [];
+        for (const item of validRawFiles) {
+          try {
+            const formData = new FormData();
+            formData.append("file", item.file, item.file.name);
+            formData.append("category", item.category);
+
+            const res = await axios.post(`${API_BASE_URL}/api/cases/upload-evidence`, formData, {
+              headers: { ...authHeaders, 'Content-Type': 'multipart/form-data' }
+            });
+
+            if (res.data && res.data.file) {
+              newUploadedItems.push(res.data.file);
+            } else {
+              newUploadedItems.push({
+                name: item.file.name,
+                category: item.category,
+                size: item.file.size
+              });
+            }
+          } catch (err) {
+            console.error("Evidence upload error fallback:", err);
+            newUploadedItems.push({
+              name: item.file.name,
+              category: item.category,
+              size: item.file.size
+            });
+          }
+        }
+
+        if (newUploadedItems.length > 0) {
+          const updatedList = [...uploadedFiles, ...newUploadedItems];
+          setUploadedFiles(updatedList);
+          setEvidenceFileObjects(prev => [...prev, ...validRawFiles.map(r => r.file)]);
+          if (onSaveDraft) {
+            onSaveDraft({ ...watchedFormValues, files: updatedList, draftStep: 3 }, true);
+          }
+        }
       }
     }
   };
 
   const handleRemoveEvidenceFile = (indexToRemove) => {
-    setUploadedFiles(prev => prev.filter((_, idx) => idx !== indexToRemove));
+    const updatedList = uploadedFiles.filter((_, idx) => idx !== indexToRemove);
+    setUploadedFiles(updatedList);
     setEvidenceFileObjects(prev => prev.filter((_, idx) => idx !== indexToRemove));
+    if (onSaveDraft) {
+      onSaveDraft({ ...watchedFormValues, files: updatedList, draftStep: 3 }, true);
+    }
   };
 
   const onSubmit = (data) => {
     const formalLetter = letterText || regFormDetails?.formalComplaintLetter || regFormDetails?.complaintLetter || initialData?.complaintLetter || initialData?.formalComplaintLetter || '';
     const transcript = transcriptText || regFormDetails?.rawTranscriptText || regFormDetails?.transcript || '';
 
-    setRegFormDetails({
+    const payload = {
       ...data,
       incidentDateTime: data.incidentDate && data.incidentTime ? `${data.incidentDate}T${data.incidentTime}` : data.incidentDate || '',
       files: uploadedFiles,
@@ -188,13 +239,11 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
       receivingOfficerKgid: user?.kgidNumber || user?.kgidNumber,
       receivingOfficerDesignation: user?.designation,
       formalComplaintLetter: formalLetter,
-      complaintLetter: formalLetter,
-      letterText: formalLetter,
       rawTranscriptText: transcript,
-      transcript: transcript,
-      receivedOn: currentDateTimeString,
-      dateOfComplaint: currentDateTimeString
-    });
+      cleanedAudioPath: regFormDetails?.cleanedAudioPath || initialData?.cleanedAudioPath || ''
+    };
+
+    setRegFormDetails(payload);
     onComplete();
   };
 
@@ -204,6 +253,11 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
     try {
       const currentValues = watch();
       const token = localStorage.getItem('kavach_token');
+      const previewFiles = uploadedFiles.map(f => ({
+        name: f.name || f.filename || 'Attachment',
+        category: f.category || 'documents',
+        size: f.size || 0
+      }));
       const response = await axios.post(
         `${API_BASE_URL}/api/v1/complaint/pdf/registration`,
         {
@@ -215,6 +269,8 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
           receivingOfficerKgid: user?.kgidNumber || user?.kgidNumber,
           receivingOfficerDesignation: user?.designation,
           formalComplaintLetter: letterText || regFormDetails?.formalComplaintLetter || initialData?.complaintLetter || '',
+          files: previewFiles,
+          attachedDocuments: previewFiles,
           receivedOn: currentDateTimeString,
           caseRefNo: language === 'kn' ? 'ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ ರಚಿಸಲಾಗುವುದು' : 'Will be generated on registration',
           isPreview: true
@@ -476,23 +532,25 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
 
               <div className="form-group">
                 <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ' : 'JURISDICTION CONFIRMED'}
+                  {language === 'kn' ? 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ' : 'JURISDICTION CONFIRMED'} *
                 </label>
                 <Controller
                   control={control}
                   name="jurisdictionConfirmed"
+                  rules={{ required: language === 'kn' ? 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ ಕಡ್ಡಾಯವಾಗಿದೆ' : 'Jurisdiction confirmation is required' }}
                   render={({ field: { value, onChange } }) => (
                     <CustomSelect
                       value={value}
                       onChange={onChange}
                       options={[
                         { value: 'yes', label: language === 'kn' ? 'ಹೌದು (ಈ ಠಾಣಾ ವ್ಯಾಪ್ತಿ)' : 'Yes (Inside Station Jurisdiction)' },
-                        { value: 'no', label: language === 'kn' ? 'ಇಲ್ಲ (ಶೂನ್ಯ ಎಫ್ಐಆರ್ - Zero FIR)' : 'No (Zero FIR Transfer)' }
+                        { value: 'no', label: language === 'kn' ? 'ಇಲ್ಲ (ಇತರ ಠಾಣಾ ವರ್ಗಾವಣೆ)' : 'No (Transfer to Other Station)' }
                       ]}
-                      placeholder="Select jurisdiction..."
+                      placeholder={language === 'kn' ? 'ವ್ಯಾಪ್ತಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ...' : 'Select jurisdiction...'}
                     />
                   )}
                 />
+                {errors.jurisdictionConfirmed && <span className="error-message">{errors.jurisdictionConfirmed.message}</span>}
               </div>
             </div>
 
@@ -676,21 +734,6 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
           </button>
 
           <div className="mobile-action-group" style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            {onSaveDraft && (
-              <button
-                type="button"
-                onClick={() => {
-                  const currentFormValues = watch();
-                  onSaveDraft({ ...currentFormValues, files: uploadedFiles, draftStep: 3 });
-                }}
-                className="btn btn-outline"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '0.75rem 1.25rem' }}
-              >
-                <Save size={16} />
-                <span>{language === 'kn' ? 'ಕರಡು ಉಳಿಸಿ' : 'Save Draft'}</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={handlePrintPdf}
@@ -719,7 +762,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
               }}
             >
               <ShieldCheck size={18} />
-              <span>{language === 'kn' ? 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ದೂರು ನೋಂದಾಯಿಸಿ' : 'Confirm & Finalize FIR Registration'}</span>
+              <span>{language === 'kn' ? 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ದೂರು ನೋಂದಾಯಿಸಿ' : 'Confirm & Finalize Complaint Registration'}</span>
             </button>
           </div>
         </div>

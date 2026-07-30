@@ -22,7 +22,7 @@ logger = logging.getLogger("kavachai.config")
 env_path = Path(__file__).resolve().parent.parent.parent.parent / '.env'
 
 # Application version — single source of truth
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 
 
 class Settings(BaseSettings):

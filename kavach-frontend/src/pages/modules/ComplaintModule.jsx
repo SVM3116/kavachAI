@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import AudioCapture from '../../components/complaint/AudioCapture';
@@ -16,6 +17,10 @@ import { PoliceWorkstationLoading } from '../../components/common/PoliceWorkstat
 export const ComplaintModule = () => {
   const { language, t } = useLanguage();
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { draftId, caseRefNo } = useParams();
+
   const [step, setStep] = useState(1); // 1, 2, 3, or 4 (Draft View)
 
   // Step 1: Audio and STT States
@@ -40,9 +45,10 @@ export const ComplaintModule = () => {
   const [regFormDetails, setRegFormDetails] = useState(null);
   const [factList, setFactList] = useState('');
 
-  const { cases, saveDraft } = useComplaints();
+  const { cases, saveDraft, getCaseByRef } = useComplaints();
 
   const [currentDraftRef, setCurrentDraftRef] = useState(null);
+  const draftRefLock = React.useRef(null);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
 
   // Global Pipeline orchestration states
@@ -55,11 +61,86 @@ export const ComplaintModule = () => {
   const [stickyAudioUrl, setStickyAudioUrl] = useState(null);
   const [stickyAudioFileName, setStickyAudioFileName] = useState('');
 
-  const handleSaveDraft = async (extraData = {}) => {
+  // Extract draft reference ID directly from URL pathname or query search params
+  const pathParts = location.pathname.split('/');
+  const urlRefId = (pathParts.length >= 4 && pathParts[3]) ? pathParts[3] : null;
+  const searchParams = new URLSearchParams(location.search);
+  const resumeDraftParam = searchParams.get('resumeDraft');
+
+  const activeRef = urlRefId ? decodeURIComponent(urlRefId) : (resumeDraftParam || draftId || caseRefNo || currentDraftRef);
+
+  // Hydrate state from URL route path and database draft lookup
+  useEffect(() => {
+    const path = location.pathname;
+    
+    // Handle query parameter resumeDraft fallback
+    if (resumeDraftParam) {
+      const decodedResume = decodeURIComponent(resumeDraftParam);
+      getCaseByRef(decodedResume).then(c => {
+        if (c) {
+          const stepToUse = c.draftStep || c.draft_step || 1;
+          const encodedRef = encodeURIComponent(decodedResume);
+          if (stepToUse === 2) {
+            navigate(`/complaints/letter/${encodedRef}`, { replace: true });
+          } else if (stepToUse === 3) {
+            navigate(`/complaints/form/${encodedRef}`, { replace: true });
+          } else if (stepToUse === 4) {
+            navigate(`/complaints/verify/${encodedRef}`, { replace: true });
+          } else {
+            navigate(`/complaints/transcription/${encodedRef}`, { replace: true });
+          }
+        } else {
+          navigate('/complaints/new', { replace: true });
+        }
+      });
+      return;
+    }
+
+    if (path.includes('/complaints/letter')) {
+      setStep(2);
+    } else if (path.includes('/complaints/form')) {
+      setStep(3);
+    } else if (path.includes('/complaints/verify') || path.includes('/complaints/success')) {
+      setStep(4);
+    } else if (path.includes('/complaints/transcription')) {
+      setStep(1);
+      setShowTranscriptView(true);
+    } else if (path === '/complaints' || path === '/complaints/') {
+      navigate('/complaints/new', { replace: true });
+    }
+
+    if (activeRef) {
+      const decodedRef = decodeURIComponent(activeRef);
+      getCaseByRef(decodedRef).then(c => {
+        if (c) {
+          const loadedRef = c.caseRefNo || c.complaintReferenceNumber || decodedRef;
+          setCurrentDraftRef(loadedRef);
+          if (c.rawTranscriptText) {
+            setTranscriptText(c.rawTranscriptText);
+            if (path.includes('/complaints/transcription')) {
+              setShowTranscriptView(true);
+            }
+          }
+          if (c.formalComplaintLetter) setLetterText(c.formalComplaintLetter);
+          if (c.cleanedAudioPath) {
+            setAudioUrl(c.cleanedAudioPath);
+            setStickyAudioUrl(c.cleanedAudioPath);
+            setPlaybackReady(true);
+          }
+          setExtractedData(c);
+          setRegFormDetails(c);
+        }
+      });
+    }
+  }, [location.pathname, location.search, activeRef]);
+
+  const handleSaveDraft = async (extraData = {}, isSilent = false) => {
     try {
-      setLoading(true);
-      setLoadingMode('register');
-      setLoadingMessage(language === 'kn' ? 'ಕರಡು ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Saving draft complaint to database...');
+      if (!isSilent) {
+        setLoading(true);
+        setLoadingMode('register');
+        setLoadingMessage(language === 'kn' ? 'ಕರಡು ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Saving draft complaint to database...');
+      }
       
       let relativeAudioPath = null;
       if (audioUrl && typeof audioUrl === 'string') {
@@ -81,8 +162,11 @@ export const ComplaintModule = () => {
         setLetterText(extraData.formalComplaintLetter);
       }
 
+      const targetRef = draftRefLock.current || activeRef || currentDraftRef;
+
       const draftPayload = {
-        caseRefNo: currentDraftRef,
+        caseRefNo: targetRef,
+        complaintReferenceNumber: targetRef,
         draftStep: extraData?.draftStep || step,
         cleanedAudioPath: relativeAudioPath,
         rawTranscriptText: extraData?.rawTranscriptText || transcriptText || null,
@@ -99,23 +183,46 @@ export const ComplaintModule = () => {
         incidentLocation: extraData?.incidentLocation || regFormDetails?.incidentLocation || extractedData?.incidentLocation || null,
         incidentNature: extraData?.incidentNature || regFormDetails?.incidentNature || extractedData?.incidentNature || null,
         incidentDescription: extraData?.incidentDescription || regFormDetails?.incidentDescription || extractedData?.incidentDescription || null,
+        files: extraData?.files || regFormDetails?.files || regFormDetails?.supporting_documents || extractedData?.supporting_documents || null
       };
 
       const result = await saveDraft(draftPayload);
-      if (result && result.case) {
-        setCurrentDraftRef(result.case.caseRefNo);
-        setSaveSuccessMsg(
-          language === 'kn'
-            ? `ಕರಡು (${result.case.caseRefNo}) ಅನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಉಳಿಸಲಾಗಿದೆ!`
-            : `Draft (${result.case.caseRefNo}) saved successfully to database!`
-        );
-        setTimeout(() => setSaveSuccessMsg(''), 5000);
+      if (result && (result.case || result.caseRefNo)) {
+        const savedRef = result.case?.caseRefNo || result.caseRefNo || targetRef;
+        draftRefLock.current = savedRef;
+        setCurrentDraftRef(savedRef);
+        
+        // Update URL if savedRef created a new draft ID initially
+        const currentPath = location.pathname;
+        if (savedRef && !currentPath.includes(encodeURIComponent(savedRef))) {
+          if (currentPath.includes('/complaints/transcription')) {
+            navigate(`/complaints/transcription/${encodeURIComponent(savedRef)}`, { replace: true });
+          } else if (currentPath.includes('/complaints/letter')) {
+            navigate(`/complaints/letter/${encodeURIComponent(savedRef)}`, { replace: true });
+          } else if (currentPath.includes('/complaints/form')) {
+            navigate(`/complaints/form/${encodeURIComponent(savedRef)}`, { replace: true });
+          }
+        }
+
+        if (!isSilent) {
+          setSaveSuccessMsg(
+            language === 'kn'
+              ? `ಕರಡು ಉಳಿಸಲಾಗಿದೆ (${savedRef})`
+              : `Draft saved (${savedRef})`
+          );
+          setTimeout(() => setSaveSuccessMsg(''), 4000);
+        }
+        return result.case || { caseRefNo: savedRef };
       }
     } catch (err) {
       console.error("Save draft failed:", err);
-      alert(language === 'kn' ? 'ಕರಡು ಉಳಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to save draft complaint.');
+      if (!isSilent) {
+        alert(language === 'kn' ? 'ಕರಡು ಉಳಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to save draft complaint.');
+      }
     } finally {
-      setLoading(false);
+      if (!isSilent) {
+        setLoading(false);
+      }
     }
   };
 
@@ -202,12 +309,32 @@ export const ComplaintModule = () => {
     setWarningMessage('');
     setStickyAudioUrl(null);
     setStickyAudioFileName('');
+    setCurrentDraftRef(null);
+    draftRefLock.current = null;
     setStep(1);
+    navigate('/complaints/new');
   };
 
   const handleAudioPreviewReady = (url, name) => {
     setStickyAudioUrl(url);
     if (name) setStickyAudioFileName(name);
+  };
+
+  const handleSTTSuccess = async (cleanedText, detLang, cleanedPath) => {
+    setTranscriptText(cleanedText);
+    setDetectedLanguage(detLang);
+    setShowTranscriptView(true);
+    setStep(1);
+
+    const draftRes = await handleSaveDraft({
+      rawTranscriptText: cleanedText,
+      cleanedAudioPath: cleanedPath,
+      draftStep: 1
+    });
+
+    const targetRef = draftRes?.caseRefNo || currentDraftRef || 'DRAFT_' + Date.now();
+    setCurrentDraftRef(targetRef);
+    navigate(`/complaints/transcription/${encodeURIComponent(targetRef)}`);
   };
 
   const handleTranscriptionComplete = async (finalTranscript, detLang) => {
@@ -230,9 +357,20 @@ export const ComplaintModule = () => {
         { timeout: 180000 }
       );
       if (response.data && response.data.status === "success") {
-        setLetterText(response.data.complaint_letter);
+        const letter = response.data.complaint_letter;
+        setLetterText(letter);
         setFactList(response.data.fact_list || "");
         setStep(2);
+
+        // Auto-save generated letter to PostgreSQL DB
+        const draftRes = await handleSaveDraft({
+          rawTranscriptText: finalTranscript,
+          formalComplaintLetter: letter,
+          draftStep: 2
+        });
+        const targetRef = draftRes?.caseRefNo || currentDraftRef || activeRef;
+        if (targetRef) setCurrentDraftRef(targetRef);
+        navigate(`/complaints/letter/${encodeURIComponent(targetRef)}`);
       } else {
         throw new Error("Failed response status");
       }
@@ -267,8 +405,19 @@ export const ComplaintModule = () => {
       );
 
       if (response.data && response.data.status === "success") {
-        setExtractedData(response.data.extracted_fields);
+        const fields = response.data.extracted_fields || {};
+        setExtractedData(fields);
         setStep(3);
+
+        // Auto-save extracted form fields to PostgreSQL DB
+        const draftRes = await handleSaveDraft({
+          formalComplaintLetter: fullLetterText,
+          ...fields,
+          draftStep: 3
+        });
+        const targetRef = draftRes?.caseRefNo || currentDraftRef || activeRef;
+        if (targetRef) setCurrentDraftRef(targetRef);
+        navigate(`/complaints/form/${encodeURIComponent(targetRef)}`);
       } else {
         throw new Error("Failed response status");
       }
@@ -281,6 +430,8 @@ export const ComplaintModule = () => {
       setWarningMessage(msg);
       setExtractedData({});
       setStep(3);
+      const targetRef = currentDraftRef || activeRef || 'DRAFT_' + Date.now();
+      navigate(`/complaints/form/${encodeURIComponent(targetRef)}`);
     } finally {
       setLoading(false);
     }
@@ -304,7 +455,7 @@ export const ComplaintModule = () => {
         </div>
 
         {/* Step 3 */}
-        <div className={`step-item ${step >= 3 ? 'active' : ''}`}>
+        <div className={`step-item ${step === 3 ? 'active' : step > 3 ? 'completed' : ''}`}>
           <div className="step-number">3</div>
           <span className="step-label">{t('complaint.step3')}</span>
         </div>
@@ -332,19 +483,19 @@ export const ComplaintModule = () => {
       {/* Save Success Banner */}
       {saveSuccessMsg && (
         <div style={{
-          display: 'flex',
+          display: 'inline-flex',
           alignItems: 'center',
-          gap: '0.75rem',
-          backgroundColor: '#064e3b',
-          border: '1px solid #10b981',
-          color: '#a7f3d0',
-          padding: '0.85rem 1.25rem',
-          borderRadius: '8px',
-          marginBottom: '1.25rem',
-          fontSize: '14px',
+          gap: '0.5rem',
+          backgroundColor: '#f0fdf4',
+          border: '1px solid #bbf7d0',
+          color: '#15803d',
+          padding: '0.4rem 0.85rem',
+          borderRadius: '6px',
+          marginBottom: '1rem',
+          fontSize: '13px',
           fontWeight: '600'
         }}>
-          <CheckCircle size={20} color="#34d399" />
+          <CheckCircle size={15} color="#16a34a" />
           <span>{saveSuccessMsg}</span>
         </div>
       )}
@@ -378,6 +529,7 @@ export const ComplaintModule = () => {
           setGlobalLoading={setLoading}
           setGlobalLoadingMode={setLoadingMode}
           onAudioPreviewReady={handleAudioPreviewReady}
+          onSTTSuccess={handleSTTSuccess}
           onComplete={handleTranscriptionComplete}
           setExtractedData={setExtractedData}
           selectedFile={selectedFile}
@@ -415,7 +567,15 @@ export const ComplaintModule = () => {
           transcriptText={transcriptText}
           letterText={letterText}
           setLetterText={setLetterText}
-          onBack={() => setStep(1)}
+          onBack={() => {
+            setStep(1);
+            const ref = activeRef || currentDraftRef;
+            if (ref) {
+              navigate(`/complaints/transcription/${encodeURIComponent(ref)}`);
+            } else {
+              navigate('/complaints/new');
+            }
+          }}
           onComplete={handleLetterComplete}
           onSaveDraft={handleSaveDraft}
         />
@@ -444,8 +604,8 @@ export const ComplaintModule = () => {
             transcriptText={transcriptText}
             regFormDetails={regFormDetails}
             setRegFormDetails={setRegFormDetails}
-            onBack={() => setStep(2)}
-            onComplete={() => setStep(4)}
+            onBack={() => { setStep(2); navigate(`/complaints/letter/${encodeURIComponent(activeRef || 'draft')}`); }}
+            onComplete={() => { setStep(4); navigate(`/complaints/verify/${encodeURIComponent(activeRef || 'draft')}`); }}
             onSaveDraft={handleSaveDraft}
           />
         </div>
@@ -466,7 +626,7 @@ export const ComplaintModule = () => {
                           : audioUrl)))
               : null
           }}
-          onBack={() => setStep(3)}
+          onBack={() => { setStep(3); navigate(`/complaints/form/${encodeURIComponent(activeRef || 'draft')}`); }}
           onReset={handleReset}
           audioFile={selectedFile || audioUrl}
         />

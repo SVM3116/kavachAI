@@ -4,7 +4,7 @@ import logging
 import wave
 import numpy as np
 from config.prompts import ASR_TRANSCRIBE_GEMINI_DIRECT
-from .translation_service import clean_json_wrapping
+from app.core.json_utils import clean_json_wrapping
 
 logger = logging.getLogger("kavachai.gemini")
 
@@ -99,12 +99,8 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
 
         part = types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)
 
-        # Try locations: 1) asia-south1 (Mumbai) if 2.5-flash, 2) us-central1 fallback, 3) api_key fallback
-        locations_to_try = []
-        if "2.5-flash" in model_name.lower():
-            locations_to_try = ["asia-south1", "us-central1"]
-        else:
-            locations_to_try = ["us-central1", "asia-south1"]
+        # Try locations: 1) asia-south1 (Mumbai) primary for ALL models, 2) us-central1 fallback
+        locations_to_try = ["asia-south1", "us-central1"]
 
         res = None
         last_err = None

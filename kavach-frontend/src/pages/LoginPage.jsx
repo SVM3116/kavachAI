@@ -55,15 +55,25 @@ export const LoginPage = () => {
     formState: { errors }
   } = useForm();
 
-  // Resolve where to redirect after login (default to /dashboard)
-  const from = location.state?.from?.pathname || '/dashboard';
+  const [sessionNotice, setSessionNotice] = useState('');
+
+  React.useEffect(() => {
+    const expiredMsg = sessionStorage.getItem('kavach_session_expired_notice');
+    if (expiredMsg) {
+      setSessionNotice(expiredMsg);
+      sessionStorage.removeItem('kavach_session_expired_notice');
+    } else if (location.state?.sessionExpired && location.state?.message) {
+      setSessionNotice(location.state.message);
+    }
+  }, [location]);
 
   const onSubmit = async (data) => {
     setAuthError('');
+    setSessionNotice('');
     const inputId = data.kgidNumber;
     const result = await login(inputId, data.password);
     if (result.success) {
-      navigate(from, { replace: true });
+      navigate('/dashboard', { replace: true });
     } else if (result.requiresVerification && result.user) {
       setUnverifiedUser(result.user);
       if (!result.user.isEmailVerified) {
@@ -115,7 +125,7 @@ export const LoginPage = () => {
           setOtpMsg('Email verified successfully! Please verify your mobile number.');
         } else {
           setShowOtpModal(false);
-          navigate(from, { replace: true });
+          navigate('/dashboard', { replace: true });
         }
       }
     } catch (err) {
@@ -162,7 +172,7 @@ export const LoginPage = () => {
         const updated = { ...unverifiedUser, isMobileVerified: true, status: 'active' };
         localStorage.setItem('kavach_user', JSON.stringify(updated));
         setShowOtpModal(false);
-        navigate(from, { replace: true });
+        navigate('/dashboard', { replace: true });
       }
     } catch (err) {
       setOtpMsg(err.message || err.response?.data?.detail || 'Invalid SMS OTP code or verification failed.');
@@ -210,6 +220,28 @@ export const LoginPage = () => {
             <h2 className="auth-card-title">{t('login.title')}</h2>
             <p className="auth-card-subtitle">{t('login.subtitle')}</p>
           </div>
+
+          {sessionNotice && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '10px',
+                padding: '0.85rem 1rem',
+                backgroundColor: 'rgba(212, 134, 11, 0.1)',
+                border: '1.5px solid #D4860B',
+                borderRadius: '8px',
+                marginBottom: '1rem',
+                fontSize: '12.5px',
+                color: '#78350F',
+                lineHeight: '1.45',
+                fontWeight: '600'
+              }}
+            >
+              <Shield size={20} color="#D4860B" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>{sessionNotice}</div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit(onSubmit)} className="auth-card-form">
             {/* KGID / Police ID Input */}

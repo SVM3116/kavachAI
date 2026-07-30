@@ -1,8 +1,21 @@
-// StickyAudioPlayer.jsx
-// Matches Official Audio Statement Recording UI design from Complaint Registry View Case Details
-// Includes real-time playback state tracking and auto-resume engine across loading screen transitions
 import React, { useRef, useEffect } from 'react';
 import { Volume2 } from 'lucide-react';
+import { API_BASE_URL } from '../../config';
+
+const resolveAudioUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  if (url.startsWith('blob:')) return url;
+  let fullUrl = url;
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+    fullUrl = `${API_BASE_URL}${cleanPath}`;
+  }
+  const token = localStorage.getItem('kavach_token');
+  if (token && !fullUrl.includes('token=')) {
+    fullUrl += `${fullUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+  }
+  return fullUrl;
+};
 
 export const StickyAudioPlayer = ({ audioUrl, fileName, visible = true, isLoading = false }) => {
   const audioRef = useRef(null);
@@ -10,6 +23,8 @@ export const StickyAudioPlayer = ({ audioUrl, fileName, visible = true, isLoadin
   const savedStateRef = useRef({ time: 0, playing: false });
   const currentTimeRef = useRef(0);
   const isPlayingRef = useRef(false);
+
+  const resolvedSrc = resolveAudioUrl(audioUrl);
 
   // Track playback position and status in real-time
   const handleTimeUpdate = () => {
@@ -120,14 +135,19 @@ export const StickyAudioPlayer = ({ audioUrl, fileName, visible = true, isLoadin
         <audio
           ref={audioRef}
           controls
-          src={audioUrl}
+          preload="metadata"
+          key={resolvedSrc}
+          src={resolvedSrc}
           onTimeUpdate={handleTimeUpdate}
           onPlay={handlePlay}
           onPause={handlePause}
           onCanPlay={handleCanPlay}
           onLoadedMetadata={handleCanPlay}
           style={{ width: '100%', outline: 'none', height: '40px' }}
-        />
+        >
+          <source src={resolvedSrc} type="audio/mpeg" />
+          <source src={resolvedSrc} type="audio/wav" />
+        </audio>
       </div>
     </div>
   );

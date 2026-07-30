@@ -22,6 +22,18 @@ app.post('/generate-pdf', async (req, res) => {
   try {
     const pdfDoc = await PDFDocument.create();
     
+    // Set clean PDF document metadata title using Complaint Reference Number
+    const rawRef = data.complaintReferenceNumber || data.caseRefNo || data.case_reference_number || 'UNKNOWN';
+    const cleanRef = String(rawRef).replace(/[\/\\:\*\?"<>\|]/g, '_');
+    const docTitle = type === 'letter' 
+      ? `Complaint_Letter_${cleanRef}` 
+      : `Complaint_Registration_${cleanRef}`;
+
+    pdfDoc.setTitle(docTitle);
+    pdfDoc.setSubject('Karnataka State Police Official Complaint Record');
+    pdfDoc.setProducer('Karnataka State Police - Kavach AI Workstation');
+    pdfDoc.setCreator('Karnataka State Police');
+
     // Load and Register fonts
     const kannadaFont = await loadKannadaFont(pdfDoc);
     const englishFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -38,7 +50,7 @@ app.post('/generate-pdf', async (req, res) => {
     const pdfBytes = await pdfDoc.save();
     
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename=${type}_record.pdf`);
+    res.setHeader('Content-Disposition', `inline; filename="${docTitle}.pdf"`);
     res.send(Buffer.from(pdfBytes));
   } catch (err) {
     console.error('Error generating PDF:', err);

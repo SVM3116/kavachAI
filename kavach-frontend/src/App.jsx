@@ -23,6 +23,7 @@ import { TopNavbar } from './components/layout/TopNavbar';
 import { Footer } from './components/layout/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { ComingSoon } from './components/common/ComingSoon';
+import { InactivityTimer } from './components/common/InactivityTimer';
 
 const PageLoader = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px' }}>
@@ -85,6 +86,7 @@ const DashboardSelector = () => {
 export const App = () => {
   return (
     <Router>
+      <InactivityTimer />
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
@@ -110,7 +112,7 @@ export const App = () => {
           />
           
           <Route
-            path="/complaints"
+            path="/complaints/*"
             element={
               <ProtectedRoute requiredPermission="canAccessComplaints">
                 <ComplaintModule />
@@ -120,6 +122,22 @@ export const App = () => {
 
           <Route
             path="/cases"
+            element={
+              <ProtectedRoute requiredPermission="canAccessCases">
+                <ComplaintRegistryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cases/:caseRefNo"
+            element={
+              <ProtectedRoute requiredPermission="canAccessCases">
+                <ComplaintRegistryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cases/:caseRefNo/edit"
             element={
               <ProtectedRoute requiredPermission="canAccessCases">
                 <ComplaintRegistryPage />

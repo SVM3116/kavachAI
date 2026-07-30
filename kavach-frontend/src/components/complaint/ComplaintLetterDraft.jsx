@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { INCIDENT_NATURES } from '../../data/hardcoded';
-import { Printer, ArrowLeft, ArrowRight, AlertCircle, Save, FileText, CheckCircle, CheckCircle2, UserCheck, Building, MapPin, Tag } from 'lucide-react';
+import { Printer, ArrowLeft, ArrowRight, AlertCircle, Save, FileText, CheckCircle, CheckCircle2, UserCheck, Building, MapPin, Tag, Edit3 } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { fmtISTDate } from '../../utils/istTime';
 
-export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtractedData, onSaveDraft }) => {
+export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtractedData, onSaveDraft, letterText, setLetterText, transcriptText }) => {
   const { language, t } = useLanguage();
   const { user } = useAuth();
   
@@ -16,7 +16,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
 
   // Helper to parse AI generated raw complaint letter into exact clean section fields
   const parseLetterSections = () => {
-    let rawText = initialData?.complaintLetter || '';
+    let rawText = initialData?.complaintLetter || initialData?.formalComplaintLetter || letterText || '';
     
     // Default fallback values if complaintLetter is absent
     const name = initialData?.complainantName || '__________________';
@@ -85,14 +85,18 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
       // Strip leading 'ಮಾನ್ಯರೇ,' if it exists at start of bodyText
       bodyText = bodyText.replace(/^\s*ಮಾನ್ಯರೇ,?\s*\n*/i, '');
 
-      // Cut off closing section ('ತಮ್ಮ ವಿಶ್ವಾಸಿ' or 'ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ')
-      const closingIndex = bodyText.search(/(?:ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ|ತಮ್ಮ ವಿಶ್ವಾಸಿ)/i);
+      // Cut off closing section ('ಧನ್ಯವಾದಗಳೊಂದಿಗೆ', 'ತಮ್ಮ ವಿಶ್ವಾಸಿ' or 'ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ')
+      const closingIndex = bodyText.search(/(?:ಧನ್ಯವಾದಗಳೊಂದಿಗೆ|ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ|ತಮ್ಮ ವಿಶ್ವಾಸಿ|Thanking You|Thanks)/i);
       if (closingIndex !== -1) {
         bodyText = bodyText.substring(0, closingIndex);
       }
 
+      bodyText = bodyText.replace(/\n*\s*ಧನ್ಯವಾದಗಳೊಂದಿಗೆ,?\s*$/i, '').trim();
+
       if (bodyText.trim().length > 0) {
         narrativeBody = bodyText.trim();
+      } else {
+        narrativeBody = rawText;
       }
 
       // 6. Signatory Name (After 'ತಮ್ಮ ವಿಶ್ವಾಸಿ,')
@@ -122,6 +126,25 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
   const [narrativeBody, setNarrativeBody] = useState(parsed.narrativeBody);
   const [signatoryName, setSignatoryName] = useState(parsed.signatoryName);
 
+  const prevRawTextRef = useRef('');
+
+  // Synchronize state ONCE when a new raw letter text arrives (e.g. from Gemini API)
+  useEffect(() => {
+    const rawText = initialData?.complaintLetter || initialData?.formalComplaintLetter || letterText || '';
+    if (!rawText || rawText.trim() === '' || rawText === prevRawTextRef.current) return;
+    
+    prevRawTextRef.current = rawText;
+
+    const fresh = parseLetterSections();
+    if (fresh.narrativeBody) setNarrativeBody(fresh.narrativeBody);
+    if (fresh.complainantLine) setComplainantLine(fresh.complainantLine);
+    if (fresh.subjectText) setSubjectText(fresh.subjectText);
+    if (fresh.recipientInfo) setRecipientText(fresh.recipientInfo);
+    if (fresh.place) setMetaPlace(fresh.place);
+    if (fresh.date) setMetaDate(fresh.date);
+    if (fresh.signatoryName) setSignatoryName(fresh.signatoryName);
+  }, [letterText, initialData?.formalComplaintLetter, initialData?.complaintLetter]);
+
   // Compile full official Karnataka Police complaint letter text dynamically
   const compileFullLetter = () => {
     return `ಸ್ಥಳ: ${metaPlace}
@@ -145,10 +168,25 @@ ${narrativeBody}
 (${signatoryName})`;
   };
 
+  // Debounced auto-save to PostgreSQL DB whenever officer edits letter text
+  useEffect(() => {
+    if (!onSaveDraft) return;
+    const fullText = compileFullLetter();
+    if (!fullText || fullText.trim() === '') return;
+    const saveTimer = setTimeout(() => {
+      onSaveDraft({ formalComplaintLetter: fullText, draftStep: 2 }, true);
+    }, 1000);
+    return () => clearTimeout(saveTimer);
+  }, [metaPlace, metaDate, recipientText, complainantLine, subjectText, narrativeBody, signatoryName]);
+
   const [isApproved, setIsApproved] = useState(false);
 
   const handleApprove = () => {
     setIsApproved(true);
+  };
+
+  const handleEditLetter = () => {
+    setIsApproved(false);
   };
 
   const handleNext = () => {
@@ -202,6 +240,12 @@ ${narrativeBody}
           box-shadow: 0 4px 12px rgba(212, 134, 11, 0.12);
         }
 
+        .section-card.disabled-section {
+          background-color: #f8fafc;
+          border-color: #cbd5e1;
+          opacity: 0.85;
+        }
+
         .section-header {
           display: flex;
           align-items: center;
@@ -236,6 +280,14 @@ ${narrativeBody}
           color: var(--color-text-primary);
           background-color: #f8fafc;
           transition: border-color 0.2s;
+        }
+
+        .section-field-input:disabled, .section-field-textarea:disabled, .section-field-textarea-large:disabled {
+          background-color: #f1f5f9 !important;
+          color: #475569 !important;
+          cursor: not-allowed !important;
+          border-color: #cbd5e1 !important;
+          opacity: 0.85;
         }
 
         .section-field-input:focus, .section-field-textarea:focus {
@@ -341,17 +393,27 @@ ${narrativeBody}
         display: 'flex', 
         alignItems: 'center', 
         gap: '0.75rem',
-        backgroundColor: 'var(--color-saffron-pale)', 
-        border: '1px solid rgba(212, 134, 11, 0.2)', 
+        backgroundColor: isApproved ? '#f0fdf4' : 'var(--color-saffron-pale)', 
+        border: `1px solid ${isApproved ? '#bbf7d0' : 'rgba(212, 134, 11, 0.2)'}`, 
         padding: '0.85rem 1.25rem', 
         borderRadius: 'var(--border-radius)',
         marginBottom: '1rem'
       }}>
-        <AlertCircle size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
-        <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)', textAlign: 'left' }}>
-          {language === 'kn' 
-            ? 'ಅಧಿಕೃತ ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ದೂರು ಅರ್ಜಿ ಮಾದರಿ. ಎಡಭಾಗದಲ್ಲಿ ಅಗತ್ಯ ವಿಭಾಗ ತಿದ್ದುಪಡಿ ಮಾಡಿ; ಬಲಭಾಗದಲ್ಲಿ ಪ್ರತ್ಯಕ್ಷ ಕಾಗದ ಪ್ರವೀಕ್ಷಣೆ ನೋಡಿ.' 
-            : 'Official Karnataka Police complaint format. Edit sections on the left; view real-time paper preview on the right.'}
+        {isApproved ? (
+          <CheckCircle size={18} style={{ color: '#16a34a', flexShrink: 0 }} />
+        ) : (
+          <AlertCircle size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
+        )}
+        <span style={{ fontSize: '13px', fontWeight: '600', color: isApproved ? '#15803d' : 'var(--color-navy)', textAlign: 'left' }}>
+          {isApproved ? (
+            language === 'kn' 
+              ? '✓ ದೂರು ಪತ್ರವನ್ನು ಅನುಮೋದಿಸಲಾಗಿದೆ. ಎಡಭಾಗದ ವಿವರಗಳನ್ನು ಮುಚ್ಚಲಾಗಿದೆ. ಮುಂದುವರಿಯಲು "ಮುಂದೆ" ಕ್ಲಿಕ್ ಮಾಡಿ ಅಥವಾ ಮಾರ್ಪಡಿಸಲು "ತಿದ್ದುಪಡಿ ಮಾಡಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.'
+              : '✓ Complaint letter has been approved. Input fields are locked. Click "Next" to proceed, or click "Edit Letter" to modify fields.'
+          ) : (
+            language === 'kn' 
+              ? 'ಅಧಿಕೃತ ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ದೂರು ಅರ್ಜಿ ಮಾದರಿ. ಎಡಭಾಗದಲ್ಲಿ ಅಗತ್ಯ ವಿಭಾಗ ತಿದ್ದುಪಡಿ ಮಾಡಿ, ನಂತರ "ಪತ್ರ ಅನುಮೋದಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.' 
+              : 'Official Karnataka Police complaint format. Edit sections on the left, then click "Approve Letter" to lock & enable Next.'
+          )}
         </span>
       </div>
 
@@ -363,8 +425,8 @@ ${narrativeBody}
           
           {/* Section 1: Meta (Place & Date) */}
           <div 
-            className={`section-card ${activeSection === 'meta' ? 'active-section' : ''}`}
-            onFocus={() => setActiveSection('meta')}
+            className={`section-card ${isApproved ? 'disabled-section' : ''} ${activeSection === 'meta' ? 'active-section' : ''}`}
+            onFocus={() => !isApproved && setActiveSection('meta')}
           >
             <div className="section-header">
               <MapPin size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
@@ -376,6 +438,7 @@ ${narrativeBody}
                 <input 
                   type="text" 
                   className="section-field-input" 
+                  disabled={isApproved}
                   value={metaPlace} 
                   onChange={(e) => setMetaPlace(e.target.value)} 
                   placeholder="ಉದಾ: ಉದ್ಯಮಬಾಗ"
@@ -386,6 +449,7 @@ ${narrativeBody}
                 <input 
                   type="text" 
                   className="section-field-input" 
+                  disabled={isApproved}
                   value={metaDate} 
                   onChange={(e) => setMetaDate(e.target.value)} 
                   placeholder="DD/MM/YYYY"
@@ -396,8 +460,8 @@ ${narrativeBody}
 
           {/* Section 2: Recipient Station (ಗೆ) */}
           <div 
-            className={`section-card ${activeSection === 'recipient' ? 'active-section' : ''}`}
-            onFocus={() => setActiveSection('recipient')}
+            className={`section-card ${isApproved ? 'disabled-section' : ''} ${activeSection === 'recipient' ? 'active-section' : ''}`}
+            onFocus={() => !isApproved && setActiveSection('recipient')}
           >
             <div className="section-header">
               <Building size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
@@ -408,6 +472,7 @@ ${narrativeBody}
               <textarea 
                 className="section-field-textarea" 
                 rows={3} 
+                disabled={isApproved}
                 value={recipientText} 
                 onChange={(e) => setRecipientText(e.target.value)} 
               />
@@ -416,8 +481,8 @@ ${narrativeBody}
 
           {/* Section 3: Complainant Line (ಫಿರ್ಯಾದಿದಾರರು) */}
           <div 
-            className={`section-card ${activeSection === 'complainant' ? 'active-section' : ''}`}
-            onFocus={() => setActiveSection('complainant')}
+            className={`section-card ${isApproved ? 'disabled-section' : ''} ${activeSection === 'complainant' ? 'active-section' : ''}`}
+            onFocus={() => !isApproved && setActiveSection('complainant')}
           >
             <div className="section-header">
               <UserCheck size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
@@ -428,6 +493,7 @@ ${narrativeBody}
               <textarea 
                 className="section-field-textarea" 
                 rows={3} 
+                disabled={isApproved}
                 value={complainantLine} 
                 onChange={(e) => setComplainantLine(e.target.value)} 
               />
@@ -436,8 +502,8 @@ ${narrativeBody}
 
           {/* Section 4: Subject Line (ವಿಷಯ) */}
           <div 
-            className={`section-card ${activeSection === 'subject' ? 'active-section' : ''}`}
-            onFocus={() => setActiveSection('subject')}
+            className={`section-card ${isApproved ? 'disabled-section' : ''} ${activeSection === 'subject' ? 'active-section' : ''}`}
+            onFocus={() => !isApproved && setActiveSection('subject')}
           >
             <div className="section-header">
               <Tag size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
@@ -448,6 +514,7 @@ ${narrativeBody}
               <input 
                 type="text" 
                 className="section-field-input" 
+                disabled={isApproved}
                 value={subjectText} 
                 onChange={(e) => setSubjectText(e.target.value)} 
                 placeholder="ಉದಾ: ನನ್ನ ಮನೆಯಲ್ಲಿ ಕಳ್ಳತನವಾಗಿರುವ ಬಗ್ಗೆ ದೂರು."
@@ -457,8 +524,8 @@ ${narrativeBody}
 
           {/* Section 5: Narrative Body & List (ಮಾನ್ಯರೇ & ದೂರಿನ ವಿಷಯ) */}
           <div 
-            className={`section-card ${activeSection === 'narrative' ? 'active-section' : ''}`}
-            onFocus={() => setActiveSection('narrative')}
+            className={`section-card ${isApproved ? 'disabled-section' : ''} ${activeSection === 'narrative' ? 'active-section' : ''}`}
+            onFocus={() => !isApproved && setActiveSection('narrative')}
           >
             <div className="section-header">
               <FileText size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
@@ -469,6 +536,7 @@ ${narrativeBody}
               <textarea 
                 className="section-field-textarea-large" 
                 rows={10} 
+                disabled={isApproved}
                 value={narrativeBody} 
                 onChange={(e) => setNarrativeBody(e.target.value)} 
               />
@@ -477,8 +545,8 @@ ${narrativeBody}
 
           {/* Section 6: Signatory (ತಮ್ಮ ವಿಶ್ವಾಸಿ) */}
           <div 
-            className={`section-card ${activeSection === 'signatory' ? 'active-section' : ''}`}
-            onFocus={() => setActiveSection('signatory')}
+            className={`section-card ${isApproved ? 'disabled-section' : ''} ${activeSection === 'signatory' ? 'active-section' : ''}`}
+            onFocus={() => !isApproved && setActiveSection('signatory')}
           >
             <div className="section-header">
               <CheckCircle2 size={18} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
@@ -489,6 +557,7 @@ ${narrativeBody}
               <input 
                 type="text" 
                 className="section-field-input" 
+                disabled={isApproved}
                 value={signatoryName} 
                 onChange={(e) => setSignatoryName(e.target.value)} 
               />
@@ -568,46 +637,79 @@ ${narrativeBody}
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-          {onSaveDraft && (
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {isApproved ? (
+            <>
+              {/* Approved Badge */}
+              <div
+                className="btn"
+                style={{ 
+                  backgroundColor: '#16a34a', 
+                  color: '#ffffff', 
+                  display: 'inline-flex', 
+                  alignItems: 'center', 
+                  gap: '0.5rem',
+                  fontWeight: '700',
+                  cursor: 'default'
+                }}
+              >
+                <CheckCircle size={16} />
+                <span>{language === 'kn' ? '✓ ಪತ್ರ ಅನುಮೋದಿಸಲಾಗಿದೆ' : '✓ Letter Approved'}</span>
+              </div>
+
+              {/* Re-edit Letter Button (Unlocks fields & locks Next button again) */}
+              <button
+                type="button"
+                onClick={handleEditLetter}
+                className="btn btn-outline"
+                style={{ 
+                  borderColor: 'var(--color-saffron)', 
+                  color: 'var(--color-navy)', 
+                  display: 'inline-flex', 
+                  alignItems: 'center', 
+                  gap: '0.5rem',
+                  fontWeight: '600'
+                }}
+              >
+                <Edit3 size={15} style={{ color: 'var(--color-saffron)' }} />
+                <span>{language === 'kn' ? 'ತಿದ್ದುಪಡಿ ಮಾಡಿ' : 'Edit Letter'}</span>
+              </button>
+            </>
+          ) : (
+            /* Approve Letter Button */
             <button
               type="button"
-              onClick={() => {
-                const fullText = compileFullLetter();
-                onSaveDraft({ formalComplaintLetter: fullText, draftStep: 2 });
+              onClick={handleApprove}
+              className="btn btn-primary"
+              disabled={!isLetterFilled()}
+              style={{ 
+                backgroundColor: 'var(--color-saffron)', 
+                color: 'var(--color-navy)', 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '0.5rem',
+                fontWeight: '700'
               }}
-              className="btn btn-outline"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
             >
-              <Save size={16} />
-              <span>{language === 'kn' ? 'ಕರಡು ಉಳಿಸಿ' : 'Save Draft'}</span>
+              <CheckCircle size={16} />
+              <span>{language === 'kn' ? 'ಪತ್ರ ಅನುಮೋದಿಸಿ' : 'Approve Letter'}</span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleApprove}
-            className="btn btn-primary"
-            disabled={!isLetterFilled()}
-            style={{ 
-              backgroundColor: isApproved ? 'var(--color-success)' : 'var(--color-saffron)', 
-              color: isApproved ? '#ffffff' : 'var(--color-navy)', 
-              display: 'inline-flex', 
-              alignItems: 'center', 
-              gap: '0.5rem',
-              fontWeight: '700'
-            }}
-          >
-            <CheckCircle size={16} />
-            <span>{isApproved ? (language === 'kn' ? '✓ ಪತ್ರ ಅನುಮೋದಿಸಲಾಗಿದೆ' : '✓ Letter Approved') : (language === 'kn' ? 'ಪತ್ರ ಅನುಮೋದಿಸಿ' : 'Approve Letter')}</span>
-          </button>
-
+          {/* Next Button (Locked when isApproved is false, Unlocked when isApproved is true) */}
           <button
             type="button"
             onClick={handleNext}
             className="btn btn-secondary"
             disabled={!isApproved}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+            style={{ 
+              display: 'inline-flex', 
+              alignItems: 'center', 
+              gap: '0.5rem',
+              backgroundColor: isApproved ? 'var(--color-navy)' : '#94a3b8',
+              cursor: isApproved ? 'pointer' : 'not-allowed',
+              opacity: isApproved ? 1 : 0.6
+            }}
           >
             <span>{language === 'kn' ? 'ಮುಂದೆ' : 'Next'}</span>
             <ArrowRight size={16} />

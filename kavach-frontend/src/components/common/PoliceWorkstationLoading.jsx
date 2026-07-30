@@ -2,10 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { Volume2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { KspLogo } from './KspLogo';
+import { API_BASE_URL } from '../../config';
+
+const resolveAudioUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  if (url.startsWith('blob:') || url.startsWith('http://') || url.startsWith('https://')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : `/${url}`;
+  return `${API_BASE_URL}${cleanPath}`;
+};
 
 export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage, audioUrl, audioFileName }) => {
   const { language } = useLanguage();
   const [progress, setProgress] = useState(15);
+  const resolvedSrc = resolveAudioUrl(audioUrl);
 
   const modeTitles = {
     audio: {
@@ -112,7 +123,7 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage, 
             </div>
             <audio
               controls
-              src={audioUrl}
+              src={resolvedSrc}
               style={{ width: '100%', height: '36px', outline: 'none' }}
             />
           </div>

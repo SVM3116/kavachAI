@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
 import { Shield, Settings, Server, Plus, UserCheck, AlertTriangle, Trash2, Edit2 } from 'lucide-react';
 import { fetchMetaLookup, FALLBACK_DISTRICTS, FALLBACK_POLICE_RANKS } from '../../utils/metaService';
+import { PoliceModal } from '../../components/common/PoliceModal';
 import '../../styles/variables.css';
 import '../../styles/global.css';
 
@@ -80,6 +81,13 @@ export const DeveloperPanel = () => {
 
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  const [alertConfig, setAlertConfig] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    variant: 'success'
+  });
 
 
   const fetchStations = async () => {
@@ -265,50 +273,74 @@ export const DeveloperPanel = () => {
   };
 
 
-  const handleDeleteStation = async (stCode) => {
+  const [deleteModalConfig, setDeleteModalConfig] = useState({ isOpen: false, type: '', id: '', text: '' });
 
-
-    if (!window.confirm(language === 'kn' ? `ಠಾಣೆ ${stCode} ಮತ್ತು ಅದಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಎಲ್ಲಾ ಡೇಟಾವನ್ನು ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುತ್ತೀರಾ?` : `Are you sure you want to delete station ${stCode}? This will wipe all associated officers and cases.`)) {
-      return;
-    }
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('kavach_token');
-      const response = await axios.delete(`${API_BASE_URL}/api/developer/stations/${encodeURIComponent(stCode)}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (response.data && response.data.status === 'success') {
-        setSuccessMsg(language === 'kn' ? 'ಠಾಣೆ ಪ್ರೊಫೈಲ್ ಅಳಿಸಲಾಗಿದೆ.' : 'Station profile deleted successfully.');
-        await fetchStations();
-      }
-    } catch (err) {
-      setErrorMsg(err.response?.data?.detail || 'Deletion failed.');
-    } finally {
-      setLoading(false);
-    }
+  const handleDeleteStation = (stCode) => {
+    setDeleteModalConfig({
+      isOpen: true,
+      type: 'station',
+      id: stCode,
+      text: language === 'kn' ? `ಠಾಣೆ ${stCode} ಮತ್ತು ಅದಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಎಲ್ಲಾ ಡೇಟಾವನ್ನು ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುತ್ತೀರಾ?` : `Are you sure you want to delete station ${stCode}? This will wipe all associated officers and cases.`
+    });
   };
 
-  const handleDeleteAdmin = async (kgidNumber) => {
+  const handleDeleteAdmin = (kgidNumber) => {
     if (!kgidNumber) return;
-    const confirmText = language === 'kn'
-      ? `ಈ ಸಿಸ್ಟಮ್ ಅಡ್ಮಿನಿಸ್ಟ್ರೇಟರ್ ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುವಿರಾ?`
-      : `Are you sure you want to permanently delete this System Administrator account?`;
+    setDeleteModalConfig({
+      isOpen: true,
+      type: 'admin',
+      id: kgidNumber,
+      text: language === 'kn' ? `ಈ ಸಿಸ್ಟಮ್ ಅಡ್ಮಿನಿಸ್ಟ್ರೇಟರ್ ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುವಿರಾ?` : `Are you sure you want to permanently delete this System Administrator account?`
+    });
+  };
 
-    if (!window.confirm(confirmText)) return;
-
+  const confirmDeleteTarget = async () => {
+    const { type, id } = deleteModalConfig;
+    if (!id) return;
+    setLoading(true);
+    const token = localStorage.getItem('kavach_token');
     try {
-      const token = localStorage.getItem('kavach_token');
-      const response = await axios.delete(`${API_BASE_URL}/api/users/${kgidNumber}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-
-      if (response.data && response.data.status === 'success') {
-        setSuccessMsg(language === 'kn' ? 'ಅಡ್ಮಿನ್ ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.' : 'System Administrator account deleted successfully.');
-        setTimeout(() => setSuccessMsg(''), 2000);
-        fetchStatus();
+      if (type === 'station') {
+        const response = await axios.delete(`${API_BASE_URL}/api/developer/stations/${encodeURIComponent(id)}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (response.data && response.data.status === 'success') {
+          await fetchStations();
+          setAlertConfig({
+            isOpen: true,
+            title: language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆ ಪ್ರೊಫೈಲ್ ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ' : 'Police Station Profile Deleted Successfully',
+            message: language === 'kn'
+              ? `ಪೊಲೀಸ್ ಠಾಣೆ ಪ್ರೊಫೈಲ್ (${id}) ಮತ್ತು ಅದಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಠಾಣೆಯ ಸಿಸ್ಟಮ್ ಮಾಹಿತಿಗಳನ್ನು ಸಿಸ್ಟಮ್‌ನಿಂದ ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.`
+              : `Police station profile (${id}) and all associated station configurations have been permanently removed from the system.`,
+            variant: 'success'
+          });
+        }
+      } else if (type === 'admin') {
+        const response = await axios.delete(`${API_BASE_URL}/api/users/${id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (response.data && response.data.status === 'success') {
+          await fetchStations();
+          setAlertConfig({
+            isOpen: true,
+            title: language === 'kn' ? 'ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ' : 'Officer Account Deleted Successfully',
+            message: language === 'kn'
+              ? `ಅಧಿಕಾರಿ ಖಾತೆ (KGID: ${id}) ಅನ್ನು ಸಿಸ್ಟಮ್‌ನಿಂದ ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.`
+              : `Officer account (KGID: ${id}) has been permanently removed from the station system.`,
+            variant: 'success'
+          });
+        }
       }
     } catch (err) {
-      setErrorMsg(err.response?.data?.detail || 'Failed to delete admin account.');
+      setAlertConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ' : 'Deletion Failed',
+        message: err.response?.data?.detail || (language === 'kn' ? 'ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.' : 'Failed to complete deletion request.'),
+        variant: 'danger'
+      });
+    } finally {
+      setLoading(false);
+      setDeleteModalConfig({ isOpen: false, type: '', id: '', text: '' });
     }
   };
 
@@ -1069,6 +1101,29 @@ export const DeveloperPanel = () => {
           <strong>DEVELOPER MODE SECURITY NOTICE:</strong> This panel is highly restricted and only accessible to developers. Seeding new station profiles establishes the central operational scope for the database. Misconfiguration will prevent station officers from registering cases or logging in.
         </div>
       </div>
+
+      {/* Professional Police Delete Confirmation Modal */}
+      <PoliceModal
+        isOpen={deleteModalConfig.isOpen}
+        onClose={() => setDeleteModalConfig({ isOpen: false, type: '', id: '', text: '' })}
+        onConfirm={confirmDeleteTarget}
+        title={deleteModalConfig.type === 'station' ? (language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆಯನ್ನು ಅಳಿಸಬೇಕೇ?' : 'Delete Police Station Profile?') : (language === 'kn' ? 'ಅಡ್ಮಿನ್ ಖಾತೆಯನ್ನು ಅಳಿಸಬೇಕೇ?' : 'Delete System Admin Account?')}
+        message={deleteModalConfig.text}
+        confirmText={language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}
+        variant="danger"
+        loading={loading}
+      />
+
+      {/* Option 1 Professional Police Alert Modal */}
+      <PoliceModal
+        isOpen={alertConfig.isOpen}
+        onClose={() => setAlertConfig(prev => ({ ...prev, isOpen: false }))}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        confirmText={language === 'kn' ? 'ಸರಿ' : 'OK'}
+        showCancel={false}
+        variant={alertConfig.variant}
+      />
     </div>
   );
 };

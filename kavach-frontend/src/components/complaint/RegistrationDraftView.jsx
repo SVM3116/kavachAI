@@ -10,16 +10,38 @@ import { API_BASE_URL } from '../../config';
 import axios from 'axios';
 import { useComplaints } from '../../context/ComplaintContext';
 import { PoliceWorkstationLoading } from '../common/PoliceWorkstationLoading';
+import { PoliceModal } from '../common/PoliceModal';
 
 export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }) => {
   const { language } = useLanguage();
   const navigate = useNavigate();
   const { addCase } = useComplaints();
 
+  const isAlreadyRegistered = Boolean(
+    regDetails?.complaint_status === 'Registered' ||
+    regDetails?.status === 'Registered' ||
+    window.location.pathname.includes('/complaints/success')
+  );
+
   const [saving, setSaving] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [caseRef, setCaseRef] = useState('');
-  const [registeredCase, setRegisteredCase] = useState(null);
+  const [success, setSuccess] = useState(isAlreadyRegistered);
+  const [caseRef, setCaseRef] = useState(regDetails?.caseRefNo || regDetails?.complaintReferenceNumber || '');
+  const [registeredCase, setRegisteredCase] = useState(isAlreadyRegistered ? regDetails : null);
+
+  useEffect(() => {
+    if (regDetails) {
+      const isReg = Boolean(
+        regDetails.complaint_status === 'Registered' ||
+        regDetails.status === 'Registered' ||
+        window.location.pathname.includes('/complaints/success')
+      );
+      if (isReg) {
+        setSuccess(true);
+        setRegisteredCase(regDetails);
+        setCaseRef(regDetails.caseRefNo || regDetails.complaintReferenceNumber || '');
+      }
+    }
+  }, [regDetails]);
 
   const [verificationMethod, setVerificationMethod] = useState('manual');
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -42,10 +64,18 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
       setLoadingPdf(true);
       try {
         const token = localStorage.getItem('kavach_token');
+        const rawFiles = regDetails?.files || regDetails?.uploadedFiles || [];
+        const previewFiles = rawFiles.map(f => ({
+          name: f.name || f.filename || 'Attachment',
+          category: f.category || 'documents',
+          size: f.size || 0
+        }));
         const response = await axios.post(
           `${API_BASE_URL}/api/v1/complaint/pdf/registration`,
           {
             ...regDetails,
+            files: previewFiles,
+            attachedDocuments: previewFiles,
             caseRefNo: language === 'kn' ? 'ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ ರಚಿಸಲಾಗುವುದು' : 'Will be generated on registration',
             isPreview: true
           },
@@ -114,6 +144,8 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
     executeRegistration('mobile_otp', 'VERIFIED');
   };
 
+  const [alertModalConfig, setAlertModalConfig] = useState({ isOpen: false, title: '', message: '', variant: 'warning' });
+
   const executeRegistration = async (vMethod, vStatus) => {
     setSaving(true);
     try {
@@ -130,84 +162,72 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         setCaseRef(ref);
         setRegisteredCase(savedCase);
         setSuccess(true);
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
+        navigate(`/complaints/success/${encodeURIComponent(ref)}`, { replace: true });
       } else {
         throw new Error("Failed to save case record.");
       }
     } catch (err) {
       console.error("Error finalizing registration:", err);
-      alert(language === 'kn' ? "ನೋಂದಣಿ ವಿಫಲವಾಗಿದೆ: " + err.message : "Registration failed: " + err.message);
+      setAlertModalConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ನೋಂದಣಿ ವಿಫಲವಾಗಿದೆ' : 'Registration Failed',
+        message: language === 'kn' ? "ನೋಂದಣಿ ವಿಫಲವಾಗಿದೆ: " + err.message : "Registration failed: " + err.message,
+        variant: 'danger'
+      });
     } finally {
       setSaving(false);
     }
   };
 
-  const handlePrintLetterPdf = async () => {
+  const handlePrintLetterPdf = () => {
     try {
-      const refToUse = caseRef || registeredCase?.caseRefNo || registeredCase?.complaintReferenceNumber || regDetails?.caseRefNo;
+      const refToUse = caseRef || registeredCase?.caseRefNo || registeredCase?.complaintReferenceNumber || regDetails?.caseRefNo || regDetails?.complaintReferenceNumber;
       if (!refToUse) {
-        alert(language === 'kn' ? "ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ." : "Reference number not available.");
+        setAlertModalConfig({
+          isOpen: true,
+          title: language === 'kn' ? 'ಸೂಚನೆ' : 'Notice',
+          message: language === 'kn' ? "ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ." : "Reference number not available.",
+          variant: 'warning'
+        });
         return;
       }
-      const token = localStorage.getItem('kavach_token');
-      const response = await axios.get(
-        `${API_BASE_URL}/api/cases/${encodeURIComponent(refToUse)}/letter-pdf`,
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          responseType: 'blob'
-        }
-      );
-      const file = new Blob([response.data], { type: 'application/pdf' });
-      const fileURL = URL.createObjectURL(file);
-      const pdfWindow = window.open();
-      if (pdfWindow) {
-        pdfWindow.location.href = fileURL;
-      } else {
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `complaint_letter_${refToUse.replace(/\//g, '_')}.pdf`;
-        link.click();
-      }
+      const authToken = localStorage.getItem('kavach_token');
+      const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(refToUse)}/letter-pdf?token=${encodeURIComponent(authToken)}`;
+      window.open(pdfUrl, '_blank');
     } catch (err) {
       console.error("PDF letter failed:", err);
-      alert(language === 'kn' ? "ದೂರು ಪತ್ರ ಮುದ್ರಿಸಲು ವಿಫಲವಾಗಿದೆ." : "Failed to generate complaint letter PDF.");
+      setAlertModalConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ಮುದ್ರಣ ವಿಫಲವಾಗಿದೆ' : 'Print Failed',
+        message: language === 'kn' ? "ದೂರು ಪತ್ರ ಮುದ್ರಿಸಲು ವಿಫಲವಾಗಿದೆ." : "Failed to generate complaint letter PDF.",
+        variant: 'danger'
+      });
     }
   };
 
-  const handlePrintRegistrationPdf = async () => {
+  const handlePrintRegistrationPdf = () => {
     try {
-      const payload = registeredCase || {
-        ...regDetails,
-        caseRefNo: caseRef
-      };
-      
-      const token = localStorage.getItem('kavach_token');
-      const response = await axios.post(
-        `${API_BASE_URL}/api/v1/complaint/pdf/registration`,
-        payload,
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          responseType: 'blob'
-        }
-      );
-      
-      const file = new Blob([response.data], { type: 'application/pdf' });
-      const fileURL = URL.createObjectURL(file);
-      
-      const pdfWindow = window.open();
-      if (pdfWindow) {
-        pdfWindow.location.href = fileURL;
-      } else {
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `complaint_registration_${(caseRef || 'record').replace(/\//g, '_')}.pdf`;
-        link.click();
+      const refToUse = caseRef || registeredCase?.caseRefNo || registeredCase?.complaintReferenceNumber || regDetails?.caseRefNo || regDetails?.complaintReferenceNumber;
+      if (!refToUse) {
+        setAlertModalConfig({
+          isOpen: true,
+          title: language === 'kn' ? 'ಸೂಚನೆ' : 'Notice',
+          message: language === 'kn' ? "ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ." : "Reference number not available.",
+          variant: 'warning'
+        });
+        return;
       }
+      const authToken = localStorage.getItem('kavach_token');
+      const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(refToUse)}/registration-pdf?token=${encodeURIComponent(authToken)}`;
+      window.open(pdfUrl, '_blank');
     } catch (err) {
       console.error("PDF registration failed:", err);
-      alert(language === 'kn' ? "ಪಿಡಿಎಫ್ ನೋಂದಣಿ ಪ್ರತಿ ರಚಿಸಲು ವಿಫಲವಾಗಿದೆ." : "Failed to generate PDF registration copy.");
+      setAlertModalConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ಮುದ್ರಣ ವಿಫಲವಾಗಿದೆ' : 'Print Failed',
+        message: language === 'kn' ? "ಪಿಡಿಎಫ್ ನೋಂದಣಿ ಪ್ರತಿ ರಚಿಸಲು ವಿಫಲವಾಗಿದೆ." : "Failed to generate PDF registration copy.",
+        variant: 'danger'
+      });
     }
   };
 
@@ -440,37 +460,6 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', padding: '0.25rem 0', textAlign: 'left' }}>
-      
-      {/* ── 100% Full-Width PDF Preview Container ───── */}
-      {loadingPdf ? (
-        <PoliceWorkstationLoading mode="register" />
-      ) : pdfUrl ? (
-        <div style={{
-          width: '100%',
-          maxWidth: '100%',
-          height: '680px',
-          borderRadius: '12px',
-          overflow: 'hidden',
-          boxShadow: 'var(--box-shadow-subtle)',
-          border: '1px solid var(--color-border)',
-          background: '#ffffff',
-          marginBottom: '1.25rem'
-        }}>
-          <iframe
-            src={`${pdfUrl}#toolbar=0&navpanes=0`}
-            width="100%"
-            height="100%"
-            style={{ border: 'none', display: 'block' }}
-            title="Official Registration PDF Preview"
-          />
-        </div>
-      ) : (
-        <div style={{ padding: '2rem', textAlign: 'center', backgroundColor: '#fff', border: '1px solid var(--color-border)', borderRadius: '12px', width: '100%', marginBottom: '1.25rem' }}>
-          <span style={{ color: 'var(--color-error)', fontWeight: '600' }}>
-            {language === 'kn' ? 'ಕರಡು ಪರಿಶೀಲನೆ ಪ್ರತಿ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ.' : 'Failed to load PDF preview.'}
-          </span>
-        </div>
-      )}
 
       {/* ── Complainant Verification Method Selection Card ──────────────────── */}
       <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.25rem 1.5rem', marginBottom: '1.25rem', boxShadow: 'var(--box-shadow-subtle)' }}>
@@ -578,7 +567,7 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
             }}
           >
             <ShieldCheck size={18} />
-            <span>{language === 'kn' ? 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ದೂರು ನೋಂದಾಯಿಸಿ' : 'Confirm & Finalize FIR Registration'}</span>
+            <span>{language === 'kn' ? 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ದೂರು ನೋಂದಾಯಿಸಿ' : 'Confirm & Finalize Complaint Registration'}</span>
           </button>
         </div>
       </div>
@@ -705,6 +694,15 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         </div>
       )}
 
+      {/* Professional Police Alert Modal */}
+      <PoliceModal
+        isOpen={alertModalConfig.isOpen}
+        onClose={() => setAlertModalConfig(prev => ({ ...prev, isOpen: false }))}
+        title={alertModalConfig.title}
+        message={alertModalConfig.message}
+        variant={alertModalConfig.variant || 'warning'}
+        isAlert={true}
+      />
     </div>
   );
 };

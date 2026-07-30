@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { UserPlus, Trash2, AlertTriangle, Edit2, Shield, CheckCircle, Users } from 'lucide-react';
 import { fetchMetaLookup, FALLBACK_POLICE_RANKS } from '../utils/metaService';
 import { CustomSelect } from '../components/common/CustomSelect';
+import { PoliceModal } from '../components/common/PoliceModal';
 
 import '../styles/variables.css';
 import '../styles/global.css';
@@ -111,12 +112,16 @@ export const RegisterPage = () => {
   };
 
 
-  const handleDeleteUser = async (kgidNumber, officerName) => {
-    const confirmText = language === 'kn'
-      ? `ಅಧಿಕಾರಿ ${officerName} (${kgidNumber}) ಅವರ ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುವಿರಾ?`
-      : `Are you sure you want to permanently delete officer account ${officerName} (${kgidNumber})?`;
-      
-    if (!window.confirm(confirmText)) return;
+  const [deleteUserConfig, setDeleteUserConfig] = useState({ isOpen: false, kgidNumber: '', officerName: '' });
+  const [alertConfig, setAlertConfig] = useState({ isOpen: false, title: '', message: '', variant: 'info' });
+
+  const handleDeleteUser = (kgidNumber, officerName) => {
+    setDeleteUserConfig({ isOpen: true, kgidNumber, officerName });
+  };
+
+  const confirmDeleteUser = async () => {
+    const { kgidNumber, officerName } = deleteUserConfig;
+    if (!kgidNumber) return;
 
     try {
       const token = localStorage.getItem('kavach_token');
@@ -125,12 +130,37 @@ export const RegisterPage = () => {
       });
 
       if (response.data && response.data.status === 'success') {
-        setSuccessMsg(language === 'kn' ? 'ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.' : 'Officer account deleted successfully.');
-        setTimeout(() => setSuccessMsg(''), 3000);
         fetchOfficers();
+        setDeleteUserConfig({ isOpen: false, kgidNumber: '', officerName: '' });
+        setAlertConfig({
+          isOpen: true,
+          title: {
+            en: 'Officer Account Deleted Successfully',
+            kn: 'ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ'
+          },
+          message: {
+            en: `Personnel account for ${officerName || kgidNumber} (${kgidNumber}) has been permanently removed from station records and system credentials revoked.`,
+            kn: `ಅಧಿಕಾರಿ ${officerName || kgidNumber} (${kgidNumber}) ಅವರ ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ಠಾಣೆ ದಾಖಲೆಗಳಿಂದ ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.`
+          },
+          variant: 'success'
+        });
+      } else {
+        setDeleteUserConfig({ isOpen: false, kgidNumber: '', officerName: '' });
       }
     } catch (err) {
-      alert(err.response?.data?.detail || 'Failed to delete user.');
+      setDeleteUserConfig({ isOpen: false, kgidNumber: '', officerName: '' });
+      setAlertConfig({
+        isOpen: true,
+        title: {
+          en: 'Deletion Failed',
+          kn: 'ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ'
+        },
+        message: {
+          en: err.response?.data?.detail || 'Failed to delete user account.',
+          kn: err.response?.data?.detail || 'ಖಾತೆ ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ.'
+        },
+        variant: 'danger'
+      });
     }
   };
 
@@ -159,7 +189,10 @@ export const RegisterPage = () => {
       });
 
       if (response.data && response.data.status === 'success') {
-        setSuccessMsg(language === 'kn' ? 'ಹೊಸ ಅಧಿಕಾರಿಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನೋಂದಾಯಿಸಲಾಗಿದೆ!' : 'New officer account registered successfully!');
+        const createdOfficerName = formData.fullName;
+        const createdRank = formData.designation;
+        const createdKgid = formData.kgidNumber;
+
         setFormData({
           fullName: '',
           email: '',
@@ -171,6 +204,19 @@ export const RegisterPage = () => {
         });
         setActiveTab('directory');
         await fetchOfficers();
+
+        setAlertConfig({
+          isOpen: true,
+          title: {
+            en: 'Officer Account Registered Successfully',
+            kn: 'ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನೋಂದಾಯಿಸಲಾಗಿದೆ'
+          },
+          message: {
+            en: `Personnel account for Officer ${createdOfficerName} (${createdRank} | ${createdKgid}) has been provisioned.\n\nIMPORTANT DIRECTIVE: Please instruct Officer ${createdOfficerName} that during their first-time login, they MUST perform Email OTP & Mobile OTP verification to validate their credentials before workstation access is unlocked.`,
+            kn: `ಅಧಿಕಾರಿ ${createdOfficerName} (${createdRank} | ${createdKgid}) ಅವರ ನೂತನ ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ಸೃಷ್ಟಿಸಲಾಗಿದೆ.\n\nಕಡ್ಡಾಯ ಸೂಚನೆ: ಹೊಸದಾಗಿ ನೋಂದಾಯಿಸಲಾದ ಅಧಿಕಾರಿಗೆ ತಿಳಿಸಿ: ಅವರು ಮೊದಲ ಬಾರಿಗೆ ಲಾಗಿನ್ ಮಾಡುವಾಗ, ಠಾಣೆಯ ಕಾರ್ಯಸ್ಥಳವನ್ನು ಪ್ರವೇಶಿಸುವ ಮೊದಲು ತಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ಮೊಬೈಲ್ OTP ಪರಿಶೀಲನೆಯನ್ನು ಕಡ್ಡಾಯವಾಗಿ ಪೂರ್ಣಗೊಳಿಸಬೇಕು.`
+          },
+          variant: 'success'
+        });
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.detail || 'Registration failed.');
@@ -564,6 +610,36 @@ export const RegisterPage = () => {
             : "Note: All account creations, suspensions, and resets are strictly audited. Action details are linked to your Administrator profile."}
         </div>
       </div>
+
+      {/* Professional Police Delete Confirmation Modal */}
+      <PoliceModal
+        isOpen={deleteUserConfig.isOpen}
+        onClose={() => setDeleteUserConfig({ isOpen: false, kgidNumber: '', officerName: '' })}
+        onConfirm={confirmDeleteUser}
+        title={{
+          en: 'Permanently Delete Officer Account?',
+          kn: 'ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?'
+        }}
+        message={{
+          en: `Are you sure you want to permanently delete officer account ${deleteUserConfig.officerName} (${deleteUserConfig.kgidNumber})?`,
+          kn: `ಅಧಿಕಾರಿ ${deleteUserConfig.officerName} (${deleteUserConfig.kgidNumber}) ಅವರ ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿದ್ದೀರಾ?`
+        }}
+        confirmText={{
+          en: 'Permanently Delete',
+          kn: 'ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ'
+        }}
+        variant="danger"
+      />
+
+      {/* Professional Police Generic Alert Modal */}
+      <PoliceModal
+        isOpen={alertConfig.isOpen}
+        onClose={() => setAlertConfig(prev => ({ ...prev, isOpen: false }))}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        variant={alertConfig.variant || 'info'}
+        isAlert={true}
+      />
     </div>
   );
 };

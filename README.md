@@ -1,13 +1,13 @@
-# 🛡️ Kavach AI — Official Police Documentation Platform
+# 🛡️ Kavach AI — Official Police Documentation Platform (v2.2.0)
 ### *AI-Powered Police Station Governance, Automated Speech-to-Text Complaint Registry & Multi-Lingual FIR Processing System*
 
+[![Version: 2.2.0](https://img.shields.io/badge/Version-2.2.0_Production-blue.svg)](https://ksp.karnataka.gov.in)
 [![License: Proprietary](https://img.shields.io/badge/License-Government_Internal-blue.svg)](https://ksp.karnataka.gov.in)
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-green.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
 [![React: 18](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
-[![AI Engine: Google Gemini](https://img.shields.io/badge/AI_Engine-Google_Gemini-4285F4.svg)](https://deepmind.google/technologies/gemini/)
-[![Audio AI: DeepFilterNet 3](https://img.shields.io/badge/Audio_AI-DeepFilterNet_3-orange.svg)](https://github.com/RHRK/DeepFilterNet)
-[![Cloud: GCP Cloud Run](https://img.shields.io/badge/Cloud-Google_Cloud_Run-4285F4.svg)](https://cloud.google.com/run)
+[![AI Engine: Google Gemini 3.5 Flash](https://img.shields.io/badge/AI_Engine-Gemini_3.5_Flash-4285F4.svg)](https://deepmind.google/technologies/gemini/)
+[![GCP Region: asia-south1 Mumbai](https://img.shields.io/badge/GCP_Region-asia--south1_Mumbai-orange.svg)](https://cloud.google.com/run)
 
 ---
 
@@ -331,11 +331,10 @@ Kavach AI is containerized for seamless deployment on **Google Cloud Platform (G
 
 ## 🔮 Future Development Roadmap
 
-> [!NOTE]
-> The features listed below are **PLANNED FOR PHASE-2** and represent future architecture roadmap goals. They are not currently active in the baseline system.
-
-- [ ] **Officer Mandatory Email & Mobile Verification**: 6-digit Email OTP (via `smtplib`) and Mobile OTP (via Firebase Phone Authentication) during first account activation.
-- [ ] **Hybrid Complainant Verification**: Choice between **Mobile OTP Verification** (digital reference `KVCH-VER-YYYYMMDD-XXXX`) and **Manual Signature** (printed ink signature archiving).
+- [x] **Officer Mandatory Email & Mobile Verification (v2.2.0)**: 6-digit Email OTP (via `smtplib`) and Mobile OTP (via Firebase Phone Authentication) during account activation.
+- [x] **Hybrid Complainant Verification (v2.2.0)**: Choice between **Mobile OTP Verification** (digital reference `KVCH-VER-YYYYMMDD-XXXX`) and **Manual Signature** (printed ink signature archiving).
+- [x] **Draft Auto-Save & Resume Engine (v2.2.0)**: Automatic draft state persistence at every step with 100% data hydration upon resuming.
+- [x] **Vertex AI Mumbai Region ASR (v2.2.0)**: Express Mode Google Cloud Console API Key routing directly to `asia-south1` (Mumbai) for `gemini-3.5-flash`.
 - [ ] **Meta WhatsApp Cloud API Integration**: Automated post-registration WhatsApp receipt dispatches to complainant mobile numbers.
 - [ ] **Statewide Multi-Station Scaling**: Deployment scaling across all Karnataka Police Districts.
 
@@ -358,5 +357,5 @@ This software is **Proprietary & Confidential**. Developed for the **Karnataka S
 
 ## 📞 Support & Contact
 
-- **Technical Support**: `support@kavachai.ksp.gov.in`
+- **Technical Support**: `kavachai.official.ksp@gmail.com`
 - **Internal Portal**: `https://internal.ksp.gov.in`
