@@ -1620,7 +1620,7 @@ async def api_create_station_and_si(request: Request, payload: dict):
 
                 # 1. Pre-validation: Check for Duplicate Station Code
                 st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
-                existing_st = st_res.scalar_one_or_none()
+                existing_st = st_res.scalars().first()
                 if existing_st:
                     raise HTTPException(
                         status_code=400,
@@ -1629,7 +1629,7 @@ async def api_create_station_and_si(request: Request, payload: dict):
 
                 # 2. Pre-validation: Check for Duplicate KGID / Police ID (Irrespective of Station)
                 si_res = await session.execute(select(User).where(User.kgid_number == si_badge_id))
-                existing_si = si_res.scalar_one_or_none()
+                existing_si = si_res.scalars().first()
                 if existing_si:
                     raise HTTPException(
                         status_code=400,
@@ -1640,7 +1640,7 @@ async def api_create_station_and_si(request: Request, payload: dict):
                 si_email = payload.get("siEmail")
                 if si_email:
                     email_res = await session.execute(select(User).where(User.email == si_email))
-                    existing_email = email_res.scalar_one_or_none()
+                    existing_email = email_res.scalars().first()
                     if existing_email:
                         raise HTTPException(
                             status_code=400,
@@ -1651,7 +1651,7 @@ async def api_create_station_and_si(request: Request, payload: dict):
                 si_mobile = payload.get("siMobileNumber")
                 if si_mobile:
                     mobile_res = await session.execute(select(User).where(User.mobile_number == si_mobile))
-                    existing_mobile = mobile_res.scalar_one_or_none()
+                    existing_mobile = mobile_res.scalars().first()
                     if existing_mobile:
                         raise HTTPException(
                             status_code=400,
