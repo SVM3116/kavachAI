@@ -1666,7 +1666,32 @@ async def api_create_station_and_si(request: Request, payload: dict):
             import traceback
             traceback.print_exc()
             logger.error("Developer provisioning DB error", exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Failed to provision police station and SI in database: {str(e)}")
+            err_str = str(e).lower()
+            if "users_email_key" in err_str or "email" in err_str:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Email ID '{payload.get('siEmail')}' is already registered to another officer account in the database."
+                )
+            elif "users_kgid_number_key" in err_str or "kgid_number" in err_str:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Admin KGID Number '{payload.get('siKgidNumber')}' is already registered to another officer in the system."
+                )
+            elif "police_stations_station_code_key" in err_str or "station_code" in err_str:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Police Station Code '{payload.get('stationCode')}' is already registered in the system database."
+                )
+            elif "users_mobile_number_key" in err_str or "mobile_number" in err_str:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Official Mobile Number '{payload.get('siMobileNumber')}' is already linked to another officer account."
+                )
+            else:
+                clean_detail = str(e).split("\n")[0]
+                if "DETAIL:" in str(e):
+                    clean_detail = str(e).split("DETAIL:")[1].split("[SQL:")[0].strip()
+                raise HTTPException(status_code=400, detail=f"Provisioning failed: {clean_detail}")
 
 
     raise HTTPException(status_code=500, detail="Database session not active.")

@@ -63,8 +63,8 @@ steps:
       - "--memory=8Gi"
       - "--cpu=4"
       - "--no-cpu-throttling"
-      - "--min-instances=1"
-      - "--max-instances=3"
+      - "--min-instances=0"
+      - "--max-instances=5"
       - "--concurrency=80"
       - "--timeout=300"
       # Secrets injected from GCP Secret Manager

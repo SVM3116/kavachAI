@@ -118,7 +118,14 @@ export const DeveloperPanel = () => {
     setSuccessMsg('');
 
     if (adminForm.password !== adminForm.confirmPassword) {
-      setErrorMsg(language === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗುವುದಿಲ್ಲ' : 'Passwords do not match');
+      const msg = language === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗುವುದಿಲ್ಲ' : 'Passwords do not match';
+      setErrorMsg(msg);
+      setAlertConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್ ದೋಷ' : 'Password Validation Error',
+        message: msg,
+        variant: 'danger'
+      });
       return;
     }
 
@@ -141,14 +148,32 @@ export const DeveloperPanel = () => {
       });
 
       if (response.data && response.data.status === 'success') {
-        setSuccessMsg(language === 'kn' ? 'ಠಾಣೆ ಮತ್ತು ಅಡ್ಮಿನ್ (SI) ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ರಚಿಸಲಾಗಿದೆ!' : 'Police Station & Station Inspector (SI) provisioned successfully!');
+        const msg = language === 'kn'
+          ? `ಠಾಣೆ '${stationForm.stationName}' (${stationForm.stationCode}) ಮತ್ತು ಅಡ್ಮಿನ್ '${adminForm.fullName}' (KGID: ${adminForm.kgidNumber}) ಯಶಸ್ವಿಯಾಗಿ ನೋಂದಾಯಿಸಲಾಗಿದೆ.`
+          : `Station profile '${stationForm.stationName}' (${stationForm.stationCode}) and Station Inspector '${adminForm.fullName}' (KGID: ${adminForm.kgidNumber}) provisioned successfully.`;
+
+        setSuccessMsg(msg);
+        setAlertConfig({
+          isOpen: true,
+          title: language === 'kn' ? 'ಠಾಣೆ ನೋಂದಣಿ ಪೂರ್ಣಗೊಂಡಿದೆ' : 'Police Station Provisioned Successfully',
+          message: msg,
+          variant: 'success'
+        });
+
         setStationForm({ stationName: '', stationCode: '', district: '', address: '', contactNumber: '' });
         setAdminForm({ fullName: '', kgidNumber: '', designation: 'Sub-Inspector', email: '', mobileNumber: '', password: '', confirmPassword: '' });
         setActiveTab('stations');
         await fetchStations();
       }
     } catch (err) {
-      setErrorMsg(err.response?.data?.detail || 'Configuration failed.');
+      const detailMsg = err.response?.data?.detail || 'Configuration failed.';
+      setErrorMsg(detailMsg);
+      setAlertConfig({
+        isOpen: true,
+        title: language === 'kn' ? 'ಠಾಣೆ ನೋಂದಣಿ ವಿಫಲವಾಗಿದೆ' : 'Station Provisioning Alert',
+        message: detailMsg,
+        variant: 'danger'
+      });
     }
   };
 
@@ -384,14 +409,60 @@ export const DeveloperPanel = () => {
       </div>
 
       {successMsg && (
-        <div style={{ backgroundColor: 'rgba(26, 122, 74, 0.08)', borderLeft: '4px solid var(--color-success)', color: 'var(--color-success)', padding: '1rem', borderRadius: 'var(--border-radius)', marginBottom: '1.5rem', fontSize: '14px', fontWeight: '600' }}>
-          {successMsg}
+        <div style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '12px',
+          backgroundColor: '#f0fdf4',
+          borderLeft: '4px solid #16a34a',
+          borderTop: '1px solid #bbf7d0',
+          borderRight: '1px solid #bbf7d0',
+          borderBottom: '1px solid #bbf7d0',
+          color: '#15803d',
+          padding: '1rem 1.25rem',
+          borderRadius: '8px',
+          marginBottom: '1.5rem',
+          boxShadow: '0 2px 4px rgba(0, 0, 0, 0.02)',
+          textAlign: 'left'
+        }}>
+          <UserCheck size={20} style={{ color: '#16a34a', flexShrink: 0, marginTop: '2px' }} />
+          <div style={{ flex: 1 }}>
+            <h4 style={{ margin: '0 0 2px 0', fontSize: '14px', fontWeight: '700', color: '#166534' }}>
+              {language === 'kn' ? 'ಠಾಣೆ ನೋಂದಣಿ ಯಶಸ್ವಿಯಾಗಿದೆ' : 'Police Station & SI Provisioned Successfully'}
+            </h4>
+            <p style={{ margin: 0, fontSize: '13px', lineHeight: '1.5', color: '#15803d' }}>
+              {successMsg}
+            </p>
+          </div>
         </div>
       )}
 
       {errorMsg && (
-        <div style={{ backgroundColor: 'rgba(185, 28, 28, 0.08)', borderLeft: '4px solid var(--color-error)', color: 'var(--color-error)', padding: '1rem', borderRadius: 'var(--border-radius)', marginBottom: '1.5rem', fontSize: '14px', fontWeight: '600' }}>
-          {errorMsg}
+        <div style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '12px',
+          backgroundColor: '#fef2f2',
+          borderLeft: '4px solid #dc2626',
+          borderTop: '1px solid #fecaca',
+          borderRight: '1px solid #fecaca',
+          borderBottom: '1px solid #fecaca',
+          color: '#991b1b',
+          padding: '1rem 1.25rem',
+          borderRadius: '8px',
+          marginBottom: '1.5rem',
+          boxShadow: '0 2px 4px rgba(0, 0, 0, 0.02)',
+          textAlign: 'left'
+        }}>
+          <AlertTriangle size={20} style={{ color: '#dc2626', flexShrink: 0, marginTop: '2px' }} />
+          <div style={{ flex: 1 }}>
+            <h4 style={{ margin: '0 0 2px 0', fontSize: '14px', fontWeight: '700', color: '#991b1b' }}>
+              {language === 'kn' ? 'ಠಾಣೆ ನೋಂದಣಿ ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿ ದೋಷ' : 'Station Provisioning Alert'}
+            </h4>
+            <p style={{ margin: 0, fontSize: '13px', lineHeight: '1.5', color: '#7f1d1d' }}>
+              {errorMsg}
+            </p>
+          </div>
         </div>
       )}
 
