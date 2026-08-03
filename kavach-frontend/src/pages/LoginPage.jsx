@@ -9,10 +9,30 @@ import { LanguageSwitch } from '../components/common/LanguageSwitch';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import { initRecaptcha, sendFirebasePhoneOtp } from '../config/firebase';
-import { Eye, EyeOff, Shield, Home, Mail, Phone, CheckCircle } from 'lucide-react';
+import { Eye, EyeOff, Shield, Home, Mail, Phone, CheckCircle, AlertCircle } from 'lucide-react';
 import '../styles/variables.css';
 import '../styles/global.css';
 import '../styles/auth.css';
+
+const formatOtpError = (err, lang) => {
+  const raw = (typeof err === 'string' ? err : err?.message || err?.response?.data?.detail || '').toString();
+  if (/invalid-verification-code|invalid_otp|invalid/i.test(raw)) {
+    return lang === 'kn'
+      ? 'ಅಮಾನ್ಯ OTP ಕೋಡ್. ದಯವಿಟ್ಟು 6-ಅಂಕಿಯ ಪಿನ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+      : 'Invalid OTP code. Please check the 6-digit PIN sent to your phone and try again.';
+  }
+  if (/code-expired|expired/i.test(raw)) {
+    return lang === 'kn'
+      ? 'OTP ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ OTP ಗಾಗಿ ಮರುಕಳುಹಿಸಿ ಕ್ಲಿಕ್ ಮಾಡಿ.'
+      : 'Verification PIN has expired. Please click Resend SMS OTP for a new PIN.';
+  }
+  if (/too-many-requests/i.test(raw)) {
+    return lang === 'kn'
+      ? 'ಹೆಚ್ಚಿನ ಪ್ರಯತ್ನಗಳು ನಡೆದಿವೆ. ದಯವಿಟ್ಟು ಕೆಲವು ನಿಮಿಷ ಕಾಯಿರಿ.'
+      : 'Too many failed attempts. Please wait a few moments before trying again.';
+  }
+  return raw || (lang === 'kn' ? 'OTP ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'OTP verification failed. Please check the PIN and try again.');
+};
 
 export const LoginPage = () => {
   const { login } = useAuth();
@@ -33,6 +53,9 @@ export const LoginPage = () => {
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
 
+  const [mobileResendTimer, setMobileResendTimer] = useState(30);
+  const [canResendMobile, setCanResendMobile] = useState(false);
+
   React.useEffect(() => {
     let timer;
     if (showOtpModal && resendTimer > 0) {
@@ -48,6 +71,22 @@ export const LoginPage = () => {
     }
     return () => clearInterval(timer);
   }, [showOtpModal, resendTimer]);
+
+  React.useEffect(() => {
+    let timer;
+    if (showOtpModal && verifStep === 'mobile' && mobileResendTimer > 0) {
+      timer = setInterval(() => {
+        setMobileResendTimer((prev) => {
+          if (prev <= 1) {
+            setCanResendMobile(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [showOtpModal, verifStep, mobileResendTimer]);
 
   const {
     register,
@@ -98,7 +137,7 @@ export const LoginPage = () => {
       const res = await axios.post(`${API_BASE_URL}/api/v1/otp/send-email-otp`, { email });
       setOtpMsg(res.data.message || (language === 'kn' ? 'OTP ಯಶಸ್ವಿಯಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ.' : 'Verification OTP sent to your email. Valid for 5 minutes.'));
     } catch (err) {
-      setOtpMsg(err.response?.data?.detail || (language === 'kn' ? 'OTP ಕಳುಹಿಸಲು ವಿಫಲವಾಗಿದೆ.' : 'Failed to send OTP.'));
+      setOtpMsg(formatOtpError(err, language));
       setCanResend(true);
       setResendTimer(0);
     } finally {
@@ -122,14 +161,14 @@ export const LoginPage = () => {
           setVerifStep('mobile');
           setMobileNum(unverifiedUser.mobileNumber || '');
           setOtpCode('');
-          setOtpMsg('Email verified successfully! Please verify your mobile number.');
+          setOtpMsg(language === 'kn' ? 'ಇಮೇಲ್ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲ್ಪಟ್ಟಿದೆ! ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.' : 'Email verified successfully! Please verify your mobile number.');
         } else {
           setShowOtpModal(false);
           navigate('/dashboard', { replace: true });
         }
       }
     } catch (err) {
-      setOtpMsg(err.response?.data?.detail || 'Invalid OTP code.');
+      setOtpMsg(formatOtpError(err, language));
     } finally {
       setOtpLoading(false);
     }
@@ -142,6 +181,8 @@ export const LoginPage = () => {
     if (!mobileNum || mobileNum.length < 10) return;
     try {
       setOtpLoading(true);
+      setCanResendMobile(false);
+      setMobileResendTimer(30);
       setOtpMsg(language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...' : 'Sending SMS OTP to your mobile handset...');
       const recaptchaVerifier = initRecaptcha('recaptcha-container');
       const confirmationResult = await sendFirebasePhoneOtp(mobileNum, recaptchaVerifier);
@@ -149,10 +190,17 @@ export const LoginPage = () => {
       setOtpMsg(language === 'kn' ? 'ನಿಮ್ಮ ಮೊಬೈಲ್‌ಗೆ SMS OTP ಯಶಸ್ವಿಯಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ!' : 'SMS OTP sent successfully to your mobile handset!');
     } catch (err) {
       console.error('Phone Auth error:', err);
-      setOtpMsg(err.message || (language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Failed to send SMS OTP. Please try again.'));
+      setOtpMsg(formatOtpError(err, language));
+      setCanResendMobile(true);
+      setMobileResendTimer(0);
     } finally {
       setOtpLoading(false);
     }
+  };
+
+  const handleResendFirebaseSms = async () => {
+    setSmsOtp('');
+    await handleSendFirebaseSms();
   };
 
   const handleConfirmFirebaseOtp = async () => {
@@ -175,7 +223,8 @@ export const LoginPage = () => {
         navigate('/dashboard', { replace: true });
       }
     } catch (err) {
-      setOtpMsg(err.message || err.response?.data?.detail || 'Invalid SMS OTP code or verification failed.');
+      console.error('Phone Auth confirm error:', err);
+      setOtpMsg(formatOtpError(err, language));
     } finally {
       setOtpLoading(false);
     }
@@ -386,19 +435,30 @@ export const LoginPage = () => {
               )}
             </p>
 
-            {otpMsg && (
-              <div style={{
-                fontSize: '12px',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                background: otpMsg.includes('Invalid') || otpMsg.includes('Failed') ? 'rgba(185, 28, 28, 0.08)' : 'rgba(26, 122, 74, 0.08)',
-                color: otpMsg.includes('Invalid') || otpMsg.includes('Failed') ? 'var(--color-error)' : 'var(--color-success)',
-                marginBottom: '1rem',
-                fontWeight: '600'
-              }}>
-                {otpMsg}
-              </div>
-            )}
+            {otpMsg && (() => {
+              const isErr = /invalid|failed|error|expired|wrong|mismatch|code/i.test(otpMsg);
+              return (
+                <div style={{
+                  fontSize: '12.5px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  background: isErr ? 'rgba(220, 38, 38, 0.08)' : 'rgba(22, 163, 74, 0.08)',
+                  border: isErr ? '1px solid rgba(220, 38, 38, 0.25)' : '1px solid rgba(22, 163, 74, 0.25)',
+                  color: isErr ? '#dc2626' : '#15803d',
+                  marginBottom: '1.25rem',
+                  fontWeight: '600',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  textAlign: 'center',
+                  lineHeight: '1.4'
+                }}>
+                  {isErr ? <AlertCircle size={18} style={{ flexShrink: 0, color: '#dc2626' }} /> : <CheckCircle size={18} style={{ flexShrink: 0, color: '#15803d' }} />}
+                  <span>{otpMsg}</span>
+                </div>
+              );
+            })()}
 
             {verifStep === 'email' ? (
               <>
@@ -477,7 +537,7 @@ export const LoginPage = () => {
                       onClick={handleSendFirebaseSms}
                       disabled={otpLoading || mobileNum.length < 10}
                     >
-                      {language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಿ' : 'Send SMS OTP'}
+                      {otpLoading ? (language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...' : 'Sending SMS OTP...') : (language === 'kn' ? 'SMS OTP ಕಳುಹಿಸಿ' : 'Send SMS OTP')}
                     </button>
                   </>
                 ) : (
@@ -503,15 +563,31 @@ export const LoginPage = () => {
                       />
                     </div>
 
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      style={{ width: '100%', padding: '0.85rem', fontWeight: '700' }}
-                      onClick={handleConfirmFirebaseOtp}
-                      disabled={otpLoading || smsOtp.length < 6}
-                    >
-                      {otpLoading ? (language === 'kn' ? 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...' : 'Verifying SMS OTP...') : (language === 'kn' ? 'SMS OTP ಪರಿಶೀಲಿಸಿ' : 'Verify Mobile SMS OTP')}
-                    </button>
+                    <div style={{ display: 'flex', gap: '10px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ flex: 1, fontSize: '13px', fontWeight: '600' }}
+                        onClick={handleResendFirebaseSms}
+                        disabled={otpLoading || (!canResendMobile && mobileResendTimer > 0)}
+                      >
+                        {otpLoading
+                          ? (language === 'kn' ? 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...' : 'Sending...')
+                          : (!canResendMobile && mobileResendTimer > 0)
+                            ? (language === 'kn' ? `${mobileResendTimer}s ಗಳಲ್ಲಿ ಮರುಕಳುಹಿಸಿ` : `Resend SMS in ${mobileResendTimer}s`)
+                            : (language === 'kn' ? 'SMS ಮರುಕಳುಹಿಸಿ' : 'Resend SMS OTP')
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ flex: 1, fontWeight: '700' }}
+                        onClick={handleConfirmFirebaseOtp}
+                        disabled={otpLoading || smsOtp.length < 6}
+                      >
+                        {otpLoading ? (language === 'kn' ? 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...' : 'Verifying...') : (language === 'kn' ? 'SMS OTP ಪರಿಶೀಲಿಸಿ' : 'Verify Mobile SMS OTP')}
+                      </button>
+                    </div>
                   </>
                 )}
               </>

@@ -1,22 +1,16 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # KavachAI — Google Cloud Build Configuration
-# Builds the backend Docker image and deploys to Cloud Run
+# Builds React Frontend SPA + FastAPI Backend Docker Image & Deploys to Cloud Run
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# Usage (manual deploy from local machine):
-#   cd backend
-#   gcloud builds submit --config=cloudbuild.yaml .
-#
-# Usage (with Git trigger — SHORT_SHA auto-populated):
-#   gcloud builds submit --config=cloudbuild.yaml \
-#     --substitutions=_TAG=${SHORT_SHA} .
-#
-# Required GCP Secret Manager secrets:
+# GCP Secret Manager Secrets Configured:
 #   - kavachai-db-url          → DATABASE_URL
 #   - kavachai-jwt-secret      → SECRET_KEY
 #   - kavachai-gemini-key      → GEMINI_API_KEY
 #   - kavachai-gcp-project     → GCP_PROJECT_ID
 #   - kavachai-gcs-bucket      → GCS_BUCKET_NAME
+#   - kavachai-smtp-user       → SMTP_USER (kavachai.official.ksp@gmail.com)
+#   - kavachai-smtp-pass       → SMTP_PASSWORD (Gmail App Password)
 # ─────────────────────────────────────────────────────────────────────────────
 
 substitutions:
@@ -28,7 +22,21 @@ substitutions:
   _TAG: latest
 
 steps:
-  # Step 1: Build the Docker image
+  # Step 0: Build React Frontend SPA and copy static assets into backend/static
+  - name: "node:20"
+    id: "build-frontend"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        cd kavach-frontend
+        npm ci || npm install
+        npm run build
+        mkdir -p ../backend/static
+        cp -r dist/* ../backend/static/
+        echo "React Frontend SPA successfully bundled into backend/static/"
+
+  # Step 1: Build the Docker image (containing both FastAPI + React SPA + PDF Service)
   - name: "gcr.io/cloud-builders/docker"
     id: "build"
     args:
@@ -37,7 +45,9 @@ steps:
       - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:${_TAG}"
       - "-t"
       - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:latest"
-      - "."
+      - "-f"
+      - "backend/Dockerfile"
+      - "backend"
 
   # Step 2: Push image to Artifact Registry
   - name: "gcr.io/cloud-builders/docker"
@@ -68,11 +78,11 @@ steps:
       - "--concurrency=80"
       - "--timeout=300"
       # Secrets injected from GCP Secret Manager
-      - "--set-secrets=DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest"
+      - "--set-secrets=DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest"
       # Attach Cloud SQL Instance
       - "--add-cloudsql-instances=${PROJECT_ID}:${_REGION}:kavachai-db-instance"
       # Non-secret environment variables
-      - "--set-env-vars=ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=https://www.kavachai.com,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001"
+      - "--set-env-vars=ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=*,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587"
 
 images:
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:${_TAG}"

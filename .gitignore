@@ -110,3 +110,9 @@ Thumbs.db
 *.sw?
 .gemini/
 .agents/
+
+# 10. Custom Project Folders
+VTU/
+vtu/
+VTU*
+
