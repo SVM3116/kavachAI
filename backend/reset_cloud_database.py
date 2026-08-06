@@ -67,8 +67,8 @@ async def reset_and_seed_cloud_database():
         OFFICER_HASH = hash_password("Officer@123")
         await conn.execute(
             text("""
-                INSERT INTO users (user_id, station_id, kgid_number, full_name, email, designation, role, password_hash, status, is_email_verified)
-                VALUES (gen_random_uuid(), :station_id, :kgid, 'Police Station Inspector', :email, 'Station Inspector (SI)', 'system_admin', :phash, 'active', true)
+                INSERT INTO users (user_id, station_id, kgid_number, full_name, email, designation, role, password_hash, status, is_email_verified, is_mobile_verified)
+                VALUES (gen_random_uuid(), :station_id, :kgid, 'Police Station Inspector', :email, 'Station Inspector (SI)', 'system_admin', :phash, 'active', true, true)
             """),
             {
                 "station_id": station_id,

@@ -622,7 +622,6 @@ async def api_create_case(request: Request):
 
                 target_complaint.police_station_id = station.station_id if station else None
                 target_complaint.receiving_officer_id = receiving_officer_uuid
-                target_complaint.verification_method = "Direct Workstation Registration"
                 target_complaint.complainant_name = case_payload.get("complainantName", "Unknown")
                 target_complaint.father_or_husband_name = case_payload.get("fatherOrHusbandName")
                 target_complaint.age = str(case_payload.get("age", ""))
