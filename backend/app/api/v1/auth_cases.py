@@ -56,6 +56,41 @@ def get_current_user_from_req(request: Request) -> Optional[dict]:
     except Exception:
         return None
 
+async def find_complaint_by_ref(session, ref_no: str):
+    """Flexible lookup for Complaint by reference number supporting prefix/suffix matching."""
+    if not ref_no:
+        return None
+    decoded = urllib.parse.unquote(ref_no).strip()
+    # 1. Exact match
+    res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded))
+    c = res.scalar_one_or_none()
+    if c:
+        return c
+    
+    # 2. Alt station code variation (e.g. BGM-UDY-001 vs BGM-UDY)
+    alt_ref = None
+    if "BGM-UDY-001" in decoded:
+        alt_ref = decoded.replace("BGM-UDY-001", "BGM-UDY")
+    elif "BGM-UDY/" in decoded:
+        alt_ref = decoded.replace("BGM-UDY/", "BGM-UDY-001/")
+    
+    if alt_ref:
+        res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == alt_ref))
+        c = res.scalar_one_or_none()
+        if c:
+            return c
+            
+    # 3. Suffix match for reference numbers (e.g. /2026/000001)
+    if "/" in decoded:
+        parts = decoded.rsplit("/", 2)
+        if len(parts) >= 2:
+            suffix = f"/{parts[-2]}/{parts[-1]}"
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number.endswith(suffix)))
+            c = res.scalar_one_or_none()
+            if c:
+                return c
+    return None
+
 async def resolve_receiving_officer_id(session, user_dict: dict = None, payload_dict: dict = None) -> Optional[uuid.UUID]:
     """Dynamically resolves the receiving officer's UUID from JWT user or payload badge/name."""
     if user_dict:
@@ -728,8 +763,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-                complaint = res.scalar_one_or_none()
+                complaint = await find_complaint_by_ref(session, case_ref_no)
                 audio_path = None
                 if complaint:
                     if complaint.cleaned_audio_path:
@@ -881,8 +915,7 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-                c = res.scalar_one_or_none()
+                c = await find_complaint_by_ref(session, case_ref_no)
                 if not c:
                     raise HTTPException(status_code=404, detail="Case record not found.")
 
@@ -1264,11 +1297,7 @@ async def api_get_single_case(request: Request, case_ref_no: str):
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
         try:
-            async with AsyncSessionLocal() as session:
-                res = await session.execute(
-                    select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no)
-                )
-                c = res.scalar_one_or_none()
+                c = await find_complaint_by_ref(session, case_ref_no)
                 if not c:
                     raise HTTPException(status_code=404, detail="Case record not found.")
 
