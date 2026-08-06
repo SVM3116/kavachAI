@@ -82,7 +82,7 @@ steps:
       # Attach Cloud SQL Instance
       - "--add-cloudsql-instances=${PROJECT_ID}:${_REGION}:kavachai-db-instance"
       # Non-secret environment variables
-      - "--set-env-vars=ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=*,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587"
+      - "--set-env-vars=ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=*,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587,RESET_DB_ON_STARTUP=true"
 
 images:
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_IMAGE}:${_TAG}"
