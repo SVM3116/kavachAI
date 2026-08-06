@@ -177,8 +177,14 @@ async def api_get_cases(request: Request):
                 
                 # Filter by officer station_id if not developer
                 if user and user.get("role") != "developer" and user.get("stationCode"):
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == user["stationCode"]))
-                    st_obj = st_res.scalar_one_or_none()
+                    st_code = user["stationCode"]
+                    st_res = await session.execute(
+                        select(PoliceStation).where(
+                            (PoliceStation.station_code == st_code) | 
+                            (PoliceStation.station_code.startswith(st_code))
+                        )
+                    )
+                    st_obj = st_res.scalars().first()
                     if st_obj:
                         stmt = select(Complaint).where(Complaint.police_station_id == st_obj.station_id).order_by(Complaint.created_at.desc())
                         
@@ -568,8 +574,13 @@ async def api_create_case(request: Request):
                 station_code = case_payload.get("stationCode") or (user.get("stationCode") if user else None)
                 station = None
                 if station_code:
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == station_code))
-                    station = st_res.scalar_one_or_none()
+                    st_res = await session.execute(
+                        select(PoliceStation).where(
+                            (PoliceStation.station_code == station_code) | 
+                            (PoliceStation.station_code.startswith(station_code))
+                        )
+                    )
+                    station = st_res.scalars().first()
                 
                 if not station:
                     st_res = await session.execute(select(PoliceStation).limit(1))
