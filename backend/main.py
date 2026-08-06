@@ -77,12 +77,7 @@ async def lifespan(app: FastAPI):
 
     # 1. Initialize Database (create all tables + seed role_permissions)
     try:
-        if os.getenv("RESET_DB_ON_STARTUP", "false").lower() == "true":
-            logger.warning("RESET_DB_ON_STARTUP enabled: Executing clean database reset & reseeding...")
-            from reset_cloud_database import reset_and_seed_cloud_database
-            await reset_and_seed_cloud_database()
-        else:
-            await init_db()
+        await init_db()
         logger.info("Database initialized successfully")
     except Exception as e:
         logger.error("Database initialization failed", exc_info=True)
