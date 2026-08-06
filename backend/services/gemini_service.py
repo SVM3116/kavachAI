@@ -3,7 +3,7 @@ import time
 import logging
 import wave
 import numpy as np
-from config.prompts import ASR_TRANSCRIBE_GEMINI_DIRECT
+from config.prompts import ASR_TRANSCRIBE_GEMINI_DIRECT, get_asr_prompt
 from app.core.json_utils import clean_json_wrapping
 
 logger = logging.getLogger("kavachai.gemini")
@@ -60,7 +60,7 @@ def _create_vertex_client(location: str = None, model_name: str = None):
     return genai.Client(vertexai=True, project=gcp_project, location=location)
 
 
-def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str = "gemini-2.5-flash") -> tuple[str, float]:
+def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str = "gemini-2.5-flash", language: str = "kn") -> tuple[str, float]:
     """
     Transcribes an audio file using Google Gemini via Vertex AI SDK (GCP credits).
     Uses asia-south1 (Mumbai) for gemini-2.5-flash.
@@ -92,55 +92,62 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
         else:
             mime_type = "audio/wav"
 
-        prompt = ASR_TRANSCRIBE_GEMINI_DIRECT
+        prompt = get_asr_prompt(language)
 
         with open(target_path, "rb") as f:
             audio_bytes = f.read()
 
         part = types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)
 
-        # Try locations: 1) asia-south1 (Mumbai) primary for ALL models, 2) us-central1 fallback
-        locations_to_try = ["asia-south1", "us-central1"]
+        # Try locations in order. On 429 (rate-limit), retry the SAME region once
+        # after a short backoff before moving on. On 404 (model not in region), skip immediately.
+        locations_to_try = ["asia-south1", "asia-northeast1", "us-central1"]
 
         res = None
         last_err = None
 
         for loc in locations_to_try:
-            try:
-                client = _create_vertex_client(location=loc, model_name=model_name)
-                logger.info(f"Attempting Gemini transcription with Vertex AI ({loc}) for model {model_name}")
-                res = client.models.generate_content(
-                    model=model_name,
-                    contents=[prompt, part]
-                )
-                if res and res.text:
-                    break
-            except Exception as loc_err:
-                logger.warning(f"Vertex AI ({loc}) failed for {model_name}: {str(loc_err)[:200]}")
-                last_err = loc_err
-
-        # If Vertex AI failed on both locations, try direct API key as last resort
-        if not res and api_key and (os.getenv("GEMINI_API_KEY") or api_key):
-            clean_key = (api_key or os.getenv("GEMINI_API_KEY") or "").strip()
-            if clean_key:
+            for attempt in range(2):  # up to 2 attempts per region (for 429 backoff)
                 try:
-                    logger.info("Attempting Gemini transcription via API Key fallback")
-                    from google import genai
-                    api_client = genai.Client(api_key=clean_key)
-                    res = api_client.models.generate_content(
+                    client = _create_vertex_client(location=loc, model_name=model_name)
+                    logger.info(f"Attempting Gemini transcription with Vertex AI ({loc}) for model {model_name} (attempt {attempt+1})")
+                    res = client.models.generate_content(
                         model=model_name,
                         contents=[prompt, part]
                     )
-                except Exception as key_err:
-                    logger.error(f"API key fallback also failed: {str(key_err)[:200]}")
-                    if last_err:
-                        raise last_err
-                    raise key_err
+                    if res and res.text:
+                        break
+                except Exception as loc_err:
+                    err_str = str(loc_err)
+                    is_rate_limit = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str
+                    is_not_found  = "404" in err_str or "NOT_FOUND" in err_str
+
+                    if is_not_found:
+                        # Model not available in this region — skip immediately
+                        logger.warning(f"Vertex AI ({loc}) — model not available (404), skipping region")
+                        last_err = loc_err
+                        break  # exit attempt loop, try next region
+
+                    if is_rate_limit and attempt == 0:
+                        # Transient rate-limit — wait and retry same region once
+                        logger.warning(f"Vertex AI ({loc}) rate-limited (429), retrying in 4s...")
+                        time.sleep(4)
+                        last_err = loc_err
+                        continue  # retry same region
+
+                    logger.warning(f"Vertex AI ({loc}) failed for {model_name}: {err_str[:200]}")
+                    last_err = loc_err
+                    break  # try next region
+            else:
+                continue  # inner loop completed without break — try next region
+            if res and res.text:
+                break  # success — exit region loop
+
 
         if not res or not res.text:
             if last_err:
                 raise last_err
-            raise RuntimeError("Gemini API returned empty response")
+            raise RuntimeError("Vertex AI returned empty response for transcription")
 
         if hasattr(res, 'usage_metadata') and res.usage_metadata:
             in_tok = getattr(res.usage_metadata, 'prompt_token_count', 0) or 0

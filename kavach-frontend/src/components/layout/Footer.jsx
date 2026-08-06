@@ -29,10 +29,10 @@ export const Footer = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px' }}>
           <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
             <div style={{ fontWeight: '700', color: '#0d2137', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Mic size={16} color="#d4860b" /> Direct Verbatim Kannada ASR
+              <Mic size={16} color="#d4860b" /> Tri-Lingual Audio ASR Engine
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              Transcribes oral complaints directly into Kannada script via Vertex AI (Mumbai).
+              Transcribes oral complaints directly in Kannada, English, or Hindi via Gemini 2.5 ASR.
             </div>
           </div>
 
@@ -41,31 +41,27 @@ export const Footer = () => {
               <FileText size={16} color="#d4860b" /> Legal Petition Synthesizer
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              Auto-drafts official complaint petitions with legal headers and verbatim facts.
+              Auto-drafts official complaint petitions in Kannada, English, or Hindi with legal headers and facts.
             </div>
           </div>
 
           <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
             <div style={{ fontWeight: '700', color: '#0d2137', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Search size={16} color="#d4860b" /> Case Metadata Indexing
+              <Search size={16} color="#d4860b" /> Mandatory Kannada Indexing
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              Extracts complainant details, incident date, time, location, and stolen property.
+              Extracts complainant name, address, location, and description strictly in Kannada script ONLY.
             </div>
           </div>
 
           <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
             <div style={{ fontWeight: '700', color: '#0d2137', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Lock size={16} color="#d4860b" /> Dual OTP Governance
+              <Shield size={16} color="#d4860b" /> Direct Station Registration
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              Mandatory Email & Mobile OTP activation for personnel; Hybrid Mobile OTP / Ink Signature for citizens.
+              Streamlined direct case registration with automatic draft promotion and citizen Mobile OTP gating removed.
             </div>
           </div>
-        </div>
-
-        <div style={{ marginTop: '10px', background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px', color: '#0d2137', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <CheckCircle2 size={15} color="#16a34a" /> <strong>Active:</strong> Draft Auto-Save & Resuming | Real-time Multilingual Switcher
         </div>
       </div>
     ),
@@ -83,10 +79,10 @@ export const Footer = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px' }}>
           <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
             <div style={{ fontWeight: '700', color: '#0d2137', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Mic size={16} color="#d4860b" /> ನೇರ ಕನ್ನಡ ಧ್ವನಿ-ಲಿಪಿ (ASR)
+              <Mic size={16} color="#d4860b" /> ತ್ರಿಭಾಷಾ ಧ್ವನಿ ಗ್ರಹಣೆ (ASR)
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              ಮೌಖಿಕ ದೂರುಗಳನ್ನು ಗೂಗಲ್ ಕ್ಲೌಡ್ ಮುಂಬೈ ಮೂಲಕ ನೇರವಾಗಿ ಕನ್ನಡ ಲಿಪಿಗೆ ಪರಿವರ್ತಿಸುತ್ತದೆ.
+              ಮೌಖಿಕ ದೂರುಗಳನ್ನು ಕನ್ನಡ, ಇಂಗ್ಲಿಷ್ ಅಥವಾ ಹಿಂದಿ ಭಾಷೆಗಳಲ್ಲಿ ಧ್ವನಿಯಿಂದ ನೇರವಾಗಿ ಲಿಪ್ಯಂತರಗೊಳಿಸುತ್ತದೆ.
             </div>
           </div>
 
@@ -95,31 +91,27 @@ export const Footer = () => {
               <FileText size={16} color="#d4860b" /> ಅಧಿಕೃತ ಕಾನೂನು ದೂರು ಅರ್ಜಿ ರಚನೆ
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              ಅಧಿಕೃತ ಶೀರ್ಷಿಕೆಯೊಂದಿಗೆ ಕಾನೂನುಬದ್ಧ ದೂರು ಅರ್ಜಿಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸಿದ್ಧಪಡಿಸುತ್ತದೆ.
+              ಕನ್ನಡ, ಇಂಗ್ಲಿಷ್ ಅಥವಾ ಹಿಂದಿ ಭಾಷೆಗಳಲ್ಲಿ ಶೀರ್ಷಿಕೆಯೊಂದಿಗೆ ಕಾನೂನುಬದ್ಧ ದೂರು ಅರ್ಜಿಗಳನ್ನು ಸಿದ್ಧಪಡಿಸುತ್ತದೆ.
             </div>
           </div>
 
           <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
             <div style={{ fontWeight: '700', color: '#0d2137', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Search size={16} color="#d4860b" /> ಸ್ವಯಂಚಾಲಿತ ಪ್ರಕರಣ ವಿವರ ಸಂಗ್ರಹಣೆ
+              <Search size={16} color="#d4860b" /> ಕಡ್ಡಾಯ ಕನ್ನಡ ಪ್ರಕರಣ ವಿವರ ಸಂಗ್ರಹಣೆ
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              ದೂರುದಾರರ ವಿವರ, ಘಟನೆ ದಿನಾಂಕ, ಸಮಯ ಮತ್ತು ಕಳುವಾದ ವಸ್ತುಗಳನ್ನು ದಾಖಲೆಗಳಾಗಿ ವಿಂಗಡಿಸುತ್ತದೆ.
+              ದೂರುದಾರರ ಹೆಸರು, ವಿಳಾಸ, ಸ್ಥಳ ಮತ್ತು ವಿವರಗಳನ್ನು ಕಡ್ಡಾಯವಾಗಿ ಕನ್ನಡ ಲಿಪಿಯಲ್ಲಿ ಮಾತ್ರ ಸಂಗ್ರಹಿಸುತ್ತದೆ.
             </div>
           </div>
 
           <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
             <div style={{ fontWeight: '700', color: '#0d2137', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Lock size={16} color="#d4860b" /> ದ್ವಂದ್ವ OTP ಆಡಳಿತ ಮತ್ತು ಸತ್ಯಾಪನೆ
+              <Shield size={16} color="#d4860b" /> ನೇರ ಠಾಣಾ ದೂರು ನೋಂದಣಿ
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              ಅಧಿಕಾರಿಗಳ ಖಾತೆಗಳಿಗೆ ಇಮೇಲ್ ಮತ್ತು ಮೊಬೈಲ್ OTP ಕಡ್ಡಾಯ ಹಾಗೂ ಸಾರ್ವಜನಿಕರಿಗೆ OTP ಅಥವಾ ಸಹಿ ಆಯ್ಕೆ ಒದಗಿಸುತ್ತದೆ.
+              ಮೊಬೈಲ್ OTP ತಡೆಯನ್ನು ತೆಗೆದುಹಾಕಿ ನೇರ ಪ್ರಕರಣ ನೋಂದಣಿ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತ ಕರಡು ನವೀಕರಣ.
             </div>
           </div>
-        </div>
-
-        <div style={{ marginTop: '10px', background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px', color: '#0d2137', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <CheckCircle2 size={15} color="#16a34a" /> <strong>ಸಕ್ರಿಯ:</strong> ಹಂತಗಳ ಸ್ವಯಂ-ಉಳಿಕೆ ಮತ್ತು ಮುಂದುವರಿಕೆ | ನೈಜ-ಸಮಯದ ದ್ವಿಭಾಷಾ ಬದಲಾವಣೆ
         </div>
       </div>
     )

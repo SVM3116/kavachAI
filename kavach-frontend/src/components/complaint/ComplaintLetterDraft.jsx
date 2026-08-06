@@ -7,9 +7,44 @@ import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { fmtISTDate } from '../../utils/istTime';
 
-export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtractedData, onSaveDraft, letterText, setLetterText, transcriptText }) => {
+export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtractedData, onSaveDraft, letterText, setLetterText, transcriptText, letterLanguage = 'kn' }) => {
   const { language, t } = useLanguage();
   const { user } = useAuth();
+
+  // Language-aware section labels for the letter structure
+  const LABELS = {
+    kn: {
+      place: 'ಸ್ಥಳ',
+      date: 'ದಿನಾಂಕ',
+      to: 'ಗೆ,',
+      complainant: 'ಫಿರ್ಯಾದಿದಾರರು:',
+      salutation: 'ಮಾನ್ಯರೇ,',
+      subject: 'ವಿಷಯ:',
+      thanking: 'ಧನ್ಯವಾದಗಳೊಂದಿಗೆ,',
+      closing: 'ತಮ್ಮ ವಿಶ್ವಾಸಿ,',
+    },
+    en: {
+      place: 'Place',
+      date: 'Date',
+      to: 'To,',
+      complainant: 'Complainant:',
+      salutation: 'Sir/Madam,',
+      subject: 'Subject:',
+      thanking: 'Thanking you,',
+      closing: 'Yours faithfully,',
+    },
+    hi: {
+      place: 'स्थान',
+      date: 'दिनांक',
+      to: 'सेवा में,',
+      complainant: 'फरियादी:',
+      salutation: 'मान्यवर,',
+      subject: 'विषय:',
+      thanking: 'धन्यवाद सहित,',
+      closing: 'आपका विश्वासी,',
+    },
+  };
+  const L = LABELS[letterLanguage] || LABELS.kn;
   
   const [printTriggered, setPrintTriggered] = useState(false);
   const [activeSection, setActiveSection] = useState(null);
@@ -35,74 +70,106 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
 
     let place = placeClean;
     let date = currentDate;
-    let recipientInfo = `ಮಾನ್ಯ ಠಾಣಾಧಿಕಾರಿಗಳು / ಪೊಲೀಸ್ ಇನ್‌ಸ್ಪೆಕ್ಟರ್,\n${station || (language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆ' : 'Police Station')},\n${district ? `${district} ರವರಿಗೆ.` : 'ರವರಗೆ.'}`;
-    let complainantLine = `${name}, ವಯಸ್ಸು: ${age}, (ವಾಸಸ್ಥಳ / ವಿಳಾಸ): ${address}`;
-    let subjectText = `ನನ್ನ ಮನೆಯಲ್ಲಿ ${nature}ವಾಗಿರುವ ಬಗ್ಗೆ ದೂರು.`;
+    // Language-aware default fallback values (used only when rawText is absent)
+    let recipientInfo;
+    let complainantLine;
+    let subjectText;
+    if (letterLanguage === 'en') {
+      recipientInfo = `The Police Inspector / Sub-Inspector,\n${station || 'Police Station'},\n${district || ''}.`;
+      complainantLine = `${name}, Age: ${age}, (Residence / Address): ${address}`;
+      subjectText = `Complaint regarding ${nature} at my residence.`;
+    } else if (letterLanguage === 'hi') {
+      recipientInfo = `मान्य थानाधिकारी / पुलिस इंस्पेक्टर,\n${station || 'पुलिस थाना'},\n${district || ''}।`;
+      complainantLine = `${name}, आयु: ${age}, (निवास / पता): ${address}`;
+      subjectText = `मेरे घर में ${nature} की शिकायत।`;
+    } else {
+      recipientInfo = `ಮಾನ್ಯ ಠಾಣಾಧಿಕಾರಿಗಳು / ಪೊಲೀಸ್ ಇನ್‌ಸ್ಪೆಕ್ಟರ್,\n${station || 'ಪೊಲೀಸ್ ಠಾಣೆ'},\n${district ? `${district} ರವರಿಗೆ.` : 'ರವರಗೆ.'}`;
+      complainantLine = `${name}, ವಯಸ್ಸು: ${age}, (ವಾಸಸ್ಥಳ / ವಿಳಾಸ): ${address}`;
+      subjectText = `ನನ್ನ ಮನೆಯಲ್ಲಿ ${nature}ವಾಗಿರುವ ಬಗ್ಗೆ ದೂರು.`;
+    }
     let narrativeBody = desc;
     let signatoryName = name;
 
     if (rawText && rawText.trim().length > 0) {
-      // 1. Meta (Place & Date)
-      const placeMatch = rawText.match(/(?:ಸ್ಥಳ|Place)\s*:\s*([^\n]+)/i);
+      // 1. Meta (Place & Date) — Kannada | English | Hindi
+      const placeMatch = rawText.match(/(?:ಸ್ಥಳ|Place|\u0938्थान)\s*:\s*([^\n]+)/i);
       if (placeMatch) place = placeMatch[1].trim();
 
-      const dateMatch = rawText.match(/(?:ದಿನಾಂಕ|Date)\s*:\s*([^\n]+)/i);
+      const dateMatch = rawText.match(/(?:ದಿನಾಂಕ|Date|\u0926िनांक)\s*:\s*([^\n]+)/i);
       if (dateMatch) date = dateMatch[1].trim();
 
-      // 2. Recipient Info (Between 'ಗೆ,' and 'ಫಿರ್ಯಾದಿದಾರರು:' or 'ಮಾನ್ಯರೇ,')
-      const recipientMatch = rawText.match(/ಗೆ,?\s*\n([\s\S]*?)(?=\nಫಿರ್ಯಾದಿದಾರರು:|\nಮಾನ್ಯರೇ|\nವಿಷಯ\s*:)/i);
-      if (recipientMatch) {
-        recipientInfo = recipientMatch[1].trim();
-      }
+      // 2. Recipient Info — Kannada: 'ಗೆ,' | English: 'To,' | Hindi: 'सेवा में,'
+      const recipientMatchKn = rawText.match(/ಗೆ,?\s*\n([\s\S]*?)(?=\nಫಿರ್ಯಾದಿದಾರರು:|\nಮಾನ್ಯರೇ|\nವಿಷಯ\s*:)/i);
+      const recipientMatchEn = rawText.match(/^To,?\s*\n([\s\S]*?)(?=\nComplainant:|\nSir\/Madam|\nSubject\s*:)/im);
+      const recipientMatchHi = rawText.match(/\u0938ेवा में,?\s*\n([\s\S]*?)(?=\n\u092bरियादी:|\n\u092eान्यवर|\n\u0935िषय\s*:)/i);
+      if (recipientMatchKn) recipientInfo = recipientMatchKn[1].trim();
+      else if (recipientMatchEn) recipientInfo = recipientMatchEn[1].trim();
+      else if (recipientMatchHi) recipientInfo = recipientMatchHi[1].trim();
 
-      // 3. Complainant Line (After 'ಫಿರ್ಯಾದಿದಾರರು:')
-      const complainantMatch = rawText.match(/ಫಿರ್ಯಾದಿದಾರರು\s*:\s*([^\n]+)/i);
-      if (complainantMatch) {
-        complainantLine = complainantMatch[1].trim();
-      }
+      // 3. Complainant Line — Kannada | English | Hindi
+      const complainantMatchKn = rawText.match(/ಫಿರ್ಯಾದಿದಾರರು\s*:\s*([^\n]+)/i);
+      const complainantMatchEn = rawText.match(/Complainant\s*:\s*([^\n]+)/i);
+      const complainantMatchHi = rawText.match(/\u092bरियादी\s*:\s*([^\n]+)/i);
+      if (complainantMatchKn) complainantLine = complainantMatchKn[1].trim();
+      else if (complainantMatchEn) complainantLine = complainantMatchEn[1].trim();
+      else if (complainantMatchHi) complainantLine = complainantMatchHi[1].trim();
 
-      // 4. Subject Line (After 'ವಿಷಯ:')
-      const subjectMatch = rawText.match(/ವಿಷಯ\s*:\s*([^\n]+)/i);
-      if (subjectMatch) {
-        subjectText = subjectMatch[1].trim();
-      }
+      // 4. Subject Line — Kannada: 'ವಿಷಯ:' | English: 'Subject:' | Hindi: 'विषय:'
+      const subjectMatchKn = rawText.match(/ವಿಷಯ\s*:\s*([^\n]+)/i);
+      const subjectMatchEn = rawText.match(/Subject\s*:\s*([^\n]+)/i);
+      const subjectMatchHi = rawText.match(/\u0935िषय\s*:\s*([^\n]+)/i);
+      if (subjectMatchKn) subjectText = subjectMatchKn[1].trim();
+      else if (subjectMatchEn) subjectText = subjectMatchEn[1].trim();
+      else if (subjectMatchHi) subjectText = subjectMatchHi[1].trim();
 
-      // 5. Narrative Body (STRICTLY after 'ವಿಷಯ:' / 'ಮಾನ್ಯರೇ,' and BEFORE 'ತಮ್ಮ ವಿಶ್ವಾಸಿ')
+      // 5. Narrative Body — cut after Subject/Salutation, cut before Closing
       let bodyText = rawText;
-      
-      // Cut off header sections up to subject line or salutation
-      if (bodyText.includes('ವಿಷಯ:')) {
-        const subIndex = bodyText.indexOf('ವಿಷಯ:');
-        const endOfSubLine = bodyText.indexOf('\n', subIndex);
-        if (endOfSubLine !== -1) {
-          bodyText = bodyText.substring(endOfSubLine + 1);
-        }
-      } else if (bodyText.includes('ಮಾನ್ಯರೇ,')) {
-        const salIndex = bodyText.indexOf('ಮಾನ್ಯರೇ,');
-        bodyText = bodyText.substring(salIndex + 8);
+
+      // Determine subject/salutation cut-in
+      const subjectKeyword = rawText.includes('ವಿಷಯ:') ? 'ವಿಷಯ:'
+        : rawText.includes('Subject:') ? 'Subject:'
+        : rawText.includes('विषय:') ? 'विषय:'
+        : null;
+      const salutKeyword = rawText.includes('ಮಾನ್ಯರೇ,') ? 'ಮಾನ್ಯರೇ,'
+        : rawText.includes('Sir/Madam') ? 'Sir/Madam'
+        : rawText.includes('मान्यवर') ? 'मान्यवर'
+        : null;
+
+      if (subjectKeyword && bodyText.includes(subjectKeyword)) {
+        const subIdx = bodyText.indexOf(subjectKeyword);
+        const endOfLine = bodyText.indexOf('\n', subIdx);
+        if (endOfLine !== -1) bodyText = bodyText.substring(endOfLine + 1);
+      } else if (salutKeyword && bodyText.includes(salutKeyword)) {
+        const salIdx = bodyText.indexOf(salutKeyword);
+        bodyText = bodyText.substring(salIdx + salutKeyword.length);
       }
 
-      // Strip leading 'ಮಾನ್ಯರೇ,' if it exists at start of bodyText
-      bodyText = bodyText.replace(/^\s*ಮಾನ್ಯರೇ,?\s*\n*/i, '');
+      // Strip leading salutation if present
+      bodyText = bodyText
+        .replace(/^\s*ಮಾನ್ಯರೇ,?\s*\n*/i, '')
+        .replace(/^\s*Sir\/Madam,?\s*\n*/i, '')
+        .replace(/^\s*मान्यवर,?\s*\n*/i, '');
 
-      // Cut off closing section ('ಧನ್ಯವಾದಗಳೊಂದಿಗೆ', 'ತಮ್ಮ ವಿಶ್ವಾಸಿ' or 'ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ')
-      const closingIndex = bodyText.search(/(?:ಧನ್ಯವಾದಗಳೊಂದಿಗೆ|ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ|ತಮ್ಮ ವಿಶ್ವಾಸಿ|Thanking You|Thanks)/i);
-      if (closingIndex !== -1) {
-        bodyText = bodyText.substring(0, closingIndex);
-      }
+      // Determine closing cut-off — ALL languages, ALL variants
+      const closingIndex = bodyText.search(
+        /(?:ಧನ್ಯವಾದಗಳೊಂದಿಗೆ|ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ|ತಮ್ಮ ವಿಶ್ವಾಸಿ|Yours faithfully|Yours sincerely|Thanking [Yy]ou|Thanks|धन्यवाद सहित|धन्यवाद|आपका विश्वासी)/i
+      );
+      if (closingIndex !== -1) bodyText = bodyText.substring(0, closingIndex);
 
-      bodyText = bodyText.replace(/\n*\s*ಧನ್ಯವಾದಗಳೊಂದಿಗೆ,?\s*$/i, '').trim();
 
-      if (bodyText.trim().length > 0) {
-        narrativeBody = bodyText.trim();
-      } else {
-        narrativeBody = rawText;
-      }
+      bodyText = bodyText.trim();
+      narrativeBody = bodyText.length > 0 ? bodyText : rawText;
 
-      // 6. Signatory Name (After 'ತಮ್ಮ ವಿಶ್ವಾಸಿ,')
-      const signatoryMatch = rawText.match(/(?:ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ|ತಮ್ಮ ವಿಶ್ವಾಸಿ),?\s*\n(?:\((.*?)\)|([^\n]+))/i);
-      if (signatoryMatch) {
-        signatoryName = (signatoryMatch[1] || signatoryMatch[2] || name).replace(/[()]/g, '').trim();
+      // 6. Signatory Name — Kannada | English | Hindi
+      const signatoryMatchKn = rawText.match(/(?:ಇಂತಿ ತಮ್ಮ ವಿಶ್ವಾಸಿ|ತಮ್ಮ ವಿಶ್ವಾಸಿ),?\s*\n(?:\((.*?)\)|([^\n]+))/i);
+      const signatoryMatchEn = rawText.match(/Yours faithfully,?\s*\n[\s\S]*?\n(?:\((.*?)\)|([^\n(]+))/i);
+      const signatoryMatchHi = rawText.match(/आपका विश्वासी,?\s*\n[\s\S]*?\n(?:\((.*?)\)|([^\n(]+))/i);
+      if (signatoryMatchKn) {
+        signatoryName = (signatoryMatchKn[1] || signatoryMatchKn[2] || name).replace(/[()]/g, '').trim();
+      } else if (signatoryMatchEn) {
+        signatoryName = (signatoryMatchEn[1] || signatoryMatchEn[2] || name).replace(/[()]/g, '').trim();
+      } else if (signatoryMatchHi) {
+        signatoryName = (signatoryMatchHi[1] || signatoryMatchHi[2] || name).replace(/[()]/g, '').trim();
       }
     }
 
@@ -145,27 +212,9 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
     if (fresh.signatoryName) setSignatoryName(fresh.signatoryName);
   }, [letterText, initialData?.formalComplaintLetter, initialData?.complaintLetter]);
 
-  // Compile full official Karnataka Police complaint letter text dynamically
+  // Compile full official complaint letter text dynamically — language-aware
   const compileFullLetter = () => {
-    return `ಸ್ಥಳ: ${metaPlace}
-ದಿನಾಂಕ: ${metaDate}
-
-ಗೆ,
-${recipientText}
-
-ಫಿರ್ಯಾದಿದಾರರು: ${complainantLine}
-
-ಮಾನ್ಯರೇ,
-
-ವಿಷಯ: ${subjectText}
-
-${narrativeBody}
-
-ಧನ್ಯವಾದಗಳೊಂದಿಗೆ,
-
-ತಮ್ಮ ವಿಶ್ವಾಸಿ,
-
-(${signatoryName})`;
+    return `${L.place}: ${metaPlace}\n${L.date}: ${metaDate}\n\n${L.to}\n${recipientText}\n\n${L.complainant} ${complainantLine}\n\n${L.salutation}\n\n${L.subject} ${subjectText}\n\n${narrativeBody}\n\n${L.thanking}\n\n${L.closing}\n\n(${signatoryName})`;
   };
 
   // Debounced auto-save to PostgreSQL DB whenever officer edits letter text
@@ -572,13 +621,13 @@ ${narrativeBody}
             
             {/* Meta Header (Right Aligned) */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', marginBottom: '2rem', fontSize: '14px' }}>
-              <div><strong>ಸ್ಥಳ:</strong> {metaPlace}</div>
-              <div style={{ marginTop: '0.25rem' }}><strong>ದಿನಾಂಕ:</strong> {metaDate}</div>
+              <div><strong>{L.place}:</strong> {metaPlace}</div>
+              <div style={{ marginTop: '0.25rem' }}><strong>{L.date}:</strong> {metaDate}</div>
             </div>
 
             {/* Recipient To Block */}
             <div style={{ marginBottom: '1.75rem', fontSize: '14px' }}>
-              <div style={{ fontWeight: '700' }}>ಗೆ,</div>
+              <div style={{ fontWeight: '700' }}>{L.to}</div>
               <div style={{ whiteSpace: 'pre-wrap', marginTop: '0.25rem' }}>
                 {recipientText}
               </div>
@@ -586,17 +635,17 @@ ${narrativeBody}
 
             {/* Complainant Line */}
             <div style={{ marginBottom: '1.75rem', fontSize: '14px', lineHeight: '1.8' }}>
-              <strong>ಫಿರ್ಯಾದಿದಾರರು:</strong> {complainantLine}
+              <strong>{L.complainant}</strong> {complainantLine}
             </div>
 
             {/* Salutation */}
             <div style={{ fontWeight: '700', marginBottom: '1.25rem', fontSize: '14px' }}>
-              ಮಾನ್ಯರೇ,
+              {L.salutation}
             </div>
 
             {/* Subject Line */}
             <div style={{ fontWeight: '700', marginBottom: '1.75rem', fontSize: '14px' }}>
-              ವಿಷಯ: {subjectText}
+              {L.subject} {subjectText}
             </div>
 
             {/* Narrative Body & Itemized List */}
@@ -606,12 +655,12 @@ ${narrativeBody}
 
             {/* Centered Thanks Line */}
             <div style={{ textAlign: 'center', marginTop: '2rem', marginBottom: '2rem', fontSize: '14px', fontWeight: '700' }}>
-              ಧನ್ಯವಾದಗಳೊಂದಿಗೆ,
+              {L.thanking}
             </div>
 
             {/* Right-Aligned Signature */}
             <div style={{ textAlign: 'right', marginTop: '1.5rem', fontSize: '14px' }}>
-              <div style={{ fontWeight: '700' }}>ತಮ್ಮ ವಿಶ್ವಾಸಿ,</div>
+              <div style={{ fontWeight: '700' }}>{L.closing}</div>
               <div style={{ height: '2.5rem' }}></div>
               <div style={{ fontWeight: '700' }}>({signatoryName})</div>
             </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 import {
   CheckCircle, Download, PlusCircle, Home, Edit, FileText, Printer,
   ShieldCheck, ArrowLeft, Shield, FileCheck, Smartphone, Lock
@@ -14,6 +15,7 @@ import { PoliceModal } from '../common/PoliceModal';
 
 export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }) => {
   const { language } = useLanguage();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { addCase } = useComplaints();
 
@@ -43,17 +45,6 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
     }
   }, [regDetails]);
 
-  const [verificationMethod, setVerificationMethod] = useState('manual');
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [otpInput, setOtpInput] = useState('');
-  const [otpError, setOtpError] = useState('');
-  const [sendingOtp, setSendingOtp] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-
-  const [resendTimer, setResendTimer] = useState(30);
-  const [canResend, setCanResend] = useState(false);
-  const [resendNotice, setResendNotice] = useState('');
-
   const [pdfUrl, setPdfUrl] = useState(null);
   const [loadingPdf, setLoadingPdf] = useState(true);
 
@@ -77,6 +68,8 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
             files: previewFiles,
             attachedDocuments: previewFiles,
             caseRefNo: language === 'kn' ? 'ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ ರಚಿಸಲಾಗುವುದು' : 'Will be generated on registration',
+            language: 'kn',
+            letterLanguage: 'kn',
             isPreview: true
           },
           {
@@ -99,64 +92,12 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
     return () => { isMounted = false; };
   }, [regDetails, language]);
 
-  useEffect(() => {
-    let timer;
-    if (showOtpModal && resendTimer > 0) {
-      timer = setInterval(() => {
-        setResendTimer(prev => {
-          if (prev <= 1) {
-            setCanResend(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(timer);
-  }, [showOtpModal, resendTimer]);
-
-  const handleInitiateRegistration = () => {
-    if (verificationMethod === 'mobile_otp') {
-      setShowOtpModal(true);
-      setOtpSent(true);
-      setResendTimer(30);
-      setCanResend(false);
-      setResendNotice('');
-    } else {
-      executeRegistration('manual', 'PHYSICAL_SIGNATURE_PENDING');
-    }
-  };
-
-  const handleResendOtp = () => {
-    setResendNotice(language === 'kn' ? '✓ ಹೊಸ 6-ಅಂಕಿಯ OTP ಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಮರುಕಳುಹಿಸಲಾಗಿದೆ!' : '✓ New 6-digit OTP sent successfully!');
-    setResendTimer(30);
-    setCanResend(false);
-    setTimeout(() => setResendNotice(''), 4000);
-  };
-
-  const handleVerifyOtpAndRegister = () => {
-    if (!otpInput || otpInput.trim().length !== 6) {
-      setOtpError(language === 'kn' ? 'ದಯವಿಟ್ಟು 6-ಅಂಕಿಯ OTP ನಮೂದಿಸಿ' : 'Please enter valid 6-digit OTP');
-      return;
-    }
-    setOtpError('');
-    setShowOtpModal(false);
-    executeRegistration('mobile_otp', 'VERIFIED');
-  };
-
   const [alertModalConfig, setAlertModalConfig] = useState({ isOpen: false, title: '', message: '', variant: 'warning' });
 
-  const executeRegistration = async (vMethod, vStatus) => {
+  const executeRegistration = async () => {
     setSaving(true);
     try {
-      const finalPayload = {
-        ...regDetails,
-        verificationMethod: vMethod,
-        verificationStatus: vStatus,
-        verifiedAt: vStatus === 'VERIFIED' ? new Date().toISOString() : null
-      };
-
-      const savedCase = await addCase(finalPayload, audioFile);
+      const savedCase = await addCase(regDetails, audioFile);
       if (savedCase) {
         const ref = savedCase.caseRefNo || savedCase.case_reference_number || 'REGISTERED';
         setCaseRef(ref);
@@ -177,6 +118,10 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleInitiateRegistration = () => {
+    executeRegistration();
   };
 
   const handlePrintLetterPdf = () => {
@@ -236,9 +181,16 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
   }
 
   if (success) {
-    const officerName = registeredCase?.receivingOfficer || regDetails?.receivingOfficer || 'Kiran';
-    const officerKgid = registeredCase?.receivingOfficerKgid || regDetails?.receivingOfficerKgid || 'KSP-SI-2024-042';
-    const stationName = registeredCase?.stationName || regDetails?.stationName || 'Udyambag Police Station';
+    const officerName = language === 'kn'
+      ? (user?.nameKn || registeredCase?.receivingOfficerKn || regDetails?.receivingOfficerKn || registeredCase?.receivingOfficer || regDetails?.receivingOfficer || 'ರಮೇಶ್ ಪಾಟೀಲ್')
+      : (registeredCase?.receivingOfficer || regDetails?.receivingOfficer || user?.name || 'Ramesh Patil');
+
+    const officerKgid = registeredCase?.receivingOfficerKgid || regDetails?.receivingOfficerKgid || user?.kgidNumber || 'KGID-7975464';
+
+    const stationName = language === 'kn'
+      ? (user?.stationKn || registeredCase?.stationKn || regDetails?.stationKn || 'ಉದ್ಯಮಬಾಗ ಪೊಲೀಸ್ ಠಾಣೆ')
+      : (registeredCase?.stationName || regDetails?.stationName || user?.station || 'Udyambag Police Station');
+
     const registeredDate = fmtIST(new Date());
 
     return (
@@ -276,7 +228,7 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         {/* Section 1 — Official Complaint Reference Number */}
         <div style={{ marginBottom: '1.25rem' }}>
           <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-            OFFICIAL COMPLAINT REFERENCE NUMBER
+            {language === 'kn' ? 'ಅಧಿಕೃತ ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ' : 'OFFICIAL COMPLAINT REFERENCE NUMBER'}
           </div>
           <div style={{
             background: '#f8fafc',
@@ -296,7 +248,7 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         {/* Section 2 — Registration Summary */}
         <div style={{ marginBottom: '1.25rem' }}>
           <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-            REGISTRATION SUMMARY
+            {language === 'kn' ? 'ನೋಂದಣಿ ಸಾರಾಂಶ' : 'REGISTRATION SUMMARY'}
           </div>
           <div style={{
             background: '#ffffff',
@@ -306,41 +258,28 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
           }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px 20px' }}>
               <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>Police Station</span>
+                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                  {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆ' : 'Police Station'}
+                </span>
                 <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{stationName}</span>
               </div>
               <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>Registering Officer</span>
+                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                  {language === 'kn' ? 'ನೋಂದಾಯಿಸಿದ ಅಧಿಕಾರಿ' : 'Registering Officer'}
+                </span>
                 <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{officerName}</span>
               </div>
               <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>KGID Number</span>
+                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                  {language === 'kn' ? 'ಕೆಜಿಐಡಿ ಸಂಖ್ಯೆ' : 'KGID Number'}
+                </span>
                 <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{officerKgid}</span>
               </div>
               <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>Registered On</span>
+                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                  {language === 'kn' ? 'ನೋಂದಾಯಿಸಿದ ದಿನಾಂಕ' : 'Registered On'}
+                </span>
                 <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{registeredDate}</span>
-              </div>
-              <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>Verification Method</span>
-                {(() => {
-                  const method = String(registeredCase?.verificationMethod || registeredCase?.verification_method || regDetails?.verificationMethod || '').toLowerCase();
-                  const isOtp = method.includes('otp') || method.includes('mobile');
-                  return (
-                    <span style={{
-                      background: isOtp ? 'rgba(21, 128, 61, 0.08)' : '#f8fafc',
-                      color: isOtp ? '#15803d' : 'var(--color-navy)',
-                      border: `1px solid ${isOtp ? '#15803d' : '#cbd5e1'}`,
-                      borderRadius: '4px',
-                      padding: '2px 8px',
-                      fontSize: '11px',
-                      fontWeight: '700',
-                      display: 'inline-block'
-                    }}>
-                      {isOtp ? '✓ MOBILE OTP VERIFIED' : 'MANUAL INK SIGNATURE'}
-                    </span>
-                  );
-                })()}
               </div>
             </div>
           </div>
@@ -349,7 +288,7 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         {/* Section 3 — Available Actions (Clean Balanced 2x2 Grid) */}
         <div>
           <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>
-            AVAILABLE ACTIONS
+            {language === 'kn' ? 'ಲಭ್ಯವಿರುವ ಕ್ರಮಗಳು' : 'AVAILABLE ACTIONS'}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }} className="actions-grid-container">
             <button
@@ -461,73 +400,7 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
   return (
     <div style={{ width: '100%', maxWidth: '100%', padding: '0.25rem 0', textAlign: 'left' }}>
 
-      {/* ── Complainant Verification Method Selection Card ──────────────────── */}
-      <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.25rem 1.5rem', marginBottom: '1.25rem', boxShadow: 'var(--box-shadow-subtle)' }}>
-        <h4 style={{ fontSize: '14px', fontWeight: '800', color: 'var(--color-navy)', margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShieldCheck size={18} style={{ color: 'var(--color-saffron)' }} />
-          <span>{language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರ ಧೃವೀಕರಣ ವಿಧಾನ ಆಯ್ಕೆಮಾಡಿ' : 'Select Complainant Verification Method'}</span>
-        </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-          <label style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '12px',
-            padding: '1rem 1.25rem',
-            borderRadius: '10px',
-            border: `2px solid ${verificationMethod === 'manual' ? 'var(--color-saffron)' : 'var(--color-border)'}`,
-            background: verificationMethod === 'manual' ? 'rgba(212, 134, 11, 0.05)' : '#f8fafc',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease'
-          }}>
-            <input
-              type="radio"
-              name="verificationMethod"
-              value="manual"
-              checked={verificationMethod === 'manual'}
-              onChange={() => setVerificationMethod('manual')}
-              style={{ marginTop: '3px', accentColor: 'var(--color-navy)' }}
-            />
-            <div>
-              <div style={{ fontWeight: '800', fontSize: '13.5px', color: 'var(--color-navy)' }}>
-                {language === 'kn' ? 'ಹಸ್ತಚಾಲಿತ ಸಹಿ ಧೃವೀಕರಣ (Manual Signature)' : 'Manual Ink Signature Verification'}
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px', lineHeight: '1.4' }}>
-                {language === 'kn' ? 'ನೇರ ಲಿಖಿತ ಸಹಿ ಪಡೆದು ಮುದ್ರಿತ ಪ್ರತಿ ಕಡತಕ್ಕೆ ಸೇರಿಸುವುದು.' : 'Physical handwritten ink signature area printed on paper complaint petition.'}
-              </div>
-            </div>
-          </label>
 
-          <label style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '12px',
-            padding: '1rem 1.25rem',
-            borderRadius: '10px',
-            border: `2px solid ${verificationMethod === 'mobile_otp' ? 'var(--color-saffron)' : 'var(--color-border)'}`,
-            background: verificationMethod === 'mobile_otp' ? 'rgba(212, 134, 11, 0.05)' : '#f8fafc',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease'
-          }}>
-            <input
-              type="radio"
-              name="verificationMethod"
-              value="mobile_otp"
-              checked={verificationMethod === 'mobile_otp'}
-              onChange={() => setVerificationMethod('mobile_otp')}
-              style={{ marginTop: '3px', accentColor: 'var(--color-navy)' }}
-            />
-            <div>
-              <div style={{ fontWeight: '800', fontSize: '13.5px', color: 'var(--color-navy)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>{language === 'kn' ? 'ಮೊಬೈಲ್ OTP ಧೃವೀಕರಣ (Mobile OTP)' : 'Mobile OTP Verification (SMS)'}</span>
-                <Smartphone size={14} style={{ color: 'var(--color-saffron)' }} />
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px', lineHeight: '1.4' }}>
-                {language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರ ಮೊಬೈಲ್‌ಗೆ 6-ಅಂಕಿಯ SMS OTP ಕಳುಹಿಸಿ ಧೃವೀಕರಿಸುವುದು.' : 'Send 6-digit SMS OTP to complainant mobile number and verify digitally.'}
-              </div>
-            </div>
-          </label>
-        </div>
-      </div>
 
       {/* ── Bottom Action Dock Bar ─────────────────────────────────────────── */}
       <div style={{
@@ -572,127 +445,7 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         </div>
       </div>
 
-      {/* ── Mobile OTP Verification Modal Popup ────────────────────────────── */}
-      {showOtpModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(11, 25, 44, 0.82)',
-          backdropFilter: 'blur(6px)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '420px',
-            padding: '2rem',
-            textAlign: 'center',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.35)',
-            boxSizing: 'border-box'
-          }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(212, 134, 11, 0.12)', color: 'var(--color-saffron)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
-              <Smartphone size={28} />
-            </div>
 
-            <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--color-navy)', margin: '0 0 6px 0' }}>
-              {language === 'kn' ? 'ಮೊಬೈಲ್ OTP ಧೃವೀಕರಣ' : 'Mobile OTP Verification'}
-            </h3>
-            {(() => {
-              const displayMobile = regDetails?.mobileNumber || regDetails?.complainantMobile || regDetails?.mobile || regDetails?.phone || '9988776655';
-              return (
-                <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: '0 0 1.25rem 0', lineHeight: '1.5' }}>
-                  {language === 'kn'
-                    ? `ಫಿರ್ಯಾದಿದಾರರ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ (${displayMobile}) 6-ಅಂಕಿಯ OTP ಕಳುಹಿಸಲಾಗಿದೆ.`
-                    : `6-digit verification code sent to complainant mobile (${displayMobile}).`}
-                </p>
-              );
-            })()}
-
-            <div style={{ marginBottom: '1rem' }}>
-              <input
-                type="text"
-                maxLength={6}
-                value={otpInput}
-                onChange={e => setOtpInput(e.target.value.replace(/\D/g, ''))}
-                placeholder="123456"
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  fontSize: '22px',
-                  fontWeight: '800',
-                  letterSpacing: '0.4em',
-                  textAlign: 'center',
-                  borderRadius: '8px',
-                  border: '2px solid var(--color-navy)',
-                  outline: 'none'
-                }}
-              />
-              {otpError && (
-                <div style={{ color: 'var(--color-error)', fontSize: '12px', marginTop: '6px', fontWeight: '600' }}>
-                  {otpError}
-                </div>
-              )}
-            </div>
-
-            {/* Resend OTP UI Section */}
-            <div style={{ marginBottom: '1.25rem', fontSize: '13px' }}>
-              {canResend ? (
-                <button
-                  type="button"
-                  onClick={handleResendOtp}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--color-navy)',
-                    fontWeight: '700',
-                    textDecoration: 'underline',
-                    cursor: 'pointer',
-                    fontSize: '13px',
-                    padding: 0
-                  }}
-                >
-                  {language === 'kn' ? '🔄 OTP ಯನ್ನು ಮರುಕಳುಹಿಸಿ (Resend OTP)' : '🔄 Resend OTP'}
-                </button>
-              ) : (
-                <span style={{ color: 'var(--color-text-secondary)', fontSize: '12.5px', fontWeight: '600' }}>
-                  {language === 'kn' ? `ಮರುಕಳುಹಿಸಲು ${resendTimer}ಸೆ ಕಾಯಿರಿ` : `Resend OTP in ${resendTimer}s`}
-                </span>
-              )}
-            </div>
-
-            {resendNotice && (
-              <div style={{ color: '#15803d', fontSize: '12.5px', marginBottom: '1rem', fontWeight: '700', background: '#f0fdf4', padding: '6px 10px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
-                {resendNotice}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button
-                type="button"
-                onClick={() => setShowOtpModal(false)}
-                className="btn btn-outline"
-                style={{ flex: 1 }}
-              >
-                {language === 'kn' ? 'ರದ್ದುಗೊಳಿಸಿ' : 'Cancel'}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleVerifyOtpAndRegister}
-                className="btn btn-primary"
-                style={{ flex: 1, backgroundColor: 'var(--color-saffron)', color: 'var(--color-navy)', fontWeight: '800' }}
-              >
-                {language === 'kn' ? 'ಧೃವೀಕರಿಸಿ ಮತ್ತು ನೋಂದಾಯಿಸಿ' : 'Verify & Register'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Professional Police Alert Modal */}
       <PoliceModal

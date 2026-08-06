@@ -1,30 +1,31 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, Check, Search } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 /**
  * Standardized CustomSelect component matching standard UI design reference.
- * Props:
- * - value: Selected value string/number
- * - onChange: (newValue) => void
- * - options: Array of strings/numbers OR objects [{ value, label, subtitle, secondaryText, name, kgidNumber, designation }]
- * - placeholder: String placeholder (default: "Select...")
- * - disabled: Boolean
- * - searchable: Boolean
- * - style: Container inline style overrides
- * - className: Container class name
- * - label: Optional label text above the dropdown
  */
 export const CustomSelect = ({
   value,
   onChange,
   options = [],
-  placeholder = 'Select...',
+  placeholder,
   disabled = false,
   searchable = false,
   style = {},
   className = '',
-  label = ''
+  label = '',
+  hasError = false
 }) => {
+  let language = 'en';
+  try {
+    const ctx = useLanguage();
+    if (ctx?.language) language = ctx.language;
+  } catch (_) {}
+
+  const defaultPlaceholder = language === 'kn' ? 'ಆಯ್ಕೆಮಾಡಿ...' : 'Select...';
+  const effectivePlaceholder = placeholder || defaultPlaceholder;
+
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef(null);
@@ -88,7 +89,7 @@ export const CustomSelect = ({
           minHeight: '44px',
           padding: '0.65rem 0.85rem',
           borderRadius: '6px',
-          border: '1px solid #cbd5e1',
+          border: hasError ? '1.5px solid #ef4444' : (isOpen ? '1.5px solid var(--color-navy)' : '1px solid #cbd5e1'),
           fontSize: '13.5px',
           background: 'var(--color-white)',
           color: selectedOpt ? 'var(--color-navy)' : 'var(--color-text-secondary)',
@@ -104,7 +105,7 @@ export const CustomSelect = ({
         }}
       >
         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginRight: '8px' }}>
-          {selectedOpt ? selectedOpt.label : placeholder}
+          {selectedOpt ? selectedOpt.label : effectivePlaceholder}
         </span>
         <ChevronDown size={15} style={{ flexShrink: 0, color: 'var(--color-text-secondary)', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
       </button>
@@ -134,7 +135,7 @@ export const CustomSelect = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search..."
+                placeholder={language === 'kn' ? 'ಹುಡುಕಿ...' : 'Search...'}
                 style={{ width: '100%', border: 'none', outline: 'none', fontSize: '12px', background: 'transparent' }}
                 autoFocus
               />

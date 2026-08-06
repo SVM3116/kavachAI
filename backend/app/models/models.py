@@ -68,11 +68,6 @@ class Complaint(Base):
     received_on                = Column(DateTime, default=now_ist_naive)
     jurisdiction_details       = Column(String(255), nullable=False, default="Yes Within Jurisdiction")
 
-    # Confirmation & Verification Details (Phase 3)
-    verification_method        = Column(String(50), nullable=False, default="MANUAL_SIGNATURE")
-    verification_status        = Column(String(50), nullable=False, default="RECORDED")
-    verified_at                = Column(DateTime, nullable=True)
-
     # Complainant Details (PDF Sec 2)
     complainant_name            = Column(String(255), nullable=True)
     father_or_husband_name      = Column(String(255), nullable=True)
@@ -81,8 +76,6 @@ class Complaint(Base):
     residential_address         = Column(Text, nullable=True)
     mobile_number               = Column(String(255), nullable=True)
     identification_details      = Column(String(255), nullable=True)
-    complainant_otp_verified    = Column(Boolean, default=False)
-    complainant_otp_verified_at = Column(DateTime, nullable=True)
 
     # Incident Details (PDF Sec 3)
     incident_date        = Column(String(50), nullable=True)

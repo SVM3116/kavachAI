@@ -437,6 +437,28 @@ export const ComplaintRegistryPage = () => {
     'Accident',
     'Other'
   ];
+  const NATURE_LABELS = {
+    kn: {
+      'Theft': 'ಕಳ್ಳತನ (Theft)',
+      'Assault': 'ಹಲ್ಲೆ / ದೌರ್ಜನ್ಯ (Assault)',
+      'Robbery': 'ದರೋಡೆ (Robbery)',
+      'Fraud': 'ವಂಚನೆ / ಫ್ರೌಡ್ (Fraud)',
+      'Cybercrime': 'ಸೈಬರ್ ಅಪರಾಧ (Cybercrime)',
+      'Harassment': 'ಕಿರುಕುಳ (Harassment)',
+      'Domestic Violence': 'ಕೌಟುಂಬಿಕ ಹಿಂಸಾಚಾರ (Domestic Violence)',
+      'Murder': 'ಕೊಲೆ (Murder)',
+      'Kidnapping': 'ಅಪಹರಣ (Kidnapping)',
+      'Property Dispute': 'ಆಸ್ತಿ ವಿವಾದ (Property Dispute)',
+      'Accident': 'ಅಪಘಾತ (Accident)',
+      'Other': 'ಇತರೆ (Other)'
+    }
+  };
+  const getNatureDisplay = (n, lang) => {
+    if (!n) return '';
+    if (lang === 'kn' && NATURE_LABELS.kn[n]) return NATURE_LABELS.kn[n];
+    return n.replace(/_/g, ' ');
+  };
+
   const allNatures = [...new Set([...defaultCategories, ...allCases.map(c => c.incidentNature).filter(Boolean)])];
 
   // Fetch officers list
@@ -483,10 +505,8 @@ export const ComplaintRegistryPage = () => {
     const encodedRef = encodeURIComponent(ref);
     if (step === 2) {
       navigate(`/complaints/letter/${encodedRef}`);
-    } else if (step === 3) {
+    } else if (step === 3 || step === 4) {
       navigate(`/complaints/form/${encodedRef}`);
-    } else if (step === 4) {
-      navigate(`/complaints/verify/${encodedRef}`);
     } else {
       navigate(`/complaints/transcription/${encodedRef}`);
     }
@@ -859,7 +879,10 @@ export const ComplaintRegistryPage = () => {
                   <CustomSelect
                     value={editData.gender || 'Male'}
                     onChange={val => setEditData(d => ({ ...d, gender: val }))}
-                    options={['Male','Female','Other']}
+                    options={['Male','Female','Other'].map(g => ({
+                      value: g,
+                      label: language === 'kn' ? (g === 'Male' ? 'ಪುರುಷ (Male)' : g === 'Female' ? 'ಮಹಿಳೆ (Female)' : 'ಇತರೆ (Other)') : g
+                    }))}
                   />
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
@@ -899,7 +922,10 @@ export const ComplaintRegistryPage = () => {
                   <CustomSelect
                     value={editData.incidentNature || 'Theft'}
                     onChange={val => setEditData(d => ({ ...d, incidentNature: val }))}
-                    options={['Theft','Assault','Robbery','Fraud','Harassment','Domestic Violence','Murder','Kidnapping','Accident','Other']}
+                    options={['Theft','Assault','Robbery','Fraud','Harassment','Domestic Violence','Murder','Kidnapping','Accident','Other'].map(n => ({
+                      value: n,
+                      label: getNatureDisplay(n, language)
+                    }))}
                   />
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
@@ -1098,8 +1124,11 @@ export const ComplaintRegistryPage = () => {
           <CustomSelect
             value={natureFilter}
             onChange={val => setNatureFilter(val)}
-            options={[{ value: '', label: '— All Natures —' }, ...allNatures.map(n => ({ value: n, label: n }))]}
-            placeholder="— All Natures —"
+            options={[
+              { value: '', label: language === 'kn' ? '— ಎಲ್ಲಾ ಸ್ವರೂಪಗಳು —' : '— All Natures —' },
+              ...allNatures.map(n => ({ value: n, label: getNatureDisplay(n, language) }))
+            ]}
+            placeholder={language === 'kn' ? '— ಎಲ್ಲಾ ಸ್ವರೂಪಗಳು —' : '— All Natures —'}
           />
         </div>
       </div>
@@ -1176,18 +1205,6 @@ export const ComplaintRegistryPage = () => {
                     <span style={{ fontWeight: '800', fontSize: '12px', color: 'var(--color-navy)', letterSpacing: '0.02em', display: 'block' }}>
                       {c.complaintReferenceNumber || c.caseRefNo || '—'}
                     </span>
-                    {((c.verificationMethod || c.verification_method || '').toUpperCase().includes('MOBILE_OTP') ||
-                      (c.verificationStatus || c.verification_status || '').toUpperCase() === 'VERIFIED' ||
-                      c.complainant_otp_verified === true ||
-                      c.complainantOtpVerified === true) ? (
-                      <span style={{ fontSize: '9.5px', color: '#15803d', fontWeight: '700', background: '#dcfce7', padding: '1px 5px', borderRadius: '3px', marginTop: '2px', display: 'inline-block' }}>
-                        ✓ Mobile OTP Verified
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: '9.5px', color: '#475569', fontWeight: '600', background: '#f1f5f9', padding: '1px 5px', borderRadius: '3px', marginTop: '2px', display: 'inline-block' }}>
-                        Manual Signature
-                      </span>
-                    )}
                   </td>
                   <td style={{ padding: '9px 14px', fontSize: '13px', color: 'var(--color-text)', fontWeight: '500' }}>
                     {c.complainantName || (activeTab === 'drafts' ? (language === 'kn' ? 'ಕರಡು ಹೇಳಿಕೆ' : 'Draft Statement') : '—')}

@@ -123,13 +123,18 @@ export const ComplaintProvider = ({ children }) => {
 
       if (response.data && response.data.status === "success") {
         const savedCase = response.data.case;
-        const oldDraftRef = caseData?.caseRefNo || caseData?.complaintReferenceNumber;
+        const oldDraftRef = caseData?.caseRefNo || caseData?.complaintReferenceNumber || caseData?.draftRef;
         setCases(prev => [
           savedCase,
           ...prev.filter(c => 
             c.caseRefNo !== savedCase.caseRefNo && 
             c.complaintReferenceNumber !== savedCase.caseRefNo &&
-            (!oldDraftRef || (c.caseRefNo !== oldDraftRef && c.complaintReferenceNumber !== oldDraftRef))
+            (!oldDraftRef || (
+              c.caseRefNo !== oldDraftRef && 
+              c.complaintReferenceNumber !== oldDraftRef &&
+              !String(c.caseRefNo || '').startsWith(oldDraftRef) &&
+              !String(c.complaintReferenceNumber || '').startsWith(oldDraftRef)
+            ))
           )
         ]);
         fetchCases();

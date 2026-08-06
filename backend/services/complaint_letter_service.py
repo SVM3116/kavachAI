@@ -1,6 +1,5 @@
 import os
 import logging
-import httpx
 import json
 import re
 from config.config import config
@@ -31,52 +30,32 @@ def strip_transcript_metadata(text: str) -> str:
 
 def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-flash", json_mode: bool = False, log_metrics: bool = False) -> str:
     """
-    Calls Gemini API with direct HTTP first, and automatically falls back to google-genai Vertex AI SDK (ADC credits).
+    Calls Gemini via Vertex AI SDK only (GCP Application Default Credentials).
+    Primary: asia-south1 (Mumbai). Fallback: us-central1.
+    No direct Gemini API key is used.
     """
-    if not model_name or "gemini" not in model_name:
-        model_name = "gemini-2.5-flash"
-
-    # ── Attempt 1: Direct HTTP Gemini Developer API ──────────────────────────
-    clean_key = (config.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY") or "").strip()
-    if clean_key:
-        try:
-            http_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={clean_key}"
-            payload = {
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.0}
-            }
-            if json_mode:
-                payload["generationConfig"]["responseMimeType"] = "application/json"
-            
-            resp = httpx.post(http_url, json=payload, timeout=60.0)
-            if resp.status_code == 200:
-                res_data = resp.json()
-                if "candidates" in res_data and res_data["candidates"]:
-                    parts = res_data["candidates"][0].get("content", {}).get("parts", [])
-                    extracted_text = "".join([p.get("text", "") for p in parts if "text" in p])
-                    if extracted_text.strip():
-                        return extracted_text.strip()
-        except Exception as http_err:
-            logger.warning(f"Direct HTTP Gemini API note: {http_err}, falling back to Vertex AI SDK")
-
-    # ── Attempt 2: Vertex AI SDK Multi-Region Failover ────────────────────────
+    import time
+    import random
     from google import genai
     from google.genai import types
+
+    if not model_name or "gemini" not in model_name:
+        model_name = "gemini-2.5-flash"
 
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
     cfg = types.GenerateContentConfig(temperature=0.0)
     if json_mode:
         cfg.response_mime_type = "application/json"
 
+    # Primary: asia-south1 (Mumbai), Fallback: us-central1
     regions = ["asia-south1", "us-central1"]
     max_attempts = 2
-    import time
-    import random
 
     last_err = None
     for attempt in range(max_attempts):
         for reg in regions:
             try:
+                logger.info(f"Calling Vertex AI ({reg}) model={model_name} attempt={attempt+1}")
                 client = genai.Client(vertexai=True, project=gcp_project, location=reg)
                 res = client.models.generate_content(
                     model=model_name,
@@ -94,30 +73,32 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-f
                 last_err = reg_err
                 err_s = str(reg_err)
                 if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
-                    logger.warning(f"Vertex AI region {reg} rate limit hit, trying next region...")
+                    logger.warning(f"Vertex AI region {reg} rate limited (429), trying next region...")
+                elif "404" in err_s or "NOT_FOUND" in err_s:
+                    logger.warning(f"Vertex AI region {reg} model not available (404), skipping")
                 else:
                     logger.warning(f"Vertex AI region {reg} error: {err_s[:150]}")
 
-        backoff = 2.0 * (attempt + 1) + random.uniform(0.5, 1.5)
-        logger.info(f"All regions busy, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
-        time.sleep(backoff)
+        if attempt < max_attempts - 1:
+            backoff = 2.0 * (attempt + 1) + random.uniform(0.5, 1.5)
+            logger.info(f"All regions busy, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
+            time.sleep(backoff)
 
     if last_err:
         raise last_err
-    raise RuntimeError(f"Failed to generate content with model {model_name}")
-
-    raise RuntimeError(f"Gemini LLM Service unavailable after retries: {last_err}")
+    raise RuntimeError(f"Vertex AI unavailable for model {model_name} after retries")
 
 
 
 
-def extract_chronological_fact_list(client, transcript: str, model_name: str = "gemini-2.5-flash", force_model: str = None) -> str:
+def extract_chronological_fact_list(client, transcript: str, model_name: str = "gemini-2.5-flash", force_model: str = None, language: str = 'kn') -> str:
     """
     Extracts a complete, detailed, and chronological list of every distinct fact, event,
     and background context stated in the transcript using Google Gemini.
+    language: 'kn' = Kannada (default), 'en' = English, 'hi' = Hindi
     """
     transcript = strip_transcript_metadata(transcript)
-    prompt = get_chronological_fact_list_prompt(transcript)
+    prompt = get_chronological_fact_list_prompt(transcript, language=language)
     target_model = force_model if (force_model and "gemini" in force_model) else model_name
     return call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model)
 
@@ -332,23 +313,37 @@ def translate_station_details_to_kannada(station_name: str, district_name: str):
 
     return kn_station, kn_district
 
-def generate_complaint_letter(client, transcript: str, extracted_fields: dict = None, station_name: str = "", district_name: str = "", model_name: str = "gemini-3.5-flash", force_model: str = None, fact_list: str = None) -> tuple[str, str]:
+def generate_complaint_letter(client, transcript: str, extracted_fields: dict = None, station_name: str = "", district_name: str = "", model_name: str = "gemini-3.5-flash", force_model: str = None, fact_list: str = None, letter_language: str = 'kn') -> tuple[str, str]:
 
     """
-    Generates a formal complaint letter in Kannada (petition style) using Google Gemini.
+    Generates a formal complaint letter using Google Gemini.
+    letter_language: 'kn' = Kannada (default), 'en' = English, 'hi' = Hindi
+    Station and district names are passed in English from the logged-in officer's DB record.
+    The AI prompt instructs the model to translate/render them in the target language.
     """
+    # Language-specific NA fallback labels
+    if letter_language == 'en':
+        NA = "Not Available"
+    elif letter_language == 'hi':
+        NA = "जानकारी उपलब्ध नहीं"
+    else:  # 'kn' default
+        NA = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
+
+    # Always use English station/district names directly from the DB.
+    # The AI model will translate them to the target language as instructed in the prompt.
+    station = str(station_name).strip() if station_name else ""
+    district = str(district_name).strip() if district_name else ""
+    place_clean = station.replace("Police Station", "").replace("police station", "").strip() or "Station Area"
     transcript = strip_transcript_metadata(transcript)
-    kn_station, kn_district = translate_station_details_to_kannada(station_name, district_name)
-    place_clean = kn_station.replace("ಪೊಲೀಸ್ ಠಾಣೆ", "").replace("ಠಾಣೆ", "").replace("Police Station", "").strip() or "ಠಾಣಾ ವ್ಯಾಪ್ತಿ"
-    
-    complainant_name = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
-    father_husband = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
-    age_str = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
-    address_str = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
-    mobile_str = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
-    occupation = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
-    aadhaar_str = "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
-    
+
+    complainant_name = NA
+    father_husband = NA
+    age_str = NA
+    address_str = NA
+    mobile_str = NA
+    occupation = NA
+    aadhaar_str = NA
+
     if extracted_fields:
         complainant_name = extracted_fields.get('complainantName') or complainant_name
         father_husband = extracted_fields.get('fatherOrHusbandName') or father_husband
@@ -357,13 +352,13 @@ def generate_complaint_letter(client, transcript: str, extracted_fields: dict = 
         mobile_str = extracted_fields.get('mobileNumber') or mobile_str
         occupation = extracted_fields.get('occupation') or occupation
         aadhaar_str = extracted_fields.get('aadhaarNumber') or aadhaar_str
-        
-    c_name = complainant_name if complainant_name != "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" else "[Complainant Name, extract from transcript]"
-    c_age = age_str if age_str != "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" else "[Age, extract from transcript]"
-    c_address = address_str if address_str != "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" else "[Complainant Address, extract from transcript]"
+
+    c_name = complainant_name if complainant_name != NA else "[Complainant Name, extract from transcript]"
+    c_age = age_str if age_str != NA else "[Age, extract from transcript]"
+    c_address = address_str if address_str != NA else "[Complainant Address, extract from transcript]"
 
     if not fact_list:
-        fact_list = extract_chronological_fact_list(client, transcript, model_name=model_name, force_model=force_model)
+        fact_list = extract_chronological_fact_list(client, transcript, model_name=model_name, force_model=force_model, language=letter_language)
 
     caste_val = None
     caste_match = re.search(r'ಜಾತಿ\s*(?:ಯು|ಯೂ)?\s*(?::|-)?\s*([^\s.,;:!]+)', transcript)
@@ -372,17 +367,39 @@ def generate_complaint_letter(client, transcript: str, extracted_fields: dict = 
         if caste_candidate not in ["ಯಾವುದು", "ಮಾಹಿತಿ", "ಲಭ್ಯವಿಲ್ಲ", "not", "available"]:
             caste_val = caste_candidate
 
-    c_id_parts = [f"ಫಿರ್ಯಾದಿದಾರರು: {c_name}"]
-    if c_age and c_age not in ["ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ", "[Age, extract from transcript]", "Not Available", "null"]:
-        c_id_parts.append(f"ವಯಸ್ಸು: {c_age} ವರ್ಷ")
-    if occupation and occupation not in ["ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ", "Not Available", "null"]:
-        c_id_parts.append(f"ಉದ್ಯೋಗ: {occupation}")
-    if caste_val:
-        c_id_parts.append(f"ಜಾತಿ: {caste_val}")
-    if c_address and c_address not in ["ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ", "[Complainant Address, extract from transcript]", "Not Available", "null"]:
-        c_id_parts.append(f"(ವಾಸಸ್ಥಳ / ವಿಳಾಸ): {c_address}")
-    if mobile_str and mobile_str not in ["ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ", "Not Available", "null", ""]:
-        c_id_parts.append(f"ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: {mobile_str}")
+    # Build complainant identification line in target language
+    if letter_language == 'en':
+        c_id_parts = [f"Complainant: {c_name}"]
+        if c_age and c_age not in [NA, "[Age, extract from transcript]", "Not Available", "null"]:
+            c_id_parts.append(f"Age: {c_age} years")
+        if occupation and occupation not in [NA, "Not Available", "null"]:
+            c_id_parts.append(f"Occupation: {occupation}")
+        if c_address and c_address not in [NA, "[Complainant Address, extract from transcript]", "Not Available", "null"]:
+            c_id_parts.append(f"(Residence / Address): {c_address}")
+        if mobile_str and mobile_str not in [NA, "Not Available", "null", ""]:
+            c_id_parts.append(f"Mobile: {mobile_str}")
+    elif letter_language == 'hi':
+        c_id_parts = [f"फरियादी: {c_name}"]
+        if c_age and c_age not in [NA, "[Age, extract from transcript]", "Not Available", "null"]:
+            c_id_parts.append(f"आयु: {c_age} वर्ष")
+        if occupation and occupation not in [NA, "Not Available", "null"]:
+            c_id_parts.append(f"व्यवसाय: {occupation}")
+        if c_address and c_address not in [NA, "[Complainant Address, extract from transcript]", "Not Available", "null"]:
+            c_id_parts.append(f"(निवास / पता): {c_address}")
+        if mobile_str and mobile_str not in [NA, "Not Available", "null", ""]:
+            c_id_parts.append(f"मोबाइल नंबर: {mobile_str}")
+    else:  # Kannada default
+        c_id_parts = [f"ಫಿರ್ಯಾದಿದಾರರು: {c_name}"]
+        if c_age and c_age not in [NA, "[Age, extract from transcript]", "Not Available", "null"]:
+            c_id_parts.append(f"ವಯಸ್ಸು: {c_age} ವರ್ಷ")
+        if occupation and occupation not in [NA, "Not Available", "null"]:
+            c_id_parts.append(f"ಉದ್ಯೋಗ: {occupation}")
+        if caste_val:
+            c_id_parts.append(f"ಜಾತಿ: {caste_val}")
+        if c_address and c_address not in [NA, "[Complainant Address, extract from transcript]", "Not Available", "null"]:
+            c_id_parts.append(f"(ವಾಸಸ್ಥಳ / ವಿಳಾಸ): {c_address}")
+        if mobile_str and mobile_str not in [NA, "Not Available", "null", ""]:
+            c_id_parts.append(f"ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: {mobile_str}")
     c_id_line = ", ".join(c_id_parts) + "."
 
     fields_ref = ""
@@ -409,7 +426,8 @@ Verified Case Metadata:
 
     prompt = get_complaint_letter_prompt(
         fact_list, fields_ref, current_date_str, place_clean,
-        kn_district, kn_station, c_id_line, c_name, transcript
+        district, station, c_id_line, c_name, transcript,
+        language=letter_language
     )
     target_model = force_model if (force_model and "gemini" in force_model) else model_name
     raw_text = call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model, log_metrics=True)

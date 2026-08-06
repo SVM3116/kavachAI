@@ -253,9 +253,6 @@ async def api_get_cases(request: Request):
                     case_list.append({
                         "complaintReferenceNumber": c.complaint_reference_number,
                         "caseRefNo": c.complaint_reference_number,
-                        "verificationMethod": c.verification_method or "MANUAL_SIGNATURE",
-                        "verificationStatus": c.verification_status or "RECORDED",
-                        "verifiedAt": format_ist(c.verified_at) if c.verified_at else "",
                         "complainantName": c.complainant_name or "",
                         "fatherOrHusbandName": c.father_or_husband_name or "",
                         "age": c.age or "",
@@ -288,7 +285,7 @@ async def api_get_cases(request: Request):
                         "receivingOfficerDesignation": off_desig,
                         "receivingOfficerKn": off_name,
                         "receivingOfficerDesignationKn": off_desig,
-                        "jurisdictionConfirmed": c.jurisdiction_details or "Yes Within Jurisdiction",
+                        "jurisdictionConfirmed": c.jurisdiction_details or "",
                         "lastEditedByName": last_edit_name,
                         "lastEditedByKgid": last_edit_badge,
                         "lastEditedAt": last_edit_at,
@@ -586,38 +583,42 @@ async def api_create_case(request: Request):
                 receiving_officer_uuid = await resolve_receiving_officer_id(session, user, case_payload)
 
                 # Check if updating an existing draft or complaint
-                existing_ref = case_payload.get("complaintReferenceNumber") or case_payload.get("caseRefNo")
+                existing_ref = (
+                    case_payload.get("complaintReferenceNumber") or 
+                    case_payload.get("caseRefNo") or 
+                    case_payload.get("draftRef") or 
+                    case_payload.get("draft_ref") or 
+                    case_payload.get("draftId")
+                )
                 target_complaint = None
                 if existing_ref:
                     ex_res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == existing_ref))
                     target_complaint = ex_res.scalar_one_or_none()
 
+                # Fallback: if no target_complaint found by exact existing_ref, check for any active Draft record for this officer/station
+                if not target_complaint:
+                    draft_res = await session.execute(
+                        select(Complaint)
+                        .where(
+                            Complaint.police_station_id == (station.station_id if station else None),
+                            Complaint.complaint_status == "Draft"
+                        )
+                        .order_by(Complaint.updated_at.desc())
+                        .limit(1)
+                    )
+                    draft_candidate = draft_res.scalar_one_or_none()
+                    if draft_candidate:
+                        target_complaint = draft_candidate
+
                 if target_complaint:
                     # Upgrade draft reference to official ref_no
-                    if not target_complaint.complaint_reference_number or "DRAFT" in target_complaint.complaint_reference_number.upper():
-                        target_complaint.complaint_reference_number = ref_no
-                    else:
-                        ref_no = target_complaint.complaint_reference_number
+                    target_complaint.complaint_reference_number = ref_no
                 else:
                     target_complaint = Complaint(
                         complaint_reference_number=ref_no,
                         police_station_id=station.station_id
                     )
                     session.add(target_complaint)
-
-                # Set Phase 3 Confirmation & Verification Details
-                v_method_raw = str(case_payload.get("verificationMethod") or case_payload.get("verification_method") or "MANUAL_SIGNATURE").upper()
-                
-                if "MOBILE_OTP" in v_method_raw or v_method_raw == "VERIFIED":
-                    target_complaint.verification_method = "MOBILE_OTP"
-                    target_complaint.verification_status = "VERIFIED"
-                    target_complaint.verified_at = now_ist_naive()
-                    target_complaint.complainant_otp_verified = True
-                    target_complaint.complainant_otp_verified_at = now_ist_naive()
-                else:
-                    target_complaint.verification_method = "MANUAL_SIGNATURE"
-                    target_complaint.verification_status = "RECORDED"
-                    target_complaint.verified_at = None
 
                 target_complaint.police_station_id = station.station_id if station else None
                 target_complaint.receiving_officer_id = receiving_officer_uuid
@@ -701,8 +702,6 @@ async def api_create_case(request: Request):
                 
                 case_payload["complaintReferenceNumber"] = ref_no
                 case_payload["caseRefNo"] = ref_no
-                case_payload["verificationMethod"] = target_complaint.verification_method
-                case_payload["verificationStatus"] = target_complaint.verification_status
                 ist_now = now_display()
                 case_payload["dateOfComplaint"] = ist_now
                 case_payload["receivedOn"]      = ist_now
@@ -847,11 +846,6 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                     "stationCode": station_code,
                     "place": place or station_name,
                     "caseRefNo": complaint.complaint_reference_number,
-                    "verificationMethod": complaint.verification_method or "MANUAL_SIGNATURE",
-                    "verification_method": complaint.verification_method or "MANUAL_SIGNATURE",
-                    "verificationStatus": complaint.verification_status or "RECORDED",
-                    "verifiedAt": format_ist(complaint.verified_at) if complaint.verified_at else (format_ist(complaint.received_on) if complaint.received_on else format_ist(now_ist_naive())),
-                    "verified_at": format_ist(complaint.verified_at) if complaint.verified_at else (format_ist(complaint.received_on) if complaint.received_on else format_ist(now_ist_naive())),
                     "receivedOn": format_ist(complaint.received_on) if complaint.received_on else format_ist(now_ist_naive()),
                     "date": format_display_date(complaint.received_on) if complaint.received_on else format_display_date(now_ist_naive())
                 }
@@ -956,9 +950,6 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                 payload = {
                     "complaintReferenceNumber": c.complaint_reference_number,
                     "caseRefNo": c.complaint_reference_number,
-                    "verificationMethod": c.verification_method or "MANUAL_SIGNATURE",
-                    "verificationStatus": c.verification_status or "RECORDED",
-                    "verifiedAt": format_ist(c.verified_at) if c.verified_at else "",
                     "complainantName": c.complainant_name or "",
                     "fatherOrHusbandName": c.father_or_husband_name or "",
                     "age": c.age or "",
@@ -996,6 +987,11 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                 from app.api.v1.complaint import ensure_pdf_service_running
                 await ensure_pdf_service_running()
                 pdf_service_url = f"http://localhost:{settings.PDF_SERVICE_PORT}/generate-pdf"
+                
+                # Registration copy PDF must STRICTLY ALWAYS use Kannada language ("kn")
+                payload["language"] = "kn"
+                payload["letterLanguage"] = "kn"
+                
                 async with httpx.AsyncClient() as client:
                     response = await client.post(pdf_service_url, json={
                         "type": "registration",
@@ -1332,9 +1328,6 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                 saved_case = {
                     "caseRefNo": c.complaint_reference_number,
                     "complaintReferenceNumber": c.complaint_reference_number,
-                    "verificationMethod": c.verification_method or "MANUAL_SIGNATURE",
-                    "verificationStatus": c.verification_status or "RECORDED",
-                    "verifiedAt": format_ist(c.verified_at) if c.verified_at else "",
                     "complainantName": c.complainant_name or "",
                     "fatherOrHusbandName": c.father_or_husband_name or "",
                     "age": c.age or "",
@@ -1367,7 +1360,7 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                     "receivingOfficerDesignation": off_desig,
                     "receivingOfficerKn": off_name,
                     "receivingOfficerDesignationKn": off_desig,
-                    "jurisdictionConfirmed": c.jurisdiction_details or "Yes Within Jurisdiction"
+                    "jurisdictionConfirmed": c.jurisdiction_details or ""
                 }
                 return {
                     "status": "success",

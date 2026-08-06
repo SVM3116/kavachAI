@@ -12,14 +12,41 @@ ASR_TRANSCRIBE_GEMINI_DIRECT = (
 )
 
 
-
+def get_asr_prompt(language: str = 'kn') -> str:
+    """
+    Returns the appropriate ASR transcription prompt for the given language.
+    language: 'kn' = Kannada (default), 'hi' = Hindi, 'en' = English
+    """
+    if language == 'en':
+        return (
+            "You are a professional Police Scribe recording oral statements at a Police Station. "
+            "Listen carefully to this audio clip and transcribe it exactly into English to serve as a legal case record. "
+            "Divide the speakers clearly in the format 'Speaker 1:', 'Speaker 2:', etc. "
+            "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
+        )
+    elif language == 'hi':
+        return (
+            "You are a professional Police Scribe recording oral statements at a Police Station. "
+            "Listen carefully to this audio clip and transcribe it exactly into Hindi (Devanagari script) to serve as a legal case record. "
+            "Divide the speakers clearly in the format 'Speaker 1:', 'Speaker 2:', etc. "
+            "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
+        )
+    else:  # 'kn' default — Kannada
+        return ASR_TRANSCRIBE_GEMINI_DIRECT
 
 
 # ==========================================
 # 3. Fact Extraction & Alignment Prompts
 # ==========================================
 
-def get_chronological_fact_list_prompt(transcript: str) -> str:
+def get_chronological_fact_list_prompt(transcript: str, language: str = 'kn') -> str:
+    if language == 'en':
+        output_instruction = "Output the chronological fact list clearly in English."
+    elif language == 'hi':
+        output_instruction = "Output the chronological fact list clearly in Hindi (Devanagari script), with English in parentheses where helpful for names or numbers."
+    else:
+        output_instruction = "Output the chronological fact list clearly in Kannada script (with English translations in parentheses where helpful for names or numbers)."
+
     return f"""You are an expert Investigating Police Officer working at the police station.
 Analyze the following transcript of a complainant's oral statement recorded at the station.
 Compile a complete, highly detailed, and chronological investigation sheet listing every distinct fact, event, and background context stated in the transcript, in the exact order they occurred (not the Q&A order in the transcript).
@@ -33,7 +60,7 @@ Your investigation fact sheet MUST include:
 
 STRICT RULES:
 - Ground every single fact strictly in the transcript. Do NOT fabricate, guess, assume, or add any detail not explicitly stated by the speaker.
-- Output the chronological fact list clearly in Kannada script (with English translations in parentheses where helpful for names or numbers).
+- {output_instruction}
 
 Transcript:
 \"\"\"
@@ -85,6 +112,10 @@ Current Received Date: {current_date_str}
 - If a field is not mentioned anywhere in the complaint letter text, return "Not Available" (or "" for mobileNumber). NEVER invent, guess, or provide a placeholder value.
 - The complaint letter has been approved by the complainant — treat it as the authoritative ground truth. Do not second-guess or override its contents.
 
+### MANDATORY LANGUAGE DIRECTIVE — KANNADA SCRIPT ONLY
+- COMPULSORILY IN KANNADA SCRIPT ONLY: Regardless of whether the provided complaint letter or transcript is written in English, Hindi, or Kannada, ALL extracted textual field values (`complainantName`, `fatherOrHusbandName`, `address`, `incidentLocation`, `accusedNames`, `witnessNames`, `occupation`, `incidentDescription`) MUST BE TRANSLATED AND WRITTEN IN KANNADA SCRIPT ONLY (ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ).
+- Do NOT output English or Roman script for any name, street address, or location. Transliterate English/Hindi names into formal Kannada script (e.g. "Sunita Devi" → "ಸುನೀತಾ ದೇವಿ", "Mohan Lal" → "ಮೋಹನ್ ಲಾಲ್", "Rajajinagar Bengaluru" → "ರಾಜಾಜಿನಗರ, ಬೆಂಗಳೂರು").
+
 ### CRITICAL ANTI-HALLUCINATION DIRECTIVES
 - Do NOT fabricate, guess, assume, or invent any name, date, time, number, address, amount, or identity document detail.
 - If there is no explicit mention of an Aadhaar, Voter Card, DL, PAN, or other ID number in the letter, the `aadhaarNumber` field MUST be "Not Available". Do NOT generate any number.
@@ -93,17 +124,17 @@ Current Received Date: {current_date_str}
 - For accused persons: include ONLY names that are explicitly stated as accused in the letter. Do NOT infer or add names based on context.
 
 ### EXTRACTED FIELDS CONFIGURATION
-The output MUST be a flat JSON object with exactly these keys. All values extracted strictly from the complaint letter text:
+The output MUST be a flat JSON object with exactly these keys. All values extracted strictly from the complaint letter text and formatted in Kannada script ONLY where specified:
 
-1. complainantName (In Kannada script if the letter is in Kannada, else in English. Look for the complainant's self-identification section in the letter header or opening paragraph, such as the formal "ನಾನು [Name], ..." or identification block "ಹೆಸರು: [Name]". Return "Not Available" if not present in the letter.)
+1. complainantName (MUST be in Kannada script ONLY. Transliterate/translate any English or Hindi names into formal Kannada script, e.g., "Sunita Devi" → "ಸುನೀತಾ ದೇವಿ". Return "Not Available" if not present in the letter.)
 
-2. fatherOrHusbandName (In Kannada script if Kannada, else in English. Search the complainant identification block and opening paragraph for relational references such as "ತಂದೆ:" (father), "ಗಂಡ:" (husband), "ಪಿತ:", or phrases like "ತಂದೆಯ ಹೆಸರು [Name]". Return "Not Available" if not present.)
+2. fatherOrHusbandName (MUST be in Kannada script ONLY. Transliterate/translate any English or Hindi names into formal Kannada script, e.g., "Mohan Lal" → "ಮೋಹನ್ ಲಾಲ್". Return "Not Available" if not present.)
 
-3. age (Extract from the complainant identification block. Look for "ವಯಸ್ಸು:", "ವಯಸ್ಸು [number] ವರ್ಷ", or numeric age stated in the letter. Return "Not Available" if not stated.)
+3. age (Extract from the complainant identification block. Look for "ವയಸ್ಸು:", "ವಯಸ್ಸು [number] ವರ್ಷ", or numeric age stated in the letter. Return "Not Available" if not stated.)
 
 4. gender (Extract from the letter. Look for explicit gender statements or infer from Kannada grammatical gender of verbs and pronouns used in first-person narrative ("ನಾನು" + verb forms). Must return exactly one of: "Male", "Female", "Other".)
 
-5. address (In Kannada script if Kannada, else in English. Extract from the complainant identification block — look for "(ವಾಸಸ್ಥಳ / ವಿಳಾಸ):" label or any residential address stated in the letter. Return "Not Available" if not stated.)
+5. address (MUST be in Kannada script ONLY. Transliterate/translate English or Hindi residential address, street names, door numbers, area names, and pin code details into formal Kannada script, e.g., "Number 8, Fifth Main Road, Rajajinagar Bengaluru" → "ನಂಬರ್ 8, 5ನೇ ಮುಖ್ಯ ರಸ್ತೆ, ರಾಜಾಜಿನಗರ, ಬೆಂಗಳೂರು, ಪಿನ್ ಕೋಡ್: 560010". Return "Not Available" if not stated.)
 
 6. mobileNumber (Standard 10-digit number as a string. Search the entire letter for any phone or mobile number explicitly stated. If none found, return "" (empty string). Do NOT generate or guess any number.)
 
@@ -111,19 +142,19 @@ The output MUST be a flat JSON object with exactly these keys. All values extrac
 
 8. incidentTime (In HH:MM 24-hour format. Extract from the incident narrative. Look for explicit times stated as numbers (e.g., "ರಾತ್ರಿ 10 ಗಂಟೆ" = 22:00, "ಮಧ್ಯಾಹ್ನ 2 ಗಂಟೆ" = 14:00) or time-of-day references with numeric times. Return "Not Available" if no time is found.)
 
-9. incidentLocation (In Kannada script if Kannada, else in English. Extract the specific location where the incident occurred from the narrative sections of the letter — landmark names, area names, road names, or place descriptions. Return "Not Available" if not stated.)
+9. incidentLocation (MUST be in Kannada script ONLY. Transliterate/translate English or Hindi location, area, landmark, or road names into formal Kannada script, e.g., "Rajajinagar Market, Main Market Road" → "ರಾಜಾಜಿನಗರ ಮಾರುಕಟ್ಟೆ, ಮುಖ್ಯ ಮಾರ್ಕೆಟ್ ರಸ್ತೆ". Return "Not Available" if not stated.)
 
 10. incidentNature (Analyze the legal nature of the incident described in the letter and classify into EXACTLY one of these values: "theft", "assault", "cybercrime", "property_dispute", "fraud", "harassment", "accident", "domestic_violence", "missing_person", "other". Classification guide: stolen money/mobile/gold/vehicle → "theft"; physical attack/beating → "assault"; online fraud/UPI scam → "cybercrime" or "fraud"; land/house dispute → "property_dispute"; eve-teasing/stalking → "harassment".)
 
-11. accusedNames (In Kannada script if Kannada, else in English. Extract ONLY the names of persons explicitly identified as accused, suspects, or perpetrators in the letter narrative. Return "Not Available" if no accused names are explicitly mentioned.)
+11. accusedNames (MUST be in Kannada script ONLY. Transliterate/translate any accused names into Kannada script. Return "Not Available" if no accused names are explicitly mentioned.)
 
-12. witnessNames (In Kannada script if Kannada, else in English. Extract names or roles of any witness, bystander, neighbor, or third party present at the incident as mentioned in the letter. Return "Not Available" if none mentioned.)
+12. witnessNames (MUST be in Kannada script ONLY. Transliterate/translate any witness names into Kannada script. Return "Not Available" if none mentioned.)
 
 13. incidentDescription (A highly detailed, complete, and comprehensive chronological narrative description of the incident in Kannada script ONLY, written from the perspective of a Duty Police Officer recording the case (e.g., "ದೂರುದಾರರಾದ [Complainant Name] ರವರು..."). This narrative MUST incorporate every material fact, event, time reference, location detail, property detail, and person mentioned in the complaint letter's narrative sections. Include all monetary amounts, item descriptions, stolen property details, accused descriptions, and sequence of events exactly as stated in the letter. Do NOT add any detail not present in the letter.)
 
 14. aadhaarNumber (Search the entire letter for any explicit mention of Aadhaar number, Voter ID, PAN card, Driving Licence, or any government identity document number stated by the complainant. Return "Not Available" if no identity document number is found. Do NOT generate or guess any number.)
 
-15. occupation (In Kannada script if Kannada, else in English. Search the complainant identification block and narrative for the complainant's stated profession, job, or occupation — such as "ವೃತ್ತಿ:", "ಖಾಸಗಿ ಕೆಲಸ" (private job), "ಕೃಷಿ" (agriculture), "ವ್ಯಾಪಾರ" (business). Return "Not Available" if not stated.)
+15. occupation (MUST be in Kannada script ONLY. Transliterate/translate profession or job into formal Kannada script. Return "Not Available" if not stated.)
 
 ### Complaint Letter (Approved by Complainant):
 \"\"\"
@@ -139,7 +170,15 @@ Output ONLY valid raw JSON. Do not wrap it in markdown code blocks like ```json 
 # 5. Complaint Letter Draft Generation Prompt
 # ==========================================
 
-def get_complaint_letter_prompt(fact_list: str, fields_ref: str, current_date_str: str, place_clean: str, kn_district: str, kn_station: str, c_id_line: str, c_name: str, transcript: str) -> str:
+def get_complaint_letter_prompt(fact_list: str, fields_ref: str, current_date_str: str, place_clean: str, district: str, station: str, c_id_line: str, c_name: str, transcript: str, language: str = 'kn') -> str:
+    if language == 'en':
+        return _get_complaint_letter_prompt_en(fact_list, fields_ref, current_date_str, place_clean, district, station, c_id_line, c_name, transcript)
+    elif language == 'hi':
+        return _get_complaint_letter_prompt_hi(fact_list, fields_ref, current_date_str, place_clean, district, station, c_id_line, c_name, transcript)
+    return _get_complaint_letter_prompt_kn(fact_list, fields_ref, current_date_str, place_clean, district, station, c_id_line, c_name, transcript)
+
+
+def _get_complaint_letter_prompt_kn(fact_list: str, fields_ref: str, current_date_str: str, place_clean: str, district: str, station: str, c_id_line: str, c_name: str, transcript: str) -> str:
     return f"""You are an expert Police Station Scribe specializing in drafting formal police complaint petitions (ದೂರು ಅರ್ಜಿ) for citizens.
 Using the chronological fact list, transcription statement, and any verified case metadata below, draft a formal Complaint Letter in Kannada suitable for registration in the police station files.
 
@@ -178,6 +217,7 @@ CRITICAL FORMAT RULES:
 3. Do NOT include any meta-text, labels, or instructional artifacts such as "ದೂರು ಪತ್ರದ ಮಾದರಿ" inside the generated letter content. The output must start directly with the Location and Date block.
 4. In the body paragraphs, write from the FIRST-PERSON perspective of the complainant (using 'ನಾನು', 'ನನ್ನ', 'ನನಗೆ').
 5. The date in Section 1 MUST reflect the actual date of letter generation: {current_date_str}.
+6. STATION AND DISTRICT TRANSLATION (MANDATORY): The police station name '{station}' and district name '{district}' are provided in English from the logged-in officer's database record. You MUST strictly translate and write both names in Kannada script in the letter (e.g., "Hebbal Police Station" → "ಹೆಬ್ಬಾಳ ಪೊಲೀಸ್ ಠಾಣೆ", "Bangalore North" → "ಬೆಂಗಳೂರು ಉತ್ತರ"). Writing the English name as-is is STRICTLY FORBIDDEN.
 
 THE EXACT REQUIRED LETTER STRUCTURE — FOLLOW PRECISELY:
 Every generated complaint letter, regardless of incident type, must follow this exact section-by-section structure, in this exact order, with no sections skipped (except Section 8 if not applicable) and no extra sections added:
@@ -189,8 +229,8 @@ Line 2: ದಿನಾಂಕ: {current_date_str}
 Section 2 — Addressing Block (left-aligned, below Section 1)
 Line 1: ಗೆ,
 Line 2: ಮಾನ್ಯ ಠಾಣಾಧಿಕಾರಿಗಳು / ಪೊಲೀಸ್ ಇನ್‌ಸ್ಪೆಕ್ಟರ್,
-Line 3: {kn_station},
-Line 4: {kn_district} ರವರಿಗೆ.
+Line 3: {station} (this name is in English — TRANSLATE to Kannada script strictly, e.g. "Hebbal Police Station" → "ಹೆಬ್ಬಾಳ ಪೊಲೀಸ್ ಠಾಣೆ"),
+Line 4: {district} (this name is in English — TRANSLATE to Kannada script strictly, e.g. "Bangalore North" → "ಬೆಂಗಳೂರು ಉತ್ತರ") ರವರಿಗೆ.
 
 Section 3 — Complainant Identification Block
 Label: {c_id_line}
@@ -247,5 +287,188 @@ Text:
 \"\"\""""
 
 
+# ==========================================
+# 7. English Complaint Letter Prompt
+# ==========================================
+
+def _get_complaint_letter_prompt_en(fact_list: str, fields_ref: str, current_date_str: str, place_clean: str, district: str, station: str, c_id_line: str, c_name: str, transcript: str) -> str:
+    return f"""You are an expert Police Station Scribe specializing in drafting formal police complaint petitions for citizens.
+Using the chronological fact list, transcription statement, and any verified case metadata below, draft a formal Complaint Letter in English suitable for registration in the police station files.
+
+Chronological Fact List:
+\"\"\"
+{fact_list}
+\"\"\"
+
+{fields_ref}
+
+CRITICAL LEGAL ACCURACY RULES — DO NOT FABRICATE DATA:
+- The letter MUST be strictly grounded in the provided transcription text.
+- Do NOT introduce any name, place, date, number, or fact that does not appear in the provided transcript.
+- If information is unclear or partial in the transcript, reflect it as unclear or omit it rather than inventing specifics.
+- Fabricating any detail, especially names of accused persons, is STRICTLY FORBIDDEN.
+- All location and date references must be in correct DD/MM/YYYY format.
+
+CRITICAL NARRATIVE COMPLETENESS RULES — DO NOT OMIT RELEVANT FACTS:
+- The narrative paragraphs (specifically Section 6 and Section 7) must incorporate every fact stated in the transcript that is relevant to establishing the full context of the incident.
+- Pre-Narrative Fact Extraction: Before writing the narrative paragraphs, build an internal chronological list of every distinct fact and event. No fact may be silently dropped.
+- Include household or living situation context (living alone, family members present or absent).
+- Include the exact sequence of events as narrated (who discovered the issue first, who was contacted, in what order).
+- Include names and relationships of all third parties mentioned along with their role.
+- Include physical scene details exactly as described.
+- Include the exact time period or duration of the incident precisely as described.
+
+CRITICAL VERBATIM USER-EDITED TRANSCRIPT PRESERVATION RULES:
+- The input transcript is the FINAL, VERIFIED, USER-EDITED transcript text. Respect all edits made verbatim.
+- Preserve all street numbers, cross numbers, phone numbers, Aadhaar numbers, dates, times, and financial amounts exactly as written.
+
+CRITICAL FORMAT RULES:
+1. You MUST follow the exact format structure below. Do not deviate.
+2. DO NOT include any conversational preamble, introductory sentences, postamble notes, or markdown code blocks.
+3. Do NOT include any meta-text or instructional artifacts inside the generated letter content. Output must start directly with the Location and Date block.
+4. In the body paragraphs, write from the FIRST-PERSON perspective of the complainant (using 'I', 'my', 'me').
+5. The date in Section 1 MUST reflect the actual date of letter generation: {current_date_str}.
+6. STATION AND DISTRICT NAMES: The police station name '{station}' and district name '{district}' are provided in English from the logged-in officer's database record. Keep them exactly as given in English in the letter — do NOT translate them.
+
+THE EXACT REQUIRED LETTER STRUCTURE — FOLLOW PRECISELY:
+Every generated complaint letter must follow this exact section-by-section structure, in this exact order, with no sections skipped (except Section 8 if not applicable) and no extra sections added:
+
+Section 1 — Location and Date (top, right-aligned)
+Line 1: Place: [Complainant town/locality in English extracted from complainant address or transcript. If not present, output {place_clean}]
+Line 2: Date: {current_date_str}
+
+Section 2 — Addressing Block (left-aligned, below Section 1)
+Line 1: To,
+Line 2: The Police Inspector / Sub-Inspector,
+Line 3: {station} (English name from database — keep exactly as given),
+Line 4: {district} (English name from database — keep exactly as given).
+
+Section 3 — Complainant Identification Block
+Label: {c_id_line}
+(Output the Complainant Identification block exactly as specified. It must be generated as a single inline comma-separated line with all available details. Use ONLY verified transcripted data. Do not fabricate any placeholder names, ages, or contact details. Omit missing sub-fields.)
+
+Section 4 — Salutation
+Line 1: Sir/Madam,
+
+Section 5 — Subject Line (MANDATORY)
+Label: Subject: [One concise sentence in English summarizing the complaint, ending with "complaint" or "regarding complaint"]
+
+Section 6 — Opening Narrative Paragraph
+Begins with "I, [Name], residing at..." and establishes the complainant's residency/occupancy context, as well as any additional personal or household context stated in the transcript beyond bare identification facts, leading into how the incident began. Written in formal first-person English narrative style, strictly grounded in the transcript.
+
+Section 7 — Incident Narrative Body
+One or more paragraphs describing what happened, in chronological order, exactly as narrated in the transcript — including third-party actions, sequence of discovery, scene conditions, gate/door status, and scattered items. Write strictly in the first-person ('I', 'my', 'me'), ensuring no contextually relevant facts are omitted.
+
+Section 8 — Itemized Details List (CONDITIONAL — include only when applicable)
+Include this section ONLY when the incident type involves multiple distinct countable items, articles, amounts, or pieces of evidence explicitly listed in the transcript.
+DO NOT include for incidents like assault, harassment, or missing person.
+When applicable, format as follows:
+**Details of stolen/seized items:**
+1. [Detail]
+
+Section 9 — Closing Summary Paragraph
+A paragraph summarizing the relevant time period of the incident, stating that the responsible parties are unknown (or naming them if explicitly mentioned), and transitioning into the request.
+
+Section 10 — Formal Request to Police
+Begins with "Therefore, I respectfully request the Hon'ble Police Officer to" and formally requests site inspection, identification of responsible parties, recovery of lost items (if applicable), and appropriate legal action, ending with the word "humbly requested."
+
+Section 11 — Closing and Signature Block
+Line 1: Yours faithfully,
+(Leave at least two blank lines for signature)
+Line 2: ({c_name})
+
+Transcript:
+\"\"\"
+{transcript}
+\"\"\""""
 
 
+# ==========================================
+# 8. Hindi Complaint Letter Prompt
+# ==========================================
+
+def _get_complaint_letter_prompt_hi(fact_list: str, fields_ref: str, current_date_str: str, place_clean: str, district: str, station: str, c_id_line: str, c_name: str, transcript: str) -> str:
+    return f"""You are an expert Police Station Scribe specializing in drafting formal police complaint petitions for citizens.
+Using the chronological fact list, transcription statement, and any verified case metadata below, draft a formal Complaint Letter in Hindi (Devanagari script) suitable for registration in the police station files.
+
+Chronological Fact List:
+\"\"\"
+{fact_list}
+\"\"\"
+
+{fields_ref}
+
+CRITICAL LEGAL ACCURACY RULES — DO NOT FABRICATE DATA:
+- The letter MUST be strictly grounded in the provided transcription text.
+- Do NOT introduce any name, place, date, number, or fact that does not appear in the provided transcript.
+- If information is unclear or partial in the transcript, reflect it as unclear or omit it rather than inventing specifics.
+- Fabricating any detail, especially names of accused persons, is STRICTLY FORBIDDEN.
+- All location and date references must be in correct DD/MM/YYYY format.
+
+CRITICAL NARRATIVE COMPLETENESS RULES — DO NOT OMIT RELEVANT FACTS:
+- The narrative paragraphs (specifically Section 6 and Section 7) must incorporate every fact stated in the transcript.
+- Pre-Narrative Fact Extraction: Before writing the narrative paragraphs, build an internal chronological list of every distinct fact. No fact may be silently dropped.
+- Include household or living situation context.
+- Include the exact sequence of events, third-party names and roles, physical scene details, and exact timing.
+
+CRITICAL VERBATIM USER-EDITED TRANSCRIPT PRESERVATION RULES:
+- The input transcript is the FINAL, VERIFIED, USER-EDITED transcript text. Respect all edits made verbatim.
+- Preserve all street numbers, phone numbers, dates, times, and financial amounts exactly as written.
+
+CRITICAL FORMAT RULES:
+1. You MUST follow the exact format structure below. Do not deviate.
+2. DO NOT include any conversational preamble, introductory sentences, or markdown code blocks.
+3. Output must start directly with the Location and Date block.
+4. In the body paragraphs, write from the FIRST-PERSON perspective of the complainant (using 'मैं', 'मेरा', 'मुझे').
+5. The date in Section 1 MUST reflect the actual date of letter generation: {current_date_str}.
+6. थाने और जिले का अनुवाद (अनिवार्य): पुलिस थाने का नाम '{station}' और जिले का नाम '{district}' अंग्रेजी में लॉगिन अधिकारी के डेटाबेस रिकॉर्ड से प्रदान किए गए हैं। आपको इन दोनों नामों को पत्र में हिंदी देवनागरी लिपि में STRICTLY transliterate/translate करना MUST है (जैसे "Hebbal Police Station" → "हेब्बाल पुलिस थाना", "Bangalore North" → "बैंगलोर उत्तर")। अंग्रेजी नाम जैसे-का-तैसा लिखना STRICTLY FORBIDDEN है।
+
+THE EXACT REQUIRED LETTER STRUCTURE — FOLLOW PRECISELY:
+Every generated complaint letter must follow this exact section-by-section structure in Hindi, with no sections skipped (except Section 8 if not applicable):
+
+Section 1 — स्थान और दिनांक (ऊपर, दाईं ओर)
+पंक्ति 1: स्थान: [शिकायतकर्ता का शहर/इलाका, transcript से निकालें। यदि उपलब्ध न हो तो {place_clean}]
+पंक्ति 2: दिनांक: {current_date_str}
+
+Section 2 — पता ब्लॉक (बाईं ओर)
+पंक्ति 1: सेवा में,
+पंक्ति 2: मान्य थानाधिकारी / पुलिस इंस्पेक्टर,
+पंक्ति 3: {station} (यह नाम अंग्रेजी में है — इसे हिंदी देवनागरी लिपि में TRANSLATE करें, जैसे "Hebbal Police Station" → "हेब्बाल पुलिस थाना"),
+पंक्ति 4: {district} (यह नाम अंग्रेजी में है — इसे हिंदी देवनागरी लिपि में TRANSLATE करें, जैसे "Bangalore North" → "बैंगलोर उत्तर")।
+
+Section 3 — शिकायतकर्ता पहचान ब्लॉक
+Label: {c_id_line}
+(शिकायतकर्ता पहचान ब्लॉक को बिल्कुल वैसे ही आउटपुट करें जैसा निर्दिष्ट है। यह एक ही पंक्ति में अल्पविराम से अलग होना चाहिए। केवल verified transcript डेटा का उपयोग करें।)
+
+Section 4 — अभिवादन
+पंक्ति 1: मान्यवर,
+
+Section 5 — विषय (अनिवार्य)
+Label: विषय: [एक संक्षिप्त हिंदी वाक्य जो शिकायत का सारांश देता हो, "शिकायत" शब्द के साथ समाप्त हो]
+
+Section 6 — प्रारंभिक वर्णनात्मक अनुच्छेद
+"मैं, [नाम], निवासी..." से शुरू करें और transcript में बताए गए निवास/संपत्ति संदर्भ और व्यक्तिगत विवरण स्थापित करें।
+
+Section 7 — घटना वर्णन
+एक या अधिक अनुच्छेद, कालानुक्रमिक क्रम में, जैसा transcript में बताया गया है — प्रथम पुरुष ('मैं', 'मेरा', 'मुझे') में।
+
+Section 8 — मद विवरण सूची (सशर्त — केवल तभी शामिल करें जब लागू हो)
+केवल तब शामिल करें जब incident में चोरी/संपत्ति से संबंधित स्पष्ट रूप से सूचीबद्ध वस्तुएं हों।
+**चुराए गए/जब्त सामान का विवरण:**
+1. [विवरण]
+
+Section 9 — समापन सारांश अनुच्छेद
+घटना की समय अवधि का सारांश, जिम्मेदार व्यक्तियों की जानकारी (यदि उपलब्ध हो), और अनुरोध की ओर संक्रमण।
+
+Section 10 — पुलिस से औपचारिक अनुरोध
+"अतः मान्य पुलिस अधिकारी से विनम्र निवेदन है कि" से शुरू करें और स्थल निरीक्षण, जिम्मेदार व्यक्तियों की पहचान, खोई हुई वस्तुओं की वसूली (यदि लागू हो), और उचित कानूनी कार्रवाई का अनुरोध करें, "विनती है।" के साथ समाप्त करें।
+
+Section 11 — समापन और हस्ताक्षर ब्लॉक
+पंक्ति 1: आपका विश्वासी,
+(हस्ताक्षर के लिए कम से कम दो खाली पंक्तियाँ छोड़ें)
+पंक्ति 2: ({c_name})
+
+Transcript:
+\"\"\"
+{transcript}
+\"\"\""""

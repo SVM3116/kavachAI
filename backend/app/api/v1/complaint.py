@@ -34,6 +34,7 @@ class LetterRequestPayload(BaseModel):
     model: str = "gemini-2.5-flash"
     station_name: Optional[str] = None
     district_name: Optional[str] = None
+    letter_language: str = "kn"  # 'kn' = Kannada (default), 'en' = English, 'hi' = Hindi
 
 
 class ExtractionPayload(BaseModel):
@@ -304,7 +305,8 @@ def print_job_complete(job_name: str, duration_sec: float, summary_items: dict =
 async def transcribe_audio_endpoint(
     audio_file: Optional[UploadFile] = File(None),
     cleaned_audio_path: Optional[str] = Form(None),
-    model_name: str = Form("gemini-3.5-flash")
+    model_name: str = Form("gemini-3.5-flash"),
+    transcription_language: str = Form("kn")  # 'kn' = Kannada (default), 'en' = English, 'hi' = Hindi
 ):
     """Transcribes audio using Gemini Speech-to-Text Model with server-side disk fallback."""
     temp_path = None
@@ -388,7 +390,7 @@ async def transcribe_audio_endpoint(
             transcript, latency = await asyncio.wait_for(
                 loop.run_in_executor(
                     None,
-                    functools.partial(transcribe_audio, settings.GEMINI_API_KEY, model_name, target_path)
+                    functools.partial(transcribe_audio, settings.GEMINI_API_KEY, model_name, target_path, transcription_language)
                 ),
                 timeout=300.0
             )
@@ -559,6 +561,8 @@ async def generate_letter_endpoint(payload: LetterRequestPayload):
                 payload.district_name or "",
                 resolved_model,
                 resolved_model,  # force_model
+                None,  # fact_list
+                payload.letter_language or "kn",  # letter_language
             )
         )
 
@@ -731,13 +735,6 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                 complaint = res.scalar_one_or_none()
 
                 if complaint:
-                    # Merge core complaint fields (always authoritative from DB)
-                    enriched["complaintReferenceNumber"] = complaint.complaint_reference_number
-                    enriched["caseRefNo"] = complaint.complaint_reference_number
-                    enriched["verificationMethod"] = complaint.verification_method or "MANUAL_SIGNATURE"
-                    enriched["verification_method"] = complaint.verification_method or "MANUAL_SIGNATURE"
-                    enriched["verificationStatus"] = complaint.verification_status or "RECORDED"
-                    enriched["verifiedAt"] = format_ist(complaint.verified_at) if complaint.verified_at else ""
                     enriched["complainantName"] = complaint.complainant_name or payload.get("complainantName", "")
                     enriched["fatherOrHusbandName"] = complaint.father_or_husband_name or payload.get("fatherOrHusbandName", "")
                     enriched["age"] = complaint.age or payload.get("age", "")
@@ -750,7 +747,7 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                     enriched["incidentLocation"] = complaint.incident_location or payload.get("incidentLocation", "")
                     enriched["incidentNature"] = complaint.nature_of_incident or payload.get("incidentNature", "")
                     enriched["incidentDescription"] = complaint.incident_description or payload.get("incidentDescription", "")
-                    enriched["jurisdictionConfirmed"] = complaint.jurisdiction_details or payload.get("jurisdictionConfirmed", "Yes Within Jurisdiction")
+                    enriched["jurisdictionConfirmed"] = complaint.jurisdiction_details or payload.get("jurisdictionConfirmed", "")
                     enriched["status"] = complaint.complaint_status or payload.get("status", "Registered")
                     # receivedOn: format complaint.received_on (UTC in DB -> IST string)
                     db_received_on = format_ist(complaint.received_on) if complaint.received_on else ""
@@ -829,8 +826,6 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                         enriched["receivingOfficerKgid"]     = off_badge
                         enriched["receivingOfficerDesignation"]   = off_desig
                         enriched["receivingOfficerDesignationKn"] = off_desig
-                        enriched["complainantOtpVerified"]    = getattr(complaint, "complainant_otp_verified", False)
-                        enriched["complainantOtpVerifiedAt"]  = getattr(complaint, "complainant_otp_verified_at", None).strftime("%Y-%m-%d %H:%M IST") if getattr(complaint, "complainant_otp_verified_at", None) else ""
                         enriched["complainantMobile"]         = getattr(complaint, "mobile_number", "")
 
                     # Fix supporting_documents duplicates: deduplicate by (name, size)
@@ -895,6 +890,11 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
     try:
         await ensure_pdf_service_running()
         pdf_service_url = f"http://localhost:{settings.PDF_SERVICE_PORT}/generate-pdf"
+        
+        # Registration copy PDF must STRICTLY ALWAYS use Kannada language ("kn")
+        enriched["language"] = "kn"
+        enriched["letterLanguage"] = "kn"
+        
         async with httpx.AsyncClient() as client:
             response = await client.post(pdf_service_url, json={
                 "type": "registration",

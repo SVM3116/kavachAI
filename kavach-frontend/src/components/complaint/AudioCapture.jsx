@@ -145,12 +145,23 @@ export const AudioCapture = ({
   letterError,
   setLetterError,
   onSaveDraft,
-  onAudioPreviewReady,   // callback(url, filename) — tells parent to show StickyAudioPlayer
+  onAudioPreviewReady,
   onSTTSuccess,
   setGlobalLoading,
-  setGlobalLoadingMode
+  setGlobalLoadingMode,
+  transcriptionLanguage = 'kn',
+  setTranscriptionLanguage,
+  letterLanguage: parentLetterLanguage = 'kn',
+  setLetterLanguage: parentSetLetterLanguage
 }) => {
   const { language, t } = useLanguage();
+
+  // Letter language local state (synced with parent)
+  const [localLetterLanguage, setLocalLetterLanguage] = useState(parentLetterLanguage || 'kn');
+  const setLetterLang = (lang) => {
+    setLocalLetterLanguage(lang);
+    if (parentSetLetterLanguage) parentSetLetterLanguage(lang);
+  };
   
   // Local UI States
   const [isRecording, setIsRecording] = useState(false);
@@ -425,6 +436,7 @@ export const AudioCapture = ({
         formData.append('audio_file', selectedFile);
       }
       formData.append('model_name', transcriptionModel);
+      formData.append('transcription_language', transcriptionLanguage);
 
       const response = await axios.post(`${API_BASE_URL}/api/v1/complaint/transcribe`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -452,11 +464,11 @@ export const AudioCapture = ({
 
         const cleanedText = geminiText.replace(/\*\*/g, '');
         setTranscriptText(cleanedText);
-        setDetectedLanguage('kn');
+        setDetectedLanguage(transcriptionLanguage);
         setShowTranscriptView(true);
 
         if (onSTTSuccess) {
-          await onSTTSuccess(cleanedText, 'kn', data.cleaned_audio_path || finalCleanedPath);
+          await onSTTSuccess(cleanedText, transcriptionLanguage, data.cleaned_audio_path || finalCleanedPath);
         } else if (onSaveDraft) {
           await onSaveDraft({
             rawTranscriptText: cleanedText,
@@ -519,7 +531,7 @@ export const AudioCapture = ({
               <span style={{ fontSize: '13px', fontWeight: '500' }}>{letterError}</span>
               <button
                 type="button"
-                onClick={() => onComplete(transcriptText, detectedLanguage)}
+                onClick={() => onComplete(transcriptText, detectedLanguage, localLetterLanguage)}
                 className="btn btn-outline btn-sm"
                 style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)' }}
               >
@@ -604,10 +616,30 @@ export const AudioCapture = ({
             </button>
 
             <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+
+              {/* Letter Language Selector */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f1f5f9', borderRadius: '8px', padding: '4px 8px', border: '1px solid var(--color-border)' }}>
+                <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                  {language === 'kn' ? 'ಪತ್ರ ಭಾಷೆ:' : 'Letter:'}
+                </span>
+                {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
+                  <button key={opt.code} type="button"
+                    onClick={() => setLetterLang(opt.code)}
+                    style={{
+                      padding: '3px 10px', borderRadius: '5px', border: 'none', cursor: 'pointer',
+                      fontSize: '11.5px', fontWeight: '700', transition: 'all 0.15s',
+                      background: localLetterLanguage === opt.code ? 'var(--color-navy)' : 'transparent',
+                      color: localLetterLanguage === opt.code ? '#fff' : 'var(--color-text-secondary)'
+                    }}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
-                  onComplete(transcriptText, detectedLanguage);
+                  onComplete(transcriptText, detectedLanguage, localLetterLanguage);
                 }}
                 className="btn btn-secondary"
                 disabled={!transcriptText || transcriptText.trim() === ''}
@@ -913,6 +945,24 @@ export const AudioCapture = ({
                     {language === 'kn' ? '← ಮೊದಲು "ಆಡಿಯೋ ಶುದ್ಧೀಕರಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ' : '← Click "Clean Audio" first'}
                   </span>
                 )}
+                {/* Transcription Language Selector */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f1f5f9', borderRadius: '8px', padding: '4px 8px', border: '1px solid var(--color-border)' }}>
+                  <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                    {language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಭಾಷೆ:' : 'Transcribe to:'}
+                  </span>
+                  {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
+                    <button key={opt.code} type="button"
+                      onClick={() => setTranscriptionLanguage && setTranscriptionLanguage(opt.code)}
+                      style={{
+                        padding: '3px 10px', borderRadius: '5px', border: 'none', cursor: 'pointer',
+                        fontSize: '11.5px', fontWeight: '700', transition: 'all 0.15s',
+                        background: transcriptionLanguage === opt.code ? 'var(--color-saffron, #e67e22)' : 'transparent',
+                        color: transcriptionLanguage === opt.code ? '#fff' : 'var(--color-text-secondary)'
+                      }}>
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={handleProcessAudio}

@@ -88,7 +88,7 @@ export const TopNavbar = ({ onToggleMobileSidebar, isSidebarCollapsed, setIsSide
           </div>
         </div>
 
-        {/* Station Badge Shifted Right */}
+        {/* Station Badge */}
         <div className="topnav-station-badge desktop-only" style={{
           display: 'flex',
           alignItems: 'center',
@@ -100,11 +100,10 @@ export const TopNavbar = ({ onToggleMobileSidebar, isSidebarCollapsed, setIsSide
           fontSize: '13px',
           fontWeight: '700',
           color: 'var(--color-navy, #0D2137)',
-          whiteSpace: 'nowrap',
-          marginLeft: '4rem'
+          whiteSpace: 'nowrap'
         }}>
           <MapPin size={15} style={{ color: 'var(--color-saffron, #D4860B)', flexShrink: 0 }} />
-          <span>{user?.stationKn || user?.station || 'Udyambag Police Station'}</span>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.stationKn || user?.station || 'Udyambag Police Station'}</span>
         </div>
       </div>
 

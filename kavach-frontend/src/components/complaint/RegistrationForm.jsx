@@ -53,7 +53,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
     incidentTime: regFormDetails?.incidentTime || initialData?.incidentTime || '',
     incidentLocation: regFormDetails?.incidentLocation || initialData?.incidentLocation || '',
     incidentDescription: regFormDetails?.incidentDescription || initialData?.incidentDescription || '',
-    jurisdictionConfirmed: regFormDetails?.jurisdictionConfirmed || 'yes',
+    jurisdictionConfirmed: (regFormDetails?.jurisdictionConfirmed === 'yes' || regFormDetails?.jurisdictionConfirmed === 'no') ? regFormDetails.jurisdictionConfirmed : '',
     incidentNature: regFormDetails?.incidentNature || initialData?.incidentNature || ''
   };
 
@@ -222,12 +222,25 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
     }
   };
 
-  const onSubmit = (data) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const onSubmit = async (data) => {
+    if (!data.jurisdictionConfirmed || (data.jurisdictionConfirmed !== 'yes' && data.jurisdictionConfirmed !== 'no')) {
+      setError('jurisdictionConfirmed', {
+        type: 'manual',
+        message: language === 'kn' ? 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ ಕಡ್ಡಾಯವಾಗಿದೆ' : 'Jurisdiction confirmation is required'
+      });
+      return;
+    }
+
     const formalLetter = letterText || regFormDetails?.formalComplaintLetter || regFormDetails?.complaintLetter || initialData?.complaintLetter || initialData?.formalComplaintLetter || '';
     const transcript = transcriptText || regFormDetails?.rawTranscriptText || regFormDetails?.transcript || '';
 
     const payload = {
       ...data,
+      caseRefNo: regFormDetails?.caseRefNo || initialData?.caseRefNo || initialData?.complaintReferenceNumber || '',
+      complaintReferenceNumber: regFormDetails?.complaintReferenceNumber || initialData?.complaintReferenceNumber || initialData?.caseRefNo || '',
+      draftRef: regFormDetails?.caseRefNo || initialData?.caseRefNo || initialData?.complaintReferenceNumber || '',
       incidentDateTime: data.incidentDate && data.incidentTime ? `${data.incidentDate}T${data.incidentTime}` : data.incidentDate || '',
       files: uploadedFiles,
       evidenceFiles: evidenceFileObjects,
@@ -244,7 +257,16 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
     };
 
     setRegFormDetails(payload);
-    onComplete();
+    setIsSubmitting(true);
+    try {
+      if (onComplete) {
+        await onComplete(payload);
+      }
+    } catch (err) {
+      console.error("Error submitting complaint:", err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const currentDateTimeString = fmtIST(new Date());
@@ -273,6 +295,8 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
           attachedDocuments: previewFiles,
           receivedOn: currentDateTimeString,
           caseRefNo: language === 'kn' ? 'ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ ರಚಿಸಲಾಗುವುದು' : 'Will be generated on registration',
+          language: 'kn',
+          letterLanguage: 'kn',
           isPreview: true
         },
         {
@@ -542,6 +566,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                     <CustomSelect
                       value={value}
                       onChange={onChange}
+                      hasError={!!errors.jurisdictionConfirmed}
                       options={[
                         { value: 'yes', label: language === 'kn' ? 'ಹೌದು (ಈ ಠಾಣಾ ವ್ಯಾಪ್ತಿ)' : 'Yes (Inside Station Jurisdiction)' },
                         { value: 'no', label: language === 'kn' ? 'ಇಲ್ಲ (ಇತರ ಠಾಣಾ ವರ್ಗಾವಣೆ)' : 'No (Transfer to Other Station)' }
@@ -746,10 +771,11 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
 
             <button
               type="submit"
+              disabled={isSubmitting}
               className="btn btn-secondary"
               style={{
-                background: 'var(--color-saffron)',
-                color: '#0b192c',
+                background: isSubmitting ? '#cbd5e1' : 'var(--color-saffron)',
+                color: isSubmitting ? '#64748b' : '#0b192c',
                 fontWeight: '800',
                 padding: '0.85rem 1.75rem',
                 fontSize: '14.5px',
@@ -758,11 +784,12 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                 gap: '10px',
                 border: 'none',
                 borderRadius: '8px',
-                boxShadow: '0 4px 14px rgba(240, 140, 50, 0.35)'
+                boxShadow: isSubmitting ? 'none' : '0 4px 14px rgba(240, 140, 50, 0.35)',
+                cursor: isSubmitting ? 'not-allowed' : 'pointer'
               }}
             >
-              <ShieldCheck size={18} />
-              <span>{language === 'kn' ? 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ದೂರು ನೋಂದಾಯಿಸಿ' : 'Confirm & Finalize Complaint Registration'}</span>
+              {isSubmitting ? <CheckCircle size={18} className="spin" /> : <ShieldCheck size={18} />}
+              <span>{isSubmitting ? (language === 'kn' ? 'ನೋಂದಾಯಿಸಲಾಗುತ್ತಿದೆ...' : 'Registering Complaint...') : (language === 'kn' ? 'ಖಚಿತಪಡಿಸಿ ಮತ್ತು ದೂರು ನೋಂದಾಯಿಸಿ' : 'Confirm & Finalize Complaint Registration')}</span>
             </button>
           </div>
         </div>

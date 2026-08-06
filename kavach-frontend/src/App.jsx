@@ -91,6 +91,9 @@ export const App = () => {
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms-and-conditions" element={<TermsPage />} />
+        <Route path="/disclaimer" element={<DisclaimerPage />} />
 
         {/* Protected System Shell Routes */}
         <Route
@@ -180,10 +183,6 @@ export const App = () => {
               </ProtectedRoute>
             }
           />
-
-          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
-          <Route path="/terms-and-conditions" element={<TermsPage />} />
-          <Route path="/disclaimer" element={<DisclaimerPage />} />
         </Route>
 
         {/* Fallback Catch-All */}

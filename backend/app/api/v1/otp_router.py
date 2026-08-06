@@ -379,53 +379,7 @@ async def verify_email_otp(payload: VerifyOTPRequest, db: AsyncSession = Depends
     }
 
 
-@router.post("/send-complainant-otp")
-async def send_complainant_otp(payload: ComplainantOTPRequest):
-    mobile = payload.mobile_number.strip()
-    if not mobile or len(mobile) < 10:
-        raise HTTPException(status_code=400, detail="Invalid mobile number.")
 
-    otp_code = f"{random.randint(100000, 999999)}"
-    _otp_store[mobile] = {
-        "otp": otp_code,
-        "expires_at": time.time() + 300
-    }
-
-    logger.info(f"📱 [COMPLAINANT MOBILE OTP] Mobile: {mobile} | OTP: {otp_code}")
-
-    return {
-        "status": "success",
-        "message": f"Verification OTP sent to complainant mobile {mobile}.",
-        "dev_otp": otp_code  # Returned for instant dev/testing convenience
-    }
-
-
-@router.post("/verify-complainant-otp")
-async def verify_complainant_otp(payload: VerifyOTPRequest):
-    mobile = payload.key.strip()
-    user_otp = payload.otp.strip()
-
-    record = _otp_store.get(mobile)
-    if not record:
-        raise HTTPException(status_code=400, detail="OTP expired or not found. Please request a new OTP.")
-
-    if time.time() > record["expires_at"]:
-        _otp_store.pop(mobile, None)
-        raise HTTPException(status_code=400, detail="OTP expired. Please request a new OTP.")
-
-    if record["otp"] != user_otp:
-        raise HTTPException(status_code=400, detail="Invalid OTP code. Please try again.")
-
-    _otp_store.pop(mobile, None)
-    return {
-        "status": "success",
-        "message": "Complainant mobile number verified successfully!",
-        "verification_stamp": {
-            "verified": True,
-            "verified_at": datetime.now().isoformat(),
-            "method": "MOBILE_OTP"
-        }
-    }
 
 
 class VerifyOfficerMobilePayload(BaseModel):

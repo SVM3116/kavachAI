@@ -35,6 +35,8 @@ export const ComplaintModule = () => {
   const [transcriptText, setTranscriptText] = useState('');
   const [detectedLanguage, setDetectedLanguage] = useState('');
   const [showTranscriptView, setShowTranscriptView] = useState(false);
+  const [transcriptionLanguage, setTranscriptionLanguage] = useState('kn'); // 'kn', 'hi', 'en'
+  const [letterLanguage, setLetterLanguage] = useState('kn');                // 'kn', 'hi', 'en'
 
   // Step 2: Letter Generation States
   const [letterText, setLetterText] = useState('');
@@ -45,9 +47,10 @@ export const ComplaintModule = () => {
   const [regFormDetails, setRegFormDetails] = useState(null);
   const [factList, setFactList] = useState('');
 
-  const { cases, saveDraft, getCaseByRef } = useComplaints();
+  const { cases, addCase, saveDraft, getCaseByRef } = useComplaints();
 
   const [currentDraftRef, setCurrentDraftRef] = useState(null);
+  const [registeredCase, setRegisteredCase] = useState(null);
   const draftRefLock = React.useRef(null);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
 
@@ -82,10 +85,8 @@ export const ComplaintModule = () => {
           const encodedRef = encodeURIComponent(decodedResume);
           if (stepToUse === 2) {
             navigate(`/complaints/letter/${encodedRef}`, { replace: true });
-          } else if (stepToUse === 3) {
+          } else if (stepToUse === 3 || stepToUse === 4) {
             navigate(`/complaints/form/${encodedRef}`, { replace: true });
-          } else if (stepToUse === 4) {
-            navigate(`/complaints/verify/${encodedRef}`, { replace: true });
           } else {
             navigate(`/complaints/transcription/${encodedRef}`, { replace: true });
           }
@@ -100,7 +101,10 @@ export const ComplaintModule = () => {
       setStep(2);
     } else if (path.includes('/complaints/form')) {
       setStep(3);
-    } else if (path.includes('/complaints/verify') || path.includes('/complaints/success')) {
+    } else if (path.includes('/complaints/verify')) {
+      const targetRef = activeRef || currentDraftRef || 'draft';
+      navigate(`/complaints/form/${encodeURIComponent(targetRef)}`, { replace: true });
+    } else if (path.includes('/complaints/success')) {
       setStep(4);
     } else if (path.includes('/complaints/transcription')) {
       setStep(1);
@@ -121,7 +125,14 @@ export const ComplaintModule = () => {
               setShowTranscriptView(true);
             }
           }
-          if (c.formalComplaintLetter) setLetterText(c.formalComplaintLetter);
+          if (c.formalComplaintLetter) {
+            setLetterText(c.formalComplaintLetter);
+            // Restore the language the letter was generated in
+            const _lt = c.formalComplaintLetter;
+            if (/[\u0C80-\u0CFF]/.test(_lt)) setLetterLanguage('kn');
+            else if (/[\u0900-\u097F]/.test(_lt)) setLetterLanguage('hi');
+            else if (_lt.length > 0) setLetterLanguage('en');
+          }
           if (c.cleanedAudioPath) {
             setAudioUrl(c.cleanedAudioPath);
             setStickyAudioUrl(c.cleanedAudioPath);
@@ -337,13 +348,15 @@ export const ComplaintModule = () => {
     navigate(`/complaints/transcription/${encodeURIComponent(targetRef)}`);
   };
 
-  const handleTranscriptionComplete = async (finalTranscript, detLang) => {
+  const handleTranscriptionComplete = async (finalTranscript, detLang, letterLang) => {
     setTranscriptText(finalTranscript);
     setDetectedLanguage(detLang);
+    const resolvedLetterLang = letterLang || letterLanguage || 'kn';
+    setLetterLanguage(resolvedLetterLang);
     setLetterError('');
     setLoading(true);
     setLoadingMode('letter');
-    setLoadingMessage(language === 'kn' ? 'ದೂರು ಪತ್ರವನ್ನು ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Generating Complaint Letter... AI is drafting the official Kannada letter from the transcript.');
+    setLoadingMessage(language === 'kn' ? 'ದೂರು ಪತ್ರವನ್ನು ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Generating Complaint Letter...');
 
     try {
       const response = await axios.post(
@@ -351,8 +364,9 @@ export const ComplaintModule = () => {
         {
           transcript: finalTranscript,
           model: letterModel,
-          station_name: user?.stationKn || user?.station || "",
-          district_name: user?.districtKn || user?.district || ""
+          station_name: user?.station || user?.stationKn || "",
+          district_name: user?.district || user?.districtKn || "",
+          letter_language: resolvedLetterLang
         },
         { timeout: 180000 }
       );
@@ -557,6 +571,10 @@ export const ComplaintModule = () => {
           letterError={letterError}
           setLetterError={setLetterError}
           onSaveDraft={handleSaveDraft}
+          transcriptionLanguage={transcriptionLanguage}
+          setTranscriptionLanguage={setTranscriptionLanguage}
+          letterLanguage={letterLanguage}
+          setLetterLanguage={setLetterLanguage}
         />
       )}
 
@@ -567,6 +585,7 @@ export const ComplaintModule = () => {
           transcriptText={transcriptText}
           letterText={letterText}
           setLetterText={setLetterText}
+          letterLanguage={letterLanguage || 'kn'}
           onBack={() => {
             setStep(1);
             const ref = activeRef || currentDraftRef;
@@ -605,13 +624,27 @@ export const ComplaintModule = () => {
             regFormDetails={regFormDetails}
             setRegFormDetails={setRegFormDetails}
             onBack={() => { setStep(2); navigate(`/complaints/letter/${encodeURIComponent(activeRef || 'draft')}`); }}
-            onComplete={() => { setStep(4); navigate(`/complaints/verify/${encodeURIComponent(activeRef || 'draft')}`); }}
+            onComplete={async (payload) => {
+              const draftRefToUse = activeRef || currentDraftRef || payload.caseRefNo || payload.complaintReferenceNumber || payload.draftRef;
+              const finalPayload = {
+                ...payload,
+                caseRefNo: draftRefToUse,
+                complaintReferenceNumber: draftRefToUse,
+                draftRef: draftRefToUse
+              };
+              const savedCase = await addCase(finalPayload, selectedFile || audioUrl);
+              if (savedCase) {
+                const ref = savedCase.caseRefNo || savedCase.case_reference_number || 'REGISTERED';
+                setRegisteredCase(savedCase);
+                navigate(`/complaints/success/${encodeURIComponent(ref)}`, { replace: true });
+              }
+            }}
             onSaveDraft={handleSaveDraft}
           />
         </div>
       )}
 
-      {step === 4 && (
+      {(step === 4 || location.pathname.includes('/complaints/success')) && (
         <RegistrationDraftView
           regDetails={{ 
             ...regFormDetails, 
@@ -629,6 +662,7 @@ export const ComplaintModule = () => {
           onBack={() => { setStep(3); navigate(`/complaints/form/${encodeURIComponent(activeRef || 'draft')}`); }}
           onReset={handleReset}
           audioFile={selectedFile || audioUrl}
+          registeredCase={registeredCase}
         />
       )}
     </div>

@@ -292,7 +292,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
               <div className="sidebar-nav-item-icon">{item.icon}</div>
               <span className="sidebar-nav-item-text">{item.label}</span>
               {item.comingSoon && (
-                <Lock size={12} style={{ marginLeft: 'auto', color: '#94a3b8', opacity: 0.6 }} />
+                <Lock size={12} className="sidebar-nav-lock-icon" />
               )}
             </NavLink>
           );
