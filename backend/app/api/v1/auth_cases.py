@@ -298,8 +298,7 @@ async def api_get_cases(request: Request):
 
         except Exception as e:
             logger.error("Cases fetch error", exc_info=True)
-
-    return {"status": "success", "cases": []}
+            raise HTTPException(status_code=500, detail=f"Failed to fetch cases: {str(e)}")
 
 
 @router.post("/api/cases/draft")
