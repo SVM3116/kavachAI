@@ -595,28 +595,10 @@ async def api_create_case(request: Request):
                     ex_res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == existing_ref))
                     target_complaint = ex_res.scalar_one_or_none()
 
-                # Fallback: if no target_complaint found by exact existing_ref, check for any active Draft record for this officer/station
                 if not target_complaint:
-                    draft_res = await session.execute(
-                        select(Complaint)
-                        .where(
-                            Complaint.police_station_id == (station.station_id if station else None),
-                            Complaint.complaint_status == "Draft"
-                        )
-                        .order_by(Complaint.updated_at.desc())
-                        .limit(1)
-                    )
-                    draft_candidate = draft_res.scalar_one_or_none()
-                    if draft_candidate:
-                        target_complaint = draft_candidate
-
-                if target_complaint:
-                    # Upgrade draft reference to official ref_no
-                    target_complaint.complaint_reference_number = ref_no
-                else:
                     target_complaint = Complaint(
                         complaint_reference_number=ref_no,
-                        police_station_id=station.station_id
+                        police_station_id=station.station_id if station else None
                     )
                     session.add(target_complaint)
 
