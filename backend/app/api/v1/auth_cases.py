@@ -1297,6 +1297,7 @@ async def api_get_single_case(request: Request, case_ref_no: str):
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
         try:
+            async with AsyncSessionLocal() as session:
                 c = await find_complaint_by_ref(session, case_ref_no)
                 if not c:
                     raise HTTPException(status_code=404, detail="Case record not found.")
