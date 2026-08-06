@@ -8,7 +8,7 @@ function loadKannadaFont(pdfDoc) {
   const fontPath = path.join(__dirname, '..', 'fonts', 'NudiUni01e.ttf');
   const fontBytes = fs.readFileSync(fontPath);
   pdfDoc.registerFontkit(fontkit);
-  return pdfDoc.embedFont(fontBytes, { subset: true });
+  return pdfDoc.embedFont(fontBytes, { subset: false });
 }
 
 function splitTextIntoRuns(text) {
