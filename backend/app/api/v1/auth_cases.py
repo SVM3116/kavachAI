@@ -291,7 +291,7 @@ async def api_get_cases(request: Request):
                         "receivingOfficerDesignation": off_desig,
                         "receivingOfficerKn": off_name,
                         "receivingOfficerDesignationKn": off_desig,
-                        "jurisdictionConfirmed": c.jurisdiction_details or "",
+                        "jurisdictionConfirmed": getattr(c, "jurisdiction_details", "") or "",
                         "lastEditedByName": last_edit_name,
                         "lastEditedByKgid": last_edit_badge,
                         "lastEditedAt": last_edit_at,
@@ -1352,7 +1352,7 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                     "receivingOfficerDesignation": off_desig,
                     "receivingOfficerKn": off_name,
                     "receivingOfficerDesignationKn": off_desig,
-                    "jurisdictionConfirmed": c.jurisdiction_details or ""
+                    "jurisdictionConfirmed": getattr(c, "jurisdiction_details", "") or ""
                 }
                 return {
                     "status": "success",
