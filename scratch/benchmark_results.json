@@ -1,0 +1,110 @@
+[
+  {
+    "index": 1,
+    "filename": "ENGLISH.mp3",
+    "language": "en",
+    "model": "gemini-3.5-flash",
+    "timings": {
+      "transcription_sec": 20.28
+    },
+    "status": "EXCEPTION: ('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+  },
+  {
+    "index": 2,
+    "filename": "HINDI1.mp3",
+    "language": "hi",
+    "model": "gemini-3.5-flash",
+    "timings": {
+      "transcription_sec": 23.9,
+      "letter_sec": 60.07,
+      "extraction_sec": 12.06,
+      "registration_sec": 0.28
+    },
+    "status": "FAILED_REGISTRATION"
+  },
+  {
+    "index": 3,
+    "filename": "HINDI2.m4a",
+    "language": "hi",
+    "model": "gemini-3.5-flash",
+    "timings": {
+      "transcription_sec": 25.55,
+      "letter_sec": 62.8,
+      "extraction_sec": 10.9,
+      "registration_sec": 0.2
+    },
+    "status": "FAILED_REGISTRATION"
+  },
+  {
+    "index": 10,
+    "filename": "8 - WhatsApp Audio 2026-07-28 at 11.43.12.mp4",
+    "language": "kn",
+    "model": "gemini-3.5-flash",
+    "timings": {
+      "transcription_sec": 49.88,
+      "letter_sec": 64.25,
+      "extraction_sec": 14.93,
+      "registration_sec": 0.11
+    },
+    "status": "FAILED_REGISTRATION"
+  },
+  {
+    "index": 6,
+    "filename": "3 - WhatsApp Audio 2026-07-28 at 11.23.43 (2).mp4",
+    "language": "kn",
+    "model": "gemini-3.5-flash",
+    "timings": {
+      "transcription_sec": 56.38,
+      "letter_sec": 71.78,
+      "extraction_sec": 18.38,
+      "registration_sec": 0.1
+    },
+    "status": "FAILED_REGISTRATION"
+  },
+  {
+    "index": 7,
+    "filename": "4 - WhatsApp Audio 2026-07-28 at 11.23.44.mp4",
+    "language": "kn",
+    "model": "gemini-3.5-flash",
+    "timings": {
+      "transcription_sec": 70.15,
+      "letter_sec": 52.13,
+      "extraction_sec": 15.03
+    },
+    "status": "EXCEPTION: ('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+  },
+  {
+    "index": 5,
+    "filename": "2 - WhatsApp Audio 2026-07-28 at 11.23.43 (1).mp4",
+    "language": "kn",
+    "model": "gemini-3.5-flash",
+    "timings": {},
+    "status": "EXCEPTION: HTTPSConnectionPool(host='kavachai-ekyn2y6s5q-el.a.run.app', port=443): Read timed out. (read timeout=180)"
+  },
+  {
+    "index": 9,
+    "filename": "6 - WhatsApp Audio 2026-07-28 at 11.43.11.mp4",
+    "language": "kn",
+    "model": "gemini-3.5-flash",
+    "timings": {},
+    "status": "EXCEPTION: HTTPSConnectionPool(host='kavachai-ekyn2y6s5q-el.a.run.app', port=443): Read timed out."
+  },
+  {
+    "index": 8,
+    "filename": "5 - WhatsApp Audio 2026-07-28 at 11.35.42.mp4",
+    "language": "kn",
+    "model": "gemini-3.5-flash",
+    "timings": {},
+    "status": "EXCEPTION: HTTPSConnectionPool(host='kavachai-ekyn2y6s5q-el.a.run.app', port=443): Read timed out."
+  },
+  {
+    "index": 4,
+    "filename": "1 - WhatsApp Audio 2026-07-28 at 11.23.43.mp4",
+    "language": "kn",
+    "model": "gemini-3.5-flash",
+    "timings": {
+      "transcription_sec": 29.15
+    },
+    "status": "EXCEPTION: HTTPSConnectionPool(host='kavachai-ekyn2y6s5q-el.a.run.app', port=443): Read timed out."
+  }
+]

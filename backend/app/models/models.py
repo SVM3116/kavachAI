@@ -66,7 +66,8 @@ class Complaint(Base):
     receiving_officer_id       = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
     
     received_on                = Column(DateTime, default=now_ist_naive)
-    jurisdiction_details       = Column(String(255), nullable=False, default="Yes Within Jurisdiction")
+    # Verification & Station Metadata
+    verification_method        = Column(String(50), default="Direct Workstation Registration", nullable=True)
 
     # Complainant Details (PDF Sec 2)
     complainant_name            = Column(String(255), nullable=True)

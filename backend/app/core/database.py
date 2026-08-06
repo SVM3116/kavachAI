@@ -75,8 +75,10 @@ async def init_db():
                 END IF;
             END $$;
         """))
-        await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verification_method VARCHAR(50) DEFAULT 'MANUAL_SIGNATURE' NOT NULL;"))
-        await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verification_status VARCHAR(50) DEFAULT 'RECORDED' NOT NULL;"))
+        await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verification_method VARCHAR(50) DEFAULT 'Direct Workstation Registration' NULL;"))
+        await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verification_status VARCHAR(50) DEFAULT 'VERIFIED' NULL;"))
+        await conn.execute(text("ALTER TABLE complaints ALTER COLUMN verification_method DROP NOT NULL;"))
+        await conn.execute(text("ALTER TABLE complaints ALTER COLUMN verification_status DROP NOT NULL;"))
         await conn.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS verified_at TIMESTAMP WITH TIME ZONE NULL;"))
         await conn.execute(text("ALTER TABLE complaints ALTER COLUMN mobile_number TYPE VARCHAR(255);"))
         await conn.execute(text("ALTER TABLE complaints ALTER COLUMN age TYPE VARCHAR(100);"))
