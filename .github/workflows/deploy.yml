@@ -5,10 +5,17 @@ on:
     branches:
       - main
 
+# Grant GitHub Actions permission to request OIDC tokens from Google Cloud
+permissions:
+  contents: read
+  id-token: write
+
 env:
   PROJECT_ID: project-53514c28-0ee9-4581-a4a
   REGION: asia-south1
   SERVICE_NAME: kavachai
+  WORKLOAD_IDENTITY_PROVIDER: projects/909207859646/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+  SERVICE_ACCOUNT: github-deployer@project-53514c28-0ee9-4581-a4a.iam.gserviceaccount.com
 
 jobs:
   deploy:
@@ -19,11 +26,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Authenticate to Google Cloud
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
         id: auth
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
 
       - name: Set up Google Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
@@ -63,5 +71,7 @@ jobs:
 
       - name: Deployment Summary
         run: |
-          echo "✅ Successfully deployed to Cloud Run!"
+          echo "================================================="
+          echo "✅ Successfully deployed KavachAI to Cloud Run!"
           echo "Service URL: ${{ steps.deploy.outputs.url }}"
+          echo "================================================="
