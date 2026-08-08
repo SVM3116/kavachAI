@@ -538,6 +538,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Configured and deployed production GitHub Actions workflow `.github/workflows/deploy.yml` for automated Google Cloud Run continuous deployment. Every `git push origin main` triggers container build, Artifact Registry push, and zero-downtime deployment to Cloud Run service `kavachai` in `asia-south1`.
 
+---
+
+### 📅 Session: 08 August 2026 (22:31:00 IST) — Zero-Secret Workload Identity Federation (WIF) Configured
+> **Author:** Antigravity AI  
+> **Summary:** Created GCP Workload Identity Pool (`github-pool`), OIDC Provider (`github-provider`), and bound `github-deployer` service account to `SVM3116/kavachAI`. Eliminates the need for raw JSON keys with 100% automated keyless cryptographic authentication.
+
+
 
 
 
