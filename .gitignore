@@ -19,8 +19,8 @@ media/
 temp/
 .tempmediaStorage/
 
-# 3. Audio & Video Data Files
-data/
+# 3. Audio & Video Data Files (backend only — NOT frontend src/data/)
+backend/data/
 *.wav
 *.mp3
 *.mp4
