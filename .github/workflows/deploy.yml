@@ -1,0 +1,67 @@
+name: Deploy KavachAI to Google Cloud Run
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  PROJECT_ID: project-53514c28-0ee9-4581-a4a
+  REGION: asia-south1
+  SERVICE_NAME: kavachai
+
+jobs:
+  deploy:
+    name: Build and Deploy to Cloud Run
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Google Artifact Registry
+        run: |
+          gcloud auth configure-docker asia-south1-docker.pkg.dev,gcr.io --quiet
+
+      - name: Build and Push Docker Image
+        id: build-image
+        run: |
+          IMAGE_TAG="gcr.io/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
+          LATEST_TAG="gcr.io/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:latest"
+          
+          echo "Building Docker container image..."
+          docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" -f backend/Dockerfile backend/
+          
+          echo "Pushing Docker container to Google Cloud..."
+          docker push "$IMAGE_TAG"
+          docker push "$LATEST_TAG"
+          
+          echo "image=$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Deploy to Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE_NAME }}
+          region: ${{ env.REGION }}
+          image: ${{ steps.build-image.outputs.image }}
+          flags: |
+            --allow-unauthenticated
+            --memory=1Gi
+            --cpu=1
+            --timeout=300
+            --port=8080
+
+      - name: Deployment Summary
+        run: |
+          echo "✅ Successfully deployed to Cloud Run!"
+          echo "Service URL: ${{ steps.deploy.outputs.url }}"
