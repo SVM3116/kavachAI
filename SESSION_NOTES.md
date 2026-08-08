@@ -556,6 +556,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Replicated 100% of all production deployment specifications from `backend/cloudbuild.yaml` into `.github/workflows/deploy.yml`: 8GiB RAM (`--memory=8Gi`), 4 vCPUs (`--cpu=4`), CPU No-Throttling (`--no-cpu-throttling`), Cloud SQL attachment (`kavachai-db-instance`), 7 Secret Manager injections (`DATABASE_URL`, `SECRET_KEY`, `GEMINI_API_KEY`, `GCP_PROJECT_ID`, `GCS_BUCKET_NAME`, `SMTP_USER`, `SMTP_PASSWORD`), and 8 environment variables.
 
+---
+
+### 📅 Session: 08 August 2026 (22:38:00 IST) — Fixed GitHub Actions CI/CD Failures (All 8 Previous Runs Failed)
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed and fixed root cause of all 8 failed GitHub Actions workflow runs. The `google-github-actions/deploy-cloudrun@v2` action does NOT support `--set-secrets` and `--add-cloudsql-instances` inside its `flags:` parameter. Switched the Deploy step from the GitHub Action to a direct `gcloud run deploy` CLI command which fully supports all flags. Also granted missing IAM roles to `github-deployer` service account: `roles/artifactregistry.writer`, `roles/secretmanager.secretAccessor`, `roles/cloudbuild.builds.builder`. Run #9 confirmed running successfully after fix.
+
+
 
 
 
