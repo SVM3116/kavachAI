@@ -14,7 +14,7 @@ import { CustomSelect } from '../common/CustomSelect';
 import { fmtIST } from '../../utils/istTime';
 import { fetchMetaLookup, FALLBACK_INCIDENT_NATURES } from '../../utils/metaService';
 
-export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, transcriptText, regFormDetails, setRegFormDetails, onSaveDraft }) => {
+export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, transcriptText, letterLanguage, regFormDetails, setRegFormDetails, onSaveDraft }) => {
   const { language } = useLanguage();
   const { user } = useAuth();
 
@@ -252,6 +252,8 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
       receivingOfficerKgid: user?.kgidNumber || user?.kgidNumber,
       receivingOfficerDesignation: user?.designation,
       formalComplaintLetter: formalLetter,
+      letterLanguage: letterLanguage || regFormDetails?.letterLanguage || initialData?.letterLanguage || initialData?.letter_language || 'kn',
+      letter_language: letterLanguage || regFormDetails?.letter_language || regFormDetails?.letterLanguage || initialData?.letter_language || 'kn',
       rawTranscriptText: transcript,
       cleanedAudioPath: regFormDetails?.cleanedAudioPath || initialData?.cleanedAudioPath || ''
     };

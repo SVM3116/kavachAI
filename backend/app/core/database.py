@@ -58,13 +58,115 @@ async def seed_role_permissions():
         else:
             logger.info("Role permissions exist, skipping seed", extra={"rows": count})
 
+async def apply_schema_migrations():
+    """Applies idempotent ALTER TABLE migrations for any new columns added to existing tables."""
+    from sqlalchemy import text
+    async with AsyncSessionLocal() as session:
+        try:
+            await session.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS jurisdiction_details TEXT"))
+            await session.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS letter_language VARCHAR(20) DEFAULT 'kn'"))
+            await session.commit()
+            logger.info("Schema migration: jurisdiction_details and letter_language columns verified/added")
+        except Exception as e:
+            logger.warning("Schema migration warning", exc_info=True)
+
+
+async def auto_assign_user_stations():
+    """Auto-assigns default police station to non-developer officers if station_id is NULL."""
+    from app.models.models import User, PoliceStation
+    async with AsyncSessionLocal() as session:
+        try:
+            st_res = await session.execute(select(PoliceStation).order_by(PoliceStation.created_at.asc()))
+            stations = st_res.scalars().all()
+            if stations:
+                default_station = stations[0]
+                user_res = await session.execute(select(User).where(User.station_id.is_(None), User.role != "developer"))
+                users = user_res.scalars().all()
+                for u in users:
+                    u.station_id = default_station.station_id
+                if users:
+                    await session.commit()
+                    logger.info("Auto-assigned default station to users", extra={"count": len(users), "station": default_station.station_code})
+        except Exception as e:
+            logger.warning("User station auto-assignment warning", exc_info=True)
+
+
+async def seed_default_users_and_stations():
+    """Seeds default Udyambag Police Station & initial Officer accounts if DB is empty."""
+    import uuid
+    from datetime import datetime
+    from app.models.models import PoliceStation, User
+    from app.core.security import hash_password
+
+    async with AsyncSessionLocal() as session:
+        try:
+            st_count = (await session.execute(select(func.count(PoliceStation.station_id)))).scalar()
+            if st_count == 0:
+                station = PoliceStation(
+                    station_id     = uuid.UUID("40966192-8b75-4a86-a2a5-3a514e8497ce"),
+                    station_code   = "BGM-UDY-001",
+                    station_name   = "Udyambag Police Station",
+                    district       = "Belagavi",
+                    address        = "Udyambag Industrial Area, Belagavi, Karnataka 590008",
+                    contact_number = "0831-2441100",
+                )
+                session.add(station)
+                await session.commit()
+                logger.info("Default Udyambag Police Station seeded")
+
+            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == "BGM-UDY-001"))
+            st_obj = st_res.scalar_one_or_none()
+            st_id = st_obj.station_id if st_obj else None
+
+            u_count = (await session.execute(select(func.count(User.user_id)))).scalar()
+            if u_count == 0:
+                now = datetime.utcnow()
+                dev = User(
+                    user_id=uuid.uuid4(),
+                    station_id=None,
+                    kgid_number="KGID-1000001",
+                    full_name="Manoj Kumar V",
+                    designation="Lead AI Developer / System Architect",
+                    role="developer",
+                    email="svmmdrpu@gmail.com",
+                    password_hash=hash_password("Password@123"),
+                    is_email_verified=True,
+                    is_mobile_verified=True,
+                    status="active"
+                )
+                officer = User(
+                    user_id=uuid.uuid4(),
+                    station_id=st_id,
+                    kgid_number="KGID-7975464",
+                    full_name="Ramesh Patil",
+                    designation="Sub-Inspector",
+                    role="system_admin",
+                    email="mycountry3104@gmail.com",
+                    mobile_number="7975464020",
+                    password_hash=hash_password("Password@123"),
+                    is_email_verified=True,
+                    is_mobile_verified=True,
+                    email_verified_at=now,
+                    mobile_verified_at=now,
+                    status="active"
+                )
+                session.add(dev)
+                session.add(officer)
+                await session.commit()
+                logger.info("Default developer & officer accounts seeded")
+        except Exception as e:
+            logger.warning("Default station/user seed warning", exc_info=True)
+
+
 async def init_db():
     """Creates all tables, applies Phase 3 schema migrations, and seeds default data."""
     from app.models.models import Base
-    from sqlalchemy import text
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     logger.info("All database tables created & verified cleanly from models.py")
+    await apply_schema_migrations()
+    await seed_default_users_and_stations()
+    await auto_assign_user_stations()
     await seed_role_permissions()
 
 

@@ -411,8 +411,7 @@ async def api_save_draft(request: Request):
                 ref_no = payload.get("complaintReferenceNumber") or payload.get("caseRefNo")
                 existing = None
                 if ref_no:
-                    ex_res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == ref_no))
-                    existing = ex_res.scalar_one_or_none()
+                    existing = await find_complaint_by_ref(session, ref_no)
 
                 if not existing:
                     ref_no = payload.get("complaintReferenceNumber") or payload.get("caseRefNo") or f"DRAFT-{station.station_code if station else 'STATION'}-{int(time.time()*1000)}"
@@ -436,6 +435,7 @@ async def api_save_draft(request: Request):
                 existing.cleaned_audio_path = payload.get("cleanedAudioPath") or existing.cleaned_audio_path
                 existing.raw_transcript_text = payload.get("rawTranscriptText") or existing.raw_transcript_text
                 existing.formal_complaint_letter = payload.get("formalComplaintLetter") or existing.formal_complaint_letter
+                existing.letter_language = payload.get("letterLanguage") or payload.get("letter_language") or existing.letter_language or "kn"
                 existing.complainant_name = _safe_str(payload.get("complainantName"), 255) or existing.complainant_name
                 existing.father_or_husband_name = _safe_str(payload.get("fatherOrHusbandName"), 255) or existing.father_or_husband_name
                 existing.age = _safe_str(payload.get("age"), 100) or existing.age
@@ -637,8 +637,7 @@ async def api_create_case(request: Request):
                 )
                 target_complaint = None
                 if existing_ref:
-                    ex_res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == existing_ref))
-                    target_complaint = ex_res.scalar_one_or_none()
+                    target_complaint = await find_complaint_by_ref(session, existing_ref)
 
                 if not target_complaint:
                     target_complaint = Complaint(
@@ -646,6 +645,9 @@ async def api_create_case(request: Request):
                         police_station_id=station.station_id if station else None
                     )
                     session.add(target_complaint)
+                else:
+                    # Upgrade draft reference number to official KSP complaint reference number upon registration
+                    target_complaint.complaint_reference_number = ref_no
 
                 target_complaint.police_station_id = station.station_id if station else None
                 target_complaint.receiving_officer_id = receiving_officer_uuid
@@ -671,6 +673,7 @@ async def api_create_case(request: Request):
 
                 target_complaint.raw_transcript_text = transcript_val or target_complaint.raw_transcript_text
                 target_complaint.formal_complaint_letter = letter_val or target_complaint.formal_complaint_letter
+                target_complaint.letter_language = case_payload.get("letterLanguage") or case_payload.get("letter_language") or target_complaint.letter_language or "kn"
                 audio_path_val = (
                     case_payload.get("cleanedAudioPath") or 
                     case_payload.get("cleaned_audio_path") or 
@@ -839,8 +842,7 @@ async def api_get_case_letter_pdf(case_ref_no: str):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-                complaint = res.scalar_one_or_none()
+                complaint = await find_complaint_by_ref(session, case_ref_no)
                 if not complaint:
                     raise HTTPException(status_code=404, detail="Case record not found.")
 
@@ -861,10 +863,19 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                     "No formal complaint letter text available for this case."
                 )
 
+                db_letter_lang = getattr(complaint, 'letter_language', None) or "kn"
+                if db_letter_lang == "kn" and letter_text:
+                    if re.search(r'[\u0900-\u097F]', letter_text):
+                        db_letter_lang = "hi"
+                    elif re.search(r'^Place\s*:', letter_text, re.IGNORECASE | re.MULTILINE):
+                        db_letter_lang = "en"
+
                 payload = {
                     "bodyText": letter_text,
                     "letterText": letter_text,
                     "formalComplaintLetter": letter_text,
+                    "letter_language": db_letter_lang,
+                    "letterLanguage": db_letter_lang,
                     "complainantName": complaint.complainant_name or "",
                     "mobileNumber": complaint.mobile_number or "",
                     "mobile_number": complaint.mobile_number or "",
@@ -1007,6 +1018,9 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                     "files": c.supporting_documents or [],
                     "attachedDocuments": c.supporting_documents or [],
                     "supporting_documents": c.supporting_documents or [],
+                    "language": "kn",
+                    "letter_language": "kn",
+                    "letterLanguage": "kn",
                 }
 
                 from app.api.v1.complaint import ensure_pdf_service_running
@@ -1529,28 +1543,16 @@ async def api_delete_case(request: Request, case_ref_no: str):
                 complaint = res.scalar_one_or_none()
                 
                 if complaint:
-                    # 1. Purge physical cleaned audio WAV file from disk
+                    # 1. Purge physical audio file (GCS Cloud + Local Disk)
                     if complaint.cleaned_audio_path:
-                        resolved_audio_path = StorageManager.resolve_file_path(complaint.cleaned_audio_path)
-                        if resolved_audio_path and os.path.exists(resolved_audio_path):
-                            try:
-                                os.remove(resolved_audio_path)
-                                logger.info("Deleted physical audio file", extra={"path": resolved_audio_path})
-                            except Exception as fe:
-                                logger.warning("Failed to delete audio file", extra={"path": resolved_audio_path, "error": str(fe)})
+                        StorageManager.delete_file(complaint.cleaned_audio_path)
 
-                    # 2. Purge physical supporting document files (images, videos, PDFs, audio) from disk
+                    # 2. Purge physical supporting document files (images, videos, PDFs, audio - GCS Cloud + Local Disk)
                     if complaint.supporting_documents and isinstance(complaint.supporting_documents, list):
                         for doc in complaint.supporting_documents:
-                            doc_uri = doc.get("uri") if isinstance(doc, dict) else (doc.get("path") if isinstance(doc, dict) else str(doc))
+                            doc_uri = (doc.get("uri") or doc.get("path") or doc.get("url") or doc.get("fileUrl")) if isinstance(doc, dict) else str(doc)
                             if doc_uri:
-                                resolved_doc_path = StorageManager.resolve_file_path(doc_uri)
-                                if resolved_doc_path and os.path.exists(resolved_doc_path):
-                                    try:
-                                        os.remove(resolved_doc_path)
-                                        logger.info("Deleted physical evidence file", extra={"path": resolved_doc_path})
-                                    except Exception as fe:
-                                        logger.warning("Failed to delete evidence file", extra={"path": resolved_doc_path, "error": str(fe)})
+                                StorageManager.delete_file(doc_uri)
 
                     # 3. Delete database complaint row (Cascades child records automatically)
                     actor = get_current_user_from_req(request)

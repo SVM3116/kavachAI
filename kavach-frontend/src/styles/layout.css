@@ -640,7 +640,14 @@
   }
 
   .page-content-wrapper {
-    padding: 1rem;
+    padding: 0 !important;
+  }
+
+  .page-content {
+    padding: 0.75rem 0.5rem !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
   }
 
   .dashboard-panel {
@@ -733,28 +740,446 @@
 /* Mobile Action Dock Responsiveness (Letter Draft & Registration Form) */
 @media (max-width: 768px) {
   .mobile-action-dock {
-    flex-direction: column-reverse !important;
+    flex-direction: column !important;
     align-items: stretch !important;
     width: 100% !important;
-    gap: 1rem !important;
-    padding: 1rem !important;
+    gap: 0.75rem !important;
+    padding: 0.75rem !important;
   }
 
-  .mobile-action-dock button,
-  .mobile-action-dock .mobile-action-group {
+  .mobile-action-dock > button,
+  .mobile-action-dock > .btn,
+  .mobile-action-group > button,
+  .mobile-action-group > .btn {
     width: 100% !important;
   }
 
   .mobile-action-group {
-    flex-direction: column-reverse !important;
+    flex-direction: column !important;
     align-items: stretch !important;
     width: 100% !important;
     gap: 0.75rem !important;
   }
 
-  .mobile-action-group button {
+  .mobile-action-group > button,
+  .mobile-action-group > .btn {
     width: 100% !important;
     justify-content: center !important;
+  }
+}
+
+/* Desktop View (>= 769px): Sleek Inline Layout for Action Bar */
+@media (min-width: 769px) {
+  .language-pill-group {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    width: auto !important;
+    max-width: auto !important;
+    gap: 8px !important;
+    background: #f8fafc !important;
+    border-radius: 8px !important;
+    padding: 4px 8px !important;
+    border: 1px solid var(--color-border) !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+  }
+
+  .language-pill-label {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+  }
+
+  .language-pill-label span {
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    color: var(--color-navy) !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    white-space: nowrap !important;
+  }
+
+  .language-pill-options {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: auto !important;
+    background: #e2e8f0 !important;
+    border-radius: 6px !important;
+    padding: 2px !important;
+  }
+
+  .language-pill-options button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 4px 10px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    border-radius: 4px !important;
+    border: none !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    background: transparent;
+    color: var(--color-text-secondary);
+    transition: all 0.15s ease-in-out;
+  }
+
+  .language-pill-options button.active {
+    background: var(--color-saffron, #e67e22) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12) !important;
+    font-weight: 800 !important;
+  }
+}
+
+/* Mobile View (<= 768px): Full-Width 2-Row Stacked Card */
+@media (max-width: 768px) {
+  .language-pill-group {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: 8px !important;
+    background: #f8fafc !important;
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    border: 1px solid var(--color-border) !important;
+    box-sizing: border-box !important;
+    margin-bottom: 0.25rem !important;
+  }
+
+  .language-pill-label {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+
+  .language-pill-label span {
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    color: var(--color-navy) !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    white-space: nowrap !important;
+  }
+
+  .language-pill-options {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 6px !important;
+    background: #e2e8f0 !important;
+    border-radius: 8px !important;
+    padding: 3px !important;
+    box-sizing: border-box !important;
+  }
+
+  .language-pill-options button {
+    flex: 1 !important;
+    width: 33.33% !important;
+    min-width: 0 !important;
+    padding: 8px 6px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    border-radius: 6px !important;
+    border: none !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    background: transparent;
+    color: var(--color-text-secondary);
+    transition: all 0.15s ease-in-out;
+  }
+
+  .language-pill-options button.active {
+    background: var(--color-saffron, #e67e22) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important;
+    font-weight: 800 !important;
+  }
+}
+
+/* Registration Success View 2x2 Balanced Actions Grid */
+.success-actions-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+
+@media (max-width: 640px) {
+  .success-actions-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Registration Success Card Mobile Responsiveness Overhaul */
+.registration-success-card {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.registration-success-body {
+  padding: 1.75rem 2rem;
+  box-sizing: border-box !important;
+}
+
+.registration-success-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.official-ref-box {
+  background: #f8fafc;
+  border: 1.5px solid var(--color-saffron);
+  border-radius: 10px;
+  padding: 16px 20px;
+  text-align: center;
+  box-shadow: 0 3px 12px rgba(212, 134, 11, 0.08);
+}
+
+.official-ref-text {
+  font-size: clamp(14px, 4.5vw, 23px);
+  font-weight: 800;
+  color: var(--color-navy);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .registration-success-card {
+    margin: 0.25rem 0 !important;
+    border-radius: 8px !important;
+  }
+
+  .registration-success-body {
+    padding: 0.85rem 0.65rem !important;
+  }
+
+  .registration-success-header {
+    gap: 10px !important;
+    margin-bottom: 0.75rem !important;
+    padding-bottom: 0.75rem !important;
+  }
+
+  .registration-success-header h2 {
+    font-size: 16px !important;
+    line-height: 1.3 !important;
+  }
+
+  .official-ref-box {
+    padding: 10px 8px !important;
+  }
+
+  .official-ref-text {
+    font-size: clamp(11px, 3.6vw, 15.5px) !important;
+    letter-spacing: 0.01em !important;
+  }
+}
+
+/* Premium KSP Police Workstation Search Toolbar */
+.ksp-search-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  background: #f8fafc !important;
+  border: 1.5px solid var(--color-border) !important;
+  border-radius: 8px !important;
+  padding: 0 14px !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+  transition: all 0.2s ease-in-out !important;
+  position: relative !important;
+}
+
+.ksp-search-wrapper:focus-within {
+  border-color: var(--color-saffron) !important;
+  box-shadow: 0 0 0 3px rgba(212, 134, 11, 0.15) !important;
+  background: #ffffff !important;
+}
+
+.ksp-search-input {
+  flex: 1 !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: var(--color-navy) !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  -webkit-appearance: none !important;
+}
+
+.ksp-search-input:focus,
+.ksp-search-input:active,
+.ksp-search-input:-webkit-autofill {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.ksp-search-clear-btn {
+  background: #e2e8f0 !important;
+  border: none !important;
+  border-radius: 50% !important;
+  width: 22px !important;
+  height: 22px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  color: #475569 !important;
+  flex-shrink: 0 !important;
+  padding: 0 !important;
+  transition: all 0.15s ease-in-out !important;
+}
+
+.ksp-search-clear-btn:hover {
+  background: #cbd5e1 !important;
+  color: var(--color-navy) !important;
+}
+
+/* Unified Table Action Buttons (View & Delete) */
+.ksp-table-btn-view,
+.ksp-table-btn-delete {
+  height: 28px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid #cbd5e1 !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease-in-out !important;
+  box-sizing: border-box !important;
+}
+
+.ksp-table-btn-view {
+  background: #ffffff !important;
+  color: var(--color-navy) !important;
+}
+
+.ksp-table-btn-view:hover {
+  background: var(--color-navy) !important;
+  color: #ffffff !important;
+  border-color: var(--color-navy) !important;
+}
+
+.ksp-table-btn-delete {
+  background: #ffffff !important;
+  color: #64748b !important;
+}
+
+.ksp-table-btn-delete:hover {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+
+/* Developer Control Panel Responsiveness & Visual Excellence */
+.dev-panel-tab-group {
+  display: flex !important;
+  gap: 1rem !important;
+  margin-bottom: 1.5rem !important;
+  flex-wrap: wrap !important;
+}
+
+.dev-panel-tab-group button {
+  flex: 1 1 auto !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+}
+
+.dev-panel-header-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  margin-bottom: 1.5rem !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  padding-bottom: 1rem !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+}
+
+.dev-panel-header-badge {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.dev-station-card-top {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  padding-bottom: 1rem !important;
+  margin-bottom: 1rem !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+}
+
+.dev-station-card-actions {
+  display: flex !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.dev-station-card-actions button {
+  white-space: nowrap !important;
+}
+
+@media (max-width: 768px) {
+  .dev-panel-tab-group button {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .dev-station-card-actions {
+    width: 100% !important;
+  }
+
+  .dev-station-card-actions button {
+    flex: 1 1 auto !important;
+    justify-content: center !important;
+  }
+
+  .dev-subordinate-table-desktop {
+    display: none !important;
+  }
+
+  .dev-subordinate-cards-mobile {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    margin-top: 10px !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .dev-subordinate-table-desktop {
+    display: block !important;
+  }
+
+  .dev-subordinate-cards-mobile {
+    display: none !important;
   }
 }
 
@@ -781,6 +1206,74 @@
 @media (min-width: 768px) {
   .mobile-duty-card {
     display: none !important;
+  }
+}
+
+/* KSP Station Complaint Registry Pagination Toolbar */
+.ksp-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: #ffffff;
+  border-top: 1px solid var(--color-border);
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+  border-radius: 0 0 10px 10px;
+}
+
+.ksp-pagination-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ksp-pagination-info {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.ksp-pagination-perpage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ksp-pagination-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .ksp-pagination-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .ksp-pagination-left {
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .ksp-pagination-info {
+    font-size: 11.5px;
+  }
+
+  .ksp-pagination-right {
+    justify-content: center;
+    width: 100%;
+    overflow-x: auto;
+    padding: 2px 0;
   }
 }
 

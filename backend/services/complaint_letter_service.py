@@ -28,11 +28,12 @@ def strip_transcript_metadata(text: str) -> str:
     lines = [line.strip() for line in cleaned.split('\n') if line.strip()]
     return "\n".join(lines)
 
-def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-flash", json_mode: bool = False, log_metrics: bool = False) -> str:
+def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-flash", json_mode: bool = False, log_metrics: bool = False, system_instruction: str = None) -> str:
     """
     Calls Gemini via Vertex AI SDK only (GCP Application Default Credentials).
     Primary: asia-south1 (Mumbai). Fallback: us-central1.
     No direct Gemini API key is used.
+    Supports static system_instruction for Vertex AI Implicit Prompt Caching (75% token discount).
     """
     import time
     import random
@@ -44,6 +45,8 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-f
 
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
     cfg = types.GenerateContentConfig(temperature=0.0)
+    if system_instruction:
+        cfg.system_instruction = system_instruction
     if json_mode:
         cfg.response_mime_type = "application/json"
 

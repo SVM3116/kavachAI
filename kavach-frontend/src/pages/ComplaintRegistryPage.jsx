@@ -11,10 +11,11 @@ import {
   Trash2, Play, Eye, Edit3, Shield, ShieldCheck, Users,
   Clock, User, MapPin, Phone, Calendar, AlertCircle,
   CheckCircle, XCircle, ChevronDown, ChevronUp, Mic,
-  Image as ImageIcon, Video, FileArchive, Plus, X
+  Image as ImageIcon, Video, FileArchive, Plus, X, Camera,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight
 } from 'lucide-react';
 
-import { fetchMetaLookup, FALLBACK_SENIOR_DESIGNATIONS } from '../utils/metaService';
+import { fetchMetaLookup, FALLBACK_SENIOR_DESIGNATIONS, formatIncidentNature } from '../utils/metaService';
 import { CustomSelect } from '../components/common/CustomSelect';
 import { PoliceModal } from '../components/common/PoliceModal';
 
@@ -423,6 +424,21 @@ export const ComplaintRegistryPage = () => {
     return matchSearch && matchNature;
   });
 
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Reset pagination to page 1 whenever tab, search, or filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchQuery, natureFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredCases.length / itemsPerPage));
+  const validCurrentPage = Math.min(currentPage, totalPages);
+  const indexOfLastItem = validCurrentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const paginatedCases = filteredCases.slice(indexOfFirstItem, Math.min(indexOfLastItem, filteredCases.length));
+
   const defaultCategories = [
     'Theft',
     'Assault',
@@ -455,8 +471,7 @@ export const ComplaintRegistryPage = () => {
   };
   const getNatureDisplay = (n, lang) => {
     if (!n) return '';
-    if (lang === 'kn' && NATURE_LABELS.kn[n]) return NATURE_LABELS.kn[n];
-    return n.replace(/_/g, ' ');
+    return formatIncidentNature(n, lang);
   };
 
   const allNatures = [...new Set([...defaultCategories, ...allCases.map(c => c.incidentNature).filter(Boolean)])];
@@ -955,7 +970,7 @@ export const ComplaintRegistryPage = () => {
               <>
                 <InfoRow label="Date" value={fmtDate(c.incidentDate || (c.incidentDateTime || '').split('T')[0])} />
                 <InfoRow label="Time" value={(c.incidentTime || (c.incidentDateTime || '').split('T')[1] || '').substring(0,5) || '—'} />
-                <InfoRow label="Nature" value={c.incidentNature} />
+                <InfoRow label={language === 'kn' ? 'ಸ್ವರೂಪ' : 'Nature of Incident'} value={formatIncidentNature(c.incidentNature, language)} />
                 <InfoRow label="Jurisdiction" value={c.jurisdictionConfirmed} />
                 <div style={{ gridColumn: '1 / -1' }}><InfoRow label="Location" value={c.incidentLocation} /></div>
                 <div style={{ gridColumn: '1 / -1' }}><InfoRow label="Description / Narrative" value={c.incidentDescription} /></div>
@@ -1106,21 +1121,43 @@ export const ComplaintRegistryPage = () => {
         </p>
       </div>
 
-      {/* Search & Filter Bar */}
+      {/* Search & Filter Bar — KSP Workstation Styled Toolbar */}
       <div style={{
-        display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center',
-        background: 'var(--color-white)', border: '1px solid var(--color-border)',
-        borderRadius: '10px', padding: '14px 18px', marginBottom: '20px'
+        display: 'flex',
+        gap: '14px',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        background: '#ffffff',
+        border: '1px solid var(--color-border)',
+        borderRadius: '12px',
+        padding: '14px 18px',
+        marginBottom: '20px',
+        boxShadow: 'var(--box-shadow-subtle)'
       }}>
-        <div style={{ flex: 2, display: 'flex', alignItems: 'center', gap: '8px', minWidth: '220px' }}>
-          <Search size={16} style={{ color: 'var(--color-text-secondary)', flexShrink: 0 }} />
+        {/* Search Input Box */}
+        <div className="ksp-search-wrapper" style={{ flex: '2 1 280px' }}>
+          <Search size={18} style={{ color: 'var(--color-navy)', flexShrink: 0 }} />
           <input
-            value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-            placeholder={language === 'kn' ? 'ಹೆಸರು, ಪ್ರಕರಣ ಐಡಿ, ಸ್ಥಳ ಅಥವಾ ಅಧಿಕಾರಿ ಹುಡುಕಿ…' : 'Search by name, case ID, location or officer…'}
-            style={{ flex: 1, border: 'none', outline: 'none', fontSize: '13px', background: 'transparent', color: 'var(--color-text)' }}
+            type="text"
+            className="ksp-search-input"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder={language === 'kn' ? 'ಹೆಸರು, ಪ್ರಕರಣ ಸಂಖ್ಯೆ, ಸ್ಥಳ ಅಥವಾ ಅಧಿಕಾರಿ ಮೂಲಕ ಹುಡುಕಿ...' : 'Search by name, reference number, location, officer...'}
           />
+          {searchQuery && (
+            <button
+              type="button"
+              className="ksp-search-clear-btn"
+              onClick={() => setSearchQuery('')}
+              title={language === 'kn' ? 'ಹುಡುಕಾಟ ತೆರವುಗೊಳಿಸಿ' : 'Clear search'}
+            >
+              <X size={12} />
+            </button>
+          )}
         </div>
-        <div style={{ flex: 1, minWidth: '200px' }}>
+
+        {/* Category / Nature Filter Dropdown */}
+        <div style={{ flex: '1 1 200px' }}>
           <CustomSelect
             value={natureFilter}
             onChange={val => setNatureFilter(val)}
@@ -1157,11 +1194,12 @@ export const ComplaintRegistryPage = () => {
       </div>
 
       {/* Table */}
-      <div style={{ background: 'var(--color-white)', border: '1px solid var(--color-border)', borderRadius: '10px', overflow: 'hidden', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>
+      <div style={{ background: 'var(--color-white)', border: '1px solid var(--color-border)', borderRadius: '10px', overflow: 'visible', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>
         <div style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           padding: '9px 16px', borderBottom: '1px solid var(--color-border)',
-          background: 'linear-gradient(135deg, var(--color-navy), #1e3a5f)'
+          background: 'linear-gradient(135deg, var(--color-navy), #1e3a5f)',
+          borderRadius: '10px 10px 0 0'
         }}>
           <span style={{ fontWeight: '700', fontSize: '13.5px', color: '#fff' }}>
             {activeTab === 'registered'
@@ -1197,7 +1235,7 @@ export const ComplaintRegistryPage = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredCases.length > 0 ? filteredCases.map((c, idx) => (
+              {paginatedCases.length > 0 ? paginatedCases.map((c, idx) => (
                 <tr key={c.complaintReferenceNumber || c.caseRefNo || idx} style={{ borderBottom: '1px solid var(--color-border)', transition: 'background 0.15s' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
                   onMouseLeave={e => e.currentTarget.style.background = ''}>
@@ -1215,8 +1253,8 @@ export const ComplaintRegistryPage = () => {
                         {language === 'kn' ? `ಹಂತ ${c.draftStep || 1} ಉಳಿಸಲಾಗಿದೆ` : `Step ${c.draftStep || 1} Saved`}
                       </span>
                     ) : (
-                      <span style={{ background: '#f1f5f9', color: 'var(--color-navy)', border: '1px solid #cbd5e1', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', textTransform: 'capitalize' }}>
-                        {(c.incidentNature || '').replace('_', ' ')}
+                      <span style={{ background: '#f1f5f9', color: 'var(--color-navy)', border: '1px solid #cbd5e1', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600' }}>
+                        {formatIncidentNature(c.incidentNature, language)}
                       </span>
                     )}
                   </td>
@@ -1239,15 +1277,15 @@ export const ComplaintRegistryPage = () => {
                           <Play size={11} /> {language === 'kn' ? 'ಮುಂದುವರಿಸಿ' : 'Resume'}
                         </button>
                       ) : (
-                        <button onClick={() => openCase(c)}
-                          style={{ padding: '5px 12px', borderRadius: '5px', border: '1px solid var(--color-border)', background: 'var(--color-white)', color: 'var(--color-navy)', cursor: 'pointer', fontSize: '12px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <Eye size={11} /> {language === 'kn' ? 'ನೋಡಿ' : 'View'}
+                        <button onClick={() => openCase(c)} className="ksp-table-btn-view">
+                          <Eye size={12} />
+                          <span>{language === 'kn' ? 'ನೋಡಿ' : 'View'}</span>
                         </button>
                       )}
                       {isSenior(user) && (
-                        <button onClick={() => handleDelete(c.caseRefNo)}
-                          style={{ padding: '5px 10px', borderRadius: '5px', border: 'none', background: '#dc2626', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <Trash2 size={11} /> {language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}
+                        <button onClick={() => handleDelete(c.caseRefNo)} className="ksp-table-btn-delete" title={language === 'kn' ? 'ಪ್ರಕರಣ ಅಳಿಸಿ' : 'Delete Record'}>
+                          <Trash2 size={12} />
+                          <span>{language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}</span>
                         </button>
                       )}
                     </div>
@@ -1267,7 +1305,7 @@ export const ComplaintRegistryPage = () => {
 
         {/* Mobile Only Cards View */}
         <div className="mobile-only-cards" style={{ padding: '12px' }}>
-          {filteredCases.length > 0 ? filteredCases.map((c, idx) => (
+          {paginatedCases.length > 0 ? paginatedCases.map((c, idx) => (
             <div key={c.caseRefNo || idx} style={{
               background: '#ffffff',
               border: '1px solid var(--color-border)',
@@ -1277,14 +1315,14 @@ export const ComplaintRegistryPage = () => {
               boxShadow: '0 2px 6px rgba(0,0,0,0.04)'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontWeight: '800', fontSize: '13px', color: 'var(--color-navy)' }}>{c.caseRefNo || '—'}</span>
+                <span style={{ fontWeight: '800', fontSize: '13px', color: 'var(--color-navy)', wordBreak: 'break-all', overflowWrap: 'anywhere' }}>{c.caseRefNo || '—'}</span>
                 {activeTab === 'drafts' ? (
                   <span style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: '600' }}>
                     {language === 'kn' ? `ಹಂತ ${c.draftStep || 1} ಉಳಿಸಲಾಗಿದೆ` : `Step ${c.draftStep || 1} Saved`}
                   </span>
                 ) : (
-                  <span style={{ background: '#f1f5f9', color: 'var(--color-navy)', border: '1px solid #cbd5e1', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: '600', textTransform: 'capitalize' }}>
-                    {(c.incidentNature || '').replace('_', ' ')}
+                  <span style={{ background: '#f1f5f9', color: 'var(--color-navy)', border: '1px solid #cbd5e1', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: '600' }}>
+                    {formatIncidentNature(c.incidentNature, language)}
                   </span>
                 )}
               </div>
@@ -1303,14 +1341,12 @@ export const ComplaintRegistryPage = () => {
                     <Play size={12} /> {language === 'kn' ? 'ಕರಡು ಮುಂದುವರಿಸಿ' : 'Resume Draft'}
                   </button>
                 ) : (
-                  <button onClick={() => openCase(c)}
-                    style={{ flex: 1, padding: '8px', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-white)', color: 'var(--color-navy)', cursor: 'pointer', fontSize: '12px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                  <button onClick={() => openCase(c)} className="ksp-table-btn-view" style={{ flex: 1 }}>
                     <Eye size={12} /> {language === 'kn' ? 'ವಿವರಗಳನ್ನು ನೋಡಿ' : 'View Details'}
                   </button>
                 )}
                 {isSenior(user) && (
-                  <button onClick={() => handleDelete(c.caseRefNo)}
-                    style={{ padding: '8px 12px', borderRadius: '6px', border: 'none', background: '#dc2626', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                  <button onClick={() => handleDelete(c.caseRefNo)} className="ksp-table-btn-delete">
                     <Trash2 size={12} /> {language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}
                   </button>
                 )}
@@ -1322,6 +1358,142 @@ export const ComplaintRegistryPage = () => {
             </div>
           )}
         </div>
+
+        {/* Pagination Controls Bar */}
+        {filteredCases.length > 0 && (
+          <div className="ksp-pagination-bar">
+            {/* Left: Info & Rows Per Page */}
+            <div className="ksp-pagination-left">
+              <div className="ksp-pagination-info">
+                {language === 'kn'
+                  ? `${filteredCases.length} ದೂರುಗಳಲ್ಲಿ ${indexOfFirstItem + 1}–${Math.min(indexOfLastItem, filteredCases.length)} ತೋರಿಸಲಾಗುತ್ತಿದೆ`
+                  : `Showing ${indexOfFirstItem + 1}–${Math.min(indexOfLastItem, filteredCases.length)} of ${filteredCases.length} complaints`
+                }
+              </div>
+
+              <div className="ksp-pagination-perpage">
+                <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: '600', whiteSpace: 'nowrap' }}>
+                  {language === 'kn' ? 'ಪ್ರತಿ ಪುಟಕ್ಕೆ:' : 'Per page:'}
+                </span>
+                <div style={{ width: '68px', flexShrink: 0 }}>
+                  <CustomSelect
+                    value={itemsPerPage}
+                    onChange={val => setItemsPerPage(Number(val))}
+                    options={[
+                      { value: 5, label: '5' },
+                      { value: 10, label: '10' },
+                      { value: 25, label: '25' },
+                      { value: 50, label: '50' }
+                    ]}
+                    dropUp={true}
+                    buttonStyle={{
+                      height: '32px',
+                      minHeight: '32px',
+                      padding: '0 0.45rem',
+                      fontSize: '12px',
+                      fontWeight: '700'
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Page Navigation Buttons */}
+            <div className="ksp-pagination-right">
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={validCurrentPage === 1}
+                title={language === 'kn' ? 'ಮೊದಲ ಪುಟ' : 'First Page'}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  width: '32px', height: '32px', borderRadius: '6px',
+                  border: '1px solid var(--color-border)', background: '#ffffff',
+                  color: validCurrentPage === 1 ? '#cbd5e1' : 'var(--color-navy)',
+                  cursor: validCurrentPage === 1 ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s'
+                }}
+              >
+                <ChevronsLeft size={16} />
+              </button>
+
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={validCurrentPage === 1}
+                title={language === 'kn' ? 'ಹಿಂದಿನ ಪುಟ' : 'Previous Page'}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  width: '32px', height: '32px', borderRadius: '6px',
+                  border: '1px solid var(--color-border)', background: '#ffffff',
+                  color: validCurrentPage === 1 ? '#cbd5e1' : 'var(--color-navy)',
+                  cursor: validCurrentPage === 1 ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s'
+                }}
+              >
+                <ChevronLeft size={16} />
+              </button>
+
+              {/* Page Number Buttons */}
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter(p => p === 1 || p === totalPages || Math.abs(p - validCurrentPage) <= 1)
+                .map((pageNum, i, arr) => {
+                  const showEllipsis = i > 0 && pageNum - arr[i - 1] > 1;
+                  return (
+                    <React.Fragment key={pageNum}>
+                      {showEllipsis && <span style={{ padding: '0 4px', color: '#94a3b8', fontSize: '12px' }}>...</span>}
+                      <button
+                        onClick={() => setCurrentPage(pageNum)}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                          minWidth: '32px', height: '32px', padding: '0 8px', borderRadius: '6px',
+                          border: pageNum === validCurrentPage ? 'none' : '1px solid var(--color-border)',
+                          background: pageNum === validCurrentPage ? 'var(--color-saffron)' : '#ffffff',
+                          color: pageNum === validCurrentPage ? '#ffffff' : 'var(--color-navy)',
+                          fontWeight: pageNum === validCurrentPage ? '800' : '600',
+                          fontSize: '12.5px', cursor: 'pointer',
+                          boxShadow: pageNum === validCurrentPage ? '0 2px 6px rgba(214,115,16,0.35)' : 'none',
+                          transition: 'all 0.15s'
+                        }}
+                      >
+                        {pageNum}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={validCurrentPage === totalPages}
+                title={language === 'kn' ? 'ಮುಂದಿನ ಪುಟ' : 'Next Page'}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  width: '32px', height: '32px', borderRadius: '6px',
+                  border: '1px solid var(--color-border)', background: '#ffffff',
+                  color: validCurrentPage === totalPages ? '#cbd5e1' : 'var(--color-navy)',
+                  cursor: validCurrentPage === totalPages ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s'
+                }}
+              >
+                <ChevronRight size={16} />
+              </button>
+
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={validCurrentPage === totalPages}
+                title={language === 'kn' ? 'ಕೊನೆಯ ಪುಟ' : 'Last Page'}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  width: '32px', height: '32px', borderRadius: '6px',
+                  border: '1px solid var(--color-border)', background: '#ffffff',
+                  color: validCurrentPage === totalPages ? '#cbd5e1' : 'var(--color-navy)',
+                  cursor: validCurrentPage === totalPages ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s'
+                }}
+              >
+                <ChevronsRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Professional Police Delete Confirmation Modal */}

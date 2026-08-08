@@ -196,6 +196,44 @@ class StorageManager:
         return b""
 
     @classmethod
+    def delete_file(cls, uri: str) -> bool:
+        """
+        Deletes a file from GCS or local storage.
+        Returns True if successfully deleted or did not exist, False on error.
+        """
+        if not uri:
+            return True
+
+        # ── GCS Storage Deletion (Production) ──────────────────────────────
+        if uri.startswith("gs://"):
+            try:
+                client = _get_gcs_client()
+                parts = uri.replace("gs://", "").split("/", 1)
+                if len(parts) < 2:
+                    return False
+                bucket_name, blob_path = parts[0], parts[1]
+                bucket = client.bucket(bucket_name)
+                blob = bucket.blob(blob_path)
+                if blob.exists():
+                    blob.delete()
+                    logger.info("Deleted GCS blob", extra={"bucket": bucket_name, "blob": blob_path})
+                return True
+            except Exception as e:
+                logger.error("Failed to delete GCS blob", extra={"uri": uri, "error": str(e)})
+                return False
+
+        # ── Local Storage Deletion (Development) ───────────────────────────
+        try:
+            resolved = cls.resolve_file_path(uri)
+            if resolved and os.path.exists(resolved):
+                os.remove(resolved)
+                logger.info("Deleted local file", extra={"path": resolved})
+            return True
+        except Exception as e:
+            logger.error("Failed to delete local file", extra={"uri": uri, "error": str(e)})
+            return False
+
+    @classmethod
     def compress_wav_to_mp3(cls, wav_path_or_uri: str) -> str:
         """
         Compresses an uncompressed WAV file to a high-bitrate MP3 (128 kbps).

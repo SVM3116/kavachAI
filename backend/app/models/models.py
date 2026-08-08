@@ -66,8 +66,6 @@ class Complaint(Base):
     receiving_officer_id       = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
     
     received_on                = Column(DateTime, default=now_ist_naive)
-    # Verification & Station Metadata
-    verification_method        = Column(String(50), default="Direct Workstation Registration", nullable=True)
 
     # Complainant Details (PDF Sec 2)
     complainant_name            = Column(String(255), nullable=True)
@@ -84,10 +82,12 @@ class Complaint(Base):
     incident_location    = Column(Text, nullable=True)
     incident_description = Column(Text, nullable=True)
     nature_of_incident   = Column(String(100), nullable=True, index=True)
+    jurisdiction_details = Column(Text, nullable=True)
 
     # Narrative & Transcripts (PDF Sec 4)
     raw_transcript_text     = Column(Text, nullable=True)
     formal_complaint_letter = Column(Text, nullable=True)
+    letter_language         = Column(String(20), default="kn", nullable=True)
 
     # Audio & Evidence Paths (PDF Sec 6)
     cleaned_audio_path   = Column(Text, nullable=True)

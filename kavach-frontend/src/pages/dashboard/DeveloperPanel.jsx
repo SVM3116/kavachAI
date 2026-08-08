@@ -467,7 +467,8 @@ export const DeveloperPanel = () => {
       )}
 
       {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem' }}>
+      {/* Navigation Tabs */}
+      <div className="dev-panel-tab-group">
         <button
           type="button"
           onClick={() => setActiveTab('stations')}
@@ -488,16 +489,16 @@ export const DeveloperPanel = () => {
 
       {activeTab === 'stations' ? (
         <div className="dashboard-panel" style={{ padding: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--color-border)', paddingBottom: '1rem' }}>
+          <div className="dev-panel-header-row">
             <div>
-              <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
                 {language === 'kn' ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಠಾಣೆಗಳ ಡೈರೆಕ್ಟರಿ' : 'Karnataka Police Station Directory'}
               </h2>
-              <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+              <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px', margin: 0 }}>
                 {language === 'kn' ? 'ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿರುವ ಎಲ್ಲಾ ನೋಂದಾಯಿತ ಠಾಣೆಗಳು ಮತ್ತು ಅವುಗಳ ಅಡ್ಮಿನ್ (SI) ವಿವರಗಳು.' : 'Overview of all active stations, assigned Station Inspectors, and registered complaints.'}
               </p>
             </div>
-            <span className="badge" style={{ backgroundColor: 'var(--color-navy)', color: 'white', fontSize: '13px', padding: '6px 12px' }}>
+            <span className="badge dev-panel-header-badge" style={{ backgroundColor: 'var(--color-navy)', color: 'white', fontSize: '13px', padding: '6px 12px' }}>
               {stationsList.length} {language === 'kn' ? 'ಠಾಣೆಗಳು' : 'Stations Active'}
             </span>
           </div>
@@ -519,9 +520,9 @@ export const DeveloperPanel = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               {stationsList.map((st) => (
                 <div key={st.stationCode} style={{ border: '1px solid var(--color-border)', borderRadius: '8px', padding: '1.5rem', backgroundColor: '#fff', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #f1f5f9', paddingBottom: '1rem', marginBottom: '1rem' }}>
+                  <div className="dev-station-card-top">
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <Server size={20} style={{ color: 'var(--color-saffron)' }} />
                         <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
                           {st.stationName}
@@ -534,7 +535,7 @@ export const DeveloperPanel = () => {
                         📍 {st.district} District | {st.address}
                       </p>
                     </div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div className="dev-station-card-actions">
                       <button
                         onClick={() => openEditStationModal(st)}
                         className="btn btn-outline"
@@ -553,7 +554,6 @@ export const DeveloperPanel = () => {
                         <span>{language === 'kn' ? 'ಠಾಣೆ ಅಳಿಸಿ' : 'Delete Station'}</span>
                       </button>
                     </div>
-
                   </div>
 
                   <div className="dev-grid-2">
@@ -588,7 +588,7 @@ export const DeveloperPanel = () => {
 
                   {/* Subordinate Officers Section */}
                   <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px dashed #cbd5e1' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '0.5rem' }}>
                       <h4 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
                         👮 {language === 'kn' ? 'ಠಾಣಾ ಅಧೀನ ಸಿಬ್ಬಂದಿಗಳು / ಅಧಿಕಾರಿಗಳು' : 'Station Subordinate Officers'} ({st.subordinates?.length || 0})
                       </h4>
@@ -596,7 +596,7 @@ export const DeveloperPanel = () => {
                         type="button"
                         onClick={() => setSelectedStationForSub(st)}
                         className="btn btn-outline"
-                        style={{ padding: '0.25rem 0.6rem', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        style={{ padding: '0.3rem 0.75rem', fontSize: '11.5px', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         <Plus size={12} />
                         <span>{language === 'kn' ? '+ ಅಧೀನ ಅಧಿಕಾರಿಯನ್ನು ಸೇರಿಸಿ' : '+ Add Subordinate Officer'}</span>
@@ -608,57 +608,100 @@ export const DeveloperPanel = () => {
                         {language === 'kn' ? 'ಯಾವುದೇ ಅಧೀನ ಸಿಬ್ಬಂದಿ ಖಾತೆಗಳು ನೋಂದಾಯಿಸಲ್ಪಟ್ಟಿಲ್ಲ.' : 'No subordinate officers registered for this station yet.'}
                       </div>
                     ) : (
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginTop: '6px' }}>
-                        <thead>
-                          <tr style={{ backgroundColor: '#f1f5f9', textAlign: 'left', color: 'var(--color-navy)' }}>
-                            <th style={{ padding: '6px 10px' }}>Name</th>
-                            <th style={{ padding: '6px 10px' }}>KGID / Police ID</th>
-                            <th style={{ padding: '6px 10px' }}>Designation</th>
-                            <th style={{ padding: '6px 10px' }}>Mobile</th>
-                            <th style={{ padding: '6px 10px' }}>Email</th>
-                            <th style={{ padding: '6px 10px' }}>Status</th>
-                            <th style={{ padding: '6px 10px', textAlign: 'center' }}>Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
+                      <>
+                        {/* Desktop Table View */}
+                        <div style={{ width: '100%', overflowX: 'auto' }} className="dev-subordinate-table-desktop">
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginTop: '6px' }}>
+                            <thead>
+                              <tr style={{ backgroundColor: '#f1f5f9', textAlign: 'left', color: 'var(--color-navy)' }}>
+                                <th style={{ padding: '6px 10px' }}>Name</th>
+                                <th style={{ padding: '6px 10px' }}>KGID / Police ID</th>
+                                <th style={{ padding: '6px 10px' }}>Designation</th>
+                                <th style={{ padding: '6px 10px' }}>Mobile</th>
+                                <th style={{ padding: '6px 10px' }}>Email</th>
+                                <th style={{ padding: '6px 10px' }}>Status</th>
+                                <th style={{ padding: '6px 10px', textAlign: 'center' }}>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {st.subordinates.map((sub) => (
+                                <tr key={sub.kgidNumber || sub.kgidNumber} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                  <td style={{ padding: '6px 10px', fontWeight: '600' }}>{sub.fullName}</td>
+                                  <td style={{ padding: '6px 10px' }}><code>{sub.kgidNumber || sub.kgidNumber}</code></td>
+                                  <td style={{ padding: '6px 10px' }}>{sub.designation}</td>
+                                  <td style={{ padding: '6px 10px' }}>{sub.mobileNumber || 'N/A'}</td>
+                                  <td style={{ padding: '6px 10px' }}>{sub.email || 'N/A'}</td>
+                                  <td style={{ padding: '6px 10px', color: 'var(--color-success)', fontWeight: '600' }}>ACTIVE</td>
+                                  <td style={{ padding: '6px 10px', textAlign: 'center' }}>
+                                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditSubModal(sub)}
+                                        className="ksp-table-btn-view"
+                                      >
+                                        <Edit2 size={12} />
+                                        <span>{language === 'kn' ? 'ಎಡಿಟ್' : 'Edit'}</span>
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteAdmin(sub.kgidNumber)}
+                                        className="ksp-table-btn-delete"
+                                      >
+                                        <Trash2 size={12} />
+                                        <span>{language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}</span>
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Mobile Cards View */}
+                        <div className="dev-subordinate-cards-mobile">
                           {st.subordinates.map((sub) => (
-                            <tr key={sub.kgidNumber || sub.kgidNumber} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                              <td style={{ padding: '6px 10px', fontWeight: '600' }}>{sub.fullName}</td>
-                              <td style={{ padding: '6px 10px' }}><code>{sub.kgidNumber || sub.kgidNumber}</code></td>
-                              <td style={{ padding: '6px 10px' }}>{sub.designation}</td>
-                              <td style={{ padding: '6px 10px' }}>{sub.mobileNumber || 'N/A'}</td>
-                              <td style={{ padding: '6px 10px' }}>{sub.email || 'N/A'}</td>
-                              <td style={{ padding: '6px 10px', color: 'var(--color-success)', fontWeight: '600' }}>ACTIVE</td>
-                              <td style={{ padding: '6px 10px', textAlign: 'center' }}>
-                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditSubModal(sub)}
-                                    className="btn btn-outline"
-                                    style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                  >
-                                    <Edit2 size={12} />
-                                    <span>{language === 'kn' ? 'ಎಡಿಟ್' : 'Edit'}</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteAdmin(sub.kgidNumber)}
-                                    className="btn btn-outline"
-                                    style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)', padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                  >
-                                    <Trash2 size={12} />
-                                    <span>{language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}</span>
-                                  </button>
-                                </div>
-                              </td>
-
-                            </tr>
+                            <div key={sub.kgidNumber || sub.kgidNumber} style={{
+                              background: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '8px',
+                              padding: '12px'
+                            }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                <span style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '13px' }}>{sub.fullName}</span>
+                                <code style={{ background: '#e2e8f0', padding: '2px 6px', borderRadius: '4px', fontSize: '10.5px' }}>
+                                  {sub.kgidNumber || sub.kgidNumber}
+                                </code>
+                              </div>
+                              <div style={{ fontSize: '12px', color: '#475569', marginBottom: '4px' }}>
+                                <strong>{sub.designation}</strong> • {sub.mobileNumber || 'No Mobile'}
+                              </div>
+                              <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginBottom: '8px' }}>
+                                {sub.email || 'No email provided'}
+                              </div>
+                              <div style={{ display: 'flex', gap: '8px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditSubModal(sub)}
+                                  className="ksp-table-btn-view"
+                                  style={{ flex: 1 }}
+                                >
+                                  <Edit2 size={12} /> {language === 'kn' ? 'ಎಡಿಟ್' : 'Edit'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteAdmin(sub.kgidNumber)}
+                                  className="ksp-table-btn-delete"
+                                  style={{ flex: 1 }}
+                                >
+                                  <Trash2 size={12} /> {language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}
+                                </button>
+                              </div>
+                            </div>
                           ))}
-                        </tbody>
-                      </table>
-
-
+                        </div>
+                      </>
                     )}
                   </div>
                 </div>

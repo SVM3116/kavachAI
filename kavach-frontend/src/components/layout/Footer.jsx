@@ -11,7 +11,7 @@ export const Footer = () => {
 
   const versionTitle = {
     en: "KARNATAKA STATE POLICE — KAVACH AI v2.2.0 RELEASE SPECIFICATION",
-    kn: "ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ — ಕವಚ್ AI ಆವೃತ್ತಿ 2.2.0 ಅಧಿಕೃತ ಬಿಡುಗಡೆ ವಿವರಣೆ"
+    kn: "ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ — ಕವಚ AI ಆವೃತ್ತಿ 2.2.0 ಅಧಿಕೃತ ಬಿಡುಗಡೆ ವಿವರಣೆ"
   };
 
   const versionDetails = {
@@ -123,7 +123,7 @@ export const Footer = () => {
         <div className="ksp-micro-footer-container">
           
           {/* Left: Copyright & Branding & Version */}
-          <div className="ksp-micro-left" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+          <div className="ksp-micro-left">
             <span>© 2026 {language === 'kn' ? 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KSP)' : 'Karnataka State Police (KSP)'}</span>
             <button 
               className="ksp-version-pill"
@@ -152,9 +152,13 @@ export const Footer = () => {
 
           {/* Right: Technical Support */}
           <div className="ksp-micro-right">
-            <span>{language === 'kn' ? 'ಬೆಂಬಲ:' : 'Support:'} +91 7975464020</span>
+            <a href="tel:+917975464020" className="ksp-contact-link">
+              {language === 'kn' ? 'ಬೆಂಬಲ:' : 'Support:'} +91 7975464020
+            </a>
             <span className="ksp-micro-sep">|</span>
-            <span>kavachai.official.ksp@gmail.com</span>
+            <a href="mailto:kavachai.official.ksp@gmail.com" className="ksp-contact-link ksp-contact-email">
+              kavachai.official.ksp@gmail.com
+            </a>
           </div>
 
         </div>

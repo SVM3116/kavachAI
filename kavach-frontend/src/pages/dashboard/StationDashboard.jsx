@@ -7,9 +7,10 @@ import { useLanguage } from '../../context/LanguageContext';
 import {
   FileText, Users, Clock, Shield, FolderLock,
   ArrowRight, Mic, AlertCircle, PieChart, ShieldCheck, ChevronRight,
-  PlusCircle, BookOpen, Layers, Activity, Calendar
+  PlusCircle, BookOpen, Layers, Activity, Calendar, Eye
 } from 'lucide-react';
 import { fmtISTDate, fmtIST } from '../../utils/istTime';
+import { formatIncidentNature } from '../../utils/metaService';
 import '../../styles/variables.css';
 import '../../styles/global.css';
 import '../../styles/dashboard.css';
@@ -18,6 +19,15 @@ export const StationDashboard = () => {
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const navigate = useNavigate();
+
+  const handleViewCase = (c) => {
+    const ref = c?.caseRefNo || c?.complaintReferenceNumber || c?.case_reference_number;
+    if (ref) {
+      navigate(`/cases/${encodeURIComponent(ref)}`);
+    } else {
+      navigate('/cases');
+    }
+  };
 
   const [loading, setLoading] = useState(true);
   const [cases, setCases] = useState([]);
@@ -276,15 +286,21 @@ export const StationDashboard = () => {
                 ) : (
                   cases.slice(0, 6).map((c) => (
                     <tr key={c.caseRefNo || c.complaintReferenceNumber || Math.random()} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ fontWeight: '600', color: 'var(--color-navy)', padding: '10px 12px' }}>
-                        {c.caseRefNo || c.complaintReferenceNumber}
+                      <td style={{ fontWeight: '700', color: 'var(--color-navy)', padding: '10px 12px' }}>
+                        <a
+                          href={`/cases/${encodeURIComponent(c.caseRefNo || c.complaintReferenceNumber)}`}
+                          onClick={(e) => { e.preventDefault(); handleViewCase(c); }}
+                          style={{ color: 'var(--color-navy)', textDecoration: 'none', cursor: 'pointer' }}
+                        >
+                          {c.caseRefNo || c.complaintReferenceNumber}
+                        </a>
                       </td>
                       <td style={{ padding: '10px 12px', color: '#1e293b' }}>
                         {c.complainantName}
                       </td>
                       <td style={{ padding: '10px 12px' }}>
                         <span style={{ fontSize: '11px', fontWeight: '600', padding: '2px 6px', borderRadius: '4px', background: '#f1f5f9', color: '#475569' }}>
-                          {c.incidentNature}
+                          {formatIncidentNature(c.incidentNature, language)}
                         </span>
                       </td>
                       <td style={{ padding: '10px 12px', color: '#475569' }}>
@@ -295,19 +311,11 @@ export const StationDashboard = () => {
                       </td>
                       <td style={{ textAlign: 'right', padding: '10px 12px' }}>
                         <button
-                          onClick={() => navigate('/cases')}
-                          style={{
-                            background: '#f1f5f9',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '4px',
-                            padding: '3px 8px',
-                            fontSize: '11px',
-                            fontWeight: '600',
-                            color: 'var(--color-navy)',
-                            cursor: 'pointer'
-                          }}
+                          onClick={() => handleViewCase(c)}
+                          className="ksp-table-btn-view"
                         >
-                          {language === 'kn' ? 'ನೋಡಿ' : 'View'}
+                          <Eye size={12} />
+                          <span>{language === 'kn' ? 'ನೋಡಿ' : 'View'}</span>
                         </button>
                       </td>
                     </tr>
@@ -333,9 +341,14 @@ export const StationDashboard = () => {
                   marginBottom: '0.75rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '12.5px' }}>{c.caseRefNo || c.complaintReferenceNumber}</span>
+                    <span
+                      onClick={() => handleViewCase(c)}
+                      style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '12.5px', cursor: 'pointer' }}
+                    >
+                      {c.caseRefNo || c.complaintReferenceNumber}
+                    </span>
                     <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: '#f1f5f9', color: '#475569' }}>
-                      {c.incidentNature}
+                      {formatIncidentNature(c.incidentNature, language)}
                     </span>
                   </div>
                   <div style={{ fontWeight: '600', color: '#1e293b', fontSize: '13px', marginBottom: '4px' }}>
@@ -346,20 +359,12 @@ export const StationDashboard = () => {
                     <span>{c.dateOfComplaint ? fmtISTDate(c.dateOfComplaint) : 'N/A'}</span>
                   </div>
                   <button
-                    onClick={() => navigate('/cases')}
-                    style={{
-                      width: '100%',
-                      background: '#f1f5f9',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '4px',
-                      padding: '5px',
-                      fontSize: '11.5px',
-                      fontWeight: '600',
-                      color: 'var(--color-navy)',
-                      cursor: 'pointer'
-                    }}
+                    onClick={() => handleViewCase(c)}
+                    className="ksp-table-btn-view"
+                    style={{ width: '100%', marginTop: '4px' }}
                   >
-                    {language === 'kn' ? 'ವಿವರ ನೋಡಿ' : 'View Details'}
+                    <Eye size={12} />
+                    <span>{language === 'kn' ? 'ವಿವರ ನೋಡಿ' : 'View Details'}</span>
                   </button>
                 </div>
               ))

@@ -747,7 +747,7 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                     enriched["incidentLocation"] = complaint.incident_location or payload.get("incidentLocation", "")
                     enriched["incidentNature"] = complaint.nature_of_incident or payload.get("incidentNature", "")
                     enriched["incidentDescription"] = complaint.incident_description or payload.get("incidentDescription", "")
-                    enriched["jurisdictionConfirmed"] = complaint.jurisdiction_details or payload.get("jurisdictionConfirmed", "")
+                    enriched["jurisdictionConfirmed"] = getattr(complaint, "jurisdiction_details", None) or payload.get("jurisdictionConfirmed", "")
                     enriched["status"] = complaint.complaint_status or payload.get("status", "Registered")
                     # receivedOn: format complaint.received_on (UTC in DB -> IST string)
                     db_received_on = format_ist(complaint.received_on) if complaint.received_on else ""

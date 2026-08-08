@@ -12,7 +12,9 @@ export const CustomSelect = ({
   placeholder,
   disabled = false,
   searchable = false,
+  dropUp = false,
   style = {},
+  buttonStyle = {},
   className = '',
   label = '',
   hasError = false
@@ -101,7 +103,8 @@ export const CustomSelect = ({
           boxSizing: 'border-box',
           textAlign: 'left',
           fontWeight: selectedOpt ? '600' : '400',
-          transition: 'all 0.15s ease'
+          transition: 'all 0.15s ease',
+          ...buttonStyle
         }}
       >
         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginRight: '8px' }}>
@@ -114,14 +117,15 @@ export const CustomSelect = ({
         <div
           style={{
             position: 'absolute',
-            top: '105%',
+            ...(dropUp ? { bottom: '105%', top: 'auto', marginBottom: '4px' } : { top: '105%', marginTop: '4px' }),
             left: 0,
             right: 0,
+            minWidth: '100%',
             background: '#ffffff',
             border: '1px solid var(--color-border)',
             borderRadius: '8px',
-            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
-            zIndex: 9999,
+            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.18)',
+            zIndex: 99999,
             maxHeight: '230px',
             overflowY: 'auto',
             padding: '4px 0',

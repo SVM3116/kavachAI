@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { Mic, Upload, Play, Pause, Square, FileAudio, Trash2, ArrowLeft, Save, Volume2, SlidersHorizontal, CheckCircle2, Radio, FileText } from 'lucide-react';
+import { Mic, Upload, Play, Pause, Square, FileAudio, Trash2, ArrowLeft, Save, Volume2, SlidersHorizontal, CheckCircle2, Radio, FileText, Globe } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { CustomSelect } from '../common/CustomSelect';
@@ -601,7 +601,7 @@ export const AudioCapture = ({
             </span>
           </div>
 
-          <div className="action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0, marginTop: 'auto' }}>
+          <div className="action-bar mobile-action-dock" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', flexShrink: 0, marginTop: 'auto' }}>
             <button
               type="button"
               onClick={() => {
@@ -615,25 +615,23 @@ export const AudioCapture = ({
               <span>{language === 'kn' ? 'ಹಿಂದಕ್ಕೆ' : 'Back'}</span>
             </button>
 
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+            <div className="mobile-action-group" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
 
               {/* Letter Language Selector */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f1f5f9', borderRadius: '8px', padding: '4px 8px', border: '1px solid var(--color-border)' }}>
-                <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                  {language === 'kn' ? 'ಪತ್ರ ಭಾಷೆ:' : 'Letter:'}
-                </span>
-                {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
-                  <button key={opt.code} type="button"
-                    onClick={() => setLetterLang(opt.code)}
-                    style={{
-                      padding: '3px 10px', borderRadius: '5px', border: 'none', cursor: 'pointer',
-                      fontSize: '11.5px', fontWeight: '700', transition: 'all 0.15s',
-                      background: localLetterLanguage === opt.code ? 'var(--color-navy)' : 'transparent',
-                      color: localLetterLanguage === opt.code ? '#fff' : 'var(--color-text-secondary)'
-                    }}>
-                    {opt.label}
-                  </button>
-                ))}
+              <div className="language-pill-group">
+                <div className="language-pill-label">
+                  <Globe size={13} style={{ color: 'var(--color-saffron)' }} />
+                  <span>{language === 'kn' ? 'ಪತ್ರ ರಚನೆಯ ಭಾಷೆ (Letter Language):' : 'LETTER LANGUAGE:'}</span>
+                </div>
+                <div className="language-pill-options">
+                  {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
+                    <button key={opt.code} type="button"
+                      onClick={() => setLetterLang(opt.code)}
+                      className={localLetterLanguage === opt.code ? 'active' : ''}>
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <button
@@ -939,29 +937,27 @@ export const AudioCapture = ({
               )}
 
               {/* Action Row: Process Statement — inside card, no floating gap on desktop */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px', paddingTop: '0.75rem', borderTop: '1px solid var(--color-border)' }}>
+              <div className="mobile-action-dock" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: '12px', paddingTop: '0.75rem', borderTop: '1px solid var(--color-border)' }}>
                 {applyCleaning && !cleaningDone && (
                   <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>
                     {language === 'kn' ? '← ಮೊದಲು "ಆಡಿಯೋ ಶುದ್ಧೀಕರಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ' : '← Click "Clean Audio" first'}
                   </span>
                 )}
                 {/* Transcription Language Selector */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f1f5f9', borderRadius: '8px', padding: '4px 8px', border: '1px solid var(--color-border)' }}>
-                  <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                    {language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಭಾಷೆ:' : 'Transcribe to:'}
-                  </span>
-                  {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
-                    <button key={opt.code} type="button"
-                      onClick={() => setTranscriptionLanguage && setTranscriptionLanguage(opt.code)}
-                      style={{
-                        padding: '3px 10px', borderRadius: '5px', border: 'none', cursor: 'pointer',
-                        fontSize: '11.5px', fontWeight: '700', transition: 'all 0.15s',
-                        background: transcriptionLanguage === opt.code ? 'var(--color-saffron, #e67e22)' : 'transparent',
-                        color: transcriptionLanguage === opt.code ? '#fff' : 'var(--color-text-secondary)'
-                      }}>
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="language-pill-group">
+                  <div className="language-pill-label">
+                    <Globe size={13} style={{ color: 'var(--color-saffron)' }} />
+                    <span>{language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಭಾಷೆ (Transcribe Language):' : 'TRANSCRIBE TO:'}</span>
+                  </div>
+                  <div className="language-pill-options">
+                    {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
+                      <button key={opt.code} type="button"
+                        onClick={() => setTranscriptionLanguage && setTranscriptionLanguage(opt.code)}
+                        className={transcriptionLanguage === opt.code ? 'active' : ''}>
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="button"

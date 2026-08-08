@@ -4,7 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import {
   CheckCircle, Download, PlusCircle, Home, Edit, FileText, Printer,
-  ShieldCheck, ArrowLeft, Shield, FileCheck, Smartphone, Lock
+  ShieldCheck, ArrowLeft, Shield, FileCheck, Smartphone, Lock, Building2, UserCheck, Calendar
 } from 'lucide-react';
 import { fmtIST } from '../../utils/istTime';
 import { API_BASE_URL } from '../../config';
@@ -124,9 +124,21 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
     executeRegistration();
   };
 
+  const getOfficialRef = () => {
+    const urlRef = window.location.pathname.includes('/complaints/success/') 
+      ? decodeURIComponent(window.location.pathname.split('/complaints/success/')[1]) 
+      : '';
+    if (urlRef && !urlRef.startsWith('DRAFT-')) return urlRef;
+    if (registeredCase?.caseRefNo && !registeredCase.caseRefNo.startsWith('DRAFT-')) return registeredCase.caseRefNo;
+    if (registeredCase?.complaintReferenceNumber && !registeredCase.complaintReferenceNumber.startsWith('DRAFT-')) return registeredCase.complaintReferenceNumber;
+    if (regDetails?.caseRefNo && !regDetails.caseRefNo.startsWith('DRAFT-')) return regDetails.caseRefNo;
+    if (regDetails?.complaintReferenceNumber && !regDetails.complaintReferenceNumber.startsWith('DRAFT-')) return regDetails.complaintReferenceNumber;
+    return caseRef;
+  };
+
   const handlePrintLetterPdf = () => {
     try {
-      const refToUse = caseRef || registeredCase?.caseRefNo || registeredCase?.complaintReferenceNumber || regDetails?.caseRefNo || regDetails?.complaintReferenceNumber;
+      const refToUse = getOfficialRef();
       if (!refToUse) {
         setAlertModalConfig({
           isOpen: true,
@@ -152,7 +164,7 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
 
   const handlePrintRegistrationPdf = () => {
     try {
-      const refToUse = caseRef || registeredCase?.caseRefNo || registeredCase?.complaintReferenceNumber || regDetails?.caseRefNo || regDetails?.complaintReferenceNumber;
+      const refToUse = getOfficialRef();
       if (!refToUse) {
         setAlertModalConfig({
           isOpen: true,
@@ -194,203 +206,234 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
     const registeredDate = fmtIST(new Date());
 
     return (
-      <div style={{
-        maxWidth: '800px',
+      <div className="registration-success-card" style={{
+        maxWidth: '820px',
         margin: '1rem auto',
-        padding: '1.75rem 2rem',
+        padding: '0',
         background: '#ffffff',
-        borderRadius: '8px',
+        borderRadius: '12px',
         border: '1px solid var(--color-border)',
         boxShadow: 'var(--box-shadow-subtle)',
-        textAlign: 'left'
+        textAlign: 'left',
+        overflow: 'hidden'
       }}>
-        {/* Header with Success Status */}
+        {/* Top Accent Bar */}
         <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          paddingBottom: '10px',
-          marginBottom: '10px',
-          borderBottom: '1px solid var(--color-border)'
-        }}>
-          <CheckCircle size={20} style={{ color: '#15803d', flexShrink: 0 }} />
-          <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-            {language === 'kn' ? 'ದೂರು ನೋಂದಣಿ ಪೂರ್ಣಗೊಂಡಿದೆ' : 'Complaint Registration Completed'}
-          </h2>
-        </div>
+          height: '5px',
+          background: 'linear-gradient(90deg, #16a34a 0%, var(--color-saffron) 50%, var(--color-navy) 100%)'
+        }} />
 
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px', lineHeight: '1.5', margin: '0 0 1.25rem 0' }}>
-          {language === 'kn'
-            ? 'ದೂರನ್ನು ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ದೂರು ನೋಂದಣಿಯಲ್ಲಿ ಯಶಸ್ವಿಯಾಗಿ ನಮೂದಿಸಲಾಗಿದೆ. ಮುಂದಿನ ಎಲ್ಲಾ ವ್ಯವಹರಣೆಗಳು ಹಾಗೂ ತನಿಖಾ ದಾಖಲೆಗಳಿಗಾಗಿ ಈ ಕೆಳಗಿನ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯನ್ನು ಬಳಸಿ.'
-            : 'The complaint has been successfully registered in the Karnataka Police Complaint Registry. The generated Complaint Reference Number should be used for all future correspondence, investigation activities, and case tracking.'}
-        </p>
+        <div className="registration-success-body">
+          {/* Header Banner */}
+          <div className="registration-success-header">
+            <div style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              background: '#f0fdf4',
+              border: '1px solid #bbf7d0',
+              color: '#16a34a',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}>
+              <CheckCircle size={24} />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--color-navy)', margin: '0 0 2px 0' }}>
+                {language === 'kn' ? 'ದೂರು ಯಶಸ್ವಿಯಾಗಿ ನೋಂದಾಯಿಸಲ್ಪಟ್ಟಿದೆ' : 'Complaint Successfully Registered'}
+              </h2>
+              <span style={{ fontSize: '11.5px', color: '#15803d', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                ✓ {language === 'kn' ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಇ-ಆಡಳಿತ ವ್ಯವಸ್ಥೆ' : 'Karnataka State Police Complaints Registry'}
+              </span>
+            </div>
+          </div>
 
-        {/* Section 1 — Official Complaint Reference Number */}
-        <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-            {language === 'kn' ? 'ಅಧಿಕೃತ ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ' : 'OFFICIAL COMPLAINT REFERENCE NUMBER'}
-          </div>
-          <div style={{
-            background: '#f8fafc',
-            border: '1px solid var(--color-border)',
-            borderRadius: '6px',
-            padding: '12px 18px',
-            textAlign: 'center',
-            fontSize: '22px',
-            fontWeight: '800',
-            color: 'var(--color-navy)',
-            letterSpacing: '0.03em'
-          }}>
-            {caseRef}
-          </div>
-        </div>
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px', lineHeight: '1.6', margin: '0 0 1.5rem 0' }}>
+            {language === 'kn'
+              ? 'ದೂರನ್ನು ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ದೂರು ನೋಂದಣಿಯಲ್ಲಿ ಯಶಸ್ವಿಯಾಗಿ ನಮೂದಿಸಲಾಗಿದೆ. ಮುಂದಿನ ಎಲ್ಲಾ ಶಾಸನಬದ್ಧ ವ್ಯವಹರಣೆಗಳು, ತನಿಖಾ ದಾಖಲೆಗಳು ಹಾಗೂ ಪ್ರಕರಣದ ಪರಿಶೀಲನೆಗೆ ಈ ಕೆಳಗಿನ ಅಧಿಕೃತ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯನ್ನು ಬಳಸಿ.'
+              : 'The complaint has been officially logged into the Karnataka Police Complaint Registry. Use the generated Complaint Reference Number below for all future legal correspondence, investigation files, and case tracking.'}
+          </p>
 
-        {/* Section 2 — Registration Summary */}
-        <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-            {language === 'kn' ? 'ನೋಂದಣಿ ಸಾರಾಂಶ' : 'REGISTRATION SUMMARY'}
-          </div>
-          <div style={{
-            background: '#ffffff',
-            border: '1px solid var(--color-border)',
-            borderRadius: '6px',
-            padding: '12px 16px'
-          }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px 20px' }}>
-              <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
-                  {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆ' : 'Police Station'}
-                </span>
-                <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{stationName}</span>
+          {/* Section 1 — Official Complaint Reference Number Badge */}
+          <div style={{ marginBottom: '1.5rem' }}>
+            <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <ShieldCheck size={15} style={{ color: 'var(--color-saffron)' }} />
+              <span>{language === 'kn' ? 'ಅಧಿಕೃತ ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ' : 'OFFICIAL COMPLAINT REFERENCE NUMBER'}</span>
+            </div>
+            <div className="official-ref-box">
+              <div className="official-ref-text">
+                {getOfficialRef()}
               </div>
-              <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
-                  {language === 'kn' ? 'ನೋಂದಾಯಿಸಿದ ಅಧಿಕಾರಿ' : 'Registering Officer'}
-                </span>
-                <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{officerName}</span>
-              </div>
-              <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
-                  {language === 'kn' ? 'ಕೆಜಿಐಡಿ ಸಂಖ್ಯೆ' : 'KGID Number'}
-                </span>
-                <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{officerKgid}</span>
-              </div>
-              <div>
-                <span style={{ fontSize: '10.5px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
-                  {language === 'kn' ? 'ನೋಂದಾಯಿಸಿದ ದಿನಾಂಕ' : 'Registered On'}
-                </span>
-                <span style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>{registeredDate}</span>
+              <div style={{ marginTop: '4px', fontSize: '11px', color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>
+                {language === 'kn' ? '* ಭವಿಷ್ಯದ ಪ್ರತಿಯೊಂದು ವಿಚಾರಣೆಗೂ ಈ ಸಂಖ್ಯೆ ಕಡ್ಡಾಯವಾಗಿದೆ' : '* Mandatory reference for all future inquiries and case status tracking'}
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Section 3 — Available Actions (Clean Balanced 2x2 Grid) */}
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>
-            {language === 'kn' ? 'ಲಭ್ಯವಿರುವ ಕ್ರಮಗಳು' : 'AVAILABLE ACTIONS'}
+          {/* Section 2 — Registration Summary Grid */}
+          <div style={{ marginBottom: '1.75rem' }}>
+            <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+              {language === 'kn' ? 'ನೋಂದಣಿ ಸಾರಾಂಶ ದಾಖಲೆ' : 'REGISTRATION SUMMARY RECORD'}
+            </div>
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid var(--color-border)',
+              borderRadius: '10px',
+              padding: '1rem 1.25rem'
+            }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <Building2 size={18} style={{ color: 'var(--color-navy)', marginTop: '2px', flexShrink: 0 }} />
+                  <div>
+                    <span style={{ fontSize: '10.5px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                      {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆ' : 'Police Station'}
+                    </span>
+                    <span style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--color-navy)' }}>{stationName}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <UserCheck size={18} style={{ color: 'var(--color-navy)', marginTop: '2px', flexShrink: 0 }} />
+                  <div>
+                    <span style={{ fontSize: '10.5px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                      {language === 'kn' ? 'ನೋಂದಾಯಿಸಿದ ಅಧಿಕಾರಿ' : 'Registering Officer'}
+                    </span>
+                    <span style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--color-navy)' }}>{officerName}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <Shield size={18} style={{ color: 'var(--color-saffron)', marginTop: '2px', flexShrink: 0 }} />
+                  <div>
+                    <span style={{ fontSize: '10.5px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                      {language === 'kn' ? 'ಕೆಜಿಐಡಿ ಸಂಖ್ಯೆ' : 'KGID Number'}
+                    </span>
+                    <span style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--color-navy)' }}>{officerKgid}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <Calendar size={18} style={{ color: 'var(--color-navy)', marginTop: '2px', flexShrink: 0 }} />
+                  <div>
+                    <span style={{ fontSize: '10.5px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block' }}>
+                      {language === 'kn' ? 'ನೋಂದಾಯಿಸಿದ ಸಮಯ' : 'Registered On'}
+                    </span>
+                    <span style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--color-navy)' }}>{registeredDate}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }} className="actions-grid-container">
-            <button
-              type="button"
-              onClick={handlePrintLetterPdf}
-              style={{
-                background: 'var(--color-navy)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '11px 16px',
-                fontSize: '13px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.15s ease-in-out',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-              }}
-              onMouseOver={e => e.currentTarget.style.backgroundColor = '#1e3a5f'}
-              onMouseOut={e => e.currentTarget.style.backgroundColor = 'var(--color-navy)'}
-            >
-              <Printer size={16} />
-              <span>{language === 'kn' ? 'ದೂರು ಪತ್ರ ಮುದ್ರಿಸಿ' : 'Print Complaint Letter'}</span>
-            </button>
 
-            <button
-              type="button"
-              onClick={handlePrintRegistrationPdf}
-              style={{
-                background: '#ffffff',
-                color: 'var(--color-navy)',
-                border: '1px solid var(--color-border)',
-                borderRadius: '6px',
-                padding: '11px 16px',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.15s ease-in-out'
-              }}
-              onMouseOver={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
-              onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
-            >
-              <Printer size={16} />
-              <span>{language === 'kn' ? 'ನೋಂದಣಿ ಪ್ರತಿ ಮುದ್ರಿಸಿ' : 'Print Registration Copy'}</span>
-            </button>
+          {/* Section 3 — Available Actions Matrix */}
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '10px' }}>
+              {language === 'kn' ? 'ಲಭ್ಯವಿರುವ ಕ್ರಮಗಳು' : 'AVAILABLE ACTIONS'}
+            </div>
+            <div className="success-actions-grid">
+              <button
+                type="button"
+                onClick={handlePrintLetterPdf}
+                style={{
+                  background: 'var(--color-navy)',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '12px 18px',
+                  fontSize: '13.5px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  transition: 'all 0.15s ease-in-out',
+                  boxShadow: '0 2px 8px rgba(11, 25, 44, 0.2)'
+                }}
+                onMouseOver={e => e.currentTarget.style.backgroundColor = '#1e3a5f'}
+                onMouseOut={e => e.currentTarget.style.backgroundColor = 'var(--color-navy)'}
+              >
+                <Printer size={16} />
+                <span>{language === 'kn' ? 'ದೂರು ಪತ್ರ ಮುದ್ರಿಸಿ' : 'Print Complaint Letter'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onReset}
-              style={{
-                background: '#ffffff',
-                color: 'var(--color-navy)',
-                border: '1px solid var(--color-saffron)',
-                borderRadius: '6px',
-                padding: '11px 16px',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.15s ease-in-out'
-              }}
-              onMouseOver={e => e.currentTarget.style.backgroundColor = 'var(--color-saffron-pale)'}
-              onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
-            >
-              <PlusCircle size={16} style={{ color: 'var(--color-saffron)' }} />
-              <span>{language === 'kn' ? 'ಹೊಸ ದೂರು ನೋಂದಣಿ' : 'Register New Complaint'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={handlePrintRegistrationPdf}
+                style={{
+                  background: '#ffffff',
+                  color: 'var(--color-navy)',
+                  border: '1.5px solid var(--color-border)',
+                  borderRadius: '8px',
+                  padding: '12px 18px',
+                  fontSize: '13.5px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  transition: 'all 0.15s ease-in-out'
+                }}
+                onMouseOver={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
+              >
+                <Printer size={16} />
+                <span>{language === 'kn' ? 'ನೋಂದಣಿ ಪ್ರತಿ ಮುದ್ರಿಸಿ' : 'Print Registration Copy'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              style={{
-                background: '#ffffff',
-                color: 'var(--color-navy)',
-                border: '1px solid var(--color-border)',
-                borderRadius: '6px',
-                padding: '11px 16px',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.15s ease-in-out'
-              }}
-              onMouseOver={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
-              onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
-            >
-              <Home size={16} />
-              <span>{language === 'kn' ? 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ' : 'Return to Dashboard'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={onReset}
+                style={{
+                  background: '#ffffff',
+                  color: 'var(--color-navy)',
+                  border: '1.5px solid var(--color-saffron)',
+                  borderRadius: '8px',
+                  padding: '12px 18px',
+                  fontSize: '13.5px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  transition: 'all 0.15s ease-in-out'
+                }}
+                onMouseOver={e => e.currentTarget.style.backgroundColor = 'var(--color-saffron-pale)'}
+                onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
+              >
+                <PlusCircle size={16} style={{ color: 'var(--color-saffron)' }} />
+                <span>{language === 'kn' ? 'ಹೊಸ ದೂರು ನೋಂದಣಿ' : 'Register New Complaint'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                style={{
+                  background: '#ffffff',
+                  color: 'var(--color-navy)',
+                  border: '1.5px solid var(--color-border)',
+                  borderRadius: '8px',
+                  padding: '12px 18px',
+                  fontSize: '13.5px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  transition: 'all 0.15s ease-in-out'
+                }}
+                onMouseOver={e => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
+              >
+                <Home size={16} />
+                <span>{language === 'kn' ? 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ' : 'Return to Dashboard'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

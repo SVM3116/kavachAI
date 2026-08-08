@@ -489,6 +489,30 @@ input[type="time"] {
   }
 }
 
+/* Universal Edge-to-Edge Responsive Overrides */
+@media (max-width: 768px) {
+  * {
+    max-width: 100%;
+  }
+  
+  .step-container,
+  .transcript-display-section,
+  .paper-document,
+  .dashboard-panel,
+  .auth-card,
+  .settings-grid {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  
+  /* Prevent long text strings (like reference numbers) from breaking layout width */
+  h1, h2, h3, h4, h5, h6, p, span, div {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
 
 
 

@@ -111,9 +111,14 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
                 try:
                     client = _create_vertex_client(location=loc, model_name=model_name)
                     logger.info(f"Attempting Gemini transcription with Vertex AI ({loc}) for model {model_name} (attempt {attempt+1})")
+                    cfg = types.GenerateContentConfig(
+                        system_instruction=prompt,
+                        temperature=0.0
+                    )
                     res = client.models.generate_content(
                         model=model_name,
-                        contents=[prompt, part]
+                        contents=[part],
+                        config=cfg
                     )
                     if res and res.text:
                         break

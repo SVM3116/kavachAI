@@ -57,7 +57,7 @@ export const LandingPage = () => {
           </div>
 
           <h1 className="landing-hero-title">
-            KAVACH AI
+            {language === 'kn' ? 'ಕವಚ AI' : 'KAVACH AI'}
           </h1>
           <div className="hero-platform-label">
             {language === 'kn' ? 'ಅಧಿಕೃತ ಪೊಲೀಸ್ ದಾಖಲಾತಿ ವ್ಯವಸ್ಥೆ' : 'Official Police Documentation Platform'}

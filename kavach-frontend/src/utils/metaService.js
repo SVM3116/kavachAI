@@ -59,3 +59,56 @@ export const fetchMetaLookup = async () => {
     incidentNatures: FALLBACK_INCIDENT_NATURES
   };
 };
+
+/**
+ * Global Multilingual Formatter for Incident Nature / Category
+ * Translates DB values (e.g. 'theft', 'accident', 'assault', 'property_damage', 'missing_person', 'fraud', 'other')
+ * into clean English or Kannada strings based on active top navbar language.
+ */
+export const formatIncidentNature = (natureStr, language = 'en') => {
+  if (!natureStr) return language === 'kn' ? 'ಇತರ' : 'Other';
+
+  const raw = String(natureStr).trim();
+  const cleanVal = raw.toLowerCase().replace(/[\s_-]+/g, '_');
+
+  const translations = {
+    'theft': { en: 'Theft / Burglary', kn: 'ಕಳ್ಳತನ' },
+    'burglary': { en: 'Burglary', kn: 'ಕನ್ನಗಳ್ಳತನ' },
+    'theft_burglary': { en: 'Theft / Burglary', kn: 'ಕಳ್ಳತನ / ಕನ್ನಗಳ್ಳತನ' },
+    'assault': { en: 'Assault', kn: 'ಹಲ್ಲೆ' },
+    'assault_physical_fight': { en: 'Assault', kn: 'ಹಲ್ಲೆ / ದೈಹಿಕ ಜಗಳ' },
+    'harassment': { en: 'Harassment', kn: 'ಕಿರುಕುಳ' },
+    'harassment_abuse': { en: 'Harassment', kn: 'ಕಿರುಕುಳ / ನಿಂದನೆ' },
+    'property_dispute': { en: 'Property Dispute', kn: 'ಆಸ್ತಿ ವಿವಾದ' },
+    'property_damage': { en: 'Property Damage', kn: 'ಆಸ್ತಿ ಹಾನಿ' },
+    'property': { en: 'Property', kn: 'ಆಸ್ತಿ' },
+    'missing_person': { en: 'Missing Person', kn: 'ಕಾಣೆಯಾದ ವ್ಯಕ್ತಿ' },
+    'missing': { en: 'Missing Person', kn: 'ಕಾಣೆಯಾದ ವ್ಯಕ್ತಿ' },
+    'cybercrime': { en: 'Cybercrime', kn: 'ಸೈಬರ್ ಅಪರಾಧ' },
+    'cybercrime_financial_fraud': { en: 'Cybercrime', kn: 'ಸೈಬರ್ ಅಪರಾಧ / ಹಣಕಾಸು ವಂಚನೆ' },
+    'fraud': { en: 'Fraud / Cheating', kn: 'ವಂಚನೆ' },
+    'cheating': { en: 'Cheating', kn: 'ವಂಚನೆ' },
+    'fraud_cheating': { en: 'Fraud / Cheating', kn: 'ವಂಚನೆ' },
+    'accident': { en: 'Road Accident', kn: 'ಅಪಘಾತ' },
+    'road_accident': { en: 'Road Accident', kn: 'ರಸ್ತೆ ಅಪಘಾತ' },
+    'domestic_violence': { en: 'Domestic Violence', kn: 'ಗೃಹ ಹಿಂಸಾಚಾರ' },
+    'other': { en: 'Other', kn: 'ಇತರ' },
+    'other_incident': { en: 'Other Incident', kn: 'ಇತರ ಘಟನೆ' }
+  };
+
+  if (translations[cleanVal]) {
+    return language === 'kn' ? translations[cleanVal].kn : translations[cleanVal].en;
+  }
+
+  // Fallback pattern matching
+  if (cleanVal.includes('theft') || cleanVal.includes('burgla')) return language === 'kn' ? 'ಕಳ್ಳತನ' : 'Theft';
+  if (cleanVal.includes('accident')) return language === 'kn' ? 'ಅಪಘಾತ' : 'Accident';
+  if (cleanVal.includes('assault') || cleanVal.includes('fight')) return language === 'kn' ? 'ಹಲ್ಲೆ' : 'Assault';
+  if (cleanVal.includes('fraud') || cleanVal.includes('cheat')) return language === 'kn' ? 'ವಂಚನೆ' : 'Fraud';
+  if (cleanVal.includes('property')) return language === 'kn' ? 'ಆಸ್ತಿ' : 'Property';
+  if (cleanVal.includes('cyber')) return language === 'kn' ? 'ಸೈಬರ್ ಅಪರಾಧ' : 'Cybercrime';
+  if (cleanVal.includes('missing')) return language === 'kn' ? 'ಕಾಣೆಯಾದ ವ್ಯಕ್ತಿ' : 'Missing Person';
+  if (cleanVal.includes('harass')) return language === 'kn' ? 'ಕಿರುಕುಳ' : 'Harassment';
+
+  return raw;
+};

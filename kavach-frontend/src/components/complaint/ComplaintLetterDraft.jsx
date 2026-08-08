@@ -671,7 +671,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
       </div>
 
       {/* Bottom Action Bar */}
-      <div className="action-bar no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '1.5rem' }}>
+      <div className="action-bar no-print mobile-action-dock" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '1.5rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
           <button type="button" onClick={onBack} className="btn btn-outline">
             <ArrowLeft size={16} />

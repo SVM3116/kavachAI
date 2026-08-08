@@ -73,10 +73,9 @@ async function generateComplaintLetterPdf(pdfDoc, kannadaFont, englishFont, engl
   const textContent = data.bodyText || data.letterText || data.formalComplaintLetter || data.complaint_letter || data.complaintLetter || '';
   const rawLines = textContent.split('\n');
 
-  // ── Auto-detect letter language from text content ──────────────────────────
-  const lang = data.letter_language ||
-    (textContent.match(/^Place\s*:/m) ? 'en' :
-     textContent.match(/^\u0938\u094d\u0925\u093e\u0928\s*:/m) ? 'hi' : 'kn');
+  // ── Explicit letter language selection (no regex text auto-detection) ─────
+  const rawLang = (data.letter_language || data.letterLanguage || 'kn').toLowerCase();
+  const lang = ['kn', 'en', 'hi'].includes(rawLang) ? rawLang : 'kn';
 
   // Labels map per language
   const LABELS = {

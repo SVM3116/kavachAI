@@ -182,6 +182,8 @@ export const ComplaintModule = () => {
         cleanedAudioPath: relativeAudioPath,
         rawTranscriptText: extraData?.rawTranscriptText || transcriptText || null,
         formalComplaintLetter: extraData?.formalComplaintLetter || letterText || null,
+        letterLanguage: letterLanguage || extraData?.letterLanguage || extraData?.letter_language || 'kn',
+        letter_language: letterLanguage || extraData?.letter_language || extraData?.letterLanguage || 'kn',
         complainantName: extraData?.complainantName || regFormDetails?.complainantName || extractedData?.complainantName || null,
         fatherOrHusbandName: extraData?.fatherOrHusbandName || regFormDetails?.fatherOrHusbandName || extractedData?.fatherOrHusbandName || null,
         age: extraData?.age || regFormDetails?.age || extractedData?.age || null,
@@ -621,6 +623,7 @@ export const ComplaintModule = () => {
             initialData={extractedData}
             letterText={letterText}
             transcriptText={transcriptText}
+            letterLanguage={letterLanguage || 'kn'}
             regFormDetails={regFormDetails}
             setRegFormDetails={setRegFormDetails}
             onBack={() => { setStep(2); navigate(`/complaints/letter/${encodeURIComponent(activeRef || 'draft')}`); }}
@@ -648,7 +651,9 @@ export const ComplaintModule = () => {
         <RegistrationDraftView
           regDetails={{ 
             ...regFormDetails, 
-            caseRefNo: currentDraftRef,
+            ...registeredCase,
+            caseRefNo: registeredCase?.caseRefNo || registeredCase?.complaintReferenceNumber || (urlRefId ? decodeURIComponent(urlRefId) : currentDraftRef),
+            complaintReferenceNumber: registeredCase?.complaintReferenceNumber || registeredCase?.caseRefNo || (urlRefId ? decodeURIComponent(urlRefId) : currentDraftRef),
             cleanedAudioPath: audioUrl && typeof audioUrl === 'string'
               ? (audioUrl.includes('/api/v1/complaint/audio/')
                   ? audioUrl.substring(audioUrl.indexOf('/api/v1/complaint/audio/'))
