@@ -580,6 +580,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Performed full GCP production database reset by request. Steps: (1) Authorized local IP `14.139.155.182` to Cloud SQL instance `kavachai-db-instance` (`34.93.247.113`). (2) Ran `DROP SCHEMA public CASCADE` to wipe all tables and data. (3) Ran `CREATE SCHEMA public` and recreated all 8 tables from local `backend/app/models/models.py` using SQLAlchemy `Base.metadata.create_all`. Tables: `policestations`, `users`, `complaints`, `station_complaint_sequences`, `role_permissions`, `complaint_edit_history`, `complaint_edit_grants`, `dashboard_statistics`. (4) Emptied GCS bucket `kavachai-media-evidence` — verified empty. GCP DB is now schema-matched to local with zero data.
 
+---
+
+### 📅 Session: 08 August 2026 (23:03:00 IST) — Seeded Developer Account in GCP Production Database
+> **Author:** Antigravity AI  
+> **Summary:** Seeded first production user into GCP Cloud SQL `users` table. Name: `Manoj Kumar V`, KGID: `KGIDDUMMY`, Role: `developer`, Designation: `Lead Software Developer`, Email: `svmmdrpu@gmail.com`, password hashed with bcrypt (rounds=12) via `app.core.security.hash_password`. User ID: `6817f7c9-0163-41c6-869b-5e369b85ae80`. `station_id` is NULL (developer not bound to any station). `is_email_verified=True`, `status=active`. Seed script deleted after use to avoid credential exposure.
+
+
 
 
 
