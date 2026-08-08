@@ -5,7 +5,6 @@ on:
     branches:
       - main
 
-# Grant GitHub Actions permission to request OIDC tokens from Google Cloud
 permissions:
   contents: read
   id-token: write
@@ -26,6 +25,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set up Node.js for Frontend Build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Frontend Application (React / Vite)
+        working-directory: kavach-frontend
+        run: |
+          npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+          npm run build
+          rm -rf ../backend/static
+          mkdir -p ../backend/static
+          cp -r dist/* ../backend/static/
+          echo "Frontend built and copied to backend/static successfully"
+
       - name: Authenticate to Google Cloud (Workload Identity Federation)
         id: auth
         uses: google-github-actions/auth@v2
@@ -40,13 +54,13 @@ jobs:
         run: |
           gcloud auth configure-docker asia-south1-docker.pkg.dev,gcr.io --quiet
 
-      - name: Build and Push Docker Image
+      - name: Build and Push Backend Docker Image
         id: build-image
         run: |
           IMAGE_TAG="gcr.io/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
           LATEST_TAG="gcr.io/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:latest"
           
-          echo "Building Docker container image..."
+          echo "Building Docker container image with embedded frontend static files..."
           docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" -f backend/Dockerfile backend/
           
           echo "Pushing Docker container to Google Cloud..."
@@ -72,6 +86,6 @@ jobs:
       - name: Deployment Summary
         run: |
           echo "================================================="
-          echo "✅ Successfully deployed KavachAI to Cloud Run!"
-          echo "Service URL: ${{ steps.deploy.outputs.url }}"
+          echo "✅ Successfully deployed KavachAI Fullstack to Cloud Run!"
+          echo "Live URL: ${{ steps.deploy.outputs.url }}"
           echo "================================================="
