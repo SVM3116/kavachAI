@@ -69,32 +69,32 @@ jobs:
           
           echo "image=$IMAGE_TAG" >> $GITHUB_OUTPUT
 
-      - name: Deploy to Cloud Run (High-Performance 8GiB RAM / 4 vCPU / Cloud SQL / Secret Manager)
+      - name: Deploy to Cloud Run (8GiB RAM / 4 vCPU / Cloud SQL / Secret Manager)
         id: deploy
-        uses: google-github-actions/deploy-cloudrun@v2
-        with:
-          service: ${{ env.SERVICE_NAME }}
-          region: ${{ env.REGION }}
-          image: ${{ steps.build-image.outputs.image }}
-          flags: |
-            --platform=managed
-            --allow-unauthenticated
-            --port=8080
-            --memory=8Gi
-            --cpu=4
-            --no-cpu-throttling
-            --min-instances=0
-            --max-instances=5
-            --concurrency=80
-            --timeout=300
-            --set-secrets=DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest
-            --add-cloudsql-instances=${{ env.PROJECT_ID }}:${{ env.REGION }}:kavachai-db-instance
-            --set-env-vars=ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=*,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587
-
-      - name: Deployment Summary
         run: |
+          gcloud run deploy ${{ env.SERVICE_NAME }} \
+            --image="${{ steps.build-image.outputs.image }}" \
+            --region=${{ env.REGION }} \
+            --platform=managed \
+            --allow-unauthenticated \
+            --port=8080 \
+            --memory=8Gi \
+            --cpu=4 \
+            --no-cpu-throttling \
+            --min-instances=0 \
+            --max-instances=5 \
+            --concurrency=80 \
+            --timeout=300 \
+            --set-secrets="DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest" \
+            --add-cloudsql-instances="${{ env.PROJECT_ID }}:${{ env.REGION }}:kavachai-db-instance" \
+            --set-env-vars="ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=*,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587" \
+            --quiet
+
+      - name: Get Live URL
+        run: |
+          URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} --region=${{ env.REGION }} --format="value(status.url)")
           echo "================================================="
-          echo "✅ Successfully deployed KavachAI Fullstack to Cloud Run!"
-          echo "Live URL: ${{ steps.deploy.outputs.url }}"
+          echo "✅ KavachAI deployed successfully!"
+          echo "🌐 Live URL: $URL"
           echo "Specs: 8GiB RAM | 4 vCPU | Cloud SQL | Secret Manager"
           echo "================================================="
