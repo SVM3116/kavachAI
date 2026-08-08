@@ -544,6 +544,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Created GCP Workload Identity Pool (`github-pool`), OIDC Provider (`github-provider`), and bound `github-deployer` service account to `SVM3116/kavachAI`. Eliminates the need for raw JSON keys with 100% automated keyless cryptographic authentication.
 
+---
+
+### 📅 Session: 08 August 2026 (22:34:00 IST) — Fullstack (Frontend Vite + Backend) Automated CI/CD Pipeline Deployed
+> **Author:** Antigravity AI  
+> **Summary:** Updated `.github/workflows/deploy.yml` with automated frontend Vite compilation (`npm run build`), static bundle synchronization (`backend/static/`), and zero-downtime deployment to Google Cloud Run. Every push to `main` now automatically updates both frontend UI and backend API simultaneously.
+
+
 
 
 
