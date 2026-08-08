@@ -562,6 +562,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Diagnosed and fixed root cause of all 8 failed GitHub Actions workflow runs. The `google-github-actions/deploy-cloudrun@v2` action does NOT support `--set-secrets` and `--add-cloudsql-instances` inside its `flags:` parameter. Switched the Deploy step from the GitHub Action to a direct `gcloud run deploy` CLI command which fully supports all flags. Also granted missing IAM roles to `github-deployer` service account: `roles/artifactregistry.writer`, `roles/secretmanager.secretAccessor`, `roles/cloudbuild.builds.builder`. Run #9 confirmed running successfully after fix.
 
+---
+
+### 📅 Session: 08 August 2026 (22:44:00 IST) — Fixed CI Vite Build Error: Missing `src/data/hardcoded.js` + `.gitignore` Bug
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed and fixed Run #10 CI build failure: `[UNRESOLVED_IMPORT] Could not resolve '../../data/hardcoded'`. Root cause was that the entire `src/data/` folder was excluded from git by an overly broad `data/` rule in `.gitignore` (intended only for backend audio files). Fix: (1) Force-committed `kavach-frontend/src/data/hardcoded.js` and `panchanama_types.js` using `git add -f`. (2) Narrowed `.gitignore` rule from `data/` to `backend/data/` so frontend `src/data/*.js` modules are never silently excluded again.
+
+
 
 
 
