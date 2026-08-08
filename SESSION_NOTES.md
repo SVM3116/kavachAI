@@ -550,6 +550,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Updated `.github/workflows/deploy.yml` with automated frontend Vite compilation (`npm run build`), static bundle synchronization (`backend/static/`), and zero-downtime deployment to Google Cloud Run. Every push to `main` now automatically updates both frontend UI and backend API simultaneously.
 
+---
+
+### 📅 Session: 08 August 2026 (22:36:00 IST) — Synced 100% Exact `cloudbuild.yaml` Production Settings to GitHub Actions
+> **Author:** Antigravity AI  
+> **Summary:** Replicated 100% of all production deployment specifications from `backend/cloudbuild.yaml` into `.github/workflows/deploy.yml`: 8GiB RAM (`--memory=8Gi`), 4 vCPUs (`--cpu=4`), CPU No-Throttling (`--no-cpu-throttling`), Cloud SQL attachment (`kavachai-db-instance`), 7 Secret Manager injections (`DATABASE_URL`, `SECRET_KEY`, `GEMINI_API_KEY`, `GCP_PROJECT_ID`, `GCS_BUCKET_NAME`, `SMTP_USER`, `SMTP_PASSWORD`), and 8 environment variables.
+
+
 
 
 
