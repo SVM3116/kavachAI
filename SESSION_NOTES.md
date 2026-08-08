@@ -532,6 +532,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Cleaned up unused alias wrapper `kavach-frontend/src/components/Footer.jsx` and backend test script `backend/test_delete_purge.py`. `App.jsx` and `LandingPage.jsx` directly consume standard `src/components/layout/Footer.jsx`.
 
+---
+
+### 📅 Session: 08 August 2026 (22:27:00 IST) — Automated GitHub Actions CI/CD Continuous Deployment Setup
+> **Author:** Antigravity AI  
+> **Summary:** Configured and deployed production GitHub Actions workflow `.github/workflows/deploy.yml` for automated Google Cloud Run continuous deployment. Every `git push origin main` triggers container build, Artifact Registry push, and zero-downtime deployment to Cloud Run service `kavachai` in `asia-south1`.
+
+
 
 
 
