@@ -38,7 +38,7 @@ jobs:
           rm -rf ../backend/static
           mkdir -p ../backend/static
           cp -r dist/* ../backend/static/
-          echo "Frontend built and copied to backend/static successfully"
+          echo "React Frontend SPA successfully bundled into backend/static/"
 
       - name: Authenticate to Google Cloud (Workload Identity Federation)
         id: auth
@@ -69,7 +69,7 @@ jobs:
           
           echo "image=$IMAGE_TAG" >> $GITHUB_OUTPUT
 
-      - name: Deploy to Cloud Run
+      - name: Deploy to Cloud Run (High-Performance 8GiB RAM / 4 vCPU / Cloud SQL / Secret Manager)
         id: deploy
         uses: google-github-actions/deploy-cloudrun@v2
         with:
@@ -77,15 +77,24 @@ jobs:
           region: ${{ env.REGION }}
           image: ${{ steps.build-image.outputs.image }}
           flags: |
+            --platform=managed
             --allow-unauthenticated
-            --memory=1Gi
-            --cpu=1
-            --timeout=300
             --port=8080
+            --memory=8Gi
+            --cpu=4
+            --no-cpu-throttling
+            --min-instances=0
+            --max-instances=5
+            --concurrency=80
+            --timeout=300
+            --set-secrets=DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest
+            --add-cloudsql-instances=${{ env.PROJECT_ID }}:${{ env.REGION }}:kavachai-db-instance
+            --set-env-vars=ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=*,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587
 
       - name: Deployment Summary
         run: |
           echo "================================================="
           echo "✅ Successfully deployed KavachAI Fullstack to Cloud Run!"
           echo "Live URL: ${{ steps.deploy.outputs.url }}"
+          echo "Specs: 8GiB RAM | 4 vCPU | Cloud SQL | Secret Manager"
           echo "================================================="
