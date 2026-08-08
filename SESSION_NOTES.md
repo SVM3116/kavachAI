@@ -574,6 +574,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** GitHub Actions CI/CD pipeline completed its FIRST EVER fully successful end-to-end deployment (Run #11). All stages passed: Vite frontend compiled (218 modules, 444ms), WIF authentication succeeded, Docker image built with python:3.11-slim + ffmpeg + nodejs (total 158MB apt packages), image pushed to GCR, and deployed to Cloud Run as revision `kavachai-00067-ffn` serving 100% traffic. Live URL: `https://kavachai-ekyn2y6s5q-el.a.run.app`. Specs: 8GiB RAM | 4 vCPU | Cloud SQL | Secret Manager. From this point, every `git push origin main` triggers a zero-touch automated deployment.
 
+---
+
+### 📅 Session: 08 August 2026 (22:55:00 IST) — GCP Cloud SQL Database Reset + GCS Bucket Cleared
+> **Author:** Antigravity AI  
+> **Summary:** Performed full GCP production database reset by request. Steps: (1) Authorized local IP `14.139.155.182` to Cloud SQL instance `kavachai-db-instance` (`34.93.247.113`). (2) Ran `DROP SCHEMA public CASCADE` to wipe all tables and data. (3) Ran `CREATE SCHEMA public` and recreated all 8 tables from local `backend/app/models/models.py` using SQLAlchemy `Base.metadata.create_all`. Tables: `policestations`, `users`, `complaints`, `station_complaint_sequences`, `role_permissions`, `complaint_edit_history`, `complaint_edit_grants`, `dashboard_statistics`. (4) Emptied GCS bucket `kavachai-media-evidence` — verified empty. GCP DB is now schema-matched to local with zero data.
+
+
 
 
 
