@@ -464,6 +464,8 @@ async def api_save_draft(request: Request):
                     "complaint_status": existing.complaint_status,
                     "rawTranscriptText": existing.raw_transcript_text,
                     "formalComplaintLetter": existing.formal_complaint_letter,
+                    "letterLanguage": existing.letter_language or "kn",
+                    "letter_language": existing.letter_language or "kn",
                     "cleanedAudioPath": existing.cleaned_audio_path,
                     "complainantName": existing.complainant_name,
                     "fatherOrHusbandName": existing.father_or_husband_name,

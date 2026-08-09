@@ -612,9 +612,10 @@ KavachAI/
 
 ---
 
-### 📅 Session: 09 August 2026 (11:55:00 IST) — Fixed Stale Draft Language State Overwrite & Fontkit Null-Glyph PDF Crash
+### 📅 Session: 09 August 2026 (12:05:00 IST) — Fixed Missing letterLanguage in Python Backend save_case_draft Response
 > **Author:** Antigravity AI  
-> **Summary:** Diagnosed and fixed 2 core root causes: (1) **Stale Draft Language Overwrite**: In `ComplaintModule.jsx`, right after "Write Letter" finished, `navigate('/complaints/letter/...')` triggered `useEffect` which invoked `getCaseByRef()`. `getCaseByRef()` returned the stale pre-fetch draft object created in Step 1 (where `letter_language` was `'kn'`), and `setLetterLanguage('kn')` overwrote the user's active React state (`'en'`/`'hi'`) back to `'kn'`. Fixed by: (a) prioritizing `letterLanguage` prop in `ComplaintLetterDraft.jsx` (`letterLanguage || initialData?.letterLanguage || 'kn'`), and (b) immediately syncing `extractedData` and `letterLanguage` state in `handleTranscriptionComplete` before navigating. (2) **PDF Service Fontkit Null-Glyph Guard**: Added try-catch and `!glyph.path` null guards in `backend/pdf/kannadaPdfEngine.js` fontkit subsetting loop, preventing `Cannot read properties of null (reading 'xCoordinate')` crashes during PDF generation. Files changed: `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `backend/pdf/kannadaPdfEngine.js`, `SESSION_NOTES.md`.
+> **Summary:** Identified and fixed the exact backend root cause for preview labels reverting to Kannada: in `backend/app/api/v1/auth_cases.py`, the `save_case_draft` function saved `letter_language` to PostgreSQL DB, but omitted `"letterLanguage"` and `"letter_language"` from the returned `saved_case` dictionary payload. Consequently, frontend auto-save responses returned draft data without language fields, causing frontend draft hydration to fall back to `'kn'` on page navigation. Added `"letterLanguage": existing.letter_language or "kn"` and `"letter_language": existing.letter_language or "kn"` to `saved_case` in `auth_cases.py`. Files modified: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+
 
 
 
