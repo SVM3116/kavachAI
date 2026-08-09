@@ -24,6 +24,8 @@ RUN python -m venv /opt/venv && \
 
 # Install Node.js PDF microservice dependencies
 COPY pdf-service/package*.json ./pdf-service/
+# Copy patch script BEFORE npm ci so the postinstall hook can find it
+COPY pdf-service/patch-fontkit.js ./pdf-service/patch-fontkit.js
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm && \
     cd pdf-service && npm ci --omit=dev 2>/dev/null || npm install --omit=dev && \
     rm -rf /var/lib/apt/lists/*
