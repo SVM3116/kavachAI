@@ -35,9 +35,16 @@ app.post('/generate-pdf', async (req, res) => {
     pdfDoc.setProducer('Karnataka State Police - Kavach AI Workstation');
     pdfDoc.setCreator('Karnataka State Police');
 
-    // Read explicit letter language (no auto-detection regex)
+    // Read explicit letter language
     const rawLang = (data.letter_language || data.letterLanguage || 'kn').toLowerCase();
-    const resolvedLang = ['kn', 'en', 'hi'].includes(rawLang) ? rawLang : 'kn';
+    let resolvedLang = ['kn', 'en', 'hi'].includes(rawLang) ? rawLang : 'kn';
+
+    // Safety fallback: if letter_language in DB was 'kn' but the letter body is in Devanagari script,
+    // use Devanagari font engine to prevent fontkit layout null glyph crashes.
+    const textSample = data.bodyText || data.letterText || data.formalComplaintLetter || data.complaint_letter || '';
+    if (resolvedLang === 'kn' && type === 'letter' && /[\u0900-\u097F]/.test(textSample)) {
+      resolvedLang = 'hi';
+    }
 
     // Load script font:
     //   Registration Copy (type === 'registration') → STRICTLY ALWAYS Kannada font (NudiUni01e)

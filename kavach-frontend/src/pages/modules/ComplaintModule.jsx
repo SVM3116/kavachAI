@@ -380,6 +380,8 @@ export const ComplaintModule = () => {
         const draftRes = await handleSaveDraft({
           rawTranscriptText: finalTranscript,
           formalComplaintLetter: letter,
+          letterLanguage: resolvedLetterLang,
+          letter_language: resolvedLetterLang,
           draftStep: 2
         });
         const targetRef = draftRes?.caseRefNo || currentDraftRef || activeRef;
