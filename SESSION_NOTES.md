@@ -612,9 +612,10 @@ KavachAI/
 
 ---
 
-### 📅 Session: 09 August 2026 (11:15:00 IST) — Fixed Hindi Draft Preview Section Headers Rendering Kannada Labels
+### 📅 Session: 09 August 2026 (11:40:00 IST) — Completely Removed All Automatic Regex Script Detection
 > **Author:** Antigravity AI  
-> **Summary:** Diagnosed and fixed issue where Hindi complaint letter draft previews rendered Kannada section headers (`ಸ್ಥಳ:`, `ದಿನಾಂಕ:`, `ಗೆ,`, `ಫಿರ್ಯಾದಿದಾರರು:`, `ಮಾನ್ಯರೇ,`, `ವಿಷಯ:`) on the right-hand live A4 paper preview. Root cause: `ComplaintLetterDraft.jsx` was evaluating `L = LABELS[letterLanguage]` using only the isolated `letterLanguage` prop (which defaulted to `'kn'`), ignoring `initialData.letterLanguage` / `initialData.letter_language` saved in the database draft record. Fixed by introducing `effectiveLang = initialData?.letterLanguage || initialData?.letter_language || letterLanguage || 'kn'`, ensuring `LABELS['hi']` is selected for Hindi letters (`स्थान:`, `दिनांक:`, `सेवा में,`, `फरियादी:`, `मान्यवर,`, `विषय:`). Also updated `ComplaintModule.jsx` to pass `extractedData` fallbacks. Files changed: `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
+> **Summary:** Strictly enforced user's directive: **ZERO automatic regex script detection anywhere**. Removed all remaining regex fallback checks in `backend/pdf-service/index.js` and `ComplaintLetterDraft.jsx`. The PDF engine selection and UI draft section headers are now 100% strictly driven by the user's explicit language selection (`kn`, `en`, `hi`) saved directly in the PostgreSQL database `letter_language` column. Files modified: `backend/pdf-service/index.js`, `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `SESSION_NOTES.md`. (Not pushed to Git per user directive).
+
 
 
 

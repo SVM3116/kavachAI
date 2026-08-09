@@ -43,13 +43,8 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
       thanking: 'धन्यवाद सहित,',
       closing: 'आपका विश्वासी,',
     },
-  const rawTextForLang = initialData?.complaintLetter || initialData?.formalComplaintLetter || letterText || '';
-  let effectiveLang = initialData?.letterLanguage || initialData?.letter_language || letterLanguage || 'kn';
-  if (effectiveLang === 'kn' && rawTextForLang && /[\u0900-\u097F]/.test(rawTextForLang)) {
-    effectiveLang = 'hi';
-  } else if (effectiveLang === 'kn' && rawTextForLang && /^Place\s*:/i.test(rawTextForLang)) {
-    effectiveLang = 'en';
-  }
+  };
+  const effectiveLang = initialData?.letterLanguage || initialData?.letter_language || letterLanguage || 'kn';
   const L = LABELS[effectiveLang] || LABELS.kn;
   
   const [printTriggered, setPrintTriggered] = useState(false);
