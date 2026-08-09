@@ -745,6 +745,18 @@ KavachAI/
 >   2. Ensured that deleting a complaint automatically purges both the explicit `gs://` supporting evidence documents AND the relative MP3/WAV audio files from the GCS bucket.
 > - **Files changed**: `backend/app/core/storage.py`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (21:05:00 IST) — Prevented Duplicate Audio Uploads & Preserved GCS Audio URIs
+
+> **Author:** Antigravity AI  
+> **Summary:** Fixed issue where complaint registration created duplicate audio files in GCS (`media/audio/sha256/` and `audio/permanent/`):
+> - **Root Cause**: `api_create_case` in `auth_cases.py` saved `audioFile` using `StorageManager.save_file()` even when `cleanedAudioPath` already pointed to processed audio in `audio/temp/`. It then overwrote `target_complaint.cleaned_audio_path` with `/api/v1/complaint/audio/{mp3_filename}`, leaving the first SHA-256 copy orphaned in GCS.
+> - **Fix**:
+>   1. Updated `api_create_case` in [`auth_cases.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/auth_cases.py#L569) to skip calling `StorageManager.save_file()` when processed audio path `cleanedAudioPath` already exists.
+>   2. Preserved exact `gs://` URIs or promoted `/api/v1/complaint/audio/` paths so that deleting a complaint purges **100% of physical audio files** with zero leftover copies.
+> - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+
 
 
 

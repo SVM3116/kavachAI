@@ -566,6 +566,7 @@ async def api_create_case(request: Request):
             if case_payload.get("cleanedAudioPath") and str(case_payload["cleanedAudioPath"]).startswith("blob:"):
                 case_payload["cleanedAudioPath"] = None
 
+            # Only save audioFile via StorageManager if no processed audio path exists
             if audio_file and hasattr(audio_file, "read") and not case_payload.get("cleanedAudioPath"):
                 contents = await audio_file.read()
                 if contents:
@@ -717,6 +718,11 @@ async def api_create_case(request: Request):
                                     temp_mp3_blob.delete()
                                 except Exception:
                                     pass
+                                target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                            elif str(audio_path_val).startswith("gs://") or "/storage/media/" in str(audio_path_val):
+                                target_complaint.cleaned_audio_path = str(audio_path_val)
+                            else:
+                                target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
 
                             if temp_wav_blob.exists() and gcs_filename != mp3_filename:
                                 try:
@@ -724,13 +730,11 @@ async def api_create_case(request: Request):
                                     logger.info("Deleted temp WAV from GCS", extra={"wav": gcs_filename})
                                 except Exception:
                                     pass
-
-                            target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
                         except Exception as gcs_promo_err:
                             logger.warning("GCS audio promotion failed in api_create_case", extra={"error": str(gcs_promo_err)})
-                            target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                            target_complaint.cleaned_audio_path = str(audio_path_val) if str(audio_path_val).startswith("gs://") else f"/api/v1/complaint/audio/{mp3_filename}"
                     else:
-                        target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                        target_complaint.cleaned_audio_path = str(audio_path_val) if str(audio_path_val).startswith("gs://") else f"/api/v1/complaint/audio/{mp3_filename}"
                 # Validate file categories and extensions server-side
                 allowed_doc = {".pdf"}
                 allowed_img = {".jpg", ".jpeg", ".png", ".webp"}
