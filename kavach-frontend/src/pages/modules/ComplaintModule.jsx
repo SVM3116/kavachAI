@@ -140,10 +140,10 @@ export const ComplaintModule = () => {
           }
           
           const loadedLang = c.letterLanguage || c.letter_language;
-          if (loadedLang && loadedLang !== 'kn') {
+          if (loadedLang && ['kn', 'en', 'hi'].includes(loadedLang)) {
             setLetterLanguage(loadedLang);
           } else {
-            setLetterLanguage(prev => prev || loadedLang || 'kn');
+            setLetterLanguage('kn');
           }
 
           if (c.cleanedAudioPath) {
@@ -202,8 +202,8 @@ export const ComplaintModule = () => {
         cleanedAudioPath: relativeAudioPath,
         rawTranscriptText: extraData?.rawTranscriptText || transcriptText || null,
         formalComplaintLetter: extraData?.formalComplaintLetter || letterText || null,
-        letterLanguage: letterLanguage || extraData?.letterLanguage || extraData?.letter_language || 'kn',
-        letter_language: letterLanguage || extraData?.letter_language || extraData?.letterLanguage || 'kn',
+        letterLanguage: extraData?.letterLanguage || extraData?.letter_language || letterLanguage || 'kn',
+        letter_language: extraData?.letter_language || extraData?.letterLanguage || letterLanguage || 'kn',
         complainantName: extraData?.complainantName || regFormDetails?.complainantName || extractedData?.complainantName || null,
         fatherOrHusbandName: extraData?.fatherOrHusbandName || regFormDetails?.fatherOrHusbandName || extractedData?.fatherOrHusbandName || null,
         age: extraData?.age || regFormDetails?.age || extractedData?.age || null,

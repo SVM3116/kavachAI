@@ -44,7 +44,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
       closing: 'आपका विश्वासी,',
     },
   };
-  const effectiveLang = letterLanguage || initialData?.letterLanguage || initialData?.letter_language || 'kn';
+  const effectiveLang = initialData?.letterLanguage || initialData?.letter_language || letterLanguage || 'kn';
   const L = LABELS[effectiveLang] || LABELS.kn;
   
   const [printTriggered, setPrintTriggered] = useState(false);

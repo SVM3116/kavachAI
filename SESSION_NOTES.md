@@ -707,6 +707,19 @@ KavachAI/
 >   3. Sets `target_complaint.cleaned_audio_path` in PostgreSQL to `/api/v1/complaint/audio/{mp3_filename}`.
 > - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (15:40:00 IST) — Fixed Dynamic `letter_language` Priority Sync & Letter Preview Headers
+
+> **Author:** Antigravity AI  
+> **Summary:** Fixed issue where changing `LETTER LANGUAGE` selection was not updating the PostgreSQL database when generating letters:
+> - **Root Cause**: In `ComplaintModule.jsx`, `handleSaveDraft` evaluated `letterLanguage` (the old state, e.g. `'en'`) before `extraData?.letterLanguage` (the newly clicked language, e.g. `'kn'`). This caused `handleSaveDraft` to ignore new language clicks and keep saving old draft languages to DB.
+> - **Fix**:
+>   1. Updated `handleSaveDraft` in `ComplaintModule.jsx` to give **100% top priority** to `extraData?.letterLanguage` / `extraData?.letter_language` above stale state.
+>   2. Updated `ComplaintLetterDraft.jsx` (`effectiveLang`) to prioritize `initialData.letter_language` fetched directly from the database, ensuring letter preview headers (`ಸ್ಥಳ` vs `Place`, `ದಿನಾಂಕ` vs `Date`, `ಗೆ` vs `To,`, `ಫಿರ್ಯಾದಿದಾರರು:` vs `Complainant:`) always match the database language.
+>   3. Verified that `/complaints/new` `TRANSCRIBE TO` selector is used strictly for speech-to-text ASR and never pollutes `letter_language` in the database.
+> - **Files changed**: `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `SESSION_NOTES.md`.
+
 
 
 
