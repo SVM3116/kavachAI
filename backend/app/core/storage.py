@@ -204,7 +204,7 @@ class StorageManager:
         if not uri:
             return True
 
-        # ── GCS Storage Deletion (Production) ──────────────────────────────
+        # ── GCS Storage Deletion (Explicit gs:// URIs) ─────────────────────
         if uri.startswith("gs://"):
             try:
                 client = _get_gcs_client()
@@ -222,7 +222,39 @@ class StorageManager:
                 logger.error("Failed to delete GCS blob", extra={"uri": uri, "error": str(e)})
                 return False
 
-        # ── Local Storage Deletion (Development) ───────────────────────────
+        # ── GCS Storage Deletion (Relative Audio & Document URIs) ──────────
+        if settings.GCS_BUCKET_NAME:
+            try:
+                client = _get_gcs_client()
+                bucket = client.bucket(settings.GCS_BUCKET_NAME)
+                filename = os.path.basename(uri)
+
+                # Candidate GCS blob paths where audio/evidence files are stored
+                candidate_paths = [
+                    f"audio/permanent/{filename}",
+                    f"audio/temp/{filename}",
+                    f"media/audio/sha256/{filename[:2]}/{filename}" if len(filename) > 2 else f"media/audio/{filename}",
+                    f"media/documents/sha256/{filename[:2]}/{filename}" if len(filename) > 2 else f"media/documents/{filename}",
+                    uri.lstrip("/")
+                ]
+
+                deleted_any = False
+                for b_path in candidate_paths:
+                    try:
+                        blob = bucket.blob(b_path)
+                        if blob.exists():
+                            blob.delete()
+                            logger.info("Deleted GCS blob for relative URI", extra={"bucket": settings.GCS_BUCKET_NAME, "blob": b_path})
+                            deleted_any = True
+                    except Exception as be:
+                        logger.warning("Error checking/deleting blob candidate", extra={"blob": b_path, "error": str(be)})
+
+                if deleted_any:
+                    return True
+            except Exception as e:
+                logger.error("Failed to delete GCS blob for relative URI", extra={"uri": uri, "error": str(e)})
+
+        # ── Local Storage Deletion (Development Fallback) ──────────────────
         try:
             resolved = cls.resolve_file_path(uri)
             if resolved and os.path.exists(resolved):

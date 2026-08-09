@@ -733,6 +733,18 @@ KavachAI/
 >   3. **Edit Access Delegation**: Verified that subordinate officers can only edit complaints when a Senior Officer grants access via `ComplaintEditGrant`.
 > - **Files changed**: `kavach-frontend/src/pages/ComplaintRegistryPage.jsx`, `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (19:30:00 IST) — Fixed GCS Blob Deletion for Relative Audio & Evidence Paths
+
+> **Author:** Antigravity AI  
+> **Summary:** Fixed GCS cloud storage file deletion during complaint record purges:
+> - **Root Cause**: `StorageManager.delete_file` previously checked `if uri.startswith("gs://")`. While supporting documents saved with explicit `gs://` URIs were deleted from GCS, relative audio paths (e.g. `/api/v1/complaint/audio/AUDIO_PERMANENT_xxx.mp3`) skipped GCS blob deletion and fell back to local disk `os.remove()`, leaving physical audio files orphaned in GCS.
+> - **Fix**:
+>   1. Updated `StorageManager.delete_file` in [`backend/app/core/storage.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/core/storage.py#L225) to check candidate GCS paths (`audio/permanent/{filename}`, `audio/temp/{filename}`, `media/audio/sha256/...`, `media/documents/sha256/...`) when `settings.GCS_BUCKET_NAME` is configured.
+>   2. Ensured that deleting a complaint automatically purges both the explicit `gs://` supporting evidence documents AND the relative MP3/WAV audio files from the GCS bucket.
+> - **Files changed**: `backend/app/core/storage.py`, `SESSION_NOTES.md`.
+
 
 
 
