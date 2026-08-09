@@ -612,9 +612,10 @@ KavachAI/
 
 ---
 
-### 📅 Session: 09 August 2026 (12:05:00 IST) — Fixed Missing letterLanguage in Python Backend save_case_draft Response
+### 📅 Session: 09 August 2026 (12:10:00 IST) — Fixed Async Draft Hydration State Overwrite & Synchronous Context Caching
 > **Author:** Antigravity AI  
-> **Summary:** Identified and fixed the exact backend root cause for preview labels reverting to Kannada: in `backend/app/api/v1/auth_cases.py`, the `save_case_draft` function saved `letter_language` to PostgreSQL DB, but omitted `"letterLanguage"` and `"letter_language"` from the returned `saved_case` dictionary payload. Consequently, frontend auto-save responses returned draft data without language fields, causing frontend draft hydration to fall back to `'kn'` on page navigation. Added `"letterLanguage": existing.letter_language or "kn"` and `"letter_language": existing.letter_language or "kn"` to `saved_case` in `auth_cases.py`. Files modified: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+> **Summary:** Diagnosed and fixed the primary root cause for preview labels reverting to Kannada on step transition: when navigating to Step 2 (`/complaints/letter/...`), the route `useEffect` fired `getCaseByRef(activeRef)`. The `.then(c => ...)` callback resolved asynchronously after Step 2 mounted, receiving the stale pre-fetch draft object from `cases` state (where `letterLanguage` was `'kn'`) and invoking `setLetterLanguage('kn')` and `setExtractedData(c)`, wiping out the active `'hi'`/`'en'` selection. Fixed by: (1) Updating `saveDraft` in `ComplaintContext.jsx` to synchronously update the local `cases` state array with the newly saved draft object before `fetchCases()` completes. (2) Updating `useEffect` in `ComplaintModule.jsx` to preserve active non-default `letterLanguage` state and merge `extractedData` without overwriting active user selection. Files changed: `kavach-frontend/src/context/ComplaintContext.jsx`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
+
 
 
 

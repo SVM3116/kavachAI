@@ -120,24 +120,35 @@ export const ComplaintModule = () => {
           const loadedRef = c.caseRefNo || c.complaintReferenceNumber || decodedRef;
           setCurrentDraftRef(loadedRef);
           if (c.rawTranscriptText) {
-            setTranscriptText(c.rawTranscriptText);
+            setTranscriptText(prev => prev || c.rawTranscriptText);
             if (path.includes('/complaints/transcription')) {
               setShowTranscriptView(true);
             }
           }
           if (c.formalComplaintLetter) {
-            setLetterText(c.formalComplaintLetter);
+            setLetterText(prev => prev || c.formalComplaintLetter);
           }
-          if (c.letterLanguage || c.letter_language) {
-            setLetterLanguage(c.letterLanguage || c.letter_language);
+          
+          const loadedLang = c.letterLanguage || c.letter_language;
+          if (loadedLang && loadedLang !== 'kn') {
+            setLetterLanguage(loadedLang);
+          } else {
+            setLetterLanguage(prev => prev || loadedLang || 'kn');
           }
+
           if (c.cleanedAudioPath) {
             setAudioUrl(c.cleanedAudioPath);
             setStickyAudioUrl(c.cleanedAudioPath);
             setPlaybackReady(true);
           }
-          setExtractedData(c);
-          setRegFormDetails(c);
+          
+          setExtractedData(prev => ({
+            ...c,
+            ...prev,
+            letterLanguage: prev?.letterLanguage || prev?.letter_language || loadedLang || 'kn',
+            letter_language: prev?.letter_language || prev?.letterLanguage || loadedLang || 'kn'
+          }));
+          setRegFormDetails(prev => ({ ...c, ...prev }));
         }
       });
     }

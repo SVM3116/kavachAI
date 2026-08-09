@@ -172,6 +172,14 @@ export const ComplaintProvider = ({ children }) => {
       }
 
       if (response.data && response.data.status === "success") {
+        const savedObj = response.data.case || response.data;
+        if (savedObj && (savedObj.caseRefNo || savedObj.complaintReferenceNumber)) {
+          const refKey = savedObj.caseRefNo || savedObj.complaintReferenceNumber;
+          setCases(prev => [
+            { ...savedObj, caseRefNo: refKey },
+            ...prev.filter(c => c.caseRefNo !== refKey && c.complaintReferenceNumber !== refKey)
+          ]);
+        }
         fetchCases();
         return response.data;
       }
