@@ -440,7 +440,9 @@ async def api_save_draft(request: Request):
 
                 # Update progressive draft fields
                 existing.draft_step = payload.get("draftStep", 1)
-                existing.cleaned_audio_path = payload.get("cleanedAudioPath") or existing.cleaned_audio_path
+                incoming_audio = payload.get("cleanedAudioPath")
+                if incoming_audio and not str(incoming_audio).startswith("blob:"):
+                    existing.cleaned_audio_path = incoming_audio
                 existing.raw_transcript_text = payload.get("rawTranscriptText") or existing.raw_transcript_text
                 existing.formal_complaint_letter = payload.get("formalComplaintLetter") or existing.formal_complaint_letter
                 existing.letter_language = payload.get("letterLanguage") or payload.get("letter_language") or existing.letter_language or "kn"
@@ -561,6 +563,9 @@ async def api_create_case(request: Request):
             case_payload_str = form_data.get("caseData")
             case_payload = json.loads(case_payload_str) if case_payload_str else {}
             audio_file = form_data.get("audioFile")
+            if case_payload.get("cleanedAudioPath") and str(case_payload["cleanedAudioPath"]).startswith("blob:"):
+                case_payload["cleanedAudioPath"] = None
+
             if audio_file and hasattr(audio_file, "read") and not case_payload.get("cleanedAudioPath"):
                 contents = await audio_file.read()
                 if contents:
@@ -690,7 +695,7 @@ async def api_create_case(request: Request):
                     case_payload.get("audioUrl") or 
                     case_payload.get("audio_path")
                 )
-                if audio_path_val:
+                if audio_path_val and not str(audio_path_val).startswith("blob:"):
                     target_complaint.cleaned_audio_path = audio_path_val
                 # Validate file categories and extensions server-side
                 allowed_doc = {".pdf"}
@@ -779,7 +784,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                 complaint = await find_complaint_by_ref(session, case_ref_no)
                 audio_path = None
                 if complaint:
-                    if complaint.cleaned_audio_path:
+                    if complaint.cleaned_audio_path and not complaint.cleaned_audio_path.startswith("blob:"):
                         audio_path = complaint.cleaned_audio_path
                     elif complaint.supporting_documents and isinstance(complaint.supporting_documents, list):
                         for doc in complaint.supporting_documents:
@@ -859,12 +864,15 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                 except GCSNotFound:
                                     continue
 
-                            # ── Fallback GCS blob search by filename substring ──
+                            # ── Fallback GCS blob search by filename substring or case reference sequence ──
                             try:
+                                ref_seq = decoded_ref_no.split("/")[-1] if "/" in decoded_ref_no else decoded_ref_no
                                 for search_prefix in ["audio/", "media/"]:
                                     blobs = bucket.list_blobs(prefix=search_prefix)
                                     for blob in blobs:
-                                        if base_no_ext and base_no_ext in blob.name:
+                                        match_by_name = base_no_ext and base_no_ext in blob.name
+                                        match_by_seq = ref_seq and len(ref_seq) >= 4 and ref_seq in blob.name
+                                        if match_by_name or match_by_seq:
                                             audio_bytes = blob.download_as_bytes()
                                             target_filename = os.path.basename(blob.name)
                                             resolved_ext = os.path.splitext(target_filename)[1].lower()

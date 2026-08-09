@@ -76,8 +76,14 @@ export const ComplaintProvider = ({ children }) => {
       const hasEvidence = fileList.length > 0;
       const authHeaders = getAuthHeaders();
 
-      // Only upload raw audioFile if we don't already have a valid cleanedAudioPath on server
-      let shouldUploadAudioFile = audioFile && !caseData?.cleanedAudioPath;
+      // Sanitize cleanedAudioPath — strip temporary client blob: URLs
+      if (caseData && caseData.cleanedAudioPath && caseData.cleanedAudioPath.startsWith('blob:')) {
+        caseData.cleanedAudioPath = null;
+      }
+
+      // Upload raw audioFile if we don't already have a valid server cleanedAudioPath
+      const hasValidServerAudio = caseData?.cleanedAudioPath && !caseData.cleanedAudioPath.startsWith('blob:');
+      let shouldUploadAudioFile = audioFile && !hasValidServerAudio;
       let appendedAudio = false;
       const formData = new FormData();
 

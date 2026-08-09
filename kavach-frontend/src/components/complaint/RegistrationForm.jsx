@@ -254,8 +254,10 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
       formalComplaintLetter: formalLetter,
       letterLanguage: letterLanguage || regFormDetails?.letterLanguage || initialData?.letterLanguage || initialData?.letter_language || 'kn',
       letter_language: letterLanguage || regFormDetails?.letter_language || regFormDetails?.letterLanguage || initialData?.letter_language || 'kn',
-      rawTranscriptText: transcript,
-      cleanedAudioPath: regFormDetails?.cleanedAudioPath || initialData?.cleanedAudioPath || ''
+      cleanedAudioPath: (() => {
+        const rawPath = regFormDetails?.cleanedAudioPath || initialData?.cleanedAudioPath || '';
+        return rawPath && !rawPath.startsWith('blob:') ? rawPath : '';
+      })()
     };
 
     setRegFormDetails(payload);

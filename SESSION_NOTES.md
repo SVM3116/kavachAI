@@ -681,6 +681,20 @@ KavachAI/
 >   2. Added **GCS Fuzzy Blob Search** fallback across `audio/` and `media/` prefixes if exact candidate paths miss, ensuring 100% audio file discovery in GCS.
 > - **Files changed**: `backend/app/api/v1/auth_cases.py`, `backend/app/api/v1/complaint.py`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (15:00:00 IST) — End-to-End Client & Server `blob:` Sanitization & Forced Audio Upload
+
+> **Author:** Antigravity AI  
+> **Summary:** Identified and fixed client-side DB pollution where temporary browser `blob:https://...` URLs were being stored as `cleanedAudioPath` in PostgreSQL:
+> - **Root Cause**: When audio was recorded in Step 1, `audioUrl` was assigned a browser `blob:` pointer for instant preview. During draft save and final case registration, the frontend passed this `blob:` URL into `cleanedAudioPath`. `ComplaintContext.jsx` saw `cleanedAudioPath` as truthy, so it skipped sending the actual `audioFile` binary bytes to `/api/cases`.
+> - **Fix**:
+>   1. **Frontend Sanitization**: Updated `ComplaintModule.jsx` (`handleSaveDraft`), `ComplaintContext.jsx` (`addCase`), and `RegistrationForm.jsx` to reject `blob:` URLs from `cleanedAudioPath`.
+>   2. **Forced Audio Upload**: Updated `addCase` in `ComplaintContext.jsx` so that if `cleanedAudioPath` is a `blob:` URL, it is reset to `null` and `audioFile` bytes are compulsorily sent in `FormData`.
+>   3. **Backend Safety Guard**: Updated `save_case_draft`, `api_create_case`, and `api_get_case_audio` in `auth_cases.py` to reject `blob:` URLs and force `StorageManager.save_file()` to save audio bytes to GCS.
+>   4. **Ref Sequence Fallback**: Updated `api_get_case_audio` to match GCS blobs by case reference sequence numbers (`000009`, `000008`) for existing records.
+> - **Files changed**: `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `kavach-frontend/src/context/ComplaintContext.jsx`, `kavach-frontend/src/components/complaint/RegistrationForm.jsx`, `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+
 
 
 

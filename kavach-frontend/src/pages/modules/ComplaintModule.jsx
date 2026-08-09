@@ -173,16 +173,17 @@ export const ComplaintModule = () => {
       }
       
       let relativeAudioPath = null;
-      if (audioUrl && typeof audioUrl === 'string') {
+      if (audioUrl && typeof audioUrl === 'string' && !audioUrl.startsWith('blob:')) {
         if (audioUrl.includes('/api/v1/complaint/audio/')) {
           relativeAudioPath = audioUrl.substring(audioUrl.indexOf('/api/v1/complaint/audio/'));
         } else if (audioUrl.includes('/storage/')) {
           relativeAudioPath = audioUrl.substring(audioUrl.indexOf('/storage/'));
         } else if (audioUrl.includes('/uploads/')) {
           relativeAudioPath = audioUrl.substring(audioUrl.indexOf('/uploads/'));
-        } else {
-          relativeAudioPath = audioUrl;
         }
+      }
+      if (!relativeAudioPath && extraData?.cleanedAudioPath && !extraData.cleanedAudioPath.startsWith('blob:')) {
+        relativeAudioPath = extraData.cleanedAudioPath;
       }
 
       if (extraData && extraData.rawTranscriptText) {
