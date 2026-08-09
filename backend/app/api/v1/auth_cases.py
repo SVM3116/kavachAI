@@ -696,7 +696,41 @@ async def api_create_case(request: Request):
                     case_payload.get("audio_path")
                 )
                 if audio_path_val and not str(audio_path_val).startswith("blob:"):
-                    target_complaint.cleaned_audio_path = audio_path_val
+                    gcs_filename = os.path.basename(str(audio_path_val))
+                    base_no_ext, ext = os.path.splitext(gcs_filename)
+                    mp3_filename = f"{base_no_ext}.mp3" if ext.lower() == ".wav" else gcs_filename
+
+                    from app.core.config import settings as _s
+                    if _s.GCS_BUCKET_NAME:
+                        try:
+                            from google.cloud import storage as gcs_storage
+                            gcs_cl = gcs_storage.Client()
+                            bkt = gcs_cl.bucket(_s.GCS_BUCKET_NAME)
+
+                            temp_mp3_blob = bkt.blob(f"audio/temp/{mp3_filename}")
+                            temp_wav_blob = bkt.blob(f"audio/temp/{gcs_filename}")
+
+                            if temp_mp3_blob.exists():
+                                bkt.copy_blob(temp_mp3_blob, bkt, f"audio/permanent/{mp3_filename}")
+                                logger.info("Promoted temp MP3 to GCS permanent", extra={"mp3": mp3_filename})
+                                try:
+                                    temp_mp3_blob.delete()
+                                except Exception:
+                                    pass
+
+                            if temp_wav_blob.exists() and gcs_filename != mp3_filename:
+                                try:
+                                    temp_wav_blob.delete()
+                                    logger.info("Deleted temp WAV from GCS", extra={"wav": gcs_filename})
+                                except Exception:
+                                    pass
+
+                            target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                        except Exception as gcs_promo_err:
+                            logger.warning("GCS audio promotion failed in api_create_case", extra={"error": str(gcs_promo_err)})
+                            target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                    else:
+                        target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
                 # Validate file categories and extensions server-side
                 allowed_doc = {".pdf"}
                 allowed_img = {".jpg", ".jpeg", ".png", ".webp"}

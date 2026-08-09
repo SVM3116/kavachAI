@@ -695,6 +695,18 @@ KavachAI/
 >   4. **Ref Sequence Fallback**: Updated `api_get_case_audio` to match GCS blobs by case reference sequence numbers (`000009`, `000008`) for existing records.
 > - **Files changed**: `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `kavach-frontend/src/context/ComplaintContext.jsx`, `kavach-frontend/src/components/complaint/RegistrationForm.jsx`, `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (15:15:00 IST) — Added GCS `audio/temp` → `audio/permanent` Promotion & Cleanup in `/api/cases` Endpoint
+
+> **Author:** Antigravity AI  
+> **Summary:** Implemented automatic GCS temp-to-permanent promotion and temporary file cleanup in `api_create_case` ([`backend/app/api/v1/auth_cases.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/auth_cases.py#L692)):
+> - **Fix**: When a complaint is registered via `/api/cases`, the backend now automatically:
+>   1. Copies the compressed MP3 file from `audio/temp/` to **`audio/permanent/{mp3_filename}`** in GCS storage.
+>   2. Deletes the temporary `.wav` and `.mp3` files from **`audio/temp/`**.
+>   3. Sets `target_complaint.cleaned_audio_path` in PostgreSQL to `/api/v1/complaint/audio/{mp3_filename}`.
+> - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+
 
 
 
