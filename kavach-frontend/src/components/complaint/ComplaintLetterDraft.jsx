@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { INCIDENT_NATURES } from '../../data/hardcoded';
-import { Printer, ArrowLeft, ArrowRight, AlertCircle, Save, FileText, CheckCircle, CheckCircle2, UserCheck, Building, MapPin, Tag, Edit3 } from 'lucide-react';
+import { Printer, ArrowLeft, ArrowRight, AlertCircle, Save, FileText, CheckCircle, CheckCircle2, UserCheck, Building, MapPin, Tag, Edit3, Mic, Upload, Plus, RefreshCw, Loader2, Volume2, X, PlusCircle, Sparkles } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
+import { PoliceWorkstationLoading } from '../common/PoliceWorkstationLoading';
 import { fmtISTDate } from '../../utils/istTime';
 
-export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtractedData, onSaveDraft, letterText, setLetterText, transcriptText, letterLanguage = 'kn' }) => {
+export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtractedData, onSaveDraft, letterText, setLetterText, transcriptText, setTranscriptText, letterLanguage = 'kn' }) => {
   const { language, t } = useLanguage();
   const { user } = useAuth();
 
@@ -50,9 +51,162 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
   const [printTriggered, setPrintTriggered] = useState(false);
   const [activeSection, setActiveSection] = useState(null);
 
+  // ── Supplementary Audio & Letter Amendment State ─────────────────────────
+  const [showAppendModal, setShowAppendModal] = useState(false);
+  const [suppRecording, setSuppRecording] = useState(false);
+  const [suppAudioBlob, setSuppAudioBlob] = useState(null);
+  const [suppAudioUrl, setSuppAudioUrl] = useState('');
+  const [suppTranscript, setSuppTranscript] = useState('');
+  const [isTranscribingSupp, setIsTranscribingSupp] = useState(false);
+  const [isAmendingLetter, setIsAmendingLetter] = useState(false);
+  const [suppError, setSuppError] = useState('');
+  const [suppSuccessMsg, setSuppSuccessMsg] = useState('');
+  const [suppRecordTime, setSuppRecordTime] = useState(0);
+
+  useEffect(() => {
+    let timer;
+    if (suppRecording) {
+      setSuppRecordTime(0);
+      timer = setInterval(() => {
+        setSuppRecordTime(prev => prev + 1);
+      }, 1000);
+    } else {
+      clearInterval(timer);
+    }
+    return () => clearInterval(timer);
+  }, [suppRecording]);
+
+  const formatTime = (secs) => {
+    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const s = (secs % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  const suppMediaRecorderRef = useRef(null);
+  const suppAudioChunksRef = useRef([]);
+
+  const startSuppRecording = async () => {
+    try {
+      setSuppError('');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      suppMediaRecorderRef.current = new MediaRecorder(stream);
+      suppAudioChunksRef.current = [];
+
+      suppMediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          suppAudioChunksRef.current.push(event.data);
+        }
+      };
+
+      suppMediaRecorderRef.current.onstop = () => {
+        const audioBlob = new Blob(suppAudioChunksRef.current, { type: 'audio/mp3' });
+        const audioUrl = URL.createObjectURL(audioBlob);
+        setSuppAudioBlob(audioBlob);
+        setSuppAudioUrl(audioUrl);
+      };
+
+      suppMediaRecorderRef.current.start();
+      setSuppRecording(true);
+    } catch (err) {
+      console.error('Recording failed:', err);
+      setSuppError(language === 'kn' ? 'ಮೈಕ್ರೋಫೋನ್ ಪ್ರವೇಶಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.' : 'Could not access microphone.');
+    }
+  };
+
+  const stopSuppRecording = () => {
+    if (suppMediaRecorderRef.current && suppRecording) {
+      suppMediaRecorderRef.current.stop();
+      setSuppRecording(false);
+      suppMediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+    }
+  };
+
+  const handleSuppFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSuppAudioBlob(file);
+      setSuppAudioUrl(URL.createObjectURL(file));
+      setSuppError('');
+    }
+  };
+
+  const handleAmendLetterProcess = async () => {
+    try {
+      setSuppError('');
+      let finalSuppTranscript = suppTranscript;
+
+      if (suppAudioBlob && (!finalSuppTranscript || !finalSuppTranscript.trim())) {
+        setIsTranscribingSupp(true);
+        const formData = new FormData();
+        formData.append('audio_file', suppAudioBlob, 'supplementary_audio.mp3');
+        formData.append('file', suppAudioBlob, 'supplementary_audio.mp3');
+        formData.append('apply_cleaning', 'true');
+        formData.append('transcription_language', effectiveLang);
+
+        const transcribeRes = await axios.post(`${API_BASE_URL}/api/v1/complaint/transcribe`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+
+        finalSuppTranscript = transcribeRes.data?.transcript || transcribeRes.data?.raw_transcript || '';
+        setSuppTranscript(finalSuppTranscript);
+        setIsTranscribingSupp(false);
+      }
+
+      if (!finalSuppTranscript || !finalSuppTranscript.trim()) {
+        setSuppError(language === 'kn' ? 'ದಯವಿಟ್ಟು ಧ್ವನಿ ಧ್ವನಿಮುದ್ರಿಸಿ ಅಥವಾ ಪಠ್ಯ ನಮೂದಿಸಿ' : 'Please record audio or enter text.');
+        setIsTranscribingSupp(false);
+        return;
+      }
+
+      setIsAmendingLetter(true);
+      const currentLetter = compileFullLetter();
+
+      const amendRes = await axios.post(`${API_BASE_URL}/api/v1/complaint/amend_letter`, {
+        existing_letter: currentLetter,
+        supplementary_transcript: finalSuppTranscript,
+        letter_language: effectiveLang,
+        model: 'gemini-2.5-flash'
+      });
+
+      const amendedText = amendRes.data?.amended_letter || amendRes.data?.formal_complaint_letter;
+      if (amendedText) {
+        setLetterText(amendedText);
+
+        const fresh = parseLetterSections(amendedText);
+        if (fresh.narrativeBody) setNarrativeBody(fresh.narrativeBody);
+        if (fresh.complainantLine) setComplainantLine(fresh.complainantLine);
+        if (fresh.subjectText) setSubjectText(fresh.subjectText);
+        if (fresh.recipientInfo) setRecipientText(fresh.recipientInfo);
+        if (fresh.place) setMetaPlace(fresh.place);
+        if (fresh.date) setMetaDate(fresh.date);
+        if (fresh.signatoryName) setSignatoryName(fresh.signatoryName);
+
+        if (setTranscriptText && transcriptText) {
+          const updatedFullTranscript = `${transcriptText}\n\n[SUPPLEMENTARY STATEMENT - ${fmtISTDate(new Date())}]:\n${finalSuppTranscript}`;
+          setTranscriptText(updatedFullTranscript);
+        }
+
+        setSuppSuccessMsg(language === 'kn' ? '✓ ದೂರು ಪತ್ರವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ!' : '✓ Formal complaint letter updated successfully!');
+        setTimeout(() => {
+          setShowAppendModal(false);
+          setSuppAudioBlob(null);
+          setSuppAudioUrl('');
+          setSuppTranscript('');
+          setSuppSuccessMsg('');
+        }, 1200);
+      }
+    } catch (err) {
+      console.error('Amend letter error:', err);
+      setSuppError(err.response?.data?.detail || err.message || 'Failed to update complaint letter.');
+    } finally {
+      setIsTranscribingSupp(false);
+      setIsAmendingLetter(false);
+    }
+  };
+
   // Helper to parse AI generated raw complaint letter into exact clean section fields
-  const parseLetterSections = () => {
-    let rawText = initialData?.complaintLetter || initialData?.formalComplaintLetter || letterText || '';
+  const parseLetterSections = (overrideText = null) => {
+    let rawText = overrideText || initialData?.complaintLetter || initialData?.formalComplaintLetter || letterText || '';
     
     // Default fallback values if complaintLetter is absent
     const name = initialData?.complainantName || '__________________';
@@ -688,6 +842,27 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
         </div>
 
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* Add Supplementary Audio Statement Button */}
+          <button
+            type="button"
+            onClick={() => setShowAppendModal(true)}
+            className="btn btn-outline"
+            style={{ 
+              borderColor: 'var(--color-saffron)', 
+              color: 'var(--color-navy)',
+              backgroundColor: '#fffbeb',
+              display: 'inline-flex', 
+              alignItems: 'center', 
+              gap: '0.5rem',
+              fontWeight: '700',
+              borderRadius: '8px',
+              boxShadow: '0 1px 3px rgba(212, 134, 11, 0.15)'
+            }}
+          >
+            <Mic size={16} style={{ color: 'var(--color-saffron)' }} />
+            <span>{language === 'kn' ? '+ ಹೆಚ್ಚುವರಿ ಧ್ವನಿ ಹೇಳಿಕೆ' : '+ Add Supplementary Audio'}</span>
+          </button>
+
           {isApproved ? (
             <>
               {/* Approved Badge */}
@@ -766,6 +941,307 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
           </button>
         </div>
       </div>
+
+      {/* Supplementary Audio Modal */}
+      {showAppendModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.75)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: '1rem',
+          backdropFilter: 'blur(4px)'
+        }}>
+          <div style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '16px',
+            width: '100%',
+            maxWidth: '580px',
+            boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.4)',
+            position: 'relative',
+            overflow: 'hidden',
+            border: '1px solid #cbd5e1'
+          }}>
+            {/* Police Workstation Navy Header Bar */}
+            <div style={{
+              backgroundColor: 'var(--color-navy)',
+              padding: '1.25rem 1.5rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderBottom: '2px solid var(--color-saffron)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--color-saffron)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 2px 8px rgba(212, 134, 11, 0.4)'
+                }}>
+                  <Mic size={20} style={{ color: 'var(--color-navy)' }} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#ffffff', letterSpacing: '0.2px' }}>
+                    {language === 'kn' ? 'ಹೆಚ್ಚುವರಿ ಧ್ವನಿ ಹೇಳಿಕೆ ಸೇರಿಸಿ' : 'Add Supplementary Statement'}
+                  </h3>
+                  <p style={{ margin: 0, fontSize: '11px', color: '#94a3b8' }}>
+                    {language === 'kn' ? 'ದೂರುದಾರರ ಹೆಚ್ಚುವರಿ ಧ್ವನಿ ಹೇಳಿಕೆಯನ್ನು ಧ್ವನಿಮುದ್ರಿಸಿ ಅಥವಾ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.' : 'Record or upload an additional audio statement clip to update the letter.'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowAppendModal(false)}
+                style={{
+                  border: 'none',
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: '#ffffff'
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Body Form */}
+            <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {isTranscribingSupp ? (
+                <div style={{ padding: '1rem 0' }}>
+                  <PoliceWorkstationLoading mode="transcription" audioUrl={suppAudioUrl} />
+                </div>
+              ) : isAmendingLetter ? (
+                <div style={{ padding: '1rem 0' }}>
+                  <PoliceWorkstationLoading
+                    mode="letter"
+                    message={language === 'kn' ? 'ಹೆಚ್ಚುವರಿ ದೂರು ಪತ್ರ ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ...' : 'Amending Formal Complaint Letter...'}
+                    subMessage={language === 'kn' ? 'ಹೊಸ ಮೌಖಿಕ ವಿವರಗಳನ್ನು ವಿಲೀನಗೊಳಿಸಿ ಪತ್ರವನ್ನು ಮರುರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Merging new supplementary facts into existing formal letter...'}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', gap: '1rem' }}>
+                    {/* Record Button */}
+                    {!suppRecording ? (
+                      <button
+                        onClick={startSuppRecording}
+                        className="btn"
+                        style={{
+                          flex: 1,
+                          backgroundColor: 'var(--color-saffron)',
+                          color: 'var(--color-navy)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.5rem',
+                          fontWeight: '700',
+                          padding: '0.75rem',
+                          borderRadius: '8px',
+                          boxShadow: '0 2px 6px rgba(212, 134, 11, 0.25)'
+                        }}
+                      >
+                        <Mic size={18} />
+                        <span>{language === 'kn' ? 'ಧ್ವನಿಮುದ್ರಿಸಿ (Record)' : 'Record Audio'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={stopSuppRecording}
+                        className="btn"
+                        style={{
+                          flex: 1,
+                          backgroundColor: '#dc2626',
+                          color: '#ffffff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.5rem',
+                          fontWeight: '700',
+                          padding: '0.75rem',
+                          borderRadius: '8px'
+                        }}
+                      >
+                        <X size={18} />
+                        <span>{language === 'kn' ? 'ನಿಲ್ಲಿಸಿ (Stop Recording)' : 'Stop Recording'}</span>
+                      </button>
+                    )}
+
+                    {/* Upload Button */}
+                    <label className="btn btn-outline" style={{
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.5rem',
+                      cursor: 'pointer',
+                      borderColor: 'var(--color-saffron)',
+                      color: 'var(--color-navy)',
+                      fontWeight: '700',
+                      padding: '0.75rem',
+                      borderRadius: '8px'
+                    }}>
+                      <Upload size={18} style={{ color: 'var(--color-saffron)' }} />
+                      <span>{language === 'kn' ? 'ಆಡಿಯೋ ಅಪ್‌ಲೋಡ್' : 'Upload Audio'}</span>
+                      <input type="file" accept="audio/*" onChange={handleSuppFileUpload} style={{ display: 'none' }} />
+                    </label>
+                  </div>
+
+                  {/* Live Recording Timeline & Professional Waveform Bar */}
+                  {suppRecording && (
+                    <div style={{
+                      padding: '1rem 1.25rem',
+                      backgroundColor: '#f8fafc',
+                      borderRadius: '10px',
+                      border: '1px solid #cbd5e1',
+                      borderLeft: '4px solid var(--color-saffron)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.75rem',
+                      boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <span style={{
+                            width: '10px',
+                            height: '10px',
+                            borderRadius: '50%',
+                            backgroundColor: '#ef4444',
+                            display: 'inline-block',
+                            boxShadow: '0 0 0 3px rgba(239, 68, 68, 0.25)'
+                          }} />
+                          <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-navy)', letterSpacing: '0.2px' }}>
+                            {language === 'kn' ? 'ಧ್ವನಿಮುದ್ರಿಸಲಾಗುತ್ತಿದೆ...' : 'Recording Audio Statement...'}
+                          </span>
+                        </div>
+
+                        {/* Monospace Navy Badge Timer */}
+                        <div style={{
+                          backgroundColor: 'var(--color-navy)',
+                          color: 'var(--color-saffron)',
+                          padding: '0.25rem 0.65rem',
+                          borderRadius: '6px',
+                          fontSize: '13px',
+                          fontWeight: '800',
+                          fontFamily: 'monospace',
+                          letterSpacing: '1px',
+                          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.2)'
+                        }}>
+                          {formatTime(suppRecordTime)}
+                        </div>
+                      </div>
+
+                      {/* Animated Gold Saffron Live Waveform Audio Bar */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', height: '24px', width: '100%', justifyContent: 'center' }}>
+                        {[35, 65, 30, 85, 50, 100, 40, 75, 45, 90, 30, 65, 80, 35, 60, 85, 45, 70, 30, 80, 35, 65, 90, 50, 75].map((h, idx) => (
+                          <span
+                            key={idx}
+                            style={{
+                              width: '3.5px',
+                              height: `${h}%`,
+                              backgroundColor: 'var(--color-saffron)',
+                              borderRadius: '2px',
+                              opacity: 0.9
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Audio Player Preview */}
+                  {suppAudioUrl && !suppRecording && (
+                    <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <Volume2 size={15} style={{ color: 'var(--color-saffron)' }} />
+                        <span>{language === 'kn' ? 'ಹೆಚ್ಚುವರಿ ಆಡಿಯೋ ಮುನ್ನೋಟ:' : 'Supplementary Audio Preview:'}</span>
+                      </div>
+                      <audio src={suppAudioUrl} controls style={{ width: '100%', height: '38px' }} />
+                    </div>
+                  )}
+
+                  {/* Supplementary Text Transcript Editor */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.4rem' }}>
+                      {language === 'kn' ? 'ಹೆಚ್ಚುವರಿ ಹೇಳಿಕೆ ಪಠ್ಯ (ಸಂಪಾದಿಸಬಹುದು):' : 'Supplementary Statement Text (Editable):'}
+                    </label>
+                    <textarea
+                      value={suppTranscript}
+                      onChange={(e) => setSuppTranscript(e.target.value)}
+                      rows={3}
+                      placeholder={language === 'kn' ? 'ಉದಾ: ಹಾಗೂ ಆರೋಪಿಯು ಕಪ್ಪು ಬಣ್ಣದ ಹೆಲ್ಮೆಟ್ ಧರಿಸಿದ್ದನು ಮತ್ತು ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಕಡೆಗೆ ಓಡಿಹೋದನು...' : 'e.g., Complainant stated that the suspect had a silver watch and fled towards Railway Station...'}
+                      style={{
+                        width: '100%',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        padding: '0.75rem',
+                        fontSize: '13px',
+                        boxSizing: 'border-box',
+                        fontFamily: "'Noto Sans Kannada', 'Inter', sans-serif"
+                      }}
+                    />
+                  </div>
+
+                  {/* Error / Success Messages */}
+                  {suppError && (
+                    <div style={{ fontSize: '12px', color: '#dc2626', fontWeight: '600', backgroundColor: '#fef2f2', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid #fecaca' }}>
+                      ⚠️ {suppError}
+                    </div>
+                  )}
+                  {suppSuccessMsg && (
+                    <div style={{ fontSize: '13px', color: '#15803d', fontWeight: '700', backgroundColor: '#f0fdf4', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
+                      {suppSuccessMsg}
+                    </div>
+                  )}
+
+                  {/* Footer Buttons */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+                    <button
+                      onClick={() => setShowAppendModal(false)}
+                      className="btn btn-outline"
+                      disabled={isTranscribingSupp || isAmendingLetter}
+                      style={{ borderRadius: '8px' }}
+                    >
+                      {language === 'kn' ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
+                    </button>
+                    <button
+                      onClick={handleAmendLetterProcess}
+                      className="btn btn-primary"
+                      disabled={isTranscribingSupp || isAmendingLetter || (!suppAudioBlob && !suppTranscript.trim())}
+                      style={{
+                        backgroundColor: 'var(--color-saffron)',
+                        color: 'var(--color-navy)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        fontWeight: '700',
+                        borderRadius: '8px',
+                        padding: '0.65rem 1.25rem'
+                      }}
+                    >
+                      <Sparkles size={16} />
+                      <span>{language === 'kn' ? 'ಪತ್ರ ನವೀಕರಿಸಿ' : 'Update & Amend Letter'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

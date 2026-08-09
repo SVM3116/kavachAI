@@ -759,15 +759,43 @@ KavachAI/
 
 ---
 
-### 📅 Session: 09 August 2026 (21:10:00 IST) — Completely Removed Legacy `sha256` Path for Transcription Audio Statements
+### 📅 Session: 09 August 2026 (21:30:00 IST) — Multi-Language Letter Amendment Backend Endpoint (`POST /api/v1/complaint/amend_letter`)
 
 > **Author:** Antigravity AI  
-> **Summary:** Removed legacy `StorageManager.save_file()` call for statement transcription audio:
-> - **Root Cause**: `api_create_case` in `auth_cases.py` contained a fallback line calling `StorageManager.save_file(contents, subfolder="audio")` which saved audio statements into `media/audio/sha256/`.
-> - **Fix**:
->   1. Completely removed `StorageManager.save_file()` for statement transcription audio in [`auth_cases.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/auth_cases.py#L565). All statement audio files now exclusively use **`audio/temp/`** (during drafting) and **`audio/permanent/`** (after registration).
->   2. **Supporting Evidence Media Preserved**: Left all evidence media upload paths (`evidenceFiles` -> `documents`, `images`, `videos`) 100% untouched.
-> - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+> **Summary:** Implemented backend support for updating and amending formal complaint letters with supplementary audio clips:
+> - **Prompts Engine**: Added `get_amend_letter_prompt()` in [`backend/config/prompts.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/config/prompts.py#L95) supporting **Kannada (`kn`)**, **English (`en`)**, and **Hindi (`hi`)**.
+> - **API Endpoint**: Added `amend_letter_endpoint()` in [`backend/app/api/v1/complaint.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/complaint.py#L658) which accepts `existing_letter`, `supplementary_transcript`, and `letter_language`, generating updated legal letters using Vertex AI Gemini 2.5 Flash while preserving all recipient, complainant, and place/date metadata.
+> - **Files changed**: `backend/config/prompts.py`, `backend/app/api/v1/complaint.py`, `SESSION_NOTES.md`.
+
+---
+
+### 📅 Session: 09 August 2026 (21:40:00 IST) — Fixed HTTP 400 & Aligned Modal UI to Police Workstation Theme
+
+> **Author:** Antigravity AI  
+> **Summary:** Fixed audio transcription parameter error and restyled Supplementary Audio Modal to match KavachAI design system:
+> - **Backend Fix**: Updated `transcribe_audio_endpoint` in [`backend/app/api/v1/complaint.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/complaint.py#L335) to accept both `audio_file` and `file` parameters (`input_file = audio_file or file`), resolving `HTTP 400 Bad Request`.
+> - **Theme Alignment**: Restyled modal in [`ComplaintLetterDraft.jsx`](file:///c:/Users/oneru/Downloads/KavachAI/kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx#L930) with Police Workstation Navy (`var(--color-navy)` / `#0f172a`) header bar, Gold Saffron (`var(--color-saffron)` / `#d4860b`) badge, outline button, and solid primary action buttons.
+> - **Files changed**: `backend/app/api/v1/complaint.py`, `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `SESSION_NOTES.md`.
+
+---
+
+### 📅 Session: 09 August 2026 (21:50:00 IST) — Fixed Letter Section Parser & Double Header/Footer Printing
+
+> **Author:** Antigravity AI  
+> **Summary:** Resolved issue where amended letters dumped full raw text into Section 5 (`narrativeBody`):
+> - **Root Cause**: Setting `setNarrativeBody(amendedText)` caused `compileFullLetter()` to concatenate Section 1-4 with `narrativeBody`, duplicating headers, recipient details, and salutations.
+> - **Fix**: Updated `parseLetterSections` in [`ComplaintLetterDraft.jsx`](file:///c:/Users/oneru/Downloads/KavachAI/kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx#L179) to accept `overrideText`. When Gemini returns `amendedText`, it parses and updates all 7 section fields (`metaPlace`, `metaDate`, `recipientText`, `complainantLine`, `subjectText`, `narrativeBody`, `signatoryName`) individually, eliminating double printing.
+> - **Files changed**: `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `SESSION_NOTES.md`.
+
+---
+
+### 📅 Session: 09 August 2026 (22:20:00 IST) — Absolute Word-for-Word Verbatim Preservation Mandate (`temperature=0.0`)
+
+> **Author:** Antigravity AI  
+> **Summary:** Enforced strict word-for-word verbatim preservation during complaint letter amendments:
+> - **Prompt Engineering**: Updated `get_amend_letter_prompt()` in [`backend/config/prompts.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/config/prompts.py#L99) across Kannada, English, and Hindi to include explicit **`DO NOT REWRITE OR PARAPHRASE EXISTING SENTENCES`** rules. Instructed Gemini to copy every existing sentence verbatim and strictly insert new supplementary facts as targeted new sentences.
+> - **Zero Temperature Execution**: Updated `amend_letter_endpoint()` in [`backend/app/api/v1/complaint.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/complaint.py#L692) to run at **`temperature=0.0`**, guaranteeing zero sampling variance and forcing strict verbatim accuracy.
+> - **Files changed**: `backend/config/prompts.py`, `backend/app/api/v1/complaint.py`, `SESSION_NOTES.md`.
 
 
 

@@ -43,6 +43,14 @@ class ExtractionPayload(BaseModel):
     model: str = "gemini-2.5-flash"
     fact_list: Optional[str] = None     # deprecated
 
+
+class AmendLetterPayload(BaseModel):
+    existing_letter: str
+    supplementary_transcript: str
+    letter_language: Optional[str] = "kn"
+    model: Optional[str] = "gemini-2.5-flash"
+    case_ref_no: Optional[str] = None
+
 import uuid
 
 TEMP_DIR = os.path.join(os.path.dirname(settings.UPLOAD_DIR), "temp")
@@ -326,6 +334,7 @@ def print_job_complete(job_name: str, duration_sec: float, summary_items: dict =
 @router.post("/transcribe")
 async def transcribe_audio_endpoint(
     audio_file: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
     cleaned_audio_path: Optional[str] = Form(None),
     model_name: str = Form("gemini-3.5-flash"),
     transcription_language: str = Form("kn")  # 'kn' = Kannada (default), 'en' = English, 'hi' = Hindi
@@ -383,10 +392,11 @@ async def transcribe_audio_endpoint(
                 target_path = resolved_disk_path
 
         # Priority 3: Directly uploaded audio file
-        if not target_path and audio_file:
-            fname = audio_file.filename or "recording.wav"
+        input_file = audio_file or file
+        if not target_path and input_file:
+            fname = input_file.filename or "recording.wav"
             temp_path = os.path.join(TEMP_DIR, f"transcribe_{unique_id}_{fname}")
-            content = await audio_file.read()
+            content = await input_file.read()
             if len(content) > MAX_AUDIO_SIZE_BYTES:
                 raise HTTPException(status_code=400,
                                     detail="Audio upload exceeds maximum allowed file size of 50 MB.")
@@ -644,6 +654,67 @@ async def extract_fields_endpoint(payload: ExtractionPayload):
         raise
     except Exception as e:
         logger.error("Field extraction failed", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/amend_letter")
+async def amend_letter_endpoint(payload: AmendLetterPayload):
+    """Updates an existing formal Complaint Letter by merging a new supplementary transcript into it."""
+    try:
+        start_time = time.time()
+        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-2.5-flash"
+        lang = payload.letter_language or "kn"
+
+        if not payload.existing_letter or not payload.existing_letter.strip():
+            raise HTTPException(status_code=400, detail="existing_letter is required for letter amendment.")
+
+        if not payload.supplementary_transcript or not payload.supplementary_transcript.strip():
+            raise HTTPException(status_code=400, detail="supplementary_transcript is required for letter amendment.")
+
+        from config.prompts import get_amend_letter_prompt
+        prompt_text = get_amend_letter_prompt(payload.existing_letter, payload.supplementary_transcript, language=lang)
+
+        print_job_start(f"Supplementary Letter Amendment ({lang.upper()})", {
+            "AI Model": resolved_model,
+            "Language": lang,
+            "Existing Letter Length": f"{len(payload.existing_letter)} chars",
+            "Supplementary Transcript": payload.supplementary_transcript[:100] + "..."
+        })
+
+        loop = asyncio.get_running_loop()
+        from services.gemini_service import _create_vertex_client
+        from google.genai import types
+
+        def _amend_sync():
+            cl = _create_vertex_client(location="asia-south1", model_name=resolved_model)
+            cfg = types.GenerateContentConfig(
+                system_instruction=prompt_text,
+                temperature=0.0
+            )
+            res = cl.models.generate_content(
+                model=resolved_model,
+                contents=["Update the formal complaint letter with the supplementary statement."],
+                config=cfg
+            )
+            return res.text if res else ""
+
+        amended_letter = await loop.run_in_executor(None, _amend_sync)
+        latency = time.time() - start_time
+
+        print_job_complete("Supplementary Letter Amendment", latency, {
+            "Amended Letter Length": f"{len(amended_letter or '')} chars"
+        })
+
+        return {
+            "status": "success",
+            "amended_letter": amended_letter,
+            "formal_complaint_letter": amended_letter,
+            "latency_seconds": round(latency, 2)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Amend letter failed", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 async def ensure_pdf_service_running():

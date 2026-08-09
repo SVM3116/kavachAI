@@ -7,6 +7,9 @@
 .env.*
 !.env.example
 !.env.production.example
+gcp_sa_key.json
+*_sa_key.json
+service_account.json
 
 # 2. Storage & Uploaded Media
 backend/storage/

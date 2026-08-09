@@ -619,6 +619,7 @@ export const ComplaintModule = () => {
           initialData={extractedData || { complaintLetter: letterText }}
           setExtractedData={setExtractedData}
           transcriptText={transcriptText}
+          setTranscriptText={setTranscriptText}
           letterText={letterText}
           setLetterText={setLetterText}
           letterLanguage={letterLanguage || extractedData?.letterLanguage || extractedData?.letter_language || 'kn'}
