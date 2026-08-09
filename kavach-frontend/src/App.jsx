@@ -8,14 +8,32 @@ import { LoginPage } from './pages/LoginPage';
 import { StationDashboard } from './pages/dashboard/StationDashboard';
 import { NotFoundPage } from './pages/NotFoundPage';
 
-// Lazy Loaded Heavy Modules (Vite Code Splitting)
-const DeveloperPanel = lazy(() => import('./pages/dashboard/DeveloperPanel').then(m => ({ default: m.DeveloperPanel })));
-const ComplaintModule = lazy(() => import('./pages/modules/ComplaintModule').then(m => ({ default: m.ComplaintModule })));
-const ComplaintRegistryPage = lazy(() => import('./pages/ComplaintRegistryPage').then(m => ({ default: m.ComplaintRegistryPage })));
-const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
-const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
-const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
-const DisclaimerPage = lazy(() => import('./pages/DisclaimerPage').then(m => ({ default: m.DisclaimerPage })));
+// Helper for Vite Code-Splitting Chunk Load Error Recovery (prevents 404 blank screens on Cloud Run deployment)
+const safeLazy = (importFn) => {
+  return lazy(() =>
+    importFn().catch((err) => {
+      console.error("Vite chunk loading failed, triggering auto-recovery reload:", err);
+      const reloadKey = 'kavach_chunk_reload_attempt';
+      const lastReload = sessionStorage.getItem(reloadKey);
+      if (!lastReload) {
+        sessionStorage.setItem(reloadKey, 'true');
+        window.location.reload();
+      } else {
+        sessionStorage.removeItem(reloadKey);
+      }
+      throw err;
+    })
+  );
+};
+
+// Lazy Loaded Heavy Modules (Vite Code Splitting with Auto-Recovery)
+const DeveloperPanel = safeLazy(() => import('./pages/dashboard/DeveloperPanel').then(m => ({ default: m.DeveloperPanel })));
+const ComplaintModule = safeLazy(() => import('./pages/modules/ComplaintModule').then(m => ({ default: m.ComplaintModule })));
+const ComplaintRegistryPage = safeLazy(() => import('./pages/ComplaintRegistryPage').then(m => ({ default: m.ComplaintRegistryPage })));
+const RegisterPage = safeLazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
+const PrivacyPolicyPage = safeLazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
+const TermsPage = safeLazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
+const DisclaimerPage = safeLazy(() => import('./pages/DisclaimerPage').then(m => ({ default: m.DisclaimerPage })));
 
 // Components
 import { Sidebar } from './components/layout/Sidebar';
@@ -25,9 +43,92 @@ import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { ComingSoon } from './components/common/ComingSoon';
 import { InactivityTimer } from './components/common/InactivityTimer';
 
+// React Error Boundary Component to prevent white screen crashes
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error("Uncaught Error Boundary catch:", error, errorInfo);
+  }
+
+  handleReload = () => {
+    sessionStorage.removeItem('kavach_chunk_reload_attempt');
+    window.location.reload();
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{
+          minHeight: '70vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '2rem'
+        }}>
+          <div style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '16px',
+            maxWidth: '480px',
+            width: '100%',
+            padding: '2rem',
+            textAlign: 'center',
+            boxShadow: '0 20px 25px -5px rgba(15, 23, 42, 0.1)',
+            border: '1px solid #cbd5e1'
+          }}>
+            <div style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '12px',
+              backgroundColor: '#fee2e2',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 1rem'
+            }}>
+              <span style={{ fontSize: '22px' }}>⚠️</span>
+            </div>
+            <h3 style={{ margin: '0 0 0.5rem', color: '#0f172a', fontSize: '18px', fontWeight: '700' }}>
+              Workstation Refresh Required
+            </h3>
+            <p style={{ margin: '0 0 1.5rem', color: '#64748b', fontSize: '13px', lineHeight: '1.5' }}>
+              A workstation update or asset version change was detected. Click below to reload your station session cleanly.
+            </p>
+            <button
+              onClick={this.handleReload}
+              style={{
+                backgroundColor: 'var(--color-saffron, #d4860b)',
+                color: 'var(--color-navy, #0f172a)',
+                border: 'none',
+                padding: '0.75rem 1.5rem',
+                borderRadius: '8px',
+                fontWeight: '700',
+                fontSize: '14px',
+                cursor: 'pointer',
+                boxShadow: '0 2px 6px rgba(212, 134, 11, 0.25)'
+              }}
+            >
+              ↻ Refresh Workstation
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 const PageLoader = () => (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px' }}>
-    <div style={{ color: '#0284c7', fontWeight: 600 }}>Loading...</div>
+    <div style={{ color: 'var(--color-saffron, #d4860b)', fontWeight: 700 }}>Loading Workstation Module...</div>
   </div>
 );
 
@@ -55,9 +156,11 @@ const AppLayout = () => {
         />
         <div className="page-content-wrapper">
           <main className="page-content">
-            <Suspense fallback={<PageLoader />}>
-              <Outlet />
-            </Suspense>
+            <AppErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <Outlet />
+              </Suspense>
+            </AppErrorBoundary>
           </main>
           <Footer />
         </div>
