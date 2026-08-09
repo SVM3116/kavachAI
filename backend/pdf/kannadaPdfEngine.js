@@ -156,9 +156,15 @@ function drawShapedText(page, text, options) {
   if (embedder.subset) {
     for (const glyph of glyphs) {
       if (glyph && glyph.id != null && !embedder.glyphIdMap.has(glyph.id)) {
-        const subsetGlyphId = embedder.subset.includeGlyph(glyph);
-        embedder.glyphs[subsetGlyphId - 1] = glyph;
-        embedder.glyphIdMap.set(glyph.id, subsetGlyphId);
+        try {
+          if (!glyph.path || !glyph.path.commands) continue;
+          const subsetGlyphId = embedder.subset.includeGlyph(glyph);
+          embedder.glyphs[subsetGlyphId - 1] = glyph;
+          embedder.glyphIdMap.set(glyph.id, subsetGlyphId);
+        } catch (err) {
+          // Safely skip unsupported or invalid glyphs without crashing PDF generation
+          continue;
+        }
       }
     }
     if (embedder.glyphCache && typeof embedder.glyphCache.invalidate === 'function') {

@@ -612,9 +612,10 @@ KavachAI/
 
 ---
 
-### 📅 Session: 09 August 2026 (11:40:00 IST) — Completely Removed All Automatic Regex Script Detection
+### 📅 Session: 09 August 2026 (11:55:00 IST) — Fixed Stale Draft Language State Overwrite & Fontkit Null-Glyph PDF Crash
 > **Author:** Antigravity AI  
-> **Summary:** Strictly enforced user's directive: **ZERO automatic regex script detection anywhere**. Removed all remaining regex fallback checks in `backend/pdf-service/index.js` and `ComplaintLetterDraft.jsx`. The PDF engine selection and UI draft section headers are now 100% strictly driven by the user's explicit language selection (`kn`, `en`, `hi`) saved directly in the PostgreSQL database `letter_language` column. Files modified: `backend/pdf-service/index.js`, `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `SESSION_NOTES.md`. (Not pushed to Git per user directive).
+> **Summary:** Diagnosed and fixed 2 core root causes: (1) **Stale Draft Language Overwrite**: In `ComplaintModule.jsx`, right after "Write Letter" finished, `navigate('/complaints/letter/...')` triggered `useEffect` which invoked `getCaseByRef()`. `getCaseByRef()` returned the stale pre-fetch draft object created in Step 1 (where `letter_language` was `'kn'`), and `setLetterLanguage('kn')` overwrote the user's active React state (`'en'`/`'hi'`) back to `'kn'`. Fixed by: (a) prioritizing `letterLanguage` prop in `ComplaintLetterDraft.jsx` (`letterLanguage || initialData?.letterLanguage || 'kn'`), and (b) immediately syncing `extractedData` and `letterLanguage` state in `handleTranscriptionComplete` before navigating. (2) **PDF Service Fontkit Null-Glyph Guard**: Added try-catch and `!glyph.path` null guards in `backend/pdf/kannadaPdfEngine.js` fontkit subsetting loop, preventing `Cannot read properties of null (reading 'xCoordinate')` crashes during PDF generation. Files changed: `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `backend/pdf/kannadaPdfEngine.js`, `SESSION_NOTES.md`.
+
 
 
 

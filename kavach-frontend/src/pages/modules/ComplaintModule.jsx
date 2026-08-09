@@ -374,7 +374,7 @@ export const ComplaintModule = () => {
         const letter = response.data.complaint_letter;
         setLetterText(letter);
         setFactList(response.data.fact_list || "");
-        setStep(2);
+        setLetterLanguage(resolvedLetterLang);
 
         // Auto-save generated letter to PostgreSQL DB
         const draftRes = await handleSaveDraft({
@@ -384,6 +384,18 @@ export const ComplaintModule = () => {
           letter_language: resolvedLetterLang,
           draftStep: 2
         });
+
+        // Immediately sync extractedData state so Step 2 receives non-stale data
+        setExtractedData(prev => ({
+          ...prev,
+          ...draftRes,
+          letterLanguage: resolvedLetterLang,
+          letter_language: resolvedLetterLang,
+          formalComplaintLetter: letter,
+          complaintLetter: letter
+        }));
+
+        setStep(2);
         const targetRef = draftRes?.caseRefNo || currentDraftRef || activeRef;
         if (targetRef) setCurrentDraftRef(targetRef);
         navigate(`/complaints/letter/${encodeURIComponent(targetRef)}`);
