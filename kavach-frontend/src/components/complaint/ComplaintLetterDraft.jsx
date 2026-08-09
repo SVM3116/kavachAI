@@ -44,7 +44,8 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
       closing: 'आपका विश्वासी,',
     },
   };
-  const L = LABELS[letterLanguage] || LABELS.kn;
+  const effectiveLang = initialData?.letterLanguage || initialData?.letter_language || letterLanguage || 'kn';
+  const L = LABELS[effectiveLang] || LABELS.kn;
   
   const [printTriggered, setPrintTriggered] = useState(false);
   const [activeSection, setActiveSection] = useState(null);
@@ -74,11 +75,11 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
     let recipientInfo;
     let complainantLine;
     let subjectText;
-    if (letterLanguage === 'en') {
+    if (effectiveLang === 'en') {
       recipientInfo = `The Police Inspector / Sub-Inspector,\n${station || 'Police Station'},\n${district || ''}.`;
       complainantLine = `${name}, Age: ${age}, (Residence / Address): ${address}`;
       subjectText = `Complaint regarding ${nature} at my residence.`;
-    } else if (letterLanguage === 'hi') {
+    } else if (effectiveLang === 'hi') {
       recipientInfo = `मान्य थानाधिकारी / पुलिस इंस्पेक्टर,\n${station || 'पुलिस थाना'},\n${district || ''}।`;
       complainantLine = `${name}, आयु: ${age}, (निवास / पता): ${address}`;
       subjectText = `मेरे घर में ${nature} की शिकायत।`;
@@ -223,7 +224,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
     const fullText = compileFullLetter();
     if (!fullText || fullText.trim() === '') return;
     const saveTimer = setTimeout(() => {
-      onSaveDraft({ formalComplaintLetter: fullText, draftStep: 2 }, true);
+      onSaveDraft({ formalComplaintLetter: fullText, letterLanguage: effectiveLang, draftStep: 2 }, true);
     }, 1000);
     return () => clearTimeout(saveTimer);
   }, [metaPlace, metaDate, recipientText, complainantLine, subjectText, narrativeBody, signatoryName]);

@@ -604,6 +604,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Diagnosed and fixed 500 server error when generating Hindi PDF (`TypeError: Cannot read properties of null (reading 'xCoordinate')`). Root causes: (1) **Missing letter_language in API outputs**: `get_case_by_ref` and `list_cases` in `backend/app/api/v1/auth_cases.py` omitted `letter_language`/`letterLanguage` from returned JSON. (2) **Automatic Regex Detection Removal**: Removed all regex-based language auto-detection in `auth_cases.py` (`api_get_case_letter_pdf`) and `ComplaintModule.jsx`. Replaced with strictly reading `letter_language` from the database. (3) **PDF Engine Safety**: Added null glyph guards in `backend/pdf/kannadaPdfEngine.js` (`drawShapedText` and `embedder.subset.includeGlyph`) to safely skip unrenderable/null glyph objects without throwing `xCoordinate` crashes. Files changed: `backend/app/api/v1/auth_cases.py`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `backend/pdf/kannadaPdfEngine.js`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (11:15:00 IST) — Fixed Hindi Draft Preview Section Headers Rendering Kannada Labels
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed and fixed issue where Hindi complaint letter draft previews rendered Kannada section headers (`ಸ್ಥಳ:`, `ದಿನಾಂಕ:`, `ಗೆ,`, `ಫಿರ್ಯಾದಿದಾರರು:`, `ಮಾನ್ಯರೇ,`, `ವಿಷಯ:`) on the right-hand live A4 paper preview. Root cause: `ComplaintLetterDraft.jsx` was evaluating `L = LABELS[letterLanguage]` using only the isolated `letterLanguage` prop (which defaulted to `'kn'`), ignoring `initialData.letterLanguage` / `initialData.letter_language` saved in the database draft record. Fixed by introducing `effectiveLang = initialData?.letterLanguage || initialData?.letter_language || letterLanguage || 'kn'`, ensuring `LABELS['hi']` is selected for Hindi letters (`स्थान:`, `दिनांक:`, `सेवा में,`, `फरियादी:`, `मान्यवर,`, `विषय:`). Also updated `ComplaintModule.jsx` to pass `extractedData` fallbacks. Files changed: `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
+
+
 
 
 

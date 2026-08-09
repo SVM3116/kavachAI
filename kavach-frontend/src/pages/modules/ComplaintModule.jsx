@@ -585,7 +585,7 @@ export const ComplaintModule = () => {
           transcriptText={transcriptText}
           letterText={letterText}
           setLetterText={setLetterText}
-          letterLanguage={letterLanguage || 'kn'}
+          letterLanguage={letterLanguage || extractedData?.letterLanguage || extractedData?.letter_language || 'kn'}
           onBack={() => {
             setStep(1);
             const ref = activeRef || currentDraftRef;
