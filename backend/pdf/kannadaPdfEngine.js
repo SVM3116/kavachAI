@@ -155,7 +155,7 @@ function drawShapedText(page, text, options) {
   // Register the shaped glyphs manually in the subset if subsetting is enabled
   if (embedder.subset) {
     for (const glyph of glyphs) {
-      if (!embedder.glyphIdMap.has(glyph.id)) {
+      if (glyph && glyph.id != null && !embedder.glyphIdMap.has(glyph.id)) {
         const subsetGlyphId = embedder.subset.includeGlyph(glyph);
         embedder.glyphs[subsetGlyphId - 1] = glyph;
         embedder.glyphIdMap.set(glyph.id, subsetGlyphId);
@@ -199,8 +199,18 @@ function drawShapedText(page, text, options) {
     const glyph = glyphs[i];
     const pos = positions[i];
 
+    if (!pos) continue;
+    if (!glyph || glyph.id == null) {
+      currentX += pos.xAdvance;
+      continue;
+    }
+
     // Get subsetted glyph ID or fallback to raw glyph.id
     const glyphId = embedder.subset ? embedder.glyphIdMap.get(glyph.id) : glyph.id;
+    if (glyphId == null) {
+      currentX += pos.xAdvance;
+      continue;
+    }
     const hex = glyphId.toString(16).toUpperCase().padStart(4, "0");
 
     const drawX = options.x + (currentX + pos.xOffset) * scale;

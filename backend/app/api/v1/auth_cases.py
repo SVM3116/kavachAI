@@ -315,6 +315,8 @@ async def api_get_cases(request: Request):
                         "rawTranscriptText": c.raw_transcript_text or "",
                         "formalComplaintLetter": c.formal_complaint_letter or "",
                         "complaintLetter": c.formal_complaint_letter or "",
+                        "letterLanguage": getattr(c, "letter_language", None) or "kn",
+                        "letter_language": getattr(c, "letter_language", None) or "kn",
                         "files": deduped_files,
                         "stationCode": st_code,
                         "stationName": st_name,
@@ -863,12 +865,8 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                     "No formal complaint letter text available for this case."
                 )
 
+                # Fetch letter_language strictly from database selection (no regex auto-detection)
                 db_letter_lang = getattr(complaint, 'letter_language', None) or "kn"
-                if db_letter_lang == "kn" and letter_text:
-                    if re.search(r'[\u0900-\u097F]', letter_text):
-                        db_letter_lang = "hi"
-                    elif re.search(r'^Place\s*:', letter_text, re.IGNORECASE | re.MULTILINE):
-                        db_letter_lang = "en"
 
                 payload = {
                     "bodyText": letter_text,
@@ -1385,6 +1383,8 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                     "rawTranscriptText": c.raw_transcript_text or "",
                     "formalComplaintLetter": c.formal_complaint_letter or "",
                     "complaintLetter": c.formal_complaint_letter or "",
+                    "letterLanguage": getattr(c, "letter_language", None) or "kn",
+                    "letter_language": getattr(c, "letter_language", None) or "kn",
                     "files": deduped_files,
                     "stationCode": st_code,
                     "stationName": st_name,

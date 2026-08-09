@@ -127,11 +127,9 @@ export const ComplaintModule = () => {
           }
           if (c.formalComplaintLetter) {
             setLetterText(c.formalComplaintLetter);
-            // Restore the language the letter was generated in
-            const _lt = c.formalComplaintLetter;
-            if (/[\u0C80-\u0CFF]/.test(_lt)) setLetterLanguage('kn');
-            else if (/[\u0900-\u097F]/.test(_lt)) setLetterLanguage('hi');
-            else if (_lt.length > 0) setLetterLanguage('en');
+          }
+          if (c.letterLanguage || c.letter_language) {
+            setLetterLanguage(c.letterLanguage || c.letter_language);
           }
           if (c.cleanedAudioPath) {
             setAudioUrl(c.cleanedAudioPath);

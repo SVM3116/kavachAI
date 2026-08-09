@@ -598,6 +598,13 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Diagnosed and fixed intermittent audio playback failure (`0:00 / 0:00`) in the Complaint Registry view details page on GCP deployment. Root causes: (1) **Double GCS network call**: `blob.exists()` + `blob.download_as_bytes()` — if first call timed out, entire exception handler triggered fallthrough to empty Cloud Run local disk → 404. Fixed by using single `blob.download_as_bytes()` in try/except `GCSNotFound`, skipping to next path on NotFound. Also swapped GCS path order to `permanent` first (most likely location post-transcription). (2) **Token appended to open endpoint**: Primary audio URL `/api/v1/complaint/audio/{filename}` had `?token=` appended unnecessarily — this endpoint has no auth. Removed token from primary URL; kept only on auth-gated fallback `/api/cases/{ref}/audio`. (3) **No audio complaints showed broken player**: When `cleanedAudioPath` is NULL (complaint registered without audio), the audio player showed as `0:00/0:00`. Fixed by checking `hasAudio` flag — shows "No audio recording attached" message instead of broken player. (4) **onerror with `<source>` elements**: Browser `onerror` doesn't fire on `<audio>` when using `<source>` children; switched to `src=` directly on `<audio>` with `e.target.load()` in onerror. Files changed: `backend/app/api/v1/complaint.py`, `kavach-frontend/src/pages/ComplaintRegistryPage.jsx`.
 
+---
+
+### 📅 Session: 09 August 2026 (11:00:00 IST) — Fixed Hindi PDF Generation Failure & Removed All Regex Auto-Detection
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed and fixed 500 server error when generating Hindi PDF (`TypeError: Cannot read properties of null (reading 'xCoordinate')`). Root causes: (1) **Missing letter_language in API outputs**: `get_case_by_ref` and `list_cases` in `backend/app/api/v1/auth_cases.py` omitted `letter_language`/`letterLanguage` from returned JSON. (2) **Automatic Regex Detection Removal**: Removed all regex-based language auto-detection in `auth_cases.py` (`api_get_case_letter_pdf`) and `ComplaintModule.jsx`. Replaced with strictly reading `letter_language` from the database. (3) **PDF Engine Safety**: Added null glyph guards in `backend/pdf/kannadaPdfEngine.js` (`drawShapedText` and `embedder.subset.includeGlyph`) to safely skip unrenderable/null glyph objects without throwing `xCoordinate` crashes. Files changed: `backend/app/api/v1/auth_cases.py`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `backend/pdf/kannadaPdfEngine.js`, `SESSION_NOTES.md`.
+
+
 
 
 
