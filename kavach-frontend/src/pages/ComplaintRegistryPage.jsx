@@ -838,10 +838,12 @@ export const ComplaintRegistryPage = () => {
                   style={{ width: '100%', outline: 'none' }}
                   src={audioSrc}
                   onError={(e) => {
-                    // If primary fails, switch to fallback (auth-gated case audio endpoint)
-                    if (e.target.src !== fallbackAudioSrc) {
+                    // If primary fails, switch to fallback (auth-gated case audio endpoint) ONCE
+                    if (fallbackAudioSrc && e.target.src !== fallbackAudioSrc && !e.target.dataset.triedFallback) {
+                      e.target.dataset.triedFallback = "true";
                       e.target.src = fallbackAudioSrc;
-                      e.target.load();
+                    } else {
+                      e.target.onerror = null;
                     }
                   }}
                 />

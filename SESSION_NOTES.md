@@ -631,7 +631,26 @@ KavachAI/
 >    - **Root cause**: `letterLanguage` React state initialised to hardcoded `'kn'`. On refresh, state resets before async DB fetch completes (200-500ms), causing Kannada labels to flash. After refresh it shows correctly because the DB fetch re-renders with correct language.
 >    - **Fix**: In `ComplaintModule.jsx`, initialised `letterLanguage` with a lazy initializer reading from `localStorage` (`localStorage.getItem('kavach_letter_language') || 'kn'`). Added `useEffect` to persist `letterLanguage` to `localStorage` on each change. On refresh the correct language is available SYNCHRONOUSLY — no flash.
 >
-> **Files changed**: `backend/pdf-service/patch-fontkit.js` [NEW], `backend/pdf-service/package.json`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
+
+---
+
+### 📅 Session: 09 August 2026 (13:00:00 IST) — Multi-Path GCS Audio Streaming & Extension Fallback Fix
+
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed and fixed GCS audio streaming 404 failures and infinite console retry loops:
+>
+> **1. Multi-Prefix & Extension-Swap GCS Audio Resolver**:
+>    - **Root cause**: `/api/cases/{ref}/audio` and `/api/v1/complaint/audio/{filename}` previously checked only `audio/permanent` and `audio/temp` for exact filenames. If `cleaned_audio_path` in DB stored a `.wav` extension (pre-transcription) while GCS held the compressed `.mp3` (post-registration), or if files were stored under `gs://...` / `media/audio/sha256/`, GCS lookup failed with 404.
+>    - **Fix**: Updated both `api_get_case_audio` in `backend/app/api/v1/auth_cases.py` and `serve_cleaned_audio` in `backend/app/api/v1/complaint.py` to:
+>      - Directly support `gs://` URIs via `StorageManager.stream_download()`.
+>      - Automatically perform extension swapping (`.wav` ↔ `.mp3`) when checking GCS.
+>      - Search across all candidate GCS paths: `audio/permanent/`, `audio/temp/`, `media/audio/sha256/xx/`, and `media/audio/`.
+>
+> **2. Frontend <audio> Infinite 404 Loop Guard**:
+>    - **Fix**: Updated `<audio onError>` in `kavach-frontend/src/pages/ComplaintRegistryPage.jsx` with `dataset.triedFallback` flag to prevent infinite retry loops on console when audio files are absent.
+>
+> **Files changed**: `backend/app/api/v1/auth_cases.py`, `backend/app/api/v1/complaint.py`, `kavach-frontend/src/pages/ComplaintRegistryPage.jsx`, `SESSION_NOTES.md`.
+
 
 
 

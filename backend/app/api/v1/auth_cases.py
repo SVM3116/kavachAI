@@ -783,44 +783,94 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                 break
 
                 if audio_path:
-                    # ── Cloud: GCS proxy URL (e.g. /api/v1/complaint/audio/AUDIO_ENHANCED_xxx.mp3)
-                    if audio_path.startswith("/api/v1/complaint/audio/"):
-                        gcs_filename = os.path.basename(audio_path)
-                        from app.core.config import settings as _settings
-                        if _settings.GCS_BUCKET_NAME:
-                            try:
-                                from google.cloud import storage as gcs_storage
-                                gcs_client = gcs_storage.Client()
-                                bucket = gcs_client.bucket(_settings.GCS_BUCKET_NAME)
-                                for gcs_prefix in ["audio/permanent", "audio/temp"]:
-                                    blob = bucket.blob(f"{gcs_prefix}/{gcs_filename}")
-                                    if blob.exists():
-                                        audio_bytes = blob.download_as_bytes()
-                                        media_type = "audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav"
-                                        logger.info("Streaming case audio from GCS", extra={"case": decoded_ref_no, "path": f"{gcs_prefix}/{gcs_filename}"})
-                                        return StreamingResponse(
-                                            io.BytesIO(audio_bytes),
-                                            media_type=media_type,
-                                            headers={
-                                                "Content-Disposition": f'inline; filename="{gcs_filename}"',
-                                                "Content-Length": str(len(audio_bytes))
-                                            }
-                                        )
-                            except Exception as gcs_err:
-                                logger.error("GCS audio stream failed for registry", extra={"case": decoded_ref_no, "error": str(gcs_err)})
-                        
-                        from app.core.config import settings as _s
-                        local_path = os.path.join(_s.AUDIO_UPLOAD_DIR, gcs_filename)
+                    # ── 1. If audio_path is a direct gs:// URI ──────────────────────────
+                    if audio_path.startswith("gs://"):
+                        try:
+                            from app.core.storage import StorageManager
+                            audio_bytes = StorageManager.stream_download(audio_path)
+                            if audio_bytes:
+                                fname = os.path.basename(audio_path)
+                                media_type = "audio/mpeg" if fname.endswith(".mp3") else "audio/wav"
+                                logger.info("Streaming case audio from GCS gs:// URI", extra={"case": decoded_ref_no, "uri": audio_path})
+                                return StreamingResponse(
+                                    io.BytesIO(audio_bytes),
+                                    media_type=media_type,
+                                    headers={
+                                        "Content-Disposition": f'inline; filename="{fname}"',
+                                        "Content-Length": str(len(audio_bytes)),
+                                        "Accept-Ranges": "bytes",
+                                        "Cache-Control": "public, max-age=3600"
+                                    }
+                                )
+                        except Exception as gs_err:
+                            logger.error("Failed to stream gs:// audio URI", extra={"case": decoded_ref_no, "error": str(gs_err)})
+
+                    # ── 2. Cloud: GCS search across all potential paths & extensions ─────
+                    gcs_filename = os.path.basename(audio_path)
+                    base_no_ext, current_ext = os.path.splitext(gcs_filename)
+                    current_ext = current_ext.lower()
+                    alt_ext = ".mp3" if current_ext == ".wav" else (".wav" if current_ext == ".mp3" else current_ext)
+                    alt_filename = f"{base_no_ext}{alt_ext}"
+                    sha_prefix = base_no_ext[:2] if len(base_no_ext) >= 2 else ""
+
+                    from app.core.config import settings as _settings
+                    if _settings.GCS_BUCKET_NAME:
+                        try:
+                            from google.cloud import storage as gcs_storage
+                            from google.cloud.exceptions import NotFound as GCSNotFound
+                            gcs_client = gcs_storage.Client()
+                            bucket = gcs_client.bucket(_settings.GCS_BUCKET_NAME)
+
+                            gcs_candidate_paths = [
+                                f"audio/permanent/{gcs_filename}",
+                                f"audio/permanent/{alt_filename}",
+                                f"audio/temp/{gcs_filename}",
+                                f"audio/temp/{alt_filename}",
+                                f"media/audio/sha256/{sha_prefix}/{gcs_filename}",
+                                f"media/audio/sha256/{sha_prefix}/{alt_filename}",
+                                f"media/audio/{gcs_filename}",
+                                f"media/audio/{alt_filename}",
+                            ]
+
+                            for gcs_path in gcs_candidate_paths:
+                                blob = bucket.blob(gcs_path)
+                                try:
+                                    audio_bytes = blob.download_as_bytes()
+                                    target_filename = os.path.basename(gcs_path)
+                                    resolved_ext = os.path.splitext(target_filename)[1].lower()
+                                    media_type = "audio/mpeg" if resolved_ext == ".mp3" else "audio/wav"
+                                    logger.info("Streaming case audio from GCS bucket", extra={"case": decoded_ref_no, "gcs_path": gcs_path})
+                                    return StreamingResponse(
+                                        io.BytesIO(audio_bytes),
+                                        media_type=media_type,
+                                        headers={
+                                            "Content-Disposition": f'inline; filename="{target_filename}"',
+                                            "Content-Length": str(len(audio_bytes)),
+                                            "Accept-Ranges": "bytes",
+                                            "Cache-Control": "public, max-age=3600"
+                                        }
+                                    )
+                                except GCSNotFound:
+                                    continue
+                        except Exception as gcs_err:
+                            logger.error("GCS audio stream lookup failed", extra={"case": decoded_ref_no, "error": str(gcs_err)})
+
+                    # ── 3. Local disk fallback (dev mode) ──────────────────────────────────
+                    from app.core.config import settings as _s
+                    from app.core.storage import StorageManager
+                    
+                    for candidate_name in [gcs_filename, alt_filename]:
+                        local_path = os.path.join(_s.AUDIO_UPLOAD_DIR, candidate_name)
                         if os.path.exists(local_path):
-                            return FileResponse(local_path, media_type="audio/mpeg" if gcs_filename.endswith(".mp3") else "audio/wav", headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
-
-                    else:
-                        from app.core.storage import StorageManager
-                        resolved_path = StorageManager.resolve_file_path(audio_path)
+                            media_type = "audio/mpeg" if candidate_name.endswith(".mp3") else "audio/wav"
+                            return FileResponse(local_path, media_type=media_type, headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
+                        
+                        resolved_path = StorageManager.resolve_file_path(candidate_name)
                         if resolved_path and os.path.exists(resolved_path):
-                            return FileResponse(resolved_path, media_type="audio/mpeg" if resolved_path.endswith(".mp3") else "audio/wav", headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
+                            media_type = "audio/mpeg" if resolved_path.endswith(".mp3") else "audio/wav"
+                            return FileResponse(resolved_path, media_type=media_type, headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
 
-                # Fallback to latest audio file in AUDIO_UPLOAD_DIR if available
+                # ── 4. Fallback to latest audio file in AUDIO_UPLOAD_DIR if available ──────
                 from app.core.config import settings as _s
                 if os.path.exists(_s.AUDIO_UPLOAD_DIR):
                     audio_files = [
@@ -839,7 +889,6 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
 
 
 
-@router.get("/api/cases/{case_ref_no:path}/letter-pdf")
 async def api_get_case_letter_pdf(case_ref_no: str):
     """Generates and streams Complaint Letter PDF for given case reference number."""
     decoded_ref_no = urllib.parse.unquote(case_ref_no)

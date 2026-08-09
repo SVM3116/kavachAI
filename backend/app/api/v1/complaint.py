@@ -226,6 +226,12 @@ async def serve_cleaned_audio(filename: str):
 
     media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
 
+    base_no_ext, current_ext = os.path.splitext(safe_filename)
+    current_ext = current_ext.lower()
+    alt_ext = ".mp3" if current_ext == ".wav" else (".wav" if current_ext == ".mp3" else current_ext)
+    alt_filename = f"{base_no_ext}{alt_ext}"
+    sha_prefix = base_no_ext[:2] if len(base_no_ext) >= 2 else ""
+
     # ── Production: Stream from GCS ──────────────────────────────────────────
     if settings.GCS_BUCKET_NAME:
         try:
@@ -233,29 +239,37 @@ async def serve_cleaned_audio(filename: str):
             from google.cloud.exceptions import NotFound as GCSNotFound
             gcs_client = gcs_storage.Client()
             bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
-            # Check permanent first (most likely location post-transcription), then temp
+            
             gcs_paths = [
                 f"audio/permanent/{safe_filename}",
+                f"audio/permanent/{alt_filename}",
                 f"audio/temp/{safe_filename}",
+                f"audio/temp/{alt_filename}",
+                f"media/audio/sha256/{sha_prefix}/{safe_filename}",
+                f"media/audio/sha256/{sha_prefix}/{alt_filename}",
+                f"media/audio/{safe_filename}",
+                f"media/audio/{alt_filename}",
             ]
             for gcs_path in gcs_paths:
                 blob = bucket.blob(gcs_path)
                 try:
-                    # Single-call download — no blob.exists() round-trip needed
                     audio_bytes = blob.download_as_bytes()
+                    target_filename = os.path.basename(gcs_path)
+                    resolved_ext = os.path.splitext(target_filename)[1].lower()
+                    media_type = "audio/mpeg" if resolved_ext == ".mp3" else "audio/wav"
                     logger.info("Serving audio from GCS", extra={"path": gcs_path, "size_bytes": len(audio_bytes)})
                     return StreamingResponse(
                         io.BytesIO(audio_bytes),
                         media_type=media_type,
                         headers={
-                            "Content-Disposition": f'inline; filename="{safe_filename}"',
+                            "Content-Disposition": f'inline; filename="{target_filename}"',
                             "Content-Length": str(len(audio_bytes)),
                             "Accept-Ranges": "bytes",
                             "Cache-Control": "public, max-age=3600"
                         }
                     )
                 except GCSNotFound:
-                    continue  # Try next GCS path
+                    continue
             logger.warning("Audio not found in any GCS path", extra={"filename": safe_filename})
             raise HTTPException(status_code=404, detail=f"Audio file not found in cloud storage: {safe_filename}")
         except HTTPException:
