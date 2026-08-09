@@ -720,6 +720,19 @@ KavachAI/
 >   3. Verified that `/complaints/new` `TRANSCRIBE TO` selector is used strictly for speech-to-text ASR and never pollutes `letter_language` in the database.
 > - **Files changed**: `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `kavach-frontend/src/components/complaint/ComplaintLetterDraft.jsx`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (18:50:00 IST) — Fixed RBAC Role & Permission Enforcement for Senior vs Subordinate Officers
+
+> **Author:** Antigravity AI  
+> **Summary:** Strictly aligned frontend and backend permission checks with PostgreSQL `role_permissions` and `complaint_edit_grants` tables:
+> - **Root Cause**: `isSenior(user)` in `ComplaintRegistryPage.jsx` evaluated `Boolean(user.designation)`, which returned `true` for all users (including Constables, Head Constables, and ASIs with non-empty designations). This wrongly granted delete and edit access to subordinate officers.
+> - **Fix**:
+>   1. **Frontend UI Guard**: Fixed `isSenior(user)` in `ComplaintRegistryPage.jsx` to strictly match Senior Officer ranks (`Sub-Inspector`, `Inspector`, `DSP`, `SP`, `SHO`, `admin`). Subordinate officers (`officer` role / Constable) will **never** see the `Delete` button or `Edit Access Control` panel.
+>   2. **Backend API Guard**: Added `_is_senior(actor)` authorization check to `api_delete_case` (`DELETE /api/cases/{case_ref_no}`) in `auth_cases.py` to return `HTTP 403 Forbidden` if a non-senior officer attempts to delete records.
+>   3. **Edit Access Delegation**: Verified that subordinate officers can only edit complaints when a Senior Officer grants access via `ComplaintEditGrant`.
+> - **Files changed**: `kavach-frontend/src/pages/ComplaintRegistryPage.jsx`, `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+
 
 
 

@@ -26,15 +26,25 @@ fetchMetaLookup().then(meta => {
   if (meta.seniorDesignations) seniorDesignationsList = meta.seniorDesignations;
 });
 
-const isSenior = (user) =>
-  user && (
-    seniorDesignationsList.includes(user.designation) ||
-    seniorDesignationsList.includes(user.role) ||
-    user.role === 'developer' ||
-    user.role === 'admin' ||
-    user.role === 'station_officer' ||
-    Boolean(user.designation)
-  );
+const isSenior = (user) => {
+  if (!user) return false;
+  const role = (user.role || '').toLowerCase();
+  const desig = (user.designation || '').toLowerCase();
+
+  // Roles with admin/senior authority
+  if (['admin', 'developer', 'system_admin', 'station_officer'].includes(role)) {
+    return true;
+  }
+
+  // Senior Officer designations (Sub-Inspector, Inspector, DSP, SP, etc.)
+  const seniorTitles = [
+    'sub-inspector', 'sub inspector', 'police sub-inspector', 'psi',
+    'inspector', 'police inspector', 'circle inspector', 'pi', 'ci',
+    'dsp', 'sp', 'dig', 'ig', 'adg', 'dgp', 'station house officer', 'sho'
+  ];
+
+  return seniorTitles.some(t => desig.includes(t) || role.includes(t));
+};
 
 // IST datetime (24-hour) — same logic as TopNavbar clock
 const fmt = (dtStr) => fmtIST(dtStr);

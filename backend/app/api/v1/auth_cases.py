@@ -1223,12 +1223,21 @@ EDITABLE_FIELDS_MAP = {
     "jurisdictionConfirmed": ("jurisdiction_details",   "Jurisdiction"),
 }
 
+SENIOR_ROLES = {
+    "sub-inspector", "sub inspector", "police sub-inspector", "psi",
+    "inspector", "police inspector", "circle inspector", "pi", "ci",
+    "dsp", "sp", "dig", "ig", "adg", "dgp", "station house officer", "sho",
+    "system_admin", "developer", "admin", "station_officer"
+}
+
 def _is_senior(user: dict) -> bool:
     if not user:
         return False
-    role = user.get("role", "")
-    designation = user.get("designation", "")
-    return role in SENIOR_ROLES or designation in SENIOR_ROLES or role in {"system_admin", "developer"}
+    role = (user.get("role") or "").lower()
+    designation = (user.get("designation") or "").lower()
+    if role in {"system_admin", "developer", "admin", "station_officer"}:
+        return True
+    return any(sr in designation for sr in SENIOR_ROLES) or any(sr in role for sr in SENIOR_ROLES)
 
 
 @router.get("/api/cases/{case_ref_no:path}/history")
@@ -1660,6 +1669,12 @@ async def api_update_case(request: Request, case_ref_no: str):
 @router.delete("/api/cases/{case_ref_no:path}")
 async def api_delete_case(request: Request, case_ref_no: str):
     """Deletes complaint record from PostgreSQL and purges all physical audio and evidence files from disk."""
+    actor = get_current_user_from_req(request)
+    if not actor or not _is_senior(actor):
+        raise HTTPException(
+            status_code=403,
+            detail="Permission Denied: Only Senior Officers (Sub-Inspector, Inspector, SHO) can delete complaint records."
+        )
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
         try:
