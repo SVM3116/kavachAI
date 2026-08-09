@@ -614,7 +614,7 @@ KavachAI/
 
 ### 📅 Session: 09 August 2026 (12:10:00 IST) — Fixed Async Draft Hydration State Overwrite & Synchronous Context Caching
 > **Author:** Antigravity AI  
-> **Summary:** Diagnosed and fixed the primary root cause for preview labels reverting to Kannada on step transition: when navigating to Step 2 (`/complaints/letter/...`), the route `useEffect` fired `getCaseByRef(activeRef)`. The `.then(c => ...)` callback resolved asynchronously after Step 2 mounted, receiving the stale pre-fetch draft object from `cases` state (where `letterLanguage` was `'kn'`) and invoking `setLetterLanguage('kn')` and `setExtractedData(c)`, wiping out the active `'hi'`/`'en'` selection. Fixed by: (1) Updating `saveDraft` in `ComplaintContext.jsx` to synchronously update the local `cases` state array with the newly saved draft object before `fetchCases()` completes. (2) Updating `useEffect` in `ComplaintModule.jsx` to preserve active non-default `letterLanguage` state and merge `extractedData` without overwriting active user selection. Files changed: `kavach-frontend/src/context/ComplaintContext.jsx`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
+> **Summary:** Diagnosed and fixed the primary root cause for preview labels reverting to Kannada on step transition: when navigating to Step 2 (`/complaints/letter/...`), the route `useEffect` fired `getCaseByRef(activeRef)`. The `.then(c => ...)` callback resolved asynchronously after Step 2 mounted, receiving the stale pre-fetch draft object from `cases` state (where `letterLanguage` was `'kn'`) and invoking `setLetterLanguage('kn')` and `setExtractedData(c)`, wiping out the active `'hi'`/`'en'` selection. Fixed by: (1) Updating `saveDraft` in `ComplaintContext.jsx` to synchronously update the local `cases` state array with the newly saved draft object before `fetchCases()` completes. (2) Updating `useEffect` in `ComplaintModule.jsx` to preserve active non-default `letterLanguage` state and merge `extractedData` without overwriting active user selection. Files changed: `backend/pdf-service/patch-fontkit.js` [NEW], `backend/pdf-service/package.json`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
 
 ---
 
@@ -630,8 +630,17 @@ KavachAI/
 > **2. Label Flash on Page Refresh (letters show Kannada labels briefly)**
 >    - **Root cause**: `letterLanguage` React state initialised to hardcoded `'kn'`. On refresh, state resets before async DB fetch completes (200-500ms), causing Kannada labels to flash. After refresh it shows correctly because the DB fetch re-renders with correct language.
 >    - **Fix**: In `ComplaintModule.jsx`, initialised `letterLanguage` with a lazy initializer reading from `localStorage` (`localStorage.getItem('kavach_letter_language') || 'kn'`). Added `useEffect` to persist `letterLanguage` to `localStorage` on each change. On refresh the correct language is available SYNCHRONOUSLY — no flash.
->
+> **Files changed**: `backend/pdf-service/patch-fontkit.js` [NEW], `backend/pdf-service/package.json`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (12:45:00 IST) — Fixed Docker Builder Stage `patch-fontkit.js` Missing Module Build Error
+
+> **Author:** Antigravity AI  
+> **Summary:** Fixed GitHub Actions Docker build failure (`Error: Cannot find module '/build/pdf-service/patch-fontkit.js'`):
+> - **Root Cause**: The multi-stage `backend/Dockerfile` builder stage copied only `pdf-service/package*.json` before running `npm ci`. When `npm ci` executed, its `postinstall` lifecycle hook (`node patch-fontkit.js`) fired immediately, but `patch-fontkit.js` had not yet been copied into the container.
+> - **Fix**: Added `COPY pdf-service/patch-fontkit.js ./pdf-service/patch-fontkit.js` directly before `npm ci` in `backend/Dockerfile`.
+> - **Files changed**: `backend/Dockerfile`, `SESSION_NOTES.md`.
 ---
 
 ### 📅 Session: 09 August 2026 (13:00:00 IST) — Multi-Path GCS Audio Streaming & Extension Fallback Fix
