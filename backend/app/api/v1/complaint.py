@@ -549,7 +549,7 @@ async def generate_letter_endpoint(payload: LetterRequestPayload):
             "Transcript Length": f"{len(payload.transcript or '')} characters"
         })
 
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         complaint_letter, fact_list = await loop.run_in_executor(
             None,
             functools.partial(
@@ -598,7 +598,7 @@ async def extract_fields_endpoint(payload: ExtractionPayload):
             "Letter Length": f"{len(payload.complaint_letter)} characters"
         })
 
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         # Extract directly from the approved complaint letter — no fact_list, no transcript
         extracted_fields = await loop.run_in_executor(
             None,
