@@ -36,7 +36,10 @@ export const ComplaintModule = () => {
   const [detectedLanguage, setDetectedLanguage] = useState('');
   const [showTranscriptView, setShowTranscriptView] = useState(false);
   const [transcriptionLanguage, setTranscriptionLanguage] = useState('kn'); // 'kn', 'hi', 'en'
-  const [letterLanguage, setLetterLanguage] = useState('kn');                // 'kn', 'hi', 'en'
+  // Initialise from localStorage so page-refresh shows correct labels immediately (before async DB fetch)
+  const [letterLanguage, setLetterLanguage] = useState(
+    () => localStorage.getItem('kavach_letter_language') || 'kn'
+  );                // 'kn', 'hi', 'en'
 
   // Step 2: Letter Generation States
   const [letterText, setLetterText] = useState('');
@@ -46,6 +49,13 @@ export const ComplaintModule = () => {
   const [extractedData, setExtractedData] = useState(null);
   const [regFormDetails, setRegFormDetails] = useState(null);
   const [factList, setFactList] = useState('');
+
+  // Persist letterLanguage to localStorage so it survives page refresh
+  useEffect(() => {
+    if (letterLanguage && ['kn', 'en', 'hi'].includes(letterLanguage)) {
+      localStorage.setItem('kavach_letter_language', letterLanguage);
+    }
+  }, [letterLanguage]);
 
   const { cases, addCase, saveDraft, getCaseByRef } = useComplaints();
 

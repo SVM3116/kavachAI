@@ -616,6 +616,22 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Diagnosed and fixed the primary root cause for preview labels reverting to Kannada on step transition: when navigating to Step 2 (`/complaints/letter/...`), the route `useEffect` fired `getCaseByRef(activeRef)`. The `.then(c => ...)` callback resolved asynchronously after Step 2 mounted, receiving the stale pre-fetch draft object from `cases` state (where `letterLanguage` was `'kn'`) and invoking `setLetterLanguage('kn')` and `setExtractedData(c)`, wiping out the active `'hi'`/`'en'` selection. Fixed by: (1) Updating `saveDraft` in `ComplaintContext.jsx` to synchronously update the local `cases` state array with the newly saved draft object before `fetchCases()` completes. (2) Updating `useEffect` in `ComplaintModule.jsx` to preserve active non-default `letterLanguage` state and merge `extractedData` without overwriting active user selection. Files changed: `kavach-frontend/src/context/ComplaintContext.jsx`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (12:30:00 IST) — Root Cause Found & Fixed: GCP Hindi PDF Crash (fontkit null-anchor) + Label Flash on Refresh
+
+> **Author:** Antigravity AI  
+> **Summary:** Deep forensic trace identified two distinct root causes:
+>
+> **1. GCP Hindi PDF Crash — `Cannot read properties of null (reading 'xCoordinate')`**
+>    - **Root cause**: `@pdf-lib/fontkit@1.1.1`'s `GPOSProcessor.getAnchor()` crashes when processing Devanagari GPOS mark-to-base anchors that have offset=0 (null pointer). On Linux (GCP Cloud Run), fontkit parses GPOS tables more aggressively than on Windows, exposing null dereference for Devanagari matras/conjuncts. The local `node_modules` had this manually patched, but `npm ci --omit=dev` in Docker reinstalls fresh unpatched fontkit from npm on every GCP deploy, discarding the local patch.
+>    - **Fix**: Created `backend/pdf-service/patch-fontkit.js` — a `postinstall` script that applies the null-anchor guard (`if (!anchor) return { x: 0, y: 0 }`) to `fontkit.umd.js` after every `npm install`/`npm ci`. Added `"postinstall": "node patch-fontkit.js"` to `backend/pdf-service/package.json`. Fully idempotent (detects multiple patch formats).
+>
+> **2. Label Flash on Page Refresh (letters show Kannada labels briefly)**
+>    - **Root cause**: `letterLanguage` React state initialised to hardcoded `'kn'`. On refresh, state resets before async DB fetch completes (200-500ms), causing Kannada labels to flash. After refresh it shows correctly because the DB fetch re-renders with correct language.
+>    - **Fix**: In `ComplaintModule.jsx`, initialised `letterLanguage` with a lazy initializer reading from `localStorage` (`localStorage.getItem('kavach_letter_language') || 'kn'`). Added `useEffect` to persist `letterLanguage` to `localStorage` on each change. On refresh the correct language is available SYNCHRONOUSLY — no flash.
+>
+> **Files changed**: `backend/pdf-service/patch-fontkit.js` [NEW], `backend/pdf-service/package.json`, `kavach-frontend/src/pages/modules/ComplaintModule.jsx`, `SESSION_NOTES.md`.
 
 
 
