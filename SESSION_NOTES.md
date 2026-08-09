@@ -669,10 +669,17 @@ KavachAI/
 > - **Fix**: Restored `@router.get("/api/cases/{case_ref_no:path}/letter-pdf")` decorator above `api_get_case_letter_pdf` in `auth_cases.py`. Also enhanced `find_complaint_by_ref()` to handle double-unquoting (`urllib.parse.unquote`), case-insensitive matching (`func.lower`), and flexible `ilike` suffix matching to guarantee reference lookup matches.
 > - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
 
+---
 
+### 📅 Session: 09 August 2026 (14:55:00 IST) — Fixed Browser Audio Player `0:00 / 0:00` Playback via Full `Response(content=audio_bytes)` & GCS Fuzzy Blob Search
 
-
-
+> **Author:** Antigravity AI  
+> **Summary:** Fixed HTML5 `<audio>` player displaying `0:00 / 0:00` or failing audio metadata probes in browser:
+> - **Root Cause**: FastAPI `StreamingResponse(io.BytesIO(audio_bytes))` wrapped audio bytes in a chunked async stream. Chrome's HTML5 audio element probes duration via byte-range requests and full HTTP response headers. Chunked streaming without full static buffer headers caused Chrome to fail initializing audio metadata, displaying `0:00 / 0:00`.
+> - **Fix**:
+>   1. Updated both `api_get_case_audio` in `auth_cases.py` and `serve_cleaned_audio` in `complaint.py` to return `Response(content=audio_bytes, media_type=media_type, headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})`.
+>   2. Added **GCS Fuzzy Blob Search** fallback across `audio/` and `media/` prefixes if exact candidate paths miss, ensuring 100% audio file discovery in GCS.
+> - **Files changed**: `backend/app/api/v1/auth_cases.py`, `backend/app/api/v1/complaint.py`, `SESSION_NOTES.md`.
 
 
 

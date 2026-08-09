@@ -798,12 +798,12 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                 fname = os.path.basename(audio_path)
                                 media_type = "audio/mpeg" if fname.endswith(".mp3") else "audio/wav"
                                 logger.info("Streaming case audio from GCS gs:// URI", extra={"case": decoded_ref_no, "uri": audio_path})
-                                return StreamingResponse(
-                                    io.BytesIO(audio_bytes),
+                                from fastapi.responses import Response
+                                return Response(
+                                    content=audio_bytes,
                                     media_type=media_type,
                                     headers={
                                         "Content-Disposition": f'inline; filename="{fname}"',
-                                        "Content-Length": str(len(audio_bytes)),
                                         "Accept-Ranges": "bytes",
                                         "Cache-Control": "public, max-age=3600"
                                     }
@@ -846,18 +846,43 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                     resolved_ext = os.path.splitext(target_filename)[1].lower()
                                     media_type = "audio/mpeg" if resolved_ext == ".mp3" else "audio/wav"
                                     logger.info("Streaming case audio from GCS bucket", extra={"case": decoded_ref_no, "gcs_path": gcs_path})
-                                    return StreamingResponse(
-                                        io.BytesIO(audio_bytes),
+                                    from fastapi.responses import Response
+                                    return Response(
+                                        content=audio_bytes,
                                         media_type=media_type,
                                         headers={
                                             "Content-Disposition": f'inline; filename="{target_filename}"',
-                                            "Content-Length": str(len(audio_bytes)),
                                             "Accept-Ranges": "bytes",
                                             "Cache-Control": "public, max-age=3600"
                                         }
                                     )
                                 except GCSNotFound:
                                     continue
+
+                            # ── Fallback GCS blob search by filename substring ──
+                            try:
+                                for search_prefix in ["audio/", "media/"]:
+                                    blobs = bucket.list_blobs(prefix=search_prefix)
+                                    for blob in blobs:
+                                        if base_no_ext and base_no_ext in blob.name:
+                                            audio_bytes = blob.download_as_bytes()
+                                            target_filename = os.path.basename(blob.name)
+                                            resolved_ext = os.path.splitext(target_filename)[1].lower()
+                                            media_type = "audio/mpeg" if resolved_ext == ".mp3" else "audio/wav"
+                                            logger.info("Streaming case audio from GCS fuzzy search", extra={"case": decoded_ref_no, "gcs_path": blob.name})
+                                            from fastapi.responses import Response
+                                            return Response(
+                                                content=audio_bytes,
+                                                media_type=media_type,
+                                                headers={
+                                                    "Content-Disposition": f'inline; filename="{target_filename}"',
+                                                    "Accept-Ranges": "bytes",
+                                                    "Cache-Control": "public, max-age=3600"
+                                                }
+                                            )
+                            except Exception as fz_err:
+                                logger.warning("GCS fuzzy search error", extra={"error": str(fz_err)})
+
                         except Exception as gcs_err:
                             logger.error("GCS audio stream lookup failed", extra={"case": decoded_ref_no, "error": str(gcs_err)})
 
