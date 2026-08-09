@@ -658,7 +658,17 @@ KavachAI/
 > **2. Frontend <audio> Infinite 404 Loop Guard**:
 >    - **Fix**: Updated `<audio onError>` in `kavach-frontend/src/pages/ComplaintRegistryPage.jsx` with `dataset.triedFallback` flag to prevent infinite retry loops on console when audio files are absent.
 >
-> **Files changed**: `backend/app/api/v1/auth_cases.py`, `backend/app/api/v1/complaint.py`, `kavach-frontend/src/pages/ComplaintRegistryPage.jsx`, `SESSION_NOTES.md`.
+
+---
+
+### 📅 Session: 09 August 2026 (14:50:00 IST) — Restored Missing `@router.get` Decorator on `letter-pdf` Endpoint
+
+> **Author:** Antigravity AI  
+> **Summary:** Fixed 404 "Case record not found" error when clicking "Print Complaint Letter":
+> - **Root Cause**: The FastAPI decorator `@router.get("/api/cases/{case_ref_no:path}/letter-pdf")` above `api_get_case_letter_pdf` in `backend/app/api/v1/auth_cases.py` was missing, causing FastAPI to fail registering the `/letter-pdf` endpoint.
+> - **Fix**: Restored `@router.get("/api/cases/{case_ref_no:path}/letter-pdf")` decorator above `api_get_case_letter_pdf` in `auth_cases.py`. Also enhanced `find_complaint_by_ref()` to handle double-unquoting (`urllib.parse.unquote`), case-insensitive matching (`func.lower`), and flexible `ilike` suffix matching to guarantee reference lookup matches.
+> - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+
 
 
 

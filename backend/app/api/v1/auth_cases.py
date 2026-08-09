@@ -60,14 +60,20 @@ async def find_complaint_by_ref(session, ref_no: str):
     """Flexible lookup for Complaint by reference number supporting prefix/suffix matching."""
     if not ref_no:
         return None
-    decoded = urllib.parse.unquote(ref_no).strip()
+    decoded = urllib.parse.unquote(urllib.parse.unquote(str(ref_no))).strip()
     # 1. Exact match
     res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded))
     c = res.scalar_one_or_none()
     if c:
         return c
+
+    # 2. Case-insensitive exact match
+    res = await session.execute(select(Complaint).where(func.lower(Complaint.complaint_reference_number) == decoded.lower()))
+    c = res.scalar_one_or_none()
+    if c:
+        return c
     
-    # 2. Alt station code variation (e.g. BGM-UDY-001 vs BGM-UDY)
+    # 3. Alt station code variation (e.g. BGM-UDY-001 vs BGM-UDY)
     alt_ref = None
     if "BGM-UDY-001" in decoded:
         alt_ref = decoded.replace("BGM-UDY-001", "BGM-UDY")
@@ -80,12 +86,12 @@ async def find_complaint_by_ref(session, ref_no: str):
         if c:
             return c
             
-    # 3. Suffix match for reference numbers (e.g. /2026/000001)
+    # 4. Suffix match for reference numbers (e.g. /2026/000001)
     if "/" in decoded:
         parts = decoded.rsplit("/", 2)
         if len(parts) >= 2:
             suffix = f"/{parts[-2]}/{parts[-1]}"
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number.endswith(suffix)))
+            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number.ilike(f"%{suffix}")))
             c = res.scalar_one_or_none()
             if c:
                 return c
@@ -889,6 +895,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
 
 
 
+@router.get("/api/cases/{case_ref_no:path}/letter-pdf")
 async def api_get_case_letter_pdf(case_ref_no: str):
     """Generates and streams Complaint Letter PDF for given case reference number."""
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
