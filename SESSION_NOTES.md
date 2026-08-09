@@ -757,6 +757,18 @@ KavachAI/
 >   2. Preserved exact `gs://` URIs or promoted `/api/v1/complaint/audio/` paths so that deleting a complaint purges **100% of physical audio files** with zero leftover copies.
 > - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
 
+---
+
+### 📅 Session: 09 August 2026 (21:10:00 IST) — Completely Removed Legacy `sha256` Path for Transcription Audio Statements
+
+> **Author:** Antigravity AI  
+> **Summary:** Removed legacy `StorageManager.save_file()` call for statement transcription audio:
+> - **Root Cause**: `api_create_case` in `auth_cases.py` contained a fallback line calling `StorageManager.save_file(contents, subfolder="audio")` which saved audio statements into `media/audio/sha256/`.
+> - **Fix**:
+>   1. Completely removed `StorageManager.save_file()` for statement transcription audio in [`auth_cases.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/auth_cases.py#L565). All statement audio files now exclusively use **`audio/temp/`** (during drafting) and **`audio/permanent/`** (after registration).
+>   2. **Supporting Evidence Media Preserved**: Left all evidence media upload paths (`evidenceFiles` -> `documents`, `images`, `videos`) 100% untouched.
+> - **Files changed**: `backend/app/api/v1/auth_cases.py`, `SESSION_NOTES.md`.
+
 
 
 

@@ -566,14 +566,6 @@ async def api_create_case(request: Request):
             if case_payload.get("cleanedAudioPath") and str(case_payload["cleanedAudioPath"]).startswith("blob:"):
                 case_payload["cleanedAudioPath"] = None
 
-            # Only save audioFile via StorageManager if no processed audio path exists
-            if audio_file and hasattr(audio_file, "read") and not case_payload.get("cleanedAudioPath"):
-                contents = await audio_file.read()
-                if contents:
-                    saved_uri = StorageManager.save_file(contents, subfolder="audio", extension="wav")
-                    if saved_uri:
-                        case_payload["cleanedAudioPath"] = saved_uri
-
             evidence_files = form_data.getlist("evidenceFiles")
             supporting_docs = []
 
