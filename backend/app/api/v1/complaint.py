@@ -230,16 +230,18 @@ async def serve_cleaned_audio(filename: str):
     if settings.GCS_BUCKET_NAME:
         try:
             from google.cloud import storage as gcs_storage
+            from google.cloud.exceptions import NotFound as GCSNotFound
             gcs_client = gcs_storage.Client()
             bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
-            # Check temp (WAV preview) first, then permanent (MP3 post-transcription)
+            # Check permanent first (most likely location post-transcription), then temp
             gcs_paths = [
-                f"audio/temp/{safe_filename}",
                 f"audio/permanent/{safe_filename}",
+                f"audio/temp/{safe_filename}",
             ]
             for gcs_path in gcs_paths:
                 blob = bucket.blob(gcs_path)
-                if blob.exists():
+                try:
+                    # Single-call download — no blob.exists() round-trip needed
                     audio_bytes = blob.download_as_bytes()
                     logger.info("Serving audio from GCS", extra={"path": gcs_path, "size_bytes": len(audio_bytes)})
                     return StreamingResponse(
@@ -252,9 +254,15 @@ async def serve_cleaned_audio(filename: str):
                             "Cache-Control": "public, max-age=3600"
                         }
                     )
+                except GCSNotFound:
+                    continue  # Try next GCS path
             logger.warning("Audio not found in any GCS path", extra={"filename": safe_filename})
+            raise HTTPException(status_code=404, detail=f"Audio file not found in cloud storage: {safe_filename}")
+        except HTTPException:
+            raise
         except Exception as e:
-            logger.error("GCS stream failed, falling back to local", extra={"error": str(e)})
+            logger.error("GCS stream failed", extra={"error": str(e)})
+            raise HTTPException(status_code=503, detail="Cloud audio storage temporarily unavailable.")
 
     # ── Dev / Fallback: Serve from local disk with FileResponse (Range Requests for seeking) ──
     local_path = StorageManager.resolve_file_path(safe_filename) or StorageManager.resolve_file_path(filename)

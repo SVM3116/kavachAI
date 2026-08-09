@@ -586,6 +586,20 @@ KavachAI/
 > **Author:** Antigravity AI  
 > **Summary:** Seeded first production user into GCP Cloud SQL `users` table. Name: `Manoj Kumar V`, KGID: `KGIDDUMMY`, Role: `developer`, Designation: `Lead Software Developer`, Email: `svmmdrpu@gmail.com`, password hashed with bcrypt (rounds=12) via `app.core.security.hash_password`. User ID: `6817f7c9-0163-41c6-869b-5e369b85ae80`. `station_id` is NULL (developer not bound to any station). `is_email_verified=True`, `status=active`. Seed script deleted after use to avoid credential exposure.
 
+---
+
+### 📅 Session: 09 August 2026 (10:39:00 IST) — Fixed Deprecated asyncio.get_event_loop() in Cloud Run AI Endpoints
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed a GCP Cloud Run compatibility issue in `backend/app/api/v1/complaint.py`. Both `generate_letter` (line 552) and `extract_fields` (line 601) were using `asyncio.get_event_loop()` which is deprecated since Python 3.10 and unreliable in Cloud Run's async runtime (Python 3.11). This could cause Gemini API calls to silently fail or hang in production while working fine locally. Fixed both occurrences to `asyncio.get_running_loop()` — consistent with how `/transcribe` endpoint already correctly uses it (line 388). Only 2 lines changed. Commit: `f08ebf1`. Auto-deployed via GitHub Actions.
+
+---
+
+### 📅 Session: 09 August 2026 (10:45:00 IST) — Fixed Intermittent Audio Playback in Complaint Registry View (GCP)
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed and fixed intermittent audio playback failure (`0:00 / 0:00`) in the Complaint Registry view details page on GCP deployment. Root causes: (1) **Double GCS network call**: `blob.exists()` + `blob.download_as_bytes()` — if first call timed out, entire exception handler triggered fallthrough to empty Cloud Run local disk → 404. Fixed by using single `blob.download_as_bytes()` in try/except `GCSNotFound`, skipping to next path on NotFound. Also swapped GCS path order to `permanent` first (most likely location post-transcription). (2) **Token appended to open endpoint**: Primary audio URL `/api/v1/complaint/audio/{filename}` had `?token=` appended unnecessarily — this endpoint has no auth. Removed token from primary URL; kept only on auth-gated fallback `/api/cases/{ref}/audio`. (3) **No audio complaints showed broken player**: When `cleanedAudioPath` is NULL (complaint registered without audio), the audio player showed as `0:00/0:00`. Fixed by checking `hasAudio` flag — shows "No audio recording attached" message instead of broken player. (4) **onerror with `<source>` elements**: Browser `onerror` doesn't fire on `<audio>` when using `<source>` children; switched to `src=` directly on `<audio>` with `e.target.load()` in onerror. Files changed: `backend/app/api/v1/complaint.py`, `kavach-frontend/src/pages/ComplaintRegistryPage.jsx`.
+
+
+
 
 
 

@@ -634,28 +634,27 @@ export const ComplaintRegistryPage = () => {
     const c = selectedCase;
     const isEdit = mode === 'edit';
 
-    // Resolved audio URL with multi-tier fallback
+    // Resolved audio URL — primary path needs NO token (open endpoint), fallback needs token
+    const hasAudio = !!(c.cleanedAudioPath || c.audioUrl);
     let pathPart = c.cleanedAudioPath || c.audioUrl || '';
-    let rawAudioSrc = '';
+    let primaryAudioSrc = '';
     if (pathPart) {
       if (pathPart.startsWith('http')) {
-        rawAudioSrc = pathPart;
+        primaryAudioSrc = pathPart;
       } else {
         const cleanPath = pathPart.replace(/^\/+/, '');
-        rawAudioSrc = `${API_BASE_URL}/${cleanPath}`;
+        // /api/v1/complaint/audio/{filename} is open — do NOT append token
+        primaryAudioSrc = `${API_BASE_URL}/${cleanPath}`;
       }
-    } else {
-      rawAudioSrc = `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`;
     }
 
     const authToken = token || localStorage.getItem('kavach_token');
-    const audioSrc = authToken && !rawAudioSrc.includes('token=') 
-      ? `${rawAudioSrc}${rawAudioSrc.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}` 
-      : rawAudioSrc;
-
-    const fallbackAudioSrc = authToken 
+    // Fallback endpoint requires auth via ?token=
+    const fallbackAudioSrc = authToken
       ? `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio?token=${encodeURIComponent(authToken)}`
       : `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`;
+
+    const audioSrc = primaryAudioSrc || fallbackAudioSrc;
 
     // Supporting docs parsing
     const rawDocs = Array.isArray(c.supportingDocs) ? c.supportingDocs
@@ -830,33 +829,39 @@ export const ComplaintRegistryPage = () => {
         <Card style={{ marginBottom: '16px' }}>
           <SectionHeader title="Official Audio Statement Recording" />
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
-            <audio
-              key={audioSrc}
-              controls
-              preload="metadata"
-              style={{ width: '100%', outline: 'none' }}
-              onError={(e) => {
-                if (e.target.src !== fallbackAudioSrc) {
-                  e.target.src = fallbackAudioSrc;
-                }
-              }}
-            >
-              <source src={audioSrc} type="audio/mpeg" />
-              <source src={audioSrc} type="audio/wav" />
-              <source src={fallbackAudioSrc} type="audio/mpeg" />
-              <source src={fallbackAudioSrc} type="audio/wav" />
-              Your browser does not support the audio element.
-            </audio>
-            <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
-              <a
-                href={audioSrc}
-                target="_blank"
-                rel="noreferrer"
-                style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--color-navy)', textDecoration: 'none' }}
-              >
-                🔊 Open / Download Official Audio Statement ↗
-              </a>
-            </div>
+            {hasAudio ? (
+              <>
+                <audio
+                  key={audioSrc}
+                  controls
+                  preload="metadata"
+                  style={{ width: '100%', outline: 'none' }}
+                  src={audioSrc}
+                  onError={(e) => {
+                    // If primary fails, switch to fallback (auth-gated case audio endpoint)
+                    if (e.target.src !== fallbackAudioSrc) {
+                      e.target.src = fallbackAudioSrc;
+                      e.target.load();
+                    }
+                  }}
+                />
+                <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
+                  <a
+                    href={audioSrc}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--color-navy)', textDecoration: 'none' }}
+                  >
+                    🔊 Open / Download Official Audio Statement ↗
+                  </a>
+                </div>
+              </>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 0', color: 'var(--color-text-secondary)', fontSize: '13px' }}>
+                <span style={{ fontSize: '18px' }}>🎙️</span>
+                <span>{language === 'kn' ? 'ಈ ದೂರಿಗೆ ಯಾವುದೇ ಆಡಿಯೋ ರೆಕಾರ್ಡಿಂಗ್ ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ.' : 'No audio recording was attached to this complaint.'}</span>
+              </div>
+            )}
           </div>
         </Card>
 
