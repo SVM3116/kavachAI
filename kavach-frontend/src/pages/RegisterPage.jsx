@@ -35,7 +35,6 @@ export const RegisterPage = () => {
   const [editForm, setEditForm] = useState({
     fullName: '',
     designation: 'Constable',
-    email: '',
     mobileNumber: '',
     password: ''
   });
@@ -43,7 +42,6 @@ export const RegisterPage = () => {
   // Form State
   const [formData, setFormData] = useState({
     fullName: '',
-    email: '',
     kgidNumber: '',
     mobileNumber: '',
     designation: 'Constable',
@@ -78,7 +76,6 @@ export const RegisterPage = () => {
     setEditForm({
       fullName: o.name || '',
       designation: o.designation || 'Constable',
-      email: o.email || '',
       mobileNumber: o.mobileNumber || '',
       password: ''
     });
@@ -93,7 +90,6 @@ export const RegisterPage = () => {
       const response = await axios.put(`${API_BASE_URL}/api/users/${editOfficer.kgidNumber}`, {
         fullName: editForm.fullName,
         designation: editForm.designation,
-        email: editForm.email,
         mobileNumber: editForm.mobileNumber,
         password: editForm.password || undefined
       }, {
@@ -178,24 +174,19 @@ export const RegisterPage = () => {
       const token = localStorage.getItem('kavach_token');
       const response = await axios.post(`${API_BASE_URL}/api/auth/register`, {
         fullName: formData.fullName,
-        kgidNumber: formData.kgidNumber || formData.kgidNumber,
-        kgidNumber: formData.kgidNumber || formData.kgidNumber,
-        designation: formData.designation,
-        email: formData.email,
+        kgidNumber: formData.kgidNumber,
         mobileNumber: formData.mobileNumber,
+        designation: formData.designation,
         password: formData.password
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
       if (response.data && response.data.status === 'success') {
-        const createdOfficerName = formData.fullName;
-        const createdRank = formData.designation;
-        const createdKgid = formData.kgidNumber;
 
         setFormData({
           fullName: '',
-          email: '',
+
           kgidNumber: '',
           mobileNumber: '',
           designation: 'Constable',
@@ -212,8 +203,8 @@ export const RegisterPage = () => {
             kn: 'ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನೋಂದಾಯಿಸಲಾಗಿದೆ'
           },
           message: {
-            en: `Personnel account for Officer ${createdOfficerName} (${createdRank} | ${createdKgid}) has been provisioned.\n\nIMPORTANT DIRECTIVE: Please instruct Officer ${createdOfficerName} that during their first-time login, they MUST perform Email OTP & Mobile OTP verification to validate their credentials before workstation access is unlocked.`,
-            kn: `ಅಧಿಕಾರಿ ${createdOfficerName} (${createdRank} | ${createdKgid}) ಅವರ ನೂತನ ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ಸೃಷ್ಟಿಸಲಾಗಿದೆ.\n\nಕಡ್ಡಾಯ ಸೂಚನೆ: ಹೊಸದಾಗಿ ನೋಂದಾಯಿಸಲಾದ ಅಧಿಕಾರಿಗೆ ತಿಳಿಸಿ: ಅವರು ಮೊದಲ ಬಾರಿಗೆ ಲಾಗಿನ್ ಮಾಡುವಾಗ, ಠಾಣೆಯ ಕಾರ್ಯಸ್ಥಳವನ್ನು ಪ್ರವೇಶಿಸುವ ಮೊದಲು ತಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ಮೊಬೈಲ್ OTP ಪರಿಶೀಲನೆಯನ್ನು ಕಡ್ಡಾಯವಾಗಿ ಪೂರ್ಣಗೊಳಿಸಬೇಕು.`
+            en: `Personnel account for Officer ${createdOfficerName} (${createdRank} | ${createdKgid}) has been provisioned successfully. The officer can now log in using their KGID number and assigned password.`,
+            kn: `ಅಧಿಕಾರಿ ${createdOfficerName} (${createdRank} | ${createdKgid}) ಅವರ ನೂತನ ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸೃಷ್ಟಿಸಲಾಗಿದೆ. ಅಧಿಕಾರಿಯು ಈಗ ತಮ್ಮ KGID ಸಂಖ್ಯೆ ಮತ್ತು ನಿಗದಿಪಡಿಸಿದ ಗುಪ್ತಪದವನ್ನು ಬಳಸಿ ಲಾಗಿನ್ ಮಾಡಬಹುದು.`
           },
           variant: 'success'
         });
@@ -292,18 +283,18 @@ export const RegisterPage = () => {
                   <th style={{ padding: '10px 12px' }}>{language === 'kn' ? 'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ' : 'KGID / Police ID'}</th>
                   <th style={{ padding: '10px 12px' }}>{language === 'kn' ? 'ಹುದ್ದೆ' : 'Designation Rank'}</th>
                   <th style={{ padding: '10px 12px' }}>{language === 'kn' ? 'ಸಂಪರ್ಕ' : 'Mobile Number'}</th>
-                  <th style={{ padding: '10px 12px' }}>{language === 'kn' ? 'ಇಮೇಲ್' : 'Official Email'}</th>
+
                   <th style={{ textAlign: 'center', padding: '10px 12px' }}>{language === 'kn' ? 'ಕ್ರಿಯೆಗಳು' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>Loading personnel list...</td>
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '2rem' }}>Loading personnel list...</td>
                   </tr>
                 ) : officers.length === 0 ? (
                   <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--color-text-secondary)' }}>
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--color-text-secondary)' }}>
                       <p style={{ fontWeight: '600', fontSize: '14px', marginBottom: '8px' }}>
                         {language === 'kn' ? 'ಯಾವುದೇ ಅಧಿಕಾರಿ ಖಾತೆಗಳು ನೋಂದಣಿಯಾಗಿಲ್ಲ.' : 'No officer accounts registered at this station yet.'}
                       </p>
@@ -316,7 +307,6 @@ export const RegisterPage = () => {
                       <td style={{ padding: '10px 12px' }}><code>{o.kgidNumber || o.kgidNumber}</code></td>
                       <td style={{ padding: '10px 12px' }}>{o.designation}</td>
                       <td style={{ padding: '10px 12px' }}>{o.mobileNumber || 'N/A'}</td>
-                      <td style={{ padding: '10px 12px' }}>{o.email || 'N/A'}</td>
                       <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
                           <button
@@ -380,7 +370,6 @@ export const RegisterPage = () => {
                   </div>
                   <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <span>📱 <strong>Mobile:</strong> {o.mobileNumber || 'N/A'}</span>
-                    <span>✉️ <strong>Email:</strong> {o.email || 'N/A'}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                     <button
@@ -469,15 +458,6 @@ export const RegisterPage = () => {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
             <div className="form-group">
-              <label>{language === 'kn' ? 'ಅಧಿಕೃತ ಇಮೇಲ್' : 'Official Email ID'}</label>
-              <input
-                type="email"
-                placeholder={language === 'kn' ? 'ಉದಾ. officer@ksp.gov.in' : 'e.g. officer@ksp.gov.in'}
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
               <label>{language === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್' : 'System Password'}</label>
               <input
                 type="password"
@@ -487,9 +467,6 @@ export const RegisterPage = () => {
                 required
               />
             </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
             <div className="form-group">
               <label>{language === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್ ದೃಢೀಕರಿಸಿ' : 'Confirm Password'}</label>
               <input
@@ -556,15 +533,6 @@ export const RegisterPage = () => {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-                <div className="form-group">
-                  <label style={{ fontSize: '12px', fontWeight: '600' }}>{language === 'kn' ? 'ಅಧಿಕೃತ ಇಮೇಲ್' : 'Official Email ID'}</label>
-                  <input
-                    type="email"
-                    value={editForm.email}
-                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                    style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--color-border)', fontSize: '13px' }}
-                  />
-                </div>
                 <div className="form-group">
                   <label style={{ fontSize: '12px', fontWeight: '600' }}>{language === 'kn' ? 'ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ (ಐಚ್ಛಿಕ)' : 'New Password (Optional)'}</label>
                   <input

@@ -29,13 +29,18 @@ from app.api.v1.otp_router import router as otp_router
 
 # ── Structured Logging Setup (Cloud Logging compatible) ─────────────────────
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
-logging.basicConfig(
-    level=getattr(logging, LOG_LEVEL, logging.INFO),
-    format='{"timestamp":"%(asctime)s","severity":"%(levelname)s","logger":"%(name)s","message":"%(message)s"}',
-    datefmt="%Y-%m-%dT%H:%M:%S",
-    stream=sys.stdout,
-    force=True,
-)
+
+# Configure kavachai logger without overriding uvicorn's access/error loggers
+_log_handler = logging.StreamHandler(sys.stdout)
+_log_handler.setFormatter(logging.Formatter(
+    '{"timestamp":"%(asctime)s","severity":"%(levelname)s","logger":"%(name)s","message":"%(message)s"}',
+    datefmt="%Y-%m-%dT%H:%M:%S"
+))
+_kavach_logger = logging.getLogger("kavachai")
+_kavach_logger.setLevel(getattr(logging, LOG_LEVEL, logging.INFO))
+_kavach_logger.addHandler(_log_handler)
+_kavach_logger.propagate = False
+
 logger = logging.getLogger("kavachai.main")
 
 # Application version

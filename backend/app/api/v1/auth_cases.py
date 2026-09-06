@@ -108,7 +108,7 @@ async def resolve_receiving_officer_id(session, user_dict: dict = None, payload_
                 pass
     badge = (user_dict.get("kgidNumber") if user_dict else None) or (user_dict.get("kgidNumber") if user_dict else None) or (payload_dict.get("receivingOfficerKgid") if payload_dict else None)
     if badge:
-        res = await session.execute(select(User).where((User.kgid_number == badge) | (User.email == badge)))
+        res = await session.execute(select(User).where(User.kgid_number == badge))
         u = res.scalar_one_or_none()
         if u:
             return u.user_id
@@ -132,10 +132,7 @@ async def api_login(payload: LoginPayload):
             from app.core.security import verify_password, create_access_token, hash_password
             async with AsyncSessionLocal() as session:
                 res = await session.execute(
-                    select(User).where(
-                        (User.kgid_number == payload.kgidNumber) | 
-                        (User.email == payload.kgidNumber)
-                    )
+                    select(User).where(User.kgid_number == payload.kgidNumber)
                 )
                 user = res.scalar_one_or_none()
                 if user:
@@ -166,9 +163,7 @@ async def api_login(payload: LoginPayload):
                             "role": user.role,
                             "designation": user.designation,
                             "designationKn": user.designation,
-                            "email": user.email or "",
                             "mobileNumber": user.mobile_number or "",
-                            "isEmailVerified": user.is_email_verified if user.is_email_verified is not None else False,
                             "isMobileVerified": user.is_mobile_verified if user.is_mobile_verified is not None else False,
                             "station": st_name,
                             "stationKn": st_name,
@@ -176,13 +171,6 @@ async def api_login(payload: LoginPayload):
                             "district": st_district,
                             "districtKn": st_district
                         }
-                        # Enforce Inactive Account Governance: Officer accounts require dual verification before login token is granted
-                        if user.role != "developer" and (not user.is_email_verified or not user.is_mobile_verified):
-                            return {
-                                "status": "requires_verification",
-                                "user": user_payload,
-                                "message": "Account activation required via Email and Mobile OTP verification."
-                            }
 
                         token = create_access_token(str(user.user_id), user_payload, settings.SECRET_KEY)
                         return {"status": "success", "token": token, "user": user_payload}
@@ -1736,7 +1724,7 @@ async def api_get_users(request: Request):
                         "kgidNumber": u.kgid_number,
                         "kgidNumber": u.kgid_number,
                         "designation": u.designation,
-                        "email": u.email or "",
+
                         "mobileNumber": u.mobile_number or "",
                         "role": u.role,
                         "stationCode": user.get("stationCode") if user else "",
@@ -1789,18 +1777,7 @@ async def api_create_station_and_si(request: Request, payload: dict):
                         detail=f"KGID / Police ID '{si_badge_id}' is already registered to officer '{existing_si.full_name}' ({existing_si.designation}). An officer cannot be registered under a duplicate KGID."
                     )
 
-                # 3. Pre-validation: Check for Duplicate Email
-                si_email = payload.get("siEmail")
-                if si_email:
-                    email_res = await session.execute(select(User).where(User.email == si_email))
-                    existing_email = email_res.scalars().first()
-                    if existing_email:
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"Official Email ID '{si_email}' is already registered to officer '{existing_email.full_name}' (KGID: {existing_email.kgid_number})."
-                        )
-
-                # 4. Pre-validation: Check for Duplicate Mobile Number
+                # 3. Pre-validation: Check for Duplicate Mobile Number
                 si_mobile = payload.get("siMobileNumber")
                 if si_mobile:
                     mobile_res = await session.execute(select(User).where(User.mobile_number == si_mobile))
@@ -1811,7 +1788,7 @@ async def api_create_station_and_si(request: Request, payload: dict):
                             detail=f"Official Mobile Number '{si_mobile}' is already linked to officer '{existing_mobile.full_name}' (KGID: {existing_mobile.kgid_number})."
                         )
 
-                # 5. Create Station and Provision SI Account
+                # 4. Create Station and Provision SI Account
                 station = PoliceStation(
                     station_code=st_code,
                     station_name=st_name,
@@ -1829,13 +1806,11 @@ async def api_create_station_and_si(request: Request, payload: dict):
                     kgid_number=si_badge_id,
                     full_name=si_name,
                     designation=payload.get("siDesignation", "Sub-Inspector"),
-                    email=si_email,
                     mobile_number=si_mobile,
                     password_hash=hash_password(si_password),
                     role="system_admin",
-                    status="pending_verification",
-                    is_email_verified=False,
-                    is_mobile_verified=False
+                    status="active",
+                    is_mobile_verified=True
                 )
                 session.add(si_user)
                 await session.commit()
@@ -1853,12 +1828,7 @@ async def api_create_station_and_si(request: Request, payload: dict):
             traceback.print_exc()
             logger.error("Developer provisioning DB error", exc_info=True)
             err_str = str(e).lower()
-            if "users_email_key" in err_str or "email" in err_str:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Email ID '{payload.get('siEmail')}' is already registered to another officer account in the database."
-                )
-            elif "users_kgid_number_key" in err_str or "kgid_number" in err_str:
+            if "users_kgid_number_key" in err_str or "kgid_number" in err_str:
                 raise HTTPException(
                     status_code=400,
                     detail=f"Admin KGID Number '{payload.get('siKgidNumber')}' is already registered to another officer in the system."
@@ -1919,11 +1889,10 @@ async def api_get_developer_stations(request: Request):
                     sub_users = [u for u in st_users if u.role == "officer"]
 
                     mapped_sis = [{
+                        "id": str(u.user_id),
                         "fullName": u.full_name,
                         "kgidNumber": u.kgid_number,
-                        "kgidNumber": u.kgid_number,
                         "designation": u.designation,
-                        "email": u.email or "",
                         "mobileNumber": u.mobile_number or ""
                     } for u in si_users]
 
@@ -1931,9 +1900,7 @@ async def api_get_developer_stations(request: Request):
                         "id": str(u.user_id),
                         "fullName": u.full_name,
                         "kgidNumber": u.kgid_number,
-                        "kgidNumber": u.kgid_number,
                         "designation": u.designation,
-                        "email": u.email or "",
                         "mobileNumber": u.mobile_number or "",
                         "status": u.status
                     } for u in sub_users]
@@ -1990,13 +1957,11 @@ async def api_create_developer_subordinate(request: Request, payload: dict):
                     kgid_number=kgid_number,
                     full_name=full_name,
                     designation=payload.get("designation", "Constable"),
-                    email=payload.get("email"),
                     mobile_number=payload.get("mobileNumber"),
                     password_hash=hash_password(raw_password),
                     role="officer",
-                    status="pending_verification",
-                    is_email_verified=False,
-                    is_mobile_verified=False
+                    status="active",
+                    is_mobile_verified=True
                 )
                 session.add(new_user)
                 await session.commit()
@@ -2081,8 +2046,6 @@ async def api_update_developer_station(request: Request, station_code: str, payl
                             si_user.full_name = admin_data["fullName"]
                         if "designation" in admin_data and admin_data["designation"]:
                             si_user.designation = admin_data["designation"]
-                        if "email" in admin_data:
-                            si_user.email = admin_data["email"]
                         if "mobileNumber" in admin_data:
                             si_user.mobile_number = admin_data["mobileNumber"]
                         if "password" in admin_data and admin_data["password"]:
@@ -2125,13 +2088,11 @@ async def api_register_officer(request: Request, payload: dict):
                     kgid_number=payload.get("kgidNumber"),
                     full_name=payload.get("fullName"),
                     designation=payload.get("designation"),
-                    email=payload.get("email"),
                     mobile_number=payload.get("mobileNumber"),
                     password_hash=hash_password(raw_password),
                     role=payload.get("role", "officer"),
-                    status="pending_verification",
-                    is_email_verified=False,
-                    is_mobile_verified=False
+                    status="active",
+                    is_mobile_verified=True
                 )
                 session.add(new_user)
                 await session.commit()
@@ -2219,7 +2180,7 @@ async def api_delete_user(kgid_number: str, request: Request):
 
 @router.put("/api/users/{kgid_number}")
 async def api_update_user_details(kgid_number: str, payload: dict, request: Request):
-    """Updates officer details (FullName, Designation, Email, MobileNumber, and optional Password). Requires authorization."""
+    """Updates officer details (FullName, Designation, MobileNumber, and optional Password). Requires authorization."""
     actor = get_current_user_from_req(request)
     if not actor:
         raise HTTPException(status_code=401, detail="Unauthorized.")
@@ -2237,8 +2198,6 @@ async def api_update_user_details(kgid_number: str, payload: dict, request: Requ
                     target_user.full_name = payload["fullName"]
                 if "designation" in payload and payload["designation"]:
                     target_user.designation = payload["designation"]
-                if "email" in payload:
-                    target_user.email = payload["email"]
                 if "mobileNumber" in payload:
                     target_user.mobile_number = payload["mobileNumber"]
                 if "password" in payload and payload["password"]:

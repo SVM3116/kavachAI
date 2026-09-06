@@ -797,52 +797,137 @@ KavachAI/
 > - **Zero Temperature Execution**: Updated `amend_letter_endpoint()` in [`backend/app/api/v1/complaint.py`](file:///c:/Users/oneru/Downloads/KavachAI/backend/app/api/v1/complaint.py#L692) to run at **`temperature=0.0`**, guaranteeing zero sampling variance and forcing strict verbatim accuracy.
 > - **Files changed**: `backend/config/prompts.py`, `backend/app/api/v1/complaint.py`, `SESSION_NOTES.md`.
 
+---
 
+### ?? Session: 06 September 2026 (18:30:00 IST) � Complete Removal of Email OTP Verification System
 
+> **Author:** Antigravity AI  
+> **Summary:** Fully purged all email OTP verification infrastructure from both backend and frontend per user directive. Mobile OTP (Firebase Phone Auth) for officer onboarding is preserved and unaffected.
 
+#### Backend Changes:
+1. **`backend/app/api/v1/otp_router.py`** � Rewrote file from 375 lines to 59 lines:
+   - **Removed**: `_send_email_via_smtp()` function (SMTP email sending with Gmail)
+   - **Removed**: `_send_bilingual_welcome_email()` function (Welcome email & Digital Station Pass)
+   - **Removed**: `EmailOTPRequest`, `VerifyOTPRequest`, `ComplainantOTPRequest` Pydantic models
+   - **Removed**: `_otp_store` in-memory OTP dictionary
+   - **Removed**: `/send-email-otp` stub endpoint
+   - **Removed**: `/verify-email-otp` stub endpoint
+   - **Removed**: Unused imports (`smtplib`, `email.mime.text`, `email.mime.multipart`, `random`, `time`, `os`, `datetime`, `Dict`, `Request`, `HTTPException`)
+   - **Kept**: `VerifyOfficerMobilePayload` model and `/verify-officer-mobile-otp` endpoint (Firebase phone auth)
 
+#### Frontend Changes:
+2. **`kavach-frontend/src/pages/LoginPage.jsx`** � Rewrote from ~550 lines to ~170 lines:
+   - **Removed**: Entire OTP verification modal (`showOtpModal` block with email step, mobile step, Firebase SMS)
+   - **Removed**: All OTP state variables (`showOtpModal`, `verifStep`, `unverifiedUser`, `otpCode`, `mobileNum`, `otpMsg`, `otpLoading`, `resendTimer`, `canResend`, etc.)
+   - **Removed**: `formatOtpError` helper function
+   - **Removed**: `handleSendFirebaseSms`, `handleResendFirebaseSms`, `handleConfirmFirebaseOtp` functions
+   - **Removed**: `requiresVerification` branch in `onSubmit`
+   - **Removed**: Firebase and unused Lucide icon imports (`Mail`, `Phone`, `CheckCircle`, `AlertCircle`)
 
+3. **`kavach-frontend/src/context/AuthContext.jsx`** � Removed `requires_verification` response handling block (backend never returns this status)
 
+4. **`kavach-frontend/src/translations/en.js`** � Removed entire `verification: { ... }` block (16 email OTP translation strings)
 
+5. **`kavach-frontend/src/translations/kn.js`** � Removed entire `verification: { ... }` block (16 Kannada email OTP translation strings)
 
+6. **`kavach-frontend/src/pages/RegisterPage.jsx`** � Updated officer registration success message to remove "Email OTP & Mobile OTP verification" directive
 
+#### Build Verification:
+- Production build: **207 modules, 0 errors, 547ms** ?
 
+---
 
+### ?? Session: 06 September 2026 (18:40:00 IST) � Complete Removal of Officer Email ID Field from Entire Codebase
 
+> **Author:** Antigravity AI  
+> **Summary:** Purged all officer email ID fields, forms, table columns, API response properties, and SMTP configuration from backend and frontend. Support/contact emails in Footer and Privacy Policy remain untouched.
 
+#### Frontend Changes:
+1. **`kavach-frontend/src/pages/dashboard/DeveloperPanel.jsx`**:
+   - **Removed**: `Official Email ID` input field from Station Admin creation form (Step 2)
+   - **Removed**: `Official Email ID` input field from Subordinate Officer creation form
+   - **Removed**: `Email Address` input field from Edit Subordinate Officer modal
+   - **Removed**: `Email` column header from subordinate officers table
+   - **Removed**: Duplicate `mobileNumber` table cell that occupied the Email column
+   - **Removed**: `sub.email || 'No email provided'` from mobile officer cards
 
+2. **`kavach-frontend/src/pages/RegisterPage.jsx`**:
+   - **Removed**: `Official Email` column header from officer directory table
+   - **Removed**: Stale `email: ''` from form state reset
+   - **Fixed**: `colSpan` from 6 to 5 for loading/empty state rows
 
+3. **`kavach-frontend/src/context/AuthContext.jsx`**:
+   - **Renamed**: `kgidOrEmail` parameter to `kgid` in login function
+   - **Fixed**: Duplicate `kgidNumber` key in login request payload
 
+4. **`kavach-frontend/src/translations/en.js`**:
+   - **Updated**: `invalidCredentials` message � removed `/ Email` (now: "Invalid KGID Number or Password")
 
+#### Backend Changes:
+5. **`backend/app/api/v1/auth_cases.py`**:
+   - **Removed**: `"email": u.email or ""` from `/api/users` response payload
+   - **Removed**: `users_email_key` duplicate email error handler from developer provisioning endpoint
+   - **Updated**: `PUT /api/users/{kgid}` docstring � removed Email mention
 
+6. **`backend/.env`**:
+   - **Removed**: Entire SMTP configuration block (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`) � no longer used
 
+#### Build Verification:
+- Production build: **207 modules, 0 errors, 255ms** ?
 
+---
 
+### Session: 06 September 2026 (18:52:00 IST) -- Restored Mobile OTP Verification for First-Time Login
 
+> **Author:** Antigravity AI  
+> **Summary:** Re-implemented mobile OTP verification modal on LoginPage for fresh officer accounts (`isMobileVerified === false`). This was inadvertently removed during the email OTP purge since the mobile step was embedded inside the same email+mobile verification modal.
 
+#### Implementation:
+- **Trigger**: After successful KGID+password authentication, if `user.isMobileVerified === false` and role is not `developer`, the mobile OTP modal appears before dashboard access
+- **Step 1 (Phone)**: Officer enters/confirms their 10-digit mobile number
+- **Step 2 (Code)**: Firebase Phone Auth sends SMS OTP via `sendFirebasePhoneOtp()`. Officer enters the 6-digit code
+- **Step 3 (Done)**: Firebase ID token is verified via `POST /api/v1/otp/verify-officer-mobile-otp`. Database updates `is_mobile_verified=True` and `mobile_verified_at`. Auto-redirect to dashboard
+- **Skip Option**: Officers can skip verification and proceed to dashboard (will be prompted on next login)
+- **Developer Bypass**: Developer accounts (`role === 'developer'`) skip verification entirely
 
+#### Technical Details:
+- Uses existing `initRecaptcha()` and `sendFirebasePhoneOtp()` from `kavach-frontend/src/config/firebase.js`
+- Invisible reCAPTCHA container (`recaptcha-container-mobile`) added to LoginPage DOM
+- Backend endpoint `/api/v1/otp/verify-officer-mobile-otp` (`otp_router.py`) was already preserved and unchanged
+- Modal styled with Police Workstation Navy header, KSP design system
 
+#### Files Changed:
+- `kavach-frontend/src/pages/LoginPage.jsx` -- Added mobile OTP modal with phone, code, and done steps
 
+#### Build Verification:
+- Production build: **220 modules, 0 errors, 271ms**
 
+---
 
+### Session: 06 September 2026 (19:05:00 IST) -- Removed All OTP Verification (Email + Mobile) from Login Flow
 
+> **Author:** Antigravity AI  
+> **Summary:** Removed mobile OTP verification from first-time login flow per user directive. All new accounts are auto-verified (`is_mobile_verified=True`). Login is now: KGID + Password -> Dashboard. No OTP of any kind.
 
+#### Changes:
+1. **`kavach-frontend/src/pages/LoginPage.jsx`** -- Removed mobile OTP verification modal, Firebase imports, and all OTP state/handlers. Clean login: KGID + Password -> Dashboard.
+2. **`backend/app/api/v1/auth_cases.py`** -- All 3 provisioning endpoints set `is_mobile_verified=True` for new accounts (station admin, subordinate, register).
+3. **Database** -- Updated all existing users to `is_mobile_verified=TRUE`.
 
+---
 
+### Session: 06 September 2026 (19:08:00 IST) -- Fixed Backend Terminal Logs Not Printing HTTP Requests
 
+> **Author:** Antigravity AI  
+> **Summary:** Backend terminal was not showing HTTP request logs (access logs) when frontend made API calls.
 
+#### Root Cause:
+- `logging.basicConfig(force=True)` in `main.py` was overriding uvicorn's access log handlers, suppressing all HTTP request logs.
+- `uvicorn.run()` in `run.py` was missing `log_level` and `access_log` parameters.
 
+#### Fix:
+1. **`backend/main.py`** -- Replaced `logging.basicConfig(force=True)` with a targeted `kavachai` namespace logger that doesn't touch uvicorn's access/error loggers.
+2. **`backend/run.py`** -- Added `log_level="info"` and `access_log=True` to `uvicorn.run()`.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+#### Files Changed:
+- `backend/main.py`, `backend/run.py`

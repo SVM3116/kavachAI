@@ -13,27 +13,11 @@ export const en = {
     forgotPassword: "Forgot Password?",
     loginButton: "Secure Login",
     warning: "Authorized Karnataka Police personnel only. All activities are monitored and logged.",
-    invalidCredentials: "Invalid KGID Number / Email or Password. Please try again.",
+    invalidCredentials: "Invalid KGID Number or Password. Please try again.",
     badgeHint: "Format: KGID-XXXXXXX (e.g. KGID-4829104)",
     passwordHint: "Password must be secure and case-sensitive"
   },
-  verification: {
-    emailTitle: "Officer Email Verification Required",
-    emailSubtitle: "Please enter the 6-digit OTP code sent to your official email address.",
-    otpPlaceholder: "Enter 6-digit OTP",
-    verifyButton: "Verify Email",
-    sendingOtp: "Sending Email OTP...",
-    verifyingOtp: "Verifying Email OTP...",
-    resendOtp: "Resend OTP",
-    resendIn: "Resend OTP in {{seconds}}s",
-    otpSentMsg: "A 6-digit verification code has been sent to your email.",
-    successMsg: "Email verified successfully!",
-    verifiedBadge: "Official Email Verified",
-    mobileTitle: "Officer Mobile Verification Required",
-    mobileSubtitle: "Please verify your official mobile number via SMS OTP.",
-    mobilePlaceholder: "Enter 10-digit Mobile Number",
-    verifyMobileButton: "Verify Mobile"
-  },
+
   nav: {
     dashboard: "Dashboard",
     complaints: "Complaint Registration",

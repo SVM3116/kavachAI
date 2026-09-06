@@ -70,4 +70,6 @@ if __name__ == "__main__":
         host=settings.BACKEND_HOST,
         port=settings.BACKEND_PORT,
         reload=True,
+        log_level="info",
+        access_log=True,
     )

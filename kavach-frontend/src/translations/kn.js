@@ -16,23 +16,7 @@ export const kn = {
     badgeHint: "ಮಾದರಿ: KGID-XXXXXXX (ಉದಾ: KGID-4829104)",
     passwordHint: "ಗುಪ್ತಪದವು ಸುರಕ್ಷಿತವಾಗಿರಬೇಕು ಮತ್ತು ಅಕ್ಷರ-ಸಂವೇದಿಯಾಗಿರಬೇಕು"
   },
-  verification: {
-    emailTitle: "ಅಧಿಕಾರಿಯ ಇಮೇಲ್ ದೃಢೀಕರಣ ಅಗತ್ಯವಿದೆ",
-    emailSubtitle: "ನಿಮ್ಮ ಅಧಿಕೃತ ಇಮೇಲ್ ವಿಳಾಸಕ್ಕೆ ಕಳುಹಿಸಲಾದ 6-ಅಂಕಿಯ OTP ಸಂಕೇತವನ್ನು ನಮೂದಿಸಿ.",
-    otpPlaceholder: "6-ಅಂಕಿಯ OTP ನಮೂದಿಸಿ",
-    verifyButton: "ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ",
-    sendingOtp: "OTP ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
-    verifyingOtp: "OTP ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
-    resendOtp: "OTP ಮರುಕಳುಹಿಸಿ",
-    resendIn: "{{seconds}}s ಗಳಲ್ಲಿ ಮರುಕಳುಹಿಸಿ",
-    otpSentMsg: "6-ಅಂಕಿಯ ಪರಿಶೀಲನಾ ಸಂಕೇತವನ್ನು ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
-    successMsg: "ಇಮೇಲ್ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲ್ಪಟ್ಟಿದೆ!",
-    verifiedBadge: "ಅಧಿಕೃತ ಇಮೇಲ್ ದೃಢೀಕರಿಸಲ್ಪಟ್ಟಿದೆ",
-    mobileTitle: "ಅಧಿಕಾರಿಯ ಮೊಬೈಲ್ ದೃಢೀಕರಣ ಅಗತ್ಯವಿದೆ",
-    mobileSubtitle: "SMS OTP ಮೂಲಕ ನಿಮ್ಮ ಅಧಿಕೃತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ದೃಢೀಕರಿಸಿ.",
-    mobilePlaceholder: "10-ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ",
-    verifyMobileButton: "ಮೊಬೈಲ್ ದೃಢೀಕರಿಸಿ"
-  },
+
   nav: {
     dashboard: "ಡ್ಯಾಶ್ಬೋರ್ಡ್",
     complaints: "ದೂರು ನೋಂದಣಿ",

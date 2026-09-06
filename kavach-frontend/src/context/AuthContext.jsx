@@ -28,11 +28,10 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const login = async (kgidOrEmail, password) => {
+  const login = async (kgid, password) => {
     try {
       const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
-        kgidNumber: kgidOrEmail,
-        kgidNumber: kgidOrEmail,
+        kgidNumber: kgid,
         password: password
       });
       if (response.data && response.data.status === "success") {
@@ -44,14 +43,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('kavach_token', foundToken);
         return { success: true };
       }
-      if (response.data && response.data.status === "requires_verification") {
-        return { 
-          success: false, 
-          requiresVerification: true, 
-          user: response.data.user,
-          error: response.data.message
-        };
-      }
+
     } catch (e) {
       console.error("Backend authentication error:", e);
       return { 

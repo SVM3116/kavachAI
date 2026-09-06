@@ -32,12 +32,9 @@ class User(Base):
     full_name     = Column(String(255), nullable=False)
     designation   = Column(String(100), nullable=False)
     role          = Column(String(32), nullable=False) # developer / system_admin / officer
-    email         = Column(String(255), unique=True, nullable=True)
     password_hash = Column(String(255), nullable=False)
     mobile_number     = Column(String(20), nullable=True)
-    is_email_verified = Column(Boolean, default=False)
     is_mobile_verified= Column(Boolean, default=False)
-    email_verified_at = Column(DateTime, nullable=True)
     mobile_verified_at= Column(DateTime, nullable=True)
     status            = Column(String(20), default="active")
     created_at        = Column(DateTime, default=now_ist_naive)

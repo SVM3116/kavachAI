@@ -128,9 +128,7 @@ async def seed_default_users_and_stations():
                     full_name="Manoj Kumar V",
                     designation="Lead AI Developer / System Architect",
                     role="developer",
-                    email="svmmdrpu@gmail.com",
                     password_hash=hash_password("Password@123"),
-                    is_email_verified=True,
                     is_mobile_verified=True,
                     status="active"
                 )
@@ -141,12 +139,9 @@ async def seed_default_users_and_stations():
                     full_name="Ramesh Patil",
                     designation="Sub-Inspector",
                     role="system_admin",
-                    email="mycountry3104@gmail.com",
                     mobile_number="7975464020",
                     password_hash=hash_password("Password@123"),
-                    is_email_verified=True,
                     is_mobile_verified=True,
-                    email_verified_at=now,
                     mobile_verified_at=now,
                     status="active"
                 )

@@ -31,7 +31,6 @@ export const DeveloperPanel = () => {
     fullName: '',
     kgidNumber: '',
     designation: 'Constable',
-    email: '',
     mobileNumber: '',
     password: ''
   });
@@ -41,7 +40,6 @@ export const DeveloperPanel = () => {
   const [editSubForm, setEditSubForm] = useState({
     fullName: '',
     designation: 'Constable',
-    email: '',
     mobileNumber: '',
     password: ''
   });
@@ -55,7 +53,6 @@ export const DeveloperPanel = () => {
     contactNumber: '',
     siName: '',
     siDesignation: 'Sub-Inspector',
-    siEmail: '',
     siMobile: '',
     siPassword: ''
   });
@@ -73,7 +70,6 @@ export const DeveloperPanel = () => {
     fullName: '',
     kgidNumber: '',
     designation: 'Sub-Inspector',
-    email: '',
     mobileNumber: '',
     password: '',
     confirmPassword: ''
@@ -140,7 +136,6 @@ export const DeveloperPanel = () => {
         siKgidNumber: adminForm.kgidNumber,
         siName: adminForm.fullName,
         siDesignation: adminForm.designation || 'Sub-Inspector',
-        siEmail: adminForm.email,
         siMobileNumber: adminForm.mobileNumber,
         siPassword: adminForm.password
       }, {
@@ -161,7 +156,7 @@ export const DeveloperPanel = () => {
         });
 
         setStationForm({ stationName: '', stationCode: '', district: '', address: '', contactNumber: '' });
-        setAdminForm({ fullName: '', kgidNumber: '', designation: 'Sub-Inspector', email: '', mobileNumber: '', password: '', confirmPassword: '' });
+        setAdminForm({ fullName: '', kgidNumber: '', designation: 'Sub-Inspector', mobileNumber: '', password: '', confirmPassword: '' });
         setActiveTab('stations');
         await fetchStations();
       }
@@ -191,7 +186,6 @@ export const DeveloperPanel = () => {
         fullName: subForm.fullName,
         kgidNumber: subForm.kgidNumber,
         designation: subForm.designation,
-        email: subForm.email,
         mobileNumber: subForm.mobileNumber,
         password: subForm.password
       }, {
@@ -201,7 +195,7 @@ export const DeveloperPanel = () => {
       if (response.data && response.data.status === 'success') {
         setSuccessMsg(language === 'kn' ? 'ಅಧಿಕಾರಿ ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ!' : `Subordinate officer ${subForm.fullName} added successfully!`);
         setSelectedStationForSub(null);
-        setSubForm({ fullName: '', kgidNumber: '', designation: 'Constable', email: '', mobileNumber: '', password: '', confirmPassword: '' });
+        setSubForm({ fullName: '', kgidNumber: '', designation: 'Constable', mobileNumber: '', password: '', confirmPassword: '' });
         await fetchStations();
       }
     } catch (err) {
@@ -215,7 +209,6 @@ export const DeveloperPanel = () => {
     setEditSubForm({
       fullName: sub.fullName || '',
       designation: sub.designation || 'Constable',
-      email: sub.email || '',
       mobileNumber: sub.mobileNumber || '',
       password: ''
     });
@@ -230,7 +223,6 @@ export const DeveloperPanel = () => {
       const response = await axios.put(`${API_BASE_URL}/api/users/${encodeURIComponent(officerKey)}`, {
         fullName: editSubForm.fullName,
         designation: editSubForm.designation,
-        email: editSubForm.email,
         mobileNumber: editSubForm.mobileNumber,
         password: editSubForm.password || undefined
       }, {
@@ -258,7 +250,6 @@ export const DeveloperPanel = () => {
       contactNumber: st.contactNumber || '',
       siName: st.adminInfo?.fullName || '',
       siDesignation: st.adminInfo?.designation || 'Sub-Inspector',
-      siEmail: st.adminInfo?.email || '',
       siMobile: st.adminInfo?.mobileNumber || '',
       siPassword: ''
     });
@@ -278,7 +269,6 @@ export const DeveloperPanel = () => {
         adminInfo: {
           fullName: editStationForm.siName,
           designation: editStationForm.siDesignation,
-          email: editStationForm.siEmail,
           mobileNumber: editStationForm.siMobile,
           password: editStationForm.siPassword || undefined
         }
@@ -568,7 +558,7 @@ export const DeveloperPanel = () => {
                           <div><strong>{language === 'kn' ? 'ಹೆಸರು:' : 'Name:'}</strong> {st.adminInfo.fullName}</div>
                           <div><strong>{language === 'kn' ? 'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ:' : 'KGID / Police ID:'}</strong> <code style={{ backgroundColor: '#e2e8f0', padding: '2px 6px', borderRadius: '4px' }}>{st.adminInfo.kgidNumber || st.adminInfo.kgidNumber}</code></div>
                           <div><strong>{language === 'kn' ? 'ಹುದ್ದೆ:' : 'Designation:'}</strong> {st.adminInfo.designation}</div>
-                          <div><strong>{language === 'kn' ? 'ಇಮೇಲ್:' : 'Email:'}</strong> {st.adminInfo.email || 'N/A'}</div>
+                          <div><strong>{language === 'kn' ? 'ಮೊಬೈಲ್:' : 'Mobile:'}</strong> {st.adminInfo.mobileNumber || 'N/A'}</div>
                         </div>
                       ) : (
                         <span style={{ color: 'var(--color-error)', fontSize: '12px', fontWeight: '600' }}>No SI Assigned</span>
@@ -618,7 +608,7 @@ export const DeveloperPanel = () => {
                                 <th style={{ padding: '6px 10px' }}>KGID / Police ID</th>
                                 <th style={{ padding: '6px 10px' }}>Designation</th>
                                 <th style={{ padding: '6px 10px' }}>Mobile</th>
-                                <th style={{ padding: '6px 10px' }}>Email</th>
+
                                 <th style={{ padding: '6px 10px' }}>Status</th>
                                 <th style={{ padding: '6px 10px', textAlign: 'center' }}>Actions</th>
                               </tr>
@@ -630,7 +620,7 @@ export const DeveloperPanel = () => {
                                   <td style={{ padding: '6px 10px' }}><code>{sub.kgidNumber || sub.kgidNumber}</code></td>
                                   <td style={{ padding: '6px 10px' }}>{sub.designation}</td>
                                   <td style={{ padding: '6px 10px' }}>{sub.mobileNumber || 'N/A'}</td>
-                                  <td style={{ padding: '6px 10px' }}>{sub.email || 'N/A'}</td>
+
                                   <td style={{ padding: '6px 10px', color: 'var(--color-success)', fontWeight: '600' }}>ACTIVE</td>
                                   <td style={{ padding: '6px 10px', textAlign: 'center' }}>
                                     <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
@@ -677,9 +667,7 @@ export const DeveloperPanel = () => {
                               <div style={{ fontSize: '12px', color: '#475569', marginBottom: '4px' }}>
                                 <strong>{sub.designation}</strong> • {sub.mobileNumber || 'No Mobile'}
                               </div>
-                              <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginBottom: '8px' }}>
-                                {sub.email || 'No email provided'}
-                              </div>
+
                               <div style={{ display: 'flex', gap: '8px' }}>
                                 <button
                                   type="button"
@@ -825,18 +813,6 @@ export const DeveloperPanel = () => {
                 </select>
               </div>
               <div className="form-group">
-                <label>{language === 'kn' ? 'ಇಮೇಲ್' : 'Official Email ID'}</label>
-                <input
-                  type="email"
-                  value={adminForm.email}
-                  onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
-                  placeholder="e.g. si.apmc@ksp.gov.in"
-                  required
-                />
-              </div>
-            </div>
-            <div className="dev-grid-2">
-              <div className="form-group">
                 <label>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Official Mobile Number'}</label>
                 <input
                   type="tel"
@@ -848,6 +824,8 @@ export const DeveloperPanel = () => {
                   required
                 />
               </div>
+            </div>
+            <div className="dev-grid-2" style={{ marginBottom: 0 }}>
               <div className="form-group">
                 <label>{language === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್' : 'System Password'}</label>
                 <input
@@ -857,8 +835,6 @@ export const DeveloperPanel = () => {
                   required
                 />
               </div>
-            </div>
-            <div className="dev-grid-2" style={{ marginBottom: 0 }}>
               <div className="form-group">
                 <label>{language === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್ ದೃಢೀಕರಿಸಿ' : 'Confirm Password'}</label>
                 <input
@@ -938,18 +914,6 @@ export const DeveloperPanel = () => {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Official Email ID</label>
-                  <input
-                    type="email"
-                    value={subForm.email}
-                    onChange={(e) => setSubForm({ ...subForm, email: e.target.value })}
-                    placeholder="e.g. officer@ksp.gov.in"
-                  />
-                </div>
-              </div>
-
-              <div className="dev-grid-2">
-                <div className="form-group">
                   <label>System Password</label>
                   <input
                     type="password"
@@ -959,6 +923,9 @@ export const DeveloperPanel = () => {
                     required
                   />
                 </div>
+              </div>
+
+              <div className="dev-grid-2">
                 <div className="form-group">
                   <label>Confirm Password</label>
                   <input
@@ -1026,14 +993,7 @@ export const DeveloperPanel = () => {
                 </select>
               </div>
 
-              <div className="form-group">
-                <label>{language === 'kn' ? 'ಇಮೇಲ್' : 'Email Address'}</label>
-                <input
-                  type="email"
-                  value={editSubForm.email}
-                  onChange={(e) => setEditSubForm({ ...editSubForm, email: e.target.value })}
-                />
-              </div>
+
 
               <div className="form-group">
                 <label>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'Mobile Number'}</label>
@@ -1159,14 +1119,6 @@ export const DeveloperPanel = () => {
               </div>
 
               <div className="dev-grid-2">
-                <div className="form-group">
-                  <label>Official Email ID</label>
-                  <input
-                    type="email"
-                    value={editStationForm.siEmail}
-                    onChange={(e) => setEditStationForm({ ...editStationForm, siEmail: e.target.value })}
-                  />
-                </div>
                 <div className="form-group">
                   <label>Official Mobile Number</label>
                   <input
