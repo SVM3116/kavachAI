@@ -21,7 +21,7 @@ from typing import Optional
 try:
     from sqlalchemy import select, func, delete, and_
     from app.core.database import AsyncSessionLocal
-    from app.models.models import PoliceStation, User, Complaint, RolePermission, ComplaintEditHistory, ComplaintEditGrant, CaseEditGrant, DashboardStatistics
+    from app.models.models import PoliceStation, User, Complaint, RolePermission, DashboardStatistics
     from app.core.reference_generator import generate_official_complaint_number
     HAS_DB = True
 except ImportError:
@@ -153,6 +153,7 @@ async def api_login(payload: LoginPayload):
                                 st_name = st_obj.station_name
                                 st_code = st_obj.station_code
                                 st_district = st_obj.district
+                                st_circle = st_obj.circle_sub_division or ""
 
                         user_payload = {
                             "id": str(user.user_id),
@@ -169,7 +170,8 @@ async def api_login(payload: LoginPayload):
                             "stationKn": st_name,
                             "stationCode": st_code,
                             "district": st_district,
-                            "districtKn": st_district
+                            "districtKn": st_district,
+                            "circleSubDivision": st_circle
                         }
 
                         token = create_access_token(str(user.user_id), user_payload, settings.SECRET_KEY)
@@ -262,47 +264,32 @@ async def api_get_cases(request: Request):
                             seen_keys.add(key)
                             deduped_files.append(f)
 
-                    # Fetch last edit info for this complaint
+                    # No edits permitted; default empty metadata for backward compatibility
                     last_edit_name  = ""
                     last_edit_badge = ""
                     last_edit_at    = ""
                     last_edit_reason = ""
-                    try:
-                        le_res = await session.execute(
-                            select(ComplaintEditHistory, User)
-                            .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
-                            .where(ComplaintEditHistory.complaint_id == c.complaint_id)
-                            .order_by(ComplaintEditHistory.edited_at.desc())
-                            .limit(1)
-                        )
-                        le_row = le_res.first()
-                        if le_row:
-                            le, u = le_row
-                            last_edit_name   = u.full_name if u else "Officer"
-                            last_edit_badge  = u.kgid_number if u else ""
-                            last_edit_at     = format_ist(le.edited_at) if le.edited_at else ""
-                            last_edit_reason = le.edit_reason or ""
-                    except Exception:
-                        pass
 
                     case_list.append({
                         "complaintReferenceNumber": c.complaint_reference_number,
                         "caseRefNo": c.complaint_reference_number,
                         "complainantName": c.complainant_name or "",
-                        "fatherOrHusbandName": c.father_or_husband_name or "",
-                        "age": c.age or "",
-                        "gender": c.gender or "",
-                        "address": c.residential_address or "",
-                        "mobileNumber": c.mobile_number or "",
-                        "aadhaarNumber": c.identification_details or "",
-                        # Sanitize: strip time if stored as "2026-07-25 16:30" — date input needs "yyyy-MM-dd" only
-                        "incidentDate":  ((c.incident_date or "").split(" ")[0].split("T")[0]).strip(),
-                        "incidentTime":  c.incident_time or "",
-                        "incidentDateTime": f"{((c.incident_date or '').split(' ')[0].split('T')[0]).strip()} {c.incident_time or ''}".strip(),
-                        "incidentLocation": c.incident_location or "",
-                        "incidentNature": c.nature_of_incident or "",
-                        "incidentDescription": c.incident_description or "",
-                        "dateOfComplaint": format_display(c.received_on) if c.received_on else now_display(),
+                        "fatherHusbandName": c.father_husband_name or "",
+                        "complainantAge": c.complainant_age or "",
+                        "complainantSex": c.complainant_sex or "",
+                        "complainantAddress": c.complainant_address or "",
+                        "complainantPhone": c.complainant_phone or "",
+                        "complainantOccupation": c.complainant_occupation or "",
+                        "complainantReligion": c.complainant_religion or "",
+                        "complainantCaste": c.complainant_caste or "",
+                        "actAndSection": c.act_and_section or "",
+                        "occurrenceFromDate": c.occurrence_from_date or "",
+                        "occurrenceFromTime": c.occurrence_from_time or "",
+                        "placeOfOccurrence": c.place_of_occurrence or "",
+                        "accusedDetails": c.accused_details or [],
+                        "victimDetails": c.victim_details or [],
+                        "firContents": c.fir_contents or "",
+                        "dateOfComplaint": format_display(c.created_at) if c.created_at else now_display(),
                         "status": c.complaint_status,
                         "draftStep": c.draft_step or 1,
                         "cleanedAudioPath": c.cleaned_audio_path or "",
@@ -434,18 +421,50 @@ async def api_save_draft(request: Request):
                 existing.raw_transcript_text = payload.get("rawTranscriptText") or existing.raw_transcript_text
                 existing.formal_complaint_letter = payload.get("formalComplaintLetter") or existing.formal_complaint_letter
                 existing.letter_language = payload.get("letterLanguage") or payload.get("letter_language") or existing.letter_language or "kn"
+                # Section 5: Complainant
                 existing.complainant_name = _safe_str(payload.get("complainantName"), 255) or existing.complainant_name
-                existing.father_or_husband_name = _safe_str(payload.get("fatherOrHusbandName"), 255) or existing.father_or_husband_name
-                existing.age = _safe_str(payload.get("age"), 100) or existing.age
-                existing.gender = _safe_str(payload.get("gender"), 100) or existing.gender
-                existing.residential_address = payload.get("address") or existing.residential_address
-                existing.mobile_number = _safe_str(payload.get("mobileNumber"), 255) or existing.mobile_number
-                existing.identification_details = _safe_str(payload.get("aadhaarNumber"), 255) or existing.identification_details
-                existing.incident_date = _safe_str(payload.get("incidentDate"), 50) or existing.incident_date
-                existing.incident_time = _safe_str(payload.get("incidentTime"), 50) or existing.incident_time
-                existing.incident_location = payload.get("incidentLocation") or existing.incident_location
-                existing.incident_description = payload.get("incidentDescription") or existing.incident_description
-                existing.nature_of_incident = _safe_str(payload.get("incidentNature"), 100) or existing.nature_of_incident
+                existing.father_husband_name = _safe_str(payload.get("fatherHusbandName"), 255) or existing.father_husband_name
+                existing.complainant_age = _safe_str(payload.get("complainantAge"), 20) or existing.complainant_age
+                existing.complainant_sex = _safe_str(payload.get("complainantSex"), 20) or existing.complainant_sex
+                existing.complainant_occupation = _safe_str(payload.get("complainantOccupation"), 255) or existing.complainant_occupation
+                existing.complainant_religion = _safe_str(payload.get("complainantReligion"), 100) or existing.complainant_religion
+                existing.complainant_caste = _safe_str(payload.get("complainantCaste"), 100) or existing.complainant_caste
+                existing.complainant_email = _safe_str(payload.get("complainantEmail"), 255) or existing.complainant_email
+                existing.complainant_phone = _safe_str(payload.get("complainantPhone"), 50) or existing.complainant_phone
+                existing.complainant_nationality = _safe_str(payload.get("complainantNationality"), 100) or existing.complainant_nationality or "India"
+                existing.complainant_passport_no = _safe_str(payload.get("complainantPassportNo"), 100) or existing.complainant_passport_no
+                existing.complainant_passport_doi = _safe_str(payload.get("complainantPassportDoi"), 50) or existing.complainant_passport_doi
+                existing.complainant_address = payload.get("complainantAddress") or existing.complainant_address
+                existing.complainant_seen_heard = payload.get("complainantSeenHeard") or existing.complainant_seen_heard
+                # Section 2: Act & Section
+                existing.act_and_section = payload.get("actAndSection") or existing.act_and_section
+                # Section 3: Occurrence
+                existing.occurrence_day = _safe_str(payload.get("occurrenceDay"), 20) or existing.occurrence_day
+                existing.occurrence_from_date = _safe_str(payload.get("occurrenceFromDate"), 50) or existing.occurrence_from_date
+                existing.occurrence_from_time = _safe_str(payload.get("occurrenceFromTime"), 50) or existing.occurrence_from_time
+                existing.occurrence_to_date = _safe_str(payload.get("occurrenceToDate"), 50) or existing.occurrence_to_date
+                existing.occurrence_to_time = _safe_str(payload.get("occurrenceToTime"), 50) or existing.occurrence_to_time
+                existing.info_type = _safe_str(payload.get("infoType"), 20) or existing.info_type
+                existing.delay_reason = payload.get("delayReason") or existing.delay_reason
+                existing.gd_entry_no_time = _safe_str(payload.get("gdEntryNoTime"), 100) or existing.gd_entry_no_time
+                # Section 4: Place
+                existing.place_of_occurrence = payload.get("placeOfOccurrence") or existing.place_of_occurrence
+                existing.distance_direction_from_ps = _safe_str(payload.get("distanceFromPs"), 255) or existing.distance_direction_from_ps
+                existing.village_area = _safe_str(payload.get("villageArea"), 255) or existing.village_area
+                existing.beat_name = _safe_str(payload.get("beatName"), 255) or existing.beat_name
+                existing.other_ps_jurisdiction = _safe_str(payload.get("otherPsJurisdiction"), 255) or existing.other_ps_jurisdiction
+                existing.other_district = _safe_str(payload.get("otherDistrict"), 255) or existing.other_district
+                # Section 6-7: Accused & Victims
+                if isinstance(payload.get("accusedDetails"), list):
+                    existing.accused_details = payload["accusedDetails"]
+                if isinstance(payload.get("victimDetails"), list):
+                    existing.victim_details = payload["victimDetails"]
+                # Section 8: Property
+                existing.property_stolen_details = payload.get("propertyStolenDetails") or existing.property_stolen_details
+                existing.property_total_value = _safe_str(payload.get("propertyTotalValue"), 100) or existing.property_total_value
+                # Section 9-10: Inquest & FIR Contents
+                existing.inquest_ud_case_no = _safe_str(payload.get("inquestUdCaseNo"), 255) or existing.inquest_ud_case_no
+                existing.fir_contents = payload.get("firContents") or existing.fir_contents
                 saved_docs = supporting_docs_from_form or payload.get("files") or payload.get("evidenceFiles") or existing.supporting_documents or []
                 existing.supporting_documents = saved_docs
 
@@ -464,17 +483,36 @@ async def api_save_draft(request: Request):
                     "letter_language": existing.letter_language or "kn",
                     "cleanedAudioPath": existing.cleaned_audio_path,
                     "complainantName": existing.complainant_name,
-                    "fatherOrHusbandName": existing.father_or_husband_name,
-                    "age": existing.age,
-                    "gender": existing.gender,
-                    "address": existing.residential_address,
-                    "mobileNumber": existing.mobile_number,
-                    "aadhaarNumber": existing.identification_details,
-                    "incidentDate": existing.incident_date,
-                    "incidentTime": existing.incident_time,
-                    "incidentLocation": existing.incident_location,
-                    "incidentNature": existing.nature_of_incident,
-                    "incidentDescription": existing.incident_description
+                    "fatherHusbandName": existing.father_husband_name,
+                    "complainantAge": existing.complainant_age,
+                    "complainantSex": existing.complainant_sex,
+                    "complainantOccupation": existing.complainant_occupation,
+                    "complainantReligion": existing.complainant_religion,
+                    "complainantCaste": existing.complainant_caste,
+                    "complainantEmail": existing.complainant_email,
+                    "complainantPhone": existing.complainant_phone,
+                    "complainantNationality": existing.complainant_nationality,
+                    "complainantPassportNo": existing.complainant_passport_no,
+                    "complainantAddress": existing.complainant_address,
+                    "complainantSeenHeard": existing.complainant_seen_heard,
+                    "actAndSection": existing.act_and_section,
+                    "occurrenceDay": existing.occurrence_day,
+                    "occurrenceFromDate": existing.occurrence_from_date,
+                    "occurrenceFromTime": existing.occurrence_from_time,
+                    "occurrenceToDate": existing.occurrence_to_date,
+                    "occurrenceToTime": existing.occurrence_to_time,
+                    "infoType": existing.info_type,
+                    "delayReason": existing.delay_reason,
+                    "gdEntryNoTime": existing.gd_entry_no_time,
+                    "placeOfOccurrence": existing.place_of_occurrence,
+                    "distanceFromPs": existing.distance_direction_from_ps,
+                    "villageArea": existing.village_area,
+                    "beatName": existing.beat_name,
+                    "accusedDetails": existing.accused_details or [],
+                    "victimDetails": existing.victim_details or [],
+                    "propertyStolenDetails": existing.property_stolen_details,
+                    "propertyTotalValue": existing.property_total_value,
+                    "firContents": existing.fir_contents
                 }
                 return {
                     "status": "success",
@@ -648,17 +686,58 @@ async def api_create_case(request: Request):
                 target_complaint.police_station_id = station.station_id if station else None
                 target_complaint.receiving_officer_id = receiving_officer_uuid
                 target_complaint.complainant_name = case_payload.get("complainantName", "Unknown")
-                target_complaint.father_or_husband_name = case_payload.get("fatherOrHusbandName")
-                target_complaint.age = str(case_payload.get("age", ""))
-                target_complaint.gender = case_payload.get("gender")
-                raw_mob = case_payload.get("mobileNumber") or case_payload.get("complainantMobile") or ""
-                target_complaint.mobile_number = re.sub(r'\D', '', str(raw_mob))[:10] if raw_mob else None
-                target_complaint.identification_details = case_payload.get("aadhaarNumber")
-                target_complaint.incident_date = case_payload.get("incidentDate")
-                target_complaint.incident_time = case_payload.get("incidentTime")
-                target_complaint.incident_location = case_payload.get("incidentLocation")
-                target_complaint.incident_description = case_payload.get("incidentDescription")
-                target_complaint.nature_of_incident = case_payload.get("incidentNature")
+                target_complaint.father_husband_name = case_payload.get("fatherHusbandName")
+                target_complaint.complainant_age = str(case_payload.get("complainantAge", ""))
+                target_complaint.complainant_sex = case_payload.get("complainantSex")
+                target_complaint.complainant_occupation = case_payload.get("complainantOccupation")
+                target_complaint.complainant_religion = case_payload.get("complainantReligion")
+                target_complaint.complainant_caste = case_payload.get("complainantCaste")
+                target_complaint.complainant_email = case_payload.get("complainantEmail")
+                raw_mob = case_payload.get("complainantPhone") or case_payload.get("mobileNumber") or ""
+                target_complaint.complainant_phone = re.sub(r'\D', '', str(raw_mob))[:10] if raw_mob else None
+                target_complaint.complainant_nationality = case_payload.get("complainantNationality") or "India"
+                target_complaint.complainant_passport_no = case_payload.get("complainantPassportNo")
+                target_complaint.complainant_passport_doi = case_payload.get("complainantPassportDoi")
+                target_complaint.complainant_address = case_payload.get("complainantAddress")
+                target_complaint.complainant_seen_heard = case_payload.get("complainantSeenHeard")
+                # Section 2
+                target_complaint.act_and_section = case_payload.get("actAndSection")
+                # Section 3
+                target_complaint.occurrence_day = case_payload.get("occurrenceDay")
+                target_complaint.occurrence_from_date = case_payload.get("occurrenceFromDate")
+                target_complaint.occurrence_from_time = case_payload.get("occurrenceFromTime")
+                target_complaint.occurrence_to_date = case_payload.get("occurrenceToDate")
+                target_complaint.occurrence_to_time = case_payload.get("occurrenceToTime")
+                target_complaint.info_type = case_payload.get("infoType") or "Written"
+                target_complaint.delay_reason = case_payload.get("delayReason")
+                target_complaint.gd_entry_no_time = case_payload.get("gdEntryNoTime")
+                target_complaint.info_received_datetime = now_ist_naive().strftime("%d/%m/%Y %H:%M:%S")
+                # Section 4
+                target_complaint.place_of_occurrence = case_payload.get("placeOfOccurrence")
+                target_complaint.distance_direction_from_ps = case_payload.get("distanceFromPs")
+                target_complaint.village_area = case_payload.get("villageArea")
+                target_complaint.beat_name = case_payload.get("beatName")
+                target_complaint.other_ps_jurisdiction = case_payload.get("otherPsJurisdiction")
+                target_complaint.other_district = case_payload.get("otherDistrict")
+                # Section 6-7
+                if isinstance(case_payload.get("accusedDetails"), list):
+                    target_complaint.accused_details = case_payload["accusedDetails"]
+                if isinstance(case_payload.get("victimDetails"), list):
+                    target_complaint.victim_details = case_payload["victimDetails"]
+                # Section 8-9
+                target_complaint.property_stolen_details = case_payload.get("propertyStolenDetails")
+                target_complaint.property_total_value = case_payload.get("propertyTotalValue")
+                target_complaint.inquest_ud_case_no = case_payload.get("inquestUdCaseNo")
+                # Section 10
+                target_complaint.fir_contents = case_payload.get("firContents")
+                # Section 1: Auto-fill at registration
+                target_complaint.fir_date = now_ist_naive().strftime("%d/%m/%Y")
+                target_complaint.district = station.district if station else ""
+                # Section 14: Auto-fill SHO from station
+                if station:
+                    target_complaint.sho_name = getattr(station, 'sho_name', '') or ''
+                    target_complaint.sho_designation = getattr(station, 'sho_designation', '') or ''
+                    target_complaint.copy_to_list = getattr(station, 'copy_to_default', []) or []
                 letter_val = (
                     case_payload.get("formalComplaintLetter") or 
                     case_payload.get("complaintLetter") or 
@@ -812,7 +891,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                 break
 
                 if audio_path:
-                    # ── 1. If audio_path is a direct gs:// URI ──────────────────────────
+                    # â”€â”€ 1. If audio_path is a direct gs:// URI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                     if audio_path.startswith("gs://"):
                         try:
                             from app.core.storage import StorageManager
@@ -834,7 +913,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                         except Exception as gs_err:
                             logger.error("Failed to stream gs:// audio URI", extra={"case": decoded_ref_no, "error": str(gs_err)})
 
-                    # ── 2. Cloud: GCS search across all potential paths & extensions ─────
+                    # â”€â”€ 2. Cloud: GCS search across all potential paths & extensions â”€â”€â”€â”€â”€
                     gcs_filename = os.path.basename(audio_path)
                     base_no_ext, current_ext = os.path.splitext(gcs_filename)
                     current_ext = current_ext.lower()
@@ -882,7 +961,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                                 except GCSNotFound:
                                     continue
 
-                            # ── Fallback GCS blob search by filename substring or case reference sequence ──
+                            # â”€â”€ Fallback GCS blob search by filename substring or case reference sequence â”€â”€
                             try:
                                 ref_seq = decoded_ref_no.split("/")[-1] if "/" in decoded_ref_no else decoded_ref_no
                                 for search_prefix in ["audio/", "media/"]:
@@ -912,7 +991,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                         except Exception as gcs_err:
                             logger.error("GCS audio stream lookup failed", extra={"case": decoded_ref_no, "error": str(gcs_err)})
 
-                    # ── 3. Local disk fallback (dev mode) ──────────────────────────────────
+                    # â”€â”€ 3. Local disk fallback (dev mode) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                     from app.core.config import settings as _s
                     from app.core.storage import StorageManager
                     
@@ -927,7 +1006,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                             media_type = "audio/mpeg" if resolved_path.endswith(".mp3") else "audio/wav"
                             return FileResponse(resolved_path, media_type=media_type, headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
 
-                # ── 4. Fallback to latest audio file in AUDIO_UPLOAD_DIR if available ──────
+                # â”€â”€ 4. Fallback to latest audio file in AUDIO_UPLOAD_DIR if available â”€â”€â”€â”€â”€â”€
                 from app.core.config import settings as _s
                 if os.path.exists(_s.AUDIO_UPLOAD_DIR):
                     audio_files = [
@@ -984,14 +1063,13 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                     "letter_language": db_letter_lang,
                     "letterLanguage": db_letter_lang,
                     "complainantName": complaint.complainant_name or "",
-                    "mobileNumber": complaint.mobile_number or "",
-                    "mobile_number": complaint.mobile_number or "",
+                    "complainantPhone": complaint.complainant_phone or "",
                     "stationName": station_name,
                     "stationCode": station_code,
                     "place": place or station_name,
                     "caseRefNo": complaint.complaint_reference_number,
-                    "receivedOn": format_ist(complaint.received_on) if complaint.received_on else format_ist(now_ist_naive()),
-                    "date": format_display_date(complaint.received_on) if complaint.received_on else format_display_date(now_ist_naive())
+                    "receivedOn": format_ist(complaint.created_at) if complaint.created_at else format_ist(now_ist_naive()),
+                    "date": format_display_date(complaint.created_at) if complaint.created_at else format_display_date(now_ist_naive())
                 }
 
                 from app.api.v1.complaint import ensure_pdf_service_running
@@ -1059,54 +1137,58 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                         off_badge = off_obj.kgid_number or ""
                         off_desig = off_obj.designation or ""
 
-                # Fetch Full Edit History from DB (ordered oldest -> newest) with User JOIN
-                hist_res = await session.execute(
-                    select(ComplaintEditHistory, User)
-                    .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
-                    .where(ComplaintEditHistory.complaint_id == c.complaint_id)
-                    .order_by(ComplaintEditHistory.edited_at.asc())
-                )
-                history_rows = hist_res.all()
-                edit_history_list = [
-                    {
-                        "editedByName": u.full_name if u else "Officer",
-                        "editedByKgid": u.kgid_number if u else "",
-                        "editedByDesignation": u.designation if u else "",
-                        "editReason": h.edit_reason or "",
-                        "fieldsChanged": h.fields_changed or [],
-                        "editedAt": format_ist(h.edited_at) if h.edited_at else ""
-                    }
-                    for h, u in history_rows
-                ]
-
-                last_edited_name = ""
-                last_edited_kgid = ""
-                last_edited_desig = ""
-                last_edited_at = ""
-                if history_rows:
-                    last_h, last_u = history_rows[-1]
-                    last_edited_name = last_u.full_name if last_u else "Officer"
-                    last_edited_kgid = last_u.kgid_number if last_u else ""
-                    last_edited_desig = last_u.designation if last_u else ""
-                    last_edited_at = format_ist(last_h.edited_at) if last_h.edited_at else ""
 
                 payload = {
                     "complaintReferenceNumber": c.complaint_reference_number,
                     "caseRefNo": c.complaint_reference_number,
                     "complainantName": c.complainant_name or "",
-                    "fatherOrHusbandName": c.father_or_husband_name or "",
-                    "age": c.age or "",
-                    "gender": c.gender or "",
-                    "address": c.residential_address or "",
-                    "mobileNumber": c.mobile_number or "",
-                    "aadhaarNumber": c.identification_details or "",
-                    "incidentDate": ((c.incident_date or "").split(" ")[0].split("T")[0]).strip(),
-                    "incidentTime": c.incident_time or "",
-                    "incidentDateTime": f"{((c.incident_date or '').split(' ')[0].split('T')[0]).strip()} {c.incident_time or ''}".strip(),
-                    "incidentLocation": c.incident_location or "",
-                    "incidentNature": c.nature_of_incident or "",
-                    "incidentDescription": c.incident_description or "",
-                    "dateOfComplaint": format_display(c.received_on) if c.received_on else now_display(),
+                    "fatherHusbandName": c.father_husband_name or "",
+                    "complainantAge": c.complainant_age or "",
+                    "complainantSex": c.complainant_sex or "",
+                    "complainantOccupation": c.complainant_occupation or "",
+                    "complainantReligion": c.complainant_religion or "",
+                    "complainantCaste": c.complainant_caste or "",
+                    "complainantEmail": c.complainant_email or "",
+                    "complainantPhone": c.complainant_phone or "",
+                    "complainantNationality": c.complainant_nationality or "India",
+                    "complainantPassportNo": c.complainant_passport_no or "",
+                    "complainantPassportDoi": c.complainant_passport_doi or "",
+                    "complainantAddress": c.complainant_address or "",
+                    "complainantSeenHeard": c.complainant_seen_heard or "",
+                    "actAndSection": c.act_and_section or "",
+                    "occurrenceDay": c.occurrence_day or "",
+                    "occurrenceFromDate": c.occurrence_from_date or "",
+                    "occurrenceFromTime": c.occurrence_from_time or "",
+                    "occurrenceToDate": c.occurrence_to_date or "",
+                    "occurrenceToTime": c.occurrence_to_time or "",
+                    "infoReceivedDatetime": c.info_received_datetime or "",
+                    "infoType": c.info_type or "Written",
+                    "delayReason": c.delay_reason or "",
+                    "gdEntryNoTime": c.gd_entry_no_time or "",
+                    "placeOfOccurrence": c.place_of_occurrence or "",
+                    "distanceFromPs": c.distance_direction_from_ps or "",
+                    "villageArea": c.village_area or "",
+                    "beatName": c.beat_name or "",
+                    "otherPsJurisdiction": c.other_ps_jurisdiction or "",
+                    "otherDistrict": c.other_district or "",
+                    "accusedDetails": c.accused_details or [],
+                    "victimDetails": c.victim_details or [],
+                    "propertyStolenDetails": c.property_stolen_details or "",
+                    "propertyTotalValue": c.property_total_value or "",
+                    "inquestUdCaseNo": c.inquest_ud_case_no or "",
+                    "firContents": c.fir_contents or "",
+                    "firDate": c.fir_date or (format_display_date(c.created_at) if c.created_at else format_display_date(now_ist_naive())),
+                    "actionTaken": c.action_taken or "Investigation",
+                    "firReadToComplainant": c.fir_read_to_complainant or "Yes",
+                    "courtDispatchDatetime": c.court_dispatch_datetime or "",
+                    "firCarrierName": c.fir_carrier_name or "",
+                    "shoName": c.sho_name or "",
+                    "shoDesignation": c.sho_designation or "",
+                    "copyToList": c.copy_to_list or [],
+                    "dateOfComplaint": format_display(c.created_at) if c.created_at else now_display(),
+                    "registeredOn": format_display(c.created_at) if c.created_at else now_display(),
+                    "registeredAt": format_display(c.created_at) if c.created_at else now_display(),
+                    "receivedOn": format_display(c.created_at) if c.created_at else now_display(),
                     "status": c.complaint_status,
                     "cleanedAudioPath": c.cleaned_audio_path or "",
                     "rawTranscriptText": c.raw_transcript_text or "",
@@ -1117,11 +1199,6 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                     "receivingOfficer": off_name,
                     "receivingOfficerKgid": off_badge,
                     "receivingOfficerDesignation": off_desig,
-                    "editHistory": edit_history_list,
-                    "lastEditedByName": last_edited_name,
-                    "lastEditedByKgid": last_edited_kgid,
-                    "lastEditedByDesignation": last_edited_desig,
-                    "lastEditedAt": last_edited_at,
                     "files": c.supporting_documents or [],
                     "attachedDocuments": c.supporting_documents or [],
                     "supporting_documents": c.supporting_documents or [],
@@ -1192,20 +1269,6 @@ async def api_get_media_file(request: Request, file_path: str):
 
 SENIOR_ROLES = {"system_admin", "developer", "Sub-Inspector", "Inspector", "DSP", "SP", "DIG", "IG", "ADG", "DGP"}
 
-EDITABLE_FIELDS_MAP = {
-    "complainantName":       ("complainant_name",       "Complainant Name"),
-    "fatherOrHusbandName":   ("father_or_husband_name", "Father/Husband Name"),
-    "age":                   ("age",                    "Age"),
-    "gender":                ("gender",                 "Gender"),
-    "mobileNumber":          ("mobile_number",          "Mobile Number"),
-    "address":               ("residential_address",    "Address"),
-    "incidentDate":          ("incident_date",          "Incident Date"),
-    "incidentTime":          ("incident_time",          "Incident Time"),
-    "incidentLocation":      ("incident_location",      "Incident Location"),
-    "incidentNature":        ("nature_of_incident",     "Nature of Incident"),
-    "incidentDescription":   ("incident_description",   "Incident Description"),
-    "jurisdictionConfirmed": ("jurisdiction_details",   "Jurisdiction"),
-}
 
 SENIOR_ROLES = {
     "sub-inspector", "sub inspector", "police sub-inspector", "psi",
@@ -1224,197 +1287,6 @@ def _is_senior(user: dict) -> bool:
     return any(sr in designation for sr in SENIOR_ROLES) or any(sr in role for sr in SENIOR_ROLES)
 
 
-@router.get("/api/cases/{case_ref_no:path}/history")
-async def api_get_case_history(request: Request, case_ref_no: str):
-    """Returns full chronological edit history for a case."""
-    actor = get_current_user_from_req(request)
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        return {"history": []}
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
-
-            hist_res = await session.execute(
-                select(ComplaintEditHistory, User)
-                .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
-                .where(ComplaintEditHistory.complaint_id == complaint.complaint_id)
-                .order_by(ComplaintEditHistory.edited_at.desc())
-            )
-            history_rows = hist_res.all()
-            return {
-                "history": [
-                    {
-                        "historyId": str(h.history_id),
-                        "editedByName": u.full_name if u else "",
-                        "editedByKgid": u.kgid_number if u else "",
-                        "editedByDesignation": u.designation if u else "",
-                        "editReason": h.edit_reason or "",
-                        "fieldsChanged": h.fields_changed or [],
-                        "editedAt": format_ist(h.edited_at)
-                    }
-                    for h, u in history_rows
-                ]
-            }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Case history error", exc_info=True)
-        return {"history": []}
-
-
-@router.get("/api/cases/{case_ref_no:path}/edit-grants")
-async def api_get_edit_grants(request: Request, case_ref_no: str):
-    """Returns all active edit grants for a case."""
-    actor = get_current_user_from_req(request)
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        return {"grants": []}
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
-
-            from sqlalchemy.orm import aliased
-            GrantedToUser = aliased(User)
-            GrantedByUser = aliased(User)
-
-            g_res = await session.execute(
-                select(ComplaintEditGrant, GrantedToUser, GrantedByUser)
-                .outerjoin(GrantedToUser, ComplaintEditGrant.granted_to_user_id == GrantedToUser.user_id)
-                .outerjoin(GrantedByUser, ComplaintEditGrant.granted_by_user_id == GrantedByUser.user_id)
-                .where(and_(ComplaintEditGrant.complaint_id == complaint.complaint_id, ComplaintEditGrant.is_active == True))
-            )
-            grants = g_res.all()
-            return {
-                "grants": [
-                    {
-                        "grantId": str(g.grant_id),
-                        "grantedToName": gt.full_name if gt else "",
-                        "grantedToKgid": gt.kgid_number if gt else "",
-                        "grantedByName": gb.full_name if gb else "",
-                        "grantedByKgid": gb.kgid_number if gb else "",
-                        "grantedAt": format_ist(g.granted_at)
-                    }
-                    for g, gt, gb in grants
-                ]
-            }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Edit grants error", exc_info=True)
-        return {"grants": []}
-
-
-class EditGrantPayload(BaseModel):
-    grantToKgidNumber: str
-
-@router.post("/api/cases/{case_ref_no:path}/grant-edit")
-async def api_grant_edit_access(request: Request, case_ref_no: str, body: EditGrantPayload):
-    """Senior officer grants edit access for a specific case to a subordinate."""
-    actor = get_current_user_from_req(request)
-    if not actor or not _is_senior(actor):
-        raise HTTPException(status_code=403, detail="Only senior officers can grant edit access.")
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        raise HTTPException(status_code=500, detail="Database not available.")
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
-
-            # Find target officer
-            u_res = await session.execute(select(User).where(User.kgid_number == body.grantToKgidNumber))
-            target_user = u_res.scalar_one_or_none()
-            if not target_user:
-                raise HTTPException(status_code=404, detail=f"Officer with badge '{body.grantToKgidNumber}' not found.")
-
-            # Check for existing active grant
-            exist_res = await session.execute(
-                select(ComplaintEditGrant).where(
-                    and_(
-                        ComplaintEditGrant.complaint_id == complaint.complaint_id,
-                        ComplaintEditGrant.granted_to_user_id == target_user.user_id,
-                        ComplaintEditGrant.is_active == True
-                    )
-                )
-            )
-            if exist_res.scalar_one_or_none():
-                return {"status": "already_granted", "message": "Edit access already active for this officer."}
-
-            granter_uuid = None
-            try:
-                granter_uuid = uuid.UUID(actor.get("id", ""))
-            except Exception:
-                pass
-
-            grant = ComplaintEditGrant(
-                complaint_id=complaint.complaint_id,
-                granted_to_user_id=target_user.user_id,
-                granted_by_user_id=granter_uuid,
-                granted_at=now_ist_naive(),
-                is_active=True
-            )
-            session.add(grant)
-            await session.commit()
-            return {"status": "success", "message": f"Edit access granted to {target_user.full_name} ({target_user.kgid_number})."}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Grant edit error", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to grant edit access.")
-
-
-@router.delete("/api/cases/{case_ref_no:path}/grant-edit/{target_badge}")
-async def api_revoke_edit_access(request: Request, case_ref_no: str, target_badge: str):
-    """Senior officer revokes edit access for a specific case from a subordinate."""
-    actor = get_current_user_from_req(request)
-    if not actor or not _is_senior(actor):
-        raise HTTPException(status_code=403, detail="Only senior officers can revoke edit access.")
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    if not HAS_DB:
-        raise HTTPException(status_code=500, detail="Database not available.")
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case not found.")
-
-            u_res = await session.execute(select(User).where(User.kgid_number == target_badge))
-            target_user = u_res.scalar_one_or_none()
-            if not target_user:
-                raise HTTPException(status_code=404, detail="Officer not found.")
-
-            g_res = await session.execute(
-                select(ComplaintEditGrant).where(
-                    and_(
-                        ComplaintEditGrant.complaint_id == complaint.complaint_id,
-                        ComplaintEditGrant.granted_to_user_id == target_user.user_id,
-                        ComplaintEditGrant.is_active == True
-                    )
-                )
-            )
-            grant = g_res.scalar_one_or_none()
-            if not grant:
-                return {"status": "not_found", "message": "No active grant found for this officer."}
-
-            grant.is_active = False
-            grant.revoked_at = now_ist_naive()
-            await session.commit()
-            return {"status": "success", "message": f"Edit access revoked from {target_user.full_name}."}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Revoke edit error", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to revoke edit access.")
 
 
 @router.get("/api/cases/{case_ref_no:path}")
@@ -1481,19 +1353,22 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                     "caseRefNo": c.complaint_reference_number,
                     "complaintReferenceNumber": c.complaint_reference_number,
                     "complainantName": c.complainant_name or "",
-                    "fatherOrHusbandName": c.father_or_husband_name or "",
-                    "age": c.age or "",
-                    "gender": c.gender or "",
-                    "address": c.residential_address or "",
-                    "mobileNumber": c.mobile_number or "",
-                    "aadhaarNumber": c.identification_details or "",
-                    "incidentDate": ((c.incident_date or "").split(" ")[0].split("T")[0]).strip(),
-                    "incidentTime": c.incident_time or "",
-                    "incidentDateTime": f"{((c.incident_date or '').split(' ')[0].split('T')[0]).strip()} {c.incident_time or ''}".strip(),
-                    "incidentLocation": c.incident_location or "",
-                    "incidentNature": c.nature_of_incident or "",
-                    "incidentDescription": c.incident_description or "",
-                    "dateOfComplaint": format_display(c.received_on) if c.received_on else (format_display(c.created_at) if c.created_at else now_display()),
+                    "fatherHusbandName": c.father_husband_name or "",
+                    "complainantAge": c.complainant_age or "",
+                    "complainantSex": c.complainant_sex or "",
+                    "complainantAddress": c.complainant_address or "",
+                    "complainantPhone": c.complainant_phone or "",
+                    "complainantOccupation": c.complainant_occupation or "",
+                    "complainantReligion": c.complainant_religion or "",
+                    "complainantCaste": c.complainant_caste or "",
+                    "actAndSection": c.act_and_section or "",
+                    "occurrenceFromDate": c.occurrence_from_date or "",
+                    "occurrenceFromTime": c.occurrence_from_time or "",
+                    "placeOfOccurrence": c.place_of_occurrence or "",
+                    "accusedDetails": c.accused_details or [],
+                    "victimDetails": c.victim_details or [],
+                    "firContents": c.fir_contents or "",
+                    "dateOfComplaint": format_display(c.created_at) if c.created_at else now_display(),
                     "status": c.complaint_status or "Draft",
                     "complaint_status": c.complaint_status or "Draft",
                     "draftStep": c.draft_step or 1,
@@ -1514,7 +1389,6 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                     "receivingOfficerDesignation": off_desig,
                     "receivingOfficerKn": off_name,
                     "receivingOfficerDesignationKn": off_desig,
-                    "jurisdictionConfirmed": getattr(c, "jurisdiction_details", "") or ""
                 }
                 return {
                     "status": "success",
@@ -1528,126 +1402,6 @@ async def api_get_single_case(request: Request, case_ref_no: str):
             raise HTTPException(status_code=500, detail="Failed to fetch case record.")
 
     raise HTTPException(status_code=500, detail="Database session not active.")
-
-
-@router.put("/api/cases/{case_ref_no:path}")
-async def api_update_case(request: Request, case_ref_no: str):
-    """Updates complaint with field-level diff tracking, mandatory reason, and permission check."""
-    actor = get_current_user_from_req(request)
-    if not actor:
-        raise HTTPException(status_code=401, detail="Authentication required.")
-
-    decoded_ref_no = urllib.parse.unquote(case_ref_no)
-    payload = await request.json()
-
-    edit_reason = (payload.get("editReason") or "").strip()
-    if not edit_reason:
-        raise HTTPException(status_code=400, detail="Edit reason is required. Please provide a reason for making this change.")
-
-    if not HAS_DB:
-        raise HTTPException(status_code=500, detail="Database not available.")
-
-    try:
-        async with AsyncSessionLocal() as session:
-            res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
-            complaint = res.scalar_one_or_none()
-            if not complaint:
-                raise HTTPException(status_code=404, detail="Case record not found.")
-
-            # Permission check: senior can edit, registering officer can edit, or active grant exists
-            actor_badge = actor.get("kgidNumber", "")
-            actor_uuid = None
-            if actor and actor.get("id"):
-                try:
-                    actor_uuid = uuid.UUID(actor["id"])
-                except Exception:
-                    actor_uuid = None
-
-            can_edit = _is_senior(actor)
-
-            if not can_edit:
-                # Subordinate officers require an active grant issued by a Senior Officer
-                try:
-                    from sqlalchemy import or_
-                    grant_stmt = (
-                        select(ComplaintEditGrant)
-                        .outerjoin(User, ComplaintEditGrant.granted_to_user_id == User.user_id)
-                        .where(
-                            and_(
-                                ComplaintEditGrant.complaint_id == complaint.complaint_id,
-                                ComplaintEditGrant.is_active == True,
-                                or_(
-                                    ComplaintEditGrant.granted_to_user_id == actor_uuid if actor_uuid else False,
-                                    User.kgid_number == actor_badge if actor_badge else False
-                                )
-                            )
-                        )
-                    )
-                    grant_res = await session.execute(grant_stmt)
-                    grant = grant_res.scalar_one_or_none()
-                    can_edit = grant is not None
-                except Exception as ge:
-                    logger.warning("Grant check error", exc_info=True)
-                    can_edit = False
-
-            if not can_edit:
-                raise HTTPException(status_code=403, detail="You do not have permission to edit this case. Access has been revoked or requires senior officer authorization.")
-
-            # Compute field-level diff
-            fields_changed = []
-            for payload_key, (db_attr, label) in EDITABLE_FIELDS_MAP.items():
-                if payload_key in payload:
-                    old_val = str(getattr(complaint, db_attr) or "")
-                    new_val = str(payload[payload_key] or "")
-                    if old_val != new_val:
-                        fields_changed.append({
-                            "field": db_attr,
-                            "label": label,
-                            "old_value": old_val,
-                            "new_value": new_val
-                        })
-                    setattr(complaint, db_attr, payload[payload_key])
-
-            if not fields_changed:
-                return {"status": "no_changes", "message": "No fields were modified."}
-
-            complaint.updated_at = now_ist_naive()
-            await session.flush()
-
-            # Resolve editor user_id
-            editor_uuid = None
-            try:
-                editor_uuid = uuid.UUID(actor.get("id", ""))
-            except Exception:
-                pass
-
-            # Save edit history
-            history = ComplaintEditHistory(
-                complaint_id=complaint.complaint_id,
-                edited_by_user_id=editor_uuid,
-                edit_reason=edit_reason,
-                fields_changed=fields_changed,
-                edited_at=now_ist_naive()
-            )
-            session.add(history)
-            await session.commit()
-
-            return {
-                "status": "success",
-                "message": f"Case {decoded_ref_no} updated successfully. {len(fields_changed)} field(s) changed.",
-                "fieldsChanged": len(fields_changed)
-            }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Update case DB error", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to update case in database.")
-
-
-
-
-
-
 
 
 @router.delete("/api/cases/{case_ref_no:path}")
@@ -2218,10 +1972,10 @@ async def api_update_user_details(kgid_number: str, payload: dict, request: Requ
 
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# ROLE PERMISSIONS — GET/PUT /api/role-permissions
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ROLE PERMISSIONS - GET/PUT /api/role-permissions
 # Developer: view + edit. System Admin: view only.
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @router.get("/api/role-permissions")
 async def api_get_role_permissions(request: Request):
     user = get_current_user_from_req(request)
@@ -2286,10 +2040,10 @@ async def api_update_role_permission(permission_id: str, payload: dict, request:
     raise HTTPException(status_code=500, detail="Database session not active.")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# DASHBOARD STATS — GET /api/dashboard/stats
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# DASHBOARD STATS - GET /api/dashboard/stats
 # All roles can view (scoped by station for SI and officer)
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @router.get("/api/dashboard/stats")
 async def api_get_dashboard_stats(request: Request):
     user = get_current_user_from_req(request)
@@ -2330,7 +2084,6 @@ async def api_get_dashboard_stats(request: Request):
                 stats_row.registered_complaints  = registered
                 stats_row.draft_complaints       = draft
                 stats_row.total_officers         = officers
-                stats_row.updated_at             = now_ist_naive()
                 await session.commit()
 
                 return {
@@ -2342,7 +2095,6 @@ async def api_get_dashboard_stats(request: Request):
                         "draft_complaints":     draft,
                         "total_officers":       officers,
                         "station":              user.get("station", ""),
-                        "updated_at": format_ist(stats_row.updated_at) if stats_row.updated_at else None
                     }
                 }
         except Exception as e:

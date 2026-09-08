@@ -1,6 +1,7 @@
 const { rgb, degrees } = require('pdf-lib');
 const fs = require('fs');
 const path = require('path');
+const QRCode = require('qrcode');
 const {
   drawMixedText,
   drawShapedText,
@@ -11,616 +12,754 @@ const {
   getShapedKannadaWidth
 } = require('../../pdf/kannadaPdfEngine');
 
-// ─── String Safety Helper ────────────────────────────────────────────────────
-// Converts any value to a clean non-empty string, or returns the fallback.
+// ─── String Safety ───────────────────────────────────────────────────────────
 function cleanVal(val, fallback) {
-  const fb = (fallback !== undefined && fallback !== null) ? String(fallback) : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ';
+  const fb = (fallback !== undefined && fallback !== null) ? String(fallback) : '';
   if (val === null || val === undefined) return fb;
-  const s = String(val).trim();
+  let s = String(val).trim();
+  if (s === 'Not Available') return fb;
+  // Strip em-dash, en-dash, and corrupted UTF-8 sequences that render as garbled text in PDF
+  s = s.replace(/[\u2014\u2013\u2018\u2019\u201C\u201D]/g, '').replace(/\u00e2\u20ac./g, '').trim();
   return s.length > 0 ? s : fb;
 }
 
-// ─── Text Drawing Helpers ────────────────────────────────────────────────────
-
+// ─── Text Helpers ────────────────────────────────────────────────────────────
 function drawBoldMixedText(page, text, x, y, kannadaFont, englishBoldFont, size, color) {
-  if (text === null || text === undefined) return;
+  if (!text) return;
   text = String(text);
   const runs = splitTextIntoRuns(text);
-  let currentX = x;
-  const renderColor = color || rgb(20/255, 20/255, 20/255);
+  let cx = x;
+  const c = color || rgb(20/255, 20/255, 20/255);
   for (const run of runs) {
     if (run.isKannada) {
-      drawShapedText(page, run.text, {
-        x: currentX, y, size, font: kannadaFont, color: renderColor, isBold: true
-      });
-      currentX += getShapedKannadaWidth(run.text, kannadaFont, size);
+      drawShapedText(page, run.text, { x: cx, y, size, font: kannadaFont, color: c, isBold: true });
+      cx += getShapedKannadaWidth(run.text, kannadaFont, size);
     } else {
-      page.drawText(run.text, { x: currentX, y, size, font: englishBoldFont, color: renderColor });
-      currentX += englishBoldFont.widthOfTextAtSize(run.text, size);
+      page.drawText(run.text, { x: cx, y, size, font: englishBoldFont, color: c });
+      cx += englishBoldFont.widthOfTextAtSize(run.text, size);
     }
   }
 }
 
-function drawCenteredBoldMixedText(page, text, centerX, y, kannadaFont, englishBoldFont, size, color) {
-  if (text === null || text === undefined) return;
+function drawCenteredBoldMixedText(page, text, centerX, y, kf, ebf, size, color) {
+  if (!text) return;
   text = String(text);
-  const totalWidth = getTextWidth(text, size, kannadaFont, englishBoldFont);
-  const startX = centerX - totalWidth / 2;
-  drawBoldMixedText(page, text, startX, y, kannadaFont, englishBoldFont, size, color);
+  const w = getTextWidth(text, size, kf, ebf);
+  drawBoldMixedText(page, text, centerX - w / 2, y, kf, ebf, size, color);
 }
 
-// ─── Main Generator ──────────────────────────────────────────────────────────
-
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAIN GENERATOR
+// ═══════════════════════════════════════════════════════════════════════════════
 async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont, data) {
-  const englishBoldFont = await pdfDoc.embedFont('Helvetica-Bold');
+  const eBold = await pdfDoc.embedFont('Helvetica-Bold');
 
-  const PAGE_WIDTH = 595;
-  const PAGE_HEIGHT = 842;
-  const MARGIN_LEFT = 51;
-  const MARGIN_RIGHT = 51;
-  const MARGIN_TOP = 42.5;
-  const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
+  const PW = 595, PH = 842, ML = 50, MR = 50, MT = 40;
+  const CW = PW - ML - MR;
+  const CX = PW / 2;
 
-  const navyColor     = rgb(10/255, 37/255, 64/255);
-  const amberColor    = rgb(180/255, 100/255, 0/255);
-  const borderColor   = rgb(120/255, 120/255, 120/255);
-  const textColor     = rgb(20/255, 20/255, 20/255);
-  const labelTextColor= rgb(60/255, 60/255, 60/255);
-  const labelBgColor  = rgb(242/255, 242/255, 242/255);
-  const whiteColor    = rgb(1, 1, 1);
-  const greenBgColor  = rgb(230/255, 245/255, 230/255);
-  const greenTextColor= rgb(0/255, 120/255, 0/255);
-  const redColor      = rgb(180/255, 0/255, 0/255);
-  const lightAmberBg  = rgb(255/255, 248/255, 225/255);
-  const amendGray     = rgb(0.80, 0.80, 0.80);
-  const amendRowBg    = rgb(250/255, 245/255, 235/255);
-  const amendHdrBg    = rgb(90/255, 60/255, 20/255);
+  // Colors - ALL BLACK per user request
+  const black      = rgb(0, 0, 0);
+  const navy       = black;
+  const txt        = black;
+  const lbl        = black;
+  const bdr        = rgb(100/255, 100/255, 100/255);
+  const white      = rgb(1, 1, 1);
+  const greenTxt   = rgb(0/255, 100/255, 0/255);
+  const amber      = rgb(140/255, 80/255, 0/255);
 
-  // Has the case been amended?
-  const editHistory = Array.isArray(data.editHistory) ? data.editHistory : [];
-  const hasEdits = editHistory.length > 0;
+  const FS = { t: 14, s: 11.5, l: 10.5, v: 11, sm: 9, xs: 8 }; // font sizes
+  const LINE_H = 17; // standard line height - increased for better spacing
 
-  let page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+
+
+  let page = pdfDoc.addPage([PW, PH]);
   let pages = [page];
-  let currentPageIndex = 0;
-  let y = PAGE_HEIGHT - MARGIN_TOP;
+  let y = PH - MT;
 
-  function addNewPage() {
-    page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+  // ─── Page Management ──────────────────────────────────────────────────
+  function newPage() {
+    page = pdfDoc.addPage([PW, PH]);
     pages.push(page);
-    currentPageIndex = pages.length - 1;
-    drawCompactHeader(page);
-    y = PAGE_HEIGHT - MARGIN_TOP - 32;
-  }
-
-  function checkPageSpace(height) {
-    if (y - height < 75) addNewPage();
-  }
-
-  function drawCompactHeader(pg) {
-    const titleKn = 'ದೂರು ನೋಂದಣಿ ದಾಖಲೆ';
-    let caseRefVal = cleanVal(data.caseRefNo, 'Will be generated');
-    if (data.isPreview || data.draft ||
-        caseRefVal.includes('Will be generated') ||
-        caseRefVal.includes('ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ')) {
-      caseRefVal = 'Will be generated';
-    }
-    const textY = PAGE_HEIGHT - MARGIN_TOP - 16;
-    drawBoldMixedText(pg, titleKn, MARGIN_LEFT, textY, kannadaFont, englishBoldFont, 10, labelTextColor);
-    const refText = `Case Ref: ${caseRefVal}`;
-    const refWidth = getTextWidth(refText, 10, kannadaFont, englishBoldFont);
-    drawBoldMixedText(pg, refText, PAGE_WIDTH - MARGIN_RIGHT - refWidth, textY, kannadaFont, englishBoldFont, 10, textColor);
-    pg.drawLine({
-      start: { x: MARGIN_LEFT, y: PAGE_HEIGHT - MARGIN_TOP - 22 },
-      end:   { x: PAGE_WIDTH - MARGIN_RIGHT, y: PAGE_HEIGHT - MARGIN_TOP - 22 },
-      thickness: 0.5, color: borderColor
+    y = PH - MT;
+    drawMixedText(page, 'ಪ್ರಥಮ ಮಾಹಿತಿ ವರದಿ (FIRST INFORMATION REPORT) - Continued', {
+      x: ML, y, size: FS.sm, kannadaFont, latinFont: englishFont, color: lbl
     });
+    y -= 10;
+    page.drawLine({ start: { x: ML, y }, end: { x: PW - MR, y }, thickness: 0.5, color: bdr });
+    y -= 14;
   }
 
-  // ─── First Page: Government Header Block ──────────────────────────────────
-  let kspLogoImage = null;
-  let karnatakaEmblemImage = null;
+  function need(h) { if (y - h < 65) newPage(); }
 
+  // ─── Dynamic Layout Helpers ───────────────────────────────────────────
+
+  /** Measure how many wrapped lines a text takes at given width and font size */
+  function measureLines(text, width, size, font) {
+    const val = cleanVal(text, '');
+    if (!val) return 1;
+    return wrapTextByWidth(val, width, size, kannadaFont, font || englishFont).length;
+  }
+
+  /** Draw text and return its actual rendered height */
+  function dText(x, yPos, text, size, color) {
+    drawMixedText(page, text, { x, y: yPos, size: size || FS.v, kannadaFont, latinFont: englishFont, color: color || txt });
+  }
+
+  function dBold(x, yPos, text, size, color) {
+    drawBoldMixedText(page, text, x, yPos, kannadaFont, eBold, size || FS.s, color || navy);
+  }
+
+  function hLine() {
+    page.drawLine({ start: { x: ML, y }, end: { x: PW - MR, y }, thickness: 0.5, color: bdr });
+  }
+
+  /**
+   * Draw a labeled field: "ಕನ್ನಡ (English) : Value"
+   * Now page-break-aware: uses global y, calls need(), and moves y down.
+   * Returns actual height consumed.
+   */
+  function drawField(x, yPos, labelKn, labelEn, value, maxW) {
+    need(LINE_H);
+    const label = `${labelKn} (${labelEn}) : `;
+    const labelW = getTextWidth(label, FS.l, kannadaFont, englishFont);
+    dText(x, y, label, FS.l, lbl);
+
+    const val = cleanVal(value, '');
+    if (!val) { y -= LINE_H; return LINE_H; }
+
+    const availW = maxW ? Math.max(maxW - labelW, 60) : Math.max(CW - (x - ML) - labelW, 60);
+    const lines = wrapTextByWidth(val, availW, FS.v, kannadaFont, eBold);
+
+    let totalH = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (i > 0) need(LINE_H); // page-break check for wrapped lines
+      drawBoldMixedText(page, lines[i], x + labelW, y, kannadaFont, eBold, FS.v, txt);
+      y -= LINE_H;
+      totalH += LINE_H;
+    }
+    return Math.max(totalH, LINE_H);
+  }
+
+  /** Draw two side-by-side fields. Since drawField now moves y, we must
+   *  save/restore y for side-by-side layout, then set y to the lower of the two. */
+  function drawFieldPair(x1, x2, yPos, lk1, le1, v1, w1, lk2, le2, v2, w2) {
+    const savedY = y;
+    drawField(x1, y, lk1, le1, v1, w1);
+    const y1 = y;
+    y = savedY; // restore for second field
+    drawField(x2, y, lk2, le2, v2, w2);
+    const y2 = y;
+    y = Math.min(y1, y2); // use the lower position (more space consumed)
+    return savedY - y;
+  }
+
+  /** Draw a paragraph of text, wrapping as needed, returns height consumed */
+  function drawParagraph(x, yPos, text, width, size) {
+    const val = cleanVal(text, '');
+    if (!val) return 0;
+    const sz = size || FS.v;
+    const lines = wrapTextByWidth(val, width || (CW - (x - ML)), sz, kannadaFont, englishFont);
+    let totalH = 0;
+    for (const line of lines) {
+      need(LINE_H);
+      // After need(), y may have reset to top of a new page - always use y for current position
+      drawMixedText(page, line, { x, y, size: sz, kannadaFont, latinFont: englishFont, color: txt });
+      y -= LINE_H;
+      totalH += LINE_H;
+    }
+    return totalH;
+  }
+
+  // Indentation constants
+  const I1 = ML + 24;   // after section number (e.g., "1.")
+  const I2 = I1 + 22;   // after sub-item letter (e.g., "(a)")
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // PAGE 1: HEADER
+  // ═══════════════════════════════════════════════════════════════════════
+
+  let govtLogo = null;
   try {
-    const kspLogoPath = path.join(__dirname, '..', 'assets', 'ksp_logo.jpeg');
-    if (fs.existsSync(kspLogoPath)) {
-      kspLogoImage = await pdfDoc.embedJpg(fs.readFileSync(kspLogoPath));
+    const p = path.join(__dirname, '..', 'assets', 'karnataka_govt_logo.png');
+    if (fs.existsSync(p)) govtLogo = await pdfDoc.embedPng(fs.readFileSync(p));
+  } catch (e) { console.error('Logo embed failed:', e); }
+
+  if (govtLogo) {
+    const sz = 50;
+    page.drawImage(govtLogo, { x: CX - sz/2, y: y - sz, width: sz, height: sz });
+    y -= (sz + 10);
+  }
+
+  drawCenteredBoldMixedText(page, 'Karnataka State Police', CX, y, kannadaFont, eBold, 11, txt);
+  y -= 16;
+  drawCenteredBoldMixedText(page, 'FIRST INFORMATION REPORT', CX, y, kannadaFont, eBold, FS.t, navy);
+  y -= 14;
+  drawCenteredBoldMixedText(page, '(Under Section 173 BNSS)', CX, y, kannadaFont, eBold, FS.sm, lbl);
+  y -= 14;
+
+  const courtName = cleanVal(data.courtName, 'J M F C Court');
+  const distName = cleanVal(data.districtKn || data.district, '');
+  const courtLine = `Before the Honourable Court of ${courtName}, ${distName}`;
+  const clW = getTextWidth(courtLine, FS.l, kannadaFont, englishFont);
+  dText(CX - clW/2, y, courtLine, FS.l, txt);
+  y -= 10;
+  hLine();
+  y -= 16;
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 1: District / PS / FIR Details
+  // ═══════════════════════════════════════════════════════════════════════
+  dBold(ML, y, '1.'); dText(I1, y, 'ಜಿಲ್ಲೆ / ಠಾಣೆ / ಎಫ್.ಐ.ಆರ್ (District / PS / FIR Details)', FS.l, navy);
+  y -= 16;
+
+  const midCol = ML + CW * 0.5;
+  let h = drawFieldPair(I1, midCol, y,
+    'ಜಿಲ್ಲೆ', 'District', data.districtKn || data.district, CW * 0.46,
+    'ಠಾಣೆ', 'PS', data.stationNameKn || data.stationName, CW * 0.48);
+  y -= 2;
+
+  h = drawField(I1, y, 'ವೃತ್ತ/ಉಪ-ವಿಭಾಗ', 'Circle/Sub Division', data.circleSubDivision, CW - 30);
+  y -= 2;
+
+  const fullRef = cleanVal(data.complaintReferenceNumber || data.caseRefNo, '');
+  let crimeNo = fullRef;
+  const rp = fullRef.split('/');
+  if (rp.length === 3) crimeNo = `${rp[1]}/${rp[2]}`;
+
+  h = drawFieldPair(I1, midCol, y,
+    'ಅಪರಾಧ ಸಂಖ್ಯೆ', 'Crime No', crimeNo, CW * 0.46,
+    'ಎಫ್.ಐ.ಆರ್ ದಿನಾಂಕ', 'FIR Date', data.firDate, CW * 0.48);
+  y -= 4;
+  hLine(); y -= 16;
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 2: Act & Section
+  // ═══════════════════════════════════════════════════════════════════════
+  need(30);
+  dBold(ML, y, '2.'); dText(I1, y, 'ಕಾಯ್ದೆ ಮತ್ತು ಸೆಕ್ಷನ್ (Act & Section)', FS.l, navy);
+  y -= 16;
+
+  h = drawParagraph(I1, y, data.actAndSection, CW - 30, FS.v);
+  if (h === 0) y -= LINE_H;
+  y -= 4;
+  hLine(); y -= 16;
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 3: Occurrence of Offence
+  // ═══════════════════════════════════════════════════════════════════════
+  need(30);
+  dBold(ML, y, '3.'); dText(I1, y, 'ಅಪರಾಧದ ಸಂಭವ (Occurrence of Offence)', FS.l, navy);
+  y -= 16;
+
+  // (a) Day
+  dText(I1, y, '(a)', FS.l, lbl);
+  h = drawField(I2, y, 'ಅಪರಾಧ ನಡೆದ ದಿನ', 'Occurrence Day', data.occurrenceDay, CW - (I2 - ML));
+  y -= 2;
+
+  // From Date / To Date
+  h = drawFieldPair(I2, midCol, y,
+    'ಆರಂಭ ದಿನಾಂಕ', 'From Date', data.occurrenceFromDate, CW * 0.42,
+    'ಕೊನೆ ದಿನಾಂಕ', 'To Date', data.occurrenceToDate, CW * 0.42);
+  y -= 2;
+
+  // From Time / To Time
+  h = drawFieldPair(I2, midCol, y,
+    'ಆರಂಭ ಸಮಯ', 'From Time', data.occurrenceFromTime, CW * 0.42,
+    'ಕೊನೆ ಸಮಯ', 'To Time', data.occurrenceToTime, CW * 0.42);
+  y -= 4;
+
+  // (b) Info received - stacked to avoid overlap
+  need(20);
+  dText(I1, y, '(b)', FS.l, lbl);
+  h = drawField(I2, y, 'ಠಾಣೆಯಲ್ಲಿ ಮಾಹಿತಿ ಸ್ವೀಕರಿಸಿದ', 'Info received at PS', data.infoReceivedDatetime || data.receivedOn || data.dateOfComplaint || data.registeredOn, CW - (I2 - ML));
+  y -= 2;
+  h = drawField(I2, y, 'ಬರಹ/ಮೌಖಿಕ', 'Written/Oral', data.infoType || 'Written', CW * 0.40);
+  y -= 4;
+
+  // (c) Delay reason
+  need(20);
+  dText(I1, y, '(c)', FS.l, lbl);
+  dText(I2, y, 'ವಿಳಂಬ ಕಾರಣ (Reasons for Delay in reporting) :', FS.l, lbl);
+  y -= LINE_H;
+  h = drawParagraph(I2, y, data.delayReason, CW - (I2 - ML), FS.v);
+  y -= 4;
+
+  // (d) GD Entry
+  need(20);
+  dText(I1, y, '(d)', FS.l, lbl);
+  h = drawField(I2, y, 'ಜಿ.ಡಿ ಸಂಖ್ಯೆ ಮತ್ತು ಸಮಯ', 'GD Entry No. & Time', data.gdEntryNoTime, CW - (I2 - ML));
+  y -= 4;
+  hLine(); y -= 16;
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 4: Place of Occurrence
+  // ═══════════════════════════════════════════════════════════════════════
+  need(30);
+  dBold(ML, y, '4.'); dText(I1, y, 'ಘಟನೆ ನಡೆದ ಸ್ಥಳ (Place of Occurrence)', FS.l, navy);
+  y -= 16;
+
+  // (a)
+  dText(I1, y, '(a)', FS.l, lbl);
+  dText(I2, y, 'ಪೂರ್ಣ ವಿಳಾಸ (Place of occurrence with full address) :', FS.l, lbl);
+  y -= LINE_H;
+  h = drawParagraph(I2, y, data.placeOfOccurrence, CW - (I2 - ML), FS.v);
+  y -= 4;
+
+  // (b)
+  need(20);
+  dText(I1, y, '(b)', FS.l, lbl);
+  h = drawField(I2, y, 'ಠಾಣೆಯಿಂದ ದೂರ', 'Distance from PS', data.distanceFromPs, CW - (I2 - ML));
+  y -= 2;
+
+  // (c)
+  need(20);
+  dText(I1, y, '(c)', FS.l, lbl);
+  h = drawFieldPair(I2, midCol, y,
+    'ಗ್ರಾಮ', 'Village', data.villageArea, CW * 0.40,
+    'ಬೀಟ್ ಹೆಸರು', 'Beat Name', data.beatName, CW * 0.40);
+  y -= 2;
+
+  // (d)
+  need(20);
+  dText(I1, y, '(d)', FS.l, lbl);
+  dText(I2, y, 'ಬೇರೆ ಠಾಣೆ ವ್ಯಾಪ್ತಿ (Other PS Jurisdiction) :', FS.l, lbl);
+  y -= LINE_H;
+  h = drawFieldPair(I2 + 10, midCol, y,
+    'ಠಾಣೆ', 'PS Name', data.otherPsJurisdiction, CW * 0.40,
+    'ಜಿಲ್ಲೆ', 'District', data.otherDistrict, CW * 0.40);
+  y -= 4;
+  hLine(); y -= 16;
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 5: Complainant / Informant
+  // ═══════════════════════════════════════════════════════════════════════
+  need(30);
+  dBold(ML, y, '5.'); dText(I1, y, 'ದೂರುದಾರ / ಮಾಹಿತಿದಾರ (Complainant / Informant)', FS.l, navy);
+  y -= 18;
+
+  // (a) Name + Father
+  dText(I1, y, '(a)', FS.l, lbl);
+  h = drawFieldPair(I2, midCol, y,
+    'ಹೆಸರು', 'Name', data.complainantName, CW * 0.40,
+    'ತಂದೆ/ಪತಿ ಹೆಸರು', "Father's/Husband's Name", data.fatherHusbandName, CW * 0.44);
+  y -= 2;
+
+  // (b) Age + (c) Occupation
+  need(20);
+  dText(I1, y, '(b)', FS.l, lbl);
+  h = drawFieldPair(I2, midCol, y,
+    'ವಯಸ್ಸು', 'Age', data.complainantAge, CW * 0.40,
+    'ವೃತ್ತಿ', 'Occupation', data.complainantOccupation, CW * 0.40);
+  y -= 4;
+
+  // (d) Religion + (e) Caste
+  need(20);
+  dText(I1, y, '(d)', FS.l, lbl);
+  h = drawFieldPair(I2, midCol, y,
+    'ಧರ್ಮ', 'Religion', data.complainantReligion, CW * 0.40,
+    'ಜಾತಿ', 'Caste', data.complainantCaste, CW * 0.40);
+  y -= 4;
+
+  // (f) Email + (g) Phone
+  need(20);
+  dText(I1, y, '(f)', FS.l, lbl);
+  h = drawFieldPair(I2, midCol, y,
+    'ಇಮೇಲ್', 'Email', data.complainantEmail, CW * 0.40,
+    'ದೂರವಾಣಿ', 'Phone', data.complainantPhone, CW * 0.40);
+  y -= 4;
+
+  // (h) Sex + (i) Nationality
+  need(20);
+  dText(I1, y, '(h)', FS.l, lbl);
+  h = drawFieldPair(I2, midCol, y,
+    '\u0CB2\u0CBF\u0C82\u0C97', 'Sex', data.complainantSex, CW * 0.40,
+    '\u0CB0\u0CBE\u0CB7\u0CCD\u0C9F\u0CCD\u0CB0\u0CC0\u0CAF\u0CA4\u0CC6', 'Nationality', data.complainantNationality || 'India', CW * 0.40);
+  y -= 2;
+
+  // (j) Passport + Date
+  need(20);
+  dText(I1, y, '(j)', FS.l, lbl);
+  h = drawFieldPair(I2, midCol, y,
+    'ಪಾಸ್‌ಪೋರ್ಟ್ ಸಂಖ್ಯೆ', 'Passport No.', data.complainantPassportNo, CW * 0.42,
+    'ವಿತರಣೆ ದಿನಾಂಕ', 'Date of Issue', data.complainantPassportDoi, CW * 0.40);
+  y -= 2;
+
+  // (k) Address - full width
+  need(20);
+  dText(I1, y, '(k)', FS.l, lbl);
+  h = drawField(I2, y, 'ವಿಳಾಸ', 'Address', data.complainantAddress, CW - (I2 - ML));
+  y -= 4;
+
+  // (l) Seen/Heard
+  need(20);
+  dText(I1, y, '(l)', FS.l, lbl);
+  dText(I2, y, 'ದೂರುದಾರರು ಘಟನೆ ಕಂಡಿದ್ದಾರೋ ಅಥವಾ ಕೇಳಿದ್ದಾರೋ', FS.l, lbl);
+  y -= 12;
+  dText(I2, y, '(Whether complainant has seen the occurrence or merely heard of it) :', FS.sm, lbl);
+  y -= LINE_H;
+  h = drawParagraph(I2, y, data.complainantSeenHeard, CW - (I2 - ML), FS.v);
+  y -= 4;
+  hLine(); y -= 16;
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 6: Accused Details (proper table)
+  // ═══════════════════════════════════════════════════════════════════════
+
+  /** Professional bordered table with all grid lines visible and bold headers */
+  function drawDataTable(headers, rows, colWidths) {
+    const pad = 6;
+    const bClr = rgb(0, 0, 0);         // black border
+    const bw = 0.5;                     // border width
+    const hdrBg = rgb(240/255, 240/255, 240/255); // very light gray header
+
+    // ── Measure header height ──
+    let maxHdrLines = 1;
+    const hdrCellWrapped = [];
+    for (let c = 0; c < headers.length; c++) {
+      const lines = wrapTextByWidth(headers[c], colWidths[c] - pad * 2, 10, kannadaFont, eBold);
+      hdrCellWrapped.push(lines);
+      maxHdrLines = Math.max(maxHdrLines, lines.length);
     }
-  } catch (e) { console.error('KSP logo embed failed:', e); }
+    const hdrH = maxHdrLines * 14 + 8;
+    need(hdrH + 30);
 
-  try {
-    const govtLogoPath = path.join(__dirname, '..', 'assets', 'karnataka_govt_logo.png');
-    if (fs.existsSync(govtLogoPath)) {
-      karnatakaEmblemImage = await pdfDoc.embedPng(fs.readFileSync(govtLogoPath));
+    // ── Header background ──
+    page.drawRectangle({ x: ML, y: y - hdrH, width: CW, height: hdrH, color: hdrBg, borderColor: bClr, borderWidth: bw });
+
+    // ── Header vertical lines + text ──
+    let hx = ML;
+    for (let c = 0; c < headers.length; c++) {
+      // Vertical line (left edge of each column)
+      if (c > 0) page.drawLine({ start: { x: hx, y }, end: { x: hx, y: y - hdrH }, thickness: bw, color: bClr });
+      // Bold header text
+      let ty = y - 5 - 10;
+      for (const hl of hdrCellWrapped[c]) {
+        drawBoldMixedText(page, hl, hx + pad, ty, kannadaFont, eBold, 10, black);
+        ty -= 14;
+      }
+      hx += colWidths[c];
     }
-  } catch (e) { console.error('Govt logo embed failed:', e); }
+    y -= hdrH;
 
-  // ─── Taller header so all 3 title lines + 70×70 logos all fit without overlap
-  const headerHeight = 95;
-  const LOGO_SIZE    = 70;
-  const LOGO_PAD     = 8;   // padding from header box edges
+    // ── Data rows ──
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      const cellLines = [];
+      let maxRowLines = 1;
+      for (let c = 0; c < row.length; c++) {
+        const val = cleanVal(row[c], '');
+        const lines = wrapTextByWidth(val, colWidths[c] - pad * 2, 10, kannadaFont, englishFont);
+        cellLines.push(lines);
+        maxRowLines = Math.max(maxRowLines, lines.length);
+      }
+      const rowH = Math.max(maxRowLines * 15 + 8, 24);
+      need(rowH);
 
-  page.drawRectangle({
-    x: MARGIN_LEFT, y: y - headerHeight, width: CONTENT_WIDTH, height: headerHeight,
-    color: whiteColor, borderColor, borderWidth: 0.5
-  });
+      // Row horizontal top line
+      page.drawLine({ start: { x: ML, y }, end: { x: ML + CW, y }, thickness: bw, color: bClr });
 
-  // Left logo — KSP emblem
-  if (kspLogoImage) {
-    page.drawImage(kspLogoImage, {
-      x: MARGIN_LEFT + LOGO_PAD,
-      y: y - headerHeight + (headerHeight - LOGO_SIZE) / 2,   // vertically centred
-      width: LOGO_SIZE, height: LOGO_SIZE
-    });
+      // Cell text + vertical lines
+      let cx = ML;
+      for (let c = 0; c < row.length; c++) {
+        if (c > 0) page.drawLine({ start: { x: cx, y }, end: { x: cx, y: y - rowH }, thickness: bw, color: bClr });
+        let cy = y - 5 - 10;
+        for (const ln of cellLines[c]) {
+          drawMixedText(page, ln, { x: cx + pad, y: cy, size: 10, kannadaFont, latinFont: englishFont, color: black });
+          cy -= 15;
+        }
+        cx += colWidths[c];
+      }
+
+      // Left and right outer borders for this row
+      page.drawLine({ start: { x: ML, y }, end: { x: ML, y: y - rowH }, thickness: bw, color: bClr });
+      page.drawLine({ start: { x: ML + CW, y }, end: { x: ML + CW, y: y - rowH }, thickness: bw, color: bClr });
+
+      y -= rowH;
+    }
+
+    // ── Bottom border ──
+    page.drawLine({ start: { x: ML, y }, end: { x: ML + CW, y }, thickness: bw, color: bClr });
+    y -= 10;
   }
 
-  // Right logo — Karnataka Govt seal
-  if (karnatakaEmblemImage) {
-    page.drawImage(karnatakaEmblemImage, {
-      x: PAGE_WIDTH - MARGIN_RIGHT - LOGO_SIZE - LOGO_PAD,
-      y: y - headerHeight + (headerHeight - LOGO_SIZE) / 2,   // vertically centred
-      width: LOGO_SIZE, height: LOGO_SIZE
-    });
-  }
-
-  // 3 centred title lines — spaced within the available width (between the two logos)
-  const textCenterX = PAGE_WIDTH / 2;
-  // Line 1: Government of Karnataka — top of header
-  drawCenteredBoldMixedText(page, 'ಕರ್ನಾಟಕ ಸರ್ಕಾರ (GOVERNMENT OF KARNATAKA)',
-    textCenterX, y - 20, kannadaFont, englishBoldFont, 11, labelTextColor);
-  // Line 2: Karnataka State Police — middle
-  drawCenteredBoldMixedText(page, 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)',
-    textCenterX, y - 40, kannadaFont, englishBoldFont, 13, navyColor);
-  // Line 3: Complaint Registration Record — lower
-  drawCenteredBoldMixedText(page, 'ದೂರು ನೋಂದಣಿ ದಾಖಲೆ (COMPLAINT REGISTRATION RECORD)',
-    textCenterX, y - 62, kannadaFont, englishBoldFont, 10, textColor);
-
-  // Navy separator runs BELOW the header rectangle (not inside it)
-  page.drawLine({
-    start: { x: MARGIN_LEFT,             y: y - headerHeight },
-    end:   { x: PAGE_WIDTH - MARGIN_RIGHT, y: y - headerHeight },
-    thickness: 2.5, color: navyColor
-  });
-
-  y -= (headerHeight + 2.5); // move below header + separator
-
-  // Station + Case Ref subheader bar
-  page.drawRectangle({ x: MARGIN_LEFT, y: y - 24, width: CONTENT_WIDTH, height: 24, color: labelBgColor });
-
-  const stationLabel = cleanVal(data.stationNameKn || data.stationName, 'ಠಾಣಾ ವಿವರ ಲಭ್ಯವಿಲ್ಲ');
-  const stationCode  = cleanVal(data.stationCode, '');
-  const stationStr   = stationCode ? `${stationLabel} (${stationCode})` : stationLabel;
-  drawBoldMixedText(page, stationStr, MARGIN_LEFT + 6, y - 14, kannadaFont, englishBoldFont, 10, textColor);
-
-  let headerRefVal = cleanVal(data.complaintReferenceNumber || data.caseRefNo, 'Will be generated');
-  if (data.isPreview || data.draft ||
-      headerRefVal.includes('Will be generated') ||
-      headerRefVal.includes('ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ')) {
-    headerRefVal = 'Will be generated';
-  }
-  const refStr   = `Complaint Ref: ${headerRefVal}`;
-  const refWidth = getTextWidth(refStr, 10, kannadaFont, englishBoldFont);
-  drawBoldMixedText(page, refStr, PAGE_WIDTH - MARGIN_RIGHT - refWidth - 6, y - 14, kannadaFont, englishBoldFont, 10, textColor);
-
-  y -= 26;
-  page.drawLine({ start: { x: MARGIN_LEFT, y }, end: { x: PAGE_WIDTH - MARGIN_RIGHT, y }, thickness: 0.5, color: borderColor });
+  need(60);
+  dBold(ML, y, '6.'); dText(I1, y, 'ಆರೋಪಿಗಳ ವಿವರ (Details of known/suspected/unknown accused) :', FS.l, navy);
+  y -= 14;
+  dText(I1 + 10, y, '(Attach separate sheet if necessary)', FS.sm, lbl);
   y -= 12;
 
-  // ─── Section Header & Table Row Helpers ──────────────────────────────────
-
-  function drawSectionHeader(numStr, titleKn, titleEn, bgColor) {
-    checkPageSpace(30);
-    const bg = bgColor || navyColor;
-    page.drawRectangle({ x: MARGIN_LEFT, y: y - 22, width: CONTENT_WIDTH, height: 22, color: bg });
-    const combinedTitle = `${numStr}. ${titleKn} / ${titleEn}`;
-    drawBoldMixedText(page, combinedTitle, MARGIN_LEFT + 6, y - 15, kannadaFont, englishBoldFont, 10, whiteColor);
-    y -= 22;
+  const accused = Array.isArray(data.accusedDetails) ? data.accusedDetails : [];
+  if (accused.length > 0) {
+    const accColW = [CW*0.08, CW*0.42, CW*0.16, CW*0.10, CW*0.10, CW*0.14];
+    const accRows = accused.map((a, i) => {
+      const details = [cleanVal(a.name, '')]; 
+      if (cleanVal(a.fatherName, '')) details.push('F: ' + a.fatherName);
+      if (cleanVal(a.address, '')) details.push(cleanVal(a.address, ''));
+      return [String(i+1), details.join('\n'), cleanVal(a.type, 'Accused'), cleanVal(a.sex, ''), cleanVal(a.age, ''), cleanVal(a.occupation, '')];
+    });
+    drawDataTable(['No.', 'Name / Father / Address', 'Type', 'Sex', 'Age', 'Occupation'], accRows, accColW);
+  } else {
+    dText(I1, y, 'ಆರೋಪಿ ವಿವರ ಲಭ್ಯವಿಲ್ಲ (No accused details available)', FS.v, lbl);
+    y -= LINE_H;
   }
+  hLine(); y -= 16;
 
-  function drawTableRows(rowsData) {
-    const colWidthLabel = 187.34;
-    const colWidthValue = CONTENT_WIDTH - colWidthLabel;
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 7: Victim Details (proper table)
+  // ═══════════════════════════════════════════════════════════════════════
+  need(60);
+  dBold(ML, y, '7.'); dText(I1, y, 'ಸಂತ್ರಸ್ತರ ವಿವರ (Details of Victims with full particulars) :', FS.l, navy);
+  y -= 14;
 
-    for (const row of rowsData) {
-      const labelText = cleanVal(row.label, '');
-      const rawValue  = row.value;
+  const victims = Array.isArray(data.victimDetails) ? data.victimDetails : [];
+  if (victims.length > 0) {
+    const vicColW = [CW*0.08, CW*0.22, CW*0.30, CW*0.10, CW*0.10, CW*0.20];
+    const vicRows = victims.map((v, i) => [
+      String(i+1), cleanVal(v.name, ''), cleanVal(v.address, ''),
+      cleanVal(v.sex, ''), cleanVal(v.age, ''), cleanVal(v.occupation, '')
+    ]);
+    drawDataTable(['No.', 'Name', 'Address', 'Sex', 'Age', 'Occupation'], vicRows, vicColW);
+  } else {
+    dText(I1, y, 'ಸಂತ್ರಸ್ತ ವಿವರ ಲಭ್ಯವಿಲ್ಲ (No victim details available)', FS.v, lbl);
+    y -= LINE_H;
+  }
+  hLine(); y -= 16;
 
-      // Use cleanVal: empty string "" or whitespace → fallback
-      let valueText;
-      if (row.valueRaw !== undefined) {
-        valueText = cleanVal(row.valueRaw, 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ');
-      } else {
-        valueText = cleanVal(rawValue, 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ');
-      }
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 8: Property Stolen
+  // ═══════════════════════════════════════════════════════════════════════
+  need(40);
+  dBold(ML, y, '8.'); dText(I1, y, 'ಕಳ್ಳತನಗೊಂಡ/ಒಳಗೊಂಡ ಆಸ್ತಿ (Property stolen/involved with value) :', FS.l, navy);
+  y -= 14;
+  dText(I1 + 10, y, '(Attach separate sheet if necessary)', FS.sm, lbl);
+  y -= 14;
 
-      const minHeight = row.minHeight || 20;
-      const isValueBold = !!row.bold;
-      const valueFg = row.valueColor || textColor;
+  h = drawParagraph(I1, y, data.propertyStolenDetails, CW - (I1 - ML), FS.v);
+  y -= 2;
+  h = drawField(I1, y, 'ಒಟ್ಟು ಮೌಲ್ಯ', 'Total Value', data.propertyTotalValue, CW - (I1 - ML));
+  y -= 4;
+  hLine(); y -= 16;
 
-      const labelLines = wrapTextByWidth(labelText, colWidthLabel - 12, 9, kannadaFont, englishFont);
-      const valueFont  = isValueBold ? englishBoldFont : englishFont;
-      const valueLines = wrapTextByWidth(valueText, colWidthValue - 12, 10, kannadaFont, valueFont);
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 9: Inquest Report
+  // ═══════════════════════════════════════════════════════════════════════
+  need(30);
+  dBold(ML, y, '9.'); h = drawField(I1, y, 'ಸಾವಿನ ವಿಚಾರಣೆ / U.D. ಪ್ರಕರಣ ಸಂಖ್ಯೆ', 'Inquest Report/U.D. Case No. if any', data.inquestUdCaseNo, CW - (I1 - ML));
+  y -= 4;
+  hLine(); y -= 16;
 
-      const labelCellHeight = labelLines.length * 11 + 6;
-      const valueCellHeight = valueLines.length * 13 + 6;
-      const rowHeight = Math.max(labelCellHeight, valueCellHeight, minHeight);
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 10: FIR Contents
+  // ═══════════════════════════════════════════════════════════════════════
+  need(30);
+  dBold(ML, y, '10.'); dText(I1 + 4, y, 'ಎಫ್.ಐ.ಆರ್ ವಿಷಯ (FIR Contents) :', FS.l, navy);
+  y -= 16;
 
-      if (y - rowHeight < 75) addNewPage();
+  h = drawParagraph(I1, y, data.firContents, CW - (I1 - ML), FS.v);
+  // drawParagraph already moved y; just add gap if content was empty
+  if (h === 0) y -= LINE_H;
+  y -= 4;
+  hLine(); y -= 16;
 
-      page.drawRectangle({ x: MARGIN_LEFT, y: y - rowHeight, width: colWidthLabel, height: rowHeight, color: labelBgColor });
-      page.drawRectangle({ x: MARGIN_LEFT + colWidthLabel, y: y - rowHeight, width: colWidthValue, height: rowHeight, color: whiteColor });
-      page.drawLine({ start: { x: MARGIN_LEFT, y }, end: { x: MARGIN_LEFT, y: y - rowHeight }, thickness: 0.5, color: borderColor });
-      page.drawLine({ start: { x: PAGE_WIDTH - MARGIN_RIGHT, y }, end: { x: PAGE_WIDTH - MARGIN_RIGHT, y: y - rowHeight }, thickness: 0.5, color: borderColor });
-      page.drawLine({ start: { x: MARGIN_LEFT + colWidthLabel, y }, end: { x: MARGIN_LEFT + colWidthLabel, y: y - rowHeight }, thickness: 0.5, color: borderColor });
-      page.drawLine({ start: { x: MARGIN_LEFT, y: y - rowHeight }, end: { x: PAGE_WIDTH - MARGIN_RIGHT, y: y - rowHeight }, thickness: 0.5, color: borderColor });
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 11: Action Taken
+  // ═══════════════════════════════════════════════════════════════════════
+  need(30);
+  dBold(ML, y, '11.'); dText(I1, y, 'ಕೈಗೊಂಡ ಕ್ರಮ (Action Taken)', FS.l, black);
+  y -= LINE_H;
 
-      let textY = y - 3 - 9;
-      for (const line of labelLines) {
-        const isEnLine = line.includes('(') || line.includes(')');
-        drawMixedText(page, line, { x: MARGIN_LEFT + 6, y: textY, size: isEnLine ? 8 : 9, kannadaFont, latinFont: englishFont, color: labelTextColor });
-        textY -= 11;
-      }
+  // (a) Action Taken - single clean line
+  dText(I1, y, '(a)  ಕ್ರಮ (Action Taken) :', FS.l, black);
+  dBold(I1 + 180, y, cleanVal(data.actionTaken, 'Investigation'), FS.v, black);
+  y -= LINE_H;
 
-      textY = y - 3 - 10;
-      for (const line of valueLines) {
-        drawMixedText(page, line, { x: MARGIN_LEFT + colWidthLabel + 6, y: textY, size: 10, kannadaFont, latinFont: valueFont, color: valueFg });
-        textY -= 13;
-      }
+  // (b) FIR read - single clean line
+  dText(I1, y, '(b)  ಎಫ್.ಐ.ಆರ್ ಓದಿ ಹೇಳಲಾಯಿತೇ? (FIR read & copy given free?) :', FS.l, black);
+  dBold(I1 + 340, y, cleanVal(data.firReadToComplainant, 'Yes'), FS.v, black);
+  y -= LINE_H;
 
-      y -= rowHeight;
-    }
+  // (c) Decline reason - single line if empty, paragraph if has value
+  dText(I1, y, '(c)  ತನಿಖೆ ನಿರಾಕರಣೆ ಕಾರಣ (Decline to investigate - reasons) :', FS.l, black);
+  y -= LINE_H;
+  const declineVal = cleanVal(data.declineReason, '');
+  if (declineVal) {
+    h = drawParagraph(I2, y, declineVal, CW - (I2 - ML), FS.v);
     y -= 4;
   }
+  hLine(); y -= 12;
 
-  // ─── SECTION 1: CASE & OFFICE DETAILS ───────────────────────────────────
-  drawSectionHeader('೧', 'ಪ್ರಕರಣ ಮತ್ತು ಠಾಣೆಯ ವಿವರಗಳು', 'CASE AND OFFICE DETAILS');
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 12: Signature
+  // ═══════════════════════════════════════════════════════════════════════
+  need(40);
+  dBold(ML, y, '12.');
+  dText(I1, y, 'ದೂರುದಾರರ ಸಹಿ / ಹೆಬ್ಬೆರಳಿನ ಗುರುತು (Signature/Thumb impression of the complainant) :', FS.l, black);
+  y -= 30;
+  dText(I2, y, '______________________________', FS.v, black);
+  y -= LINE_H;
+  hLine(); y -= 12;
 
-  const jc = cleanVal(data.jurisdictionConfirmed, 'yes').replace(/\s+/g, ' ').toLowerCase();
-  const jcVal = (jc === 'yes' || jc === 'true' || jc === 'ಹೌದು' || jc.includes('within'))
-    ? 'ಹೌದು — ವ್ಯಾಪ್ತಿ ಒಳಗೆ (Yes — Within Jurisdiction)'
-    : 'ಇಲ್ಲ — ವ್ಯಾಪ್ತಿ ಹೊರಗೆ (No — Outside Jurisdiction)';
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 13: Court Dispatch
+  // ═══════════════════════════════════════════════════════════════════════
+  need(25);
+  dBold(ML, y, '13.');
+  h = drawField(I1, y, 'ನ್ಯಾಯಾಲಯಕ್ಕೆ ರವಾನೆ ದಿನಾಂಕ/ಸಮಯ', 'Date and time of dispatch to the Court', data.courtDispatchDatetime, CW - (I1 - ML));
+  y -= 4;
 
-  const formattedReceivedOn = cleanVal(
-    data.receivedOn || data.dateOfComplaint || data.incidentDateTime,
-    new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
-  );
+  // ═══════════════════════════════════════════════════════════════════════
+  // SECTION 14: FIR Carrier
+  // ═══════════════════════════════════════════════════════════════════════
+  need(25);
+  dBold(ML, y, '14.');
+  h = drawField(I1, y, 'ಎಫ್.ಐ.ಆರ್ ಕೊಂಡೊಯ್ದವರ ಹೆಸರು', 'Name of PC/HC who carried the FIR', data.firCarrierName, CW - (I1 - ML));
+  y -= 4;
+  hLine(); y -= 12;
 
-  const caseDetailsRows = [
-    { label: 'ಪ್ರಕರಣ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ\n(Case Reference Number)', value: data.caseRefNo, bold: true },
-    { label: 'ದಾಖಲಾದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ\n(Received On)', value: formattedReceivedOn },
-    { label: 'ಸ್ವೀಕರಿಸಿದ ಪೊಲೀಸ್ ಠಾಣೆ\n(Police Station Name)', value: data.stationNameKn || data.stationName },
-    { label: 'ಠಾಣಾ ಸಂಕೇತ\n(Station Code)', value: data.stationCode },
-    { label: 'ಜಿಲ್ಲೆ\n(District)', value: data.districtKn || data.district },
-    { label: 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ\n(Jurisdiction Confirmed)', value: jcVal },
-  ];
-
-  // If edited, add last-edited info to Section 1
-  if (hasEdits) {
-    const lastEdit = editHistory[editHistory.length - 1];
-    caseDetailsRows.push({
-      label: 'ಕೊನೆಯ ತಿದ್ದುಪಡಿ ದಿನಾಂಕ\n(Last Amended On)',
-      value: cleanVal(lastEdit.editedAt, '—'),
-      valueColor: amberColor,
-      bold: true,
-    });
-    caseDetailsRows.push({
-      label: 'ತಿದ್ದುಪಡಿ ಮಾಡಿದ ಅಧಿಕಾರಿ\n(Last Amended By)',
-      value: `${cleanVal(lastEdit.editedByName, '—')} (${cleanVal(lastEdit.editedByKgid, '—')}, ${cleanVal(lastEdit.editedByDesignation, '—')})`,
-      valueColor: amberColor,
-    });
-  }
-
-  drawTableRows(caseDetailsRows);
-
-  // ─── SECTION 2: COMPLAINANT DETAILS ─────────────────────────────────────
-  drawSectionHeader('೨', 'ದೂರುದಾರರ ವಿವರಗಳು', 'COMPLAINANT DETAILS');
-
-  const genderKnMap = { 'Male': 'ಪುರುಷ (Male)', 'Female': 'ಮಹಿಳೆ (Female)', 'Other': 'ಇತರೆ (Other)' };
-  const genderVal = cleanVal(genderKnMap[data.gender] || data.gender, 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ');
-  const rawAge = cleanVal(data.age, '');
-  const ageVal = rawAge ? `${rawAge} ವರ್ಷ (Years)` : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ';
-
-  drawTableRows([
-    { label: 'ದೂರುದಾರರ ಹೆಸರು\n(Complainant Name)', value: data.complainantName },
-    { label: 'ತಂದೆ / ಪತಿಯ ಹೆಸರು\n(Father\'s / Husband\'s Name)', value: data.fatherOrHusbandName },
-    { label: 'ವಯಸ್ಸು\n(Age)', valueRaw: ageVal },
-    { label: 'ಲಿಂಗ\n(Gender)', valueRaw: genderVal },
-    { label: 'ವಾಸದ ಪೂರ್ಣ ವಿಳಾಸ\n(Residential Address)', value: data.address, minHeight: 30 },
-    { label: 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ\n(Mobile Number)', value: data.mobileNumber },
-    { label: 'ಗುರುತಿನ ವಿವರ (ಆಧಾರ್ / ಇತರೆ)\n(Identification Details (Aadhaar / Other))', value: data.aadhaarNumber },
-  ]);
-
-  // ─── SECTION 3: INCIDENT DETAILS ────────────────────────────────────────
-  drawSectionHeader('೩', 'ಘಟನೆಯ ವಿವರಗಳು', 'INCIDENT DETAILS');
-
-  const natureMap = {
-    'theft': 'ಕಳ್ಳತನ (Theft)', 'assault': 'ಹಲ್ಲೆ (Assault)',
-    'missing_person': 'ನಾಪತ್ತೆ ವ್ಯಕ್ತಿ (Missing Person)',
-    'property_dispute': 'ಆಸ್ತಿ ವಿವಾದ (Property Dispute)',
-    'fraud': 'ವಂಚನೆ (Fraud / Cheating)', 'harassment': 'ಕಿರುಕುಳ (Harassment)',
-    'accident': 'ರಸ್ತೆ ಅಪಘಾತ (Road Accident)',
-    'domestic_violence': 'ಗೃಹ ಹಿಂಸಾಚಾರ (Domestic Violence)',
-    'other': 'ಇತರ (Other)',
-    'Theft': 'ಕಳ್ಳತನ (Theft)', 'Assault': 'ಹಲ್ಲೆ (Assault)',
-    'Fraud': 'ವಂಚನೆ (Fraud / Cheating)', 'Harassment': 'ಕಿರುಕುಳ (Harassment)',
-    'Accident': 'ರಸ್ತೆ ಅಪಘಾತ (Road Accident)',
-    'Robbery': 'ದರೋಡೆ (Robbery)', 'Murder': 'ಕೊಲೆ (Murder)',
-    'Kidnapping': 'ಅಪಹರಣ (Kidnapping)',
-    'Domestic Violence': 'ಗೃಹ ಹಿಂಸಾಚಾರ (Domestic Violence)',
-    'Other': 'ಇತರ (Other)',
-  };
-  const rawNature = cleanVal(data.incidentNature, '');
-  const natureVal = rawNature ? (natureMap[rawNature] || rawNature) : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ';
-
-  drawTableRows([
-    { label: 'ಘಟನೆ ನಡೆದ ದಿನಾಂಕ\n(Incident Date)', value: (() => {
-      const raw = data.incidentDate;
-      if (!raw) return '';
-      const d = new Date(raw);
-      if (isNaN(d)) return raw;
-      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-    })() },
-    { label: 'ಘಟನೆ ನಡೆದ ಸಮಯ\n(Incident Time)', value: data.incidentTime },
-    { label: 'ಘಟನೆ ನಡೆದ ಸ್ಥಳ\n(Incident Location)', value: data.incidentLocation },
-    { label: 'ಘಟನೆಯ ಸ್ವರೂಪ\n(Nature of Incident)', valueRaw: natureVal },
-  ]);
-
-  // ─── SECTION 4: INCIDENT NARRATIVE ──────────────────────────────────────
-  drawSectionHeader('೪', 'ಘಟನೆಯ ವಿವರಣೆ', 'INCIDENT NARRATIVE DESCRIPTION');
-
-  const descText = cleanVal(data.incidentDescription, 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ');
-  const descLines = wrapTextByWidth(descText, CONTENT_WIDTH - 16, 9.5, kannadaFont, englishFont);
-  const descHeight = Math.max(descLines.length * 14 + 10, 80);
-
-  checkPageSpace(descHeight);
-  page.drawRectangle({ x: MARGIN_LEFT, y: y - descHeight, width: CONTENT_WIDTH, height: descHeight, color: whiteColor, borderColor, borderWidth: 0.5 });
-
-  let descY = y - 5 - 9.5;
-  for (const line of descLines) {
-    drawMixedText(page, line, { x: MARGIN_LEFT + 8, y: descY, size: 9.5, kannadaFont, latinFont: englishFont, color: textColor });
-    descY -= 14;
-  }
-  y -= (descHeight + 4);
-
-  // ─── SECTION 5: RECEIVING OFFICER DETAILS ───────────────────────────────
-  drawSectionHeader('೫', 'ಸ್ವೀಕರಿಸಿದ ಅಧಿಕಾರಿಯ ವಿವರಗಳು', 'RECEIVING OFFICER DETAILS');
-
-  drawTableRows([
-    { label: 'ಸ್ವೀಕರಿಸಿದ ಅಧಿಕಾರಿಯ ಹೆಸರು\n(Receiving Officer Name)', value: data.receivingOfficerKn || data.receivingOfficer },
-    { label: 'ಅಧಿಕಾರಿಯ ಹುದ್ದೆ\n(Designation)', value: data.receivingOfficerDesignationKn || data.receivingOfficerDesignation },
-    { label: 'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ\n(KGID / Police ID)', value: data.receivingOfficerKgid || data.receivingOfficerKgid },
-  ]);
-
-  // ─── SECTION 6: SUPPORTING DOCUMENTS ────────────────────────────────────
-  drawSectionHeader('೬', 'ಪೂರಕ ದಾಖಲೆಗಳು', 'SUPPORTING DOCUMENTS');
-
-  let filesText;
-  if (data.files && data.files.length > 0) {
-    filesText = data.files.map(f => {
-      if (typeof f === 'string') return path.basename(f);
-      return f.name || path.basename(String(f));
-    }).join('\n');
-  } else {
-    filesText = 'ಯಾವುದೇ ದಾಖಲೆಗಳನ್ನು ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ\n(No supporting documents attached)';
-  }
-  drawTableRows([{ label: 'ಲಗತ್ತಿಸಿದ ದಾಖಲೆಗಳು\n(Attached Documents)', valueRaw: filesText }]);
-
-  // ─── SECTION 7: STATUS AND SIGNATURE BLOCK ──────────────────────────────
-  const statusBlockHeight = 22;
-  const sigBlockHeight    = 95;
-  const stampBoxHeight    = 55;
-  const stampBoxWidth     = 130;
-  const totalS7Height     = statusBlockHeight + sigBlockHeight + stampBoxHeight + 15 + 22;
-
-  if (y - totalS7Height < 75) addNewPage();
-
-  drawSectionHeader('೭', 'ಸ್ಥಿತಿ ಮತ್ತು ಸಹಿ ಬ್ಲಾಕ್', 'STATUS AND SIGNATURE BLOCK');
-
-  const isPreview = data.isPreview || false;
-  const isDraftStatus = isPreview || data.status === 'draft' || data.status === 'pending' ||
-    !data.caseRefNo || String(data.caseRefNo).includes('Will be generated') ||
-    String(data.caseRefNo).includes('ರಚಿಸಲಾಗುವುದು');
-
-  let statusText    = hasEdits ? 'ತಿದ್ದುಪಡಿ ನೋಂದಾಯಿಸಲಾಗಿದೆ (Registered — Amended)' : 'ನೋಂದಾಯಿಸಲಾಗಿದೆ (Registered)';
-  let statusBg      = hasEdits ? lightAmberBg : greenBgColor;
-  let statusTextCol = hasEdits ? amberColor : greenTextColor;
-
-  if (isDraftStatus) {
-    statusText    = 'ನೋಂದಣಿಗಾಗಿ ಬಾಕಿ (Pending Registration)';
-    statusBg      = rgb(255/255, 248/255, 220/255);
-    statusTextCol = rgb(180/255, 100/255, 0/255);
-  }
-
-  page.drawRectangle({ x: MARGIN_LEFT, y: y - statusBlockHeight, width: CONTENT_WIDTH, height: statusBlockHeight, color: statusBg, borderColor, borderWidth: 0.5 });
-  drawMixedText(page, 'ದೂರು ಸ್ಥಿತಿ', { x: MARGIN_LEFT + 8, y: y - 15, size: 9, kannadaFont, latinFont: englishFont, color: labelTextColor });
-  const statusLabelKnW = getTextWidth('ದೂರು ಸ್ಥಿತಿ', 9, kannadaFont, englishFont);
-  drawMixedText(page, ' (Complaint Status)', { x: MARGIN_LEFT + 8 + statusLabelKnW, y: y - 15, size: 8, kannadaFont, latinFont: englishFont, color: labelTextColor });
-  const statusWidth = getTextWidth(statusText, 10, kannadaFont, englishBoldFont);
-  drawBoldMixedText(page, statusText, PAGE_WIDTH - MARGIN_RIGHT - statusWidth - 8, y - 15, kannadaFont, englishBoldFont, 10, statusTextCol);
-  y -= statusBlockHeight;
-
-  // Signature block
-  page.drawRectangle({ x: MARGIN_LEFT, y: y - sigBlockHeight, width: CONTENT_WIDTH, height: sigBlockHeight, color: whiteColor, borderColor, borderWidth: 0.5 });
-  page.drawLine({ start: { x: PAGE_WIDTH / 2, y }, end: { x: PAGE_WIDTH / 2, y: y - sigBlockHeight }, thickness: 0.5, color: borderColor });
-
-  // Left — Complainant
-  drawMixedText(page, 'ದೂರುದಾರರ ಸಹಿ / ಹೆಬ್ಬೆರಳಿನ ಗುರುತು', { x: MARGIN_LEFT + 8, y: y - 14, size: 9, kannadaFont, latinFont: englishFont, color: labelTextColor });
-  drawMixedText(page, 'Signature / Thumb Impression of Complainant', { x: MARGIN_LEFT + 8, y: y - 24, size: 8, kannadaFont, latinFont: englishFont, color: labelTextColor });
-  
-  drawMixedText(page, '______________________', { x: MARGIN_LEFT + 8, y: y - 55, size: 10, kannadaFont, latinFont: englishFont, color: labelTextColor });
-  
-  drawMixedText(page, cleanVal(data.complainantName, 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'), { x: MARGIN_LEFT + 8, y: y - 84, size: 10, kannadaFont, latinFont: englishBoldFont, color: textColor });
-
-  // Right — Officer
-  drawMixedText(page, 'ಸ್ವೀಕರಿಸಿದ ಅಧಿಕಾರಿಯ ಸಹಿ', { x: PAGE_WIDTH / 2 + 8, y: y - 14, size: 9, kannadaFont, latinFont: englishFont, color: labelTextColor });
-  drawMixedText(page, 'Signature of Receiving Officer', { x: PAGE_WIDTH / 2 + 8, y: y - 24, size: 8, kannadaFont, latinFont: englishFont, color: labelTextColor });
-
-  const offName  = cleanVal(data.receivingOfficerKn  || data.receivingOfficer,             'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ');
-  const offDesig = cleanVal(data.receivingOfficerDesignationKn || data.receivingOfficerDesignation, 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ');
-  const offBadge = (data.receivingOfficerKgid || data.receivingOfficerKgid) ? `KGID / Police ID: ${data.receivingOfficerKgid || data.receivingOfficerKgid}` : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ';
-
-  drawMixedText(page, offName,  { x: PAGE_WIDTH / 2 + 8, y: y - 56, size: 10, kannadaFont, latinFont: englishBoldFont, color: textColor });
-  drawMixedText(page, offDesig, { x: PAGE_WIDTH / 2 + 8, y: y - 68, size: 9,  kannadaFont, latinFont: englishFont,     color: labelTextColor });
-  drawMixedText(page, offBadge, { x: PAGE_WIDTH / 2 + 8, y: y - 80, size: 9,  kannadaFont, latinFont: englishFont,     color: labelTextColor });
-
-  y -= sigBlockHeight;
-
-  // Seal box
-  const stampX = PAGE_WIDTH - MARGIN_RIGHT - stampBoxWidth;
-  const stampY = y - 10 - stampBoxHeight;
-  page.drawRectangle({ x: stampX, y: stampY, width: stampBoxWidth, height: stampBoxHeight, color: whiteColor, borderColor, borderWidth: 1.0 });
-  const sealLine1 = 'ಠಾಣಾ ಮುದ್ರೆ';
-  const sealLine2 = '(Official Station Seal)';
-  const sW1 = getTextWidth(sealLine1, 9, kannadaFont, englishFont);
-  const sW2 = getTextWidth(sealLine2, 8, kannadaFont, englishFont);
-  drawMixedText(page, sealLine1, { x: stampX + (stampBoxWidth - sW1) / 2, y: stampY + stampBoxHeight - 18, size: 9,  kannadaFont, latinFont: englishFont, color: labelTextColor });
-  drawMixedText(page, sealLine2, { x: stampX + (stampBoxWidth - sW2) / 2, y: stampY + stampBoxHeight - 34, size: 8,  kannadaFont, latinFont: englishFont, color: labelTextColor });
-
-  y -= (stampBoxHeight + 15);
-
-  // ─── SECTION 8: AMENDMENT RECORD ────────────────────────────────────────
-  // Always start Section 8 (AMENDMENT RECORD) on a new page after Section 7 (Official Station Seal)
-  addNewPage();
-
-  drawSectionHeader('೮', 'ತಿದ್ದುಪಡಿ ದಾಖಲೆ', 'AMENDMENT RECORD', amendHdrBg);
-
-  if (!hasEdits) {
-    // Show 2-line no-amendments row (no em dash — avoid Kannada shaping issue)
-    checkPageSpace(42);
-    const noAmendHeight = 40;
-    page.drawRectangle({ x: MARGIN_LEFT, y: y - noAmendHeight, width: CONTENT_WIDTH, height: noAmendHeight, color: greenBgColor, borderColor, borderWidth: 0.5 });
-    const noAmendL1 = 'ಯಾವುದೇ ತಿದ್ದುಪಡಿ ಇಲ್ಲ (No amendments have been made to this record)';
-    const noAmendL2 = 'ಮೂಲ ನೋಂದಣಿ ಬದಲಾಗಿಲ್ಲ (Original registration is unchanged)';
-    drawMixedText(page, noAmendL1, { x: MARGIN_LEFT + 8, y: y - 12, size: 9, kannadaFont, latinFont: englishFont, color: greenTextColor });
-    drawMixedText(page, noAmendL2, { x: MARGIN_LEFT + 8, y: y - 26, size: 9, kannadaFont, latinFont: englishFont, color: greenTextColor });
-    y -= (noAmendHeight + 4);
-
-  } else {
-    // Render each edit event
-    for (let idx = 0; idx < editHistory.length; idx++) {
-      const edit = editHistory[idx];
-      const editNum = idx + 1;
-
-      // ── Amendment entry header bar
-      const amendHdrH = 22;
-      checkPageSpace(amendHdrH + 40);
-
-      page.drawRectangle({ x: MARGIN_LEFT, y: y - amendHdrH, width: CONTENT_WIDTH, height: amendHdrH, color: amendRowBg, borderColor, borderWidth: 0.5 });
-
-      const editLabel = `#${editNum}  ${cleanVal(edit.editedAt, '—')}`;
-      drawBoldMixedText(page, editLabel, MARGIN_LEFT + 8, y - 15, kannadaFont, englishBoldFont, 9.5, amberColor);
-
-      const reasonText = `ಕಾರಣ: "${cleanVal(edit.editReason, '—')}"`;
-      const reasonWidth = getTextWidth(reasonText, 8.5, kannadaFont, englishFont);
-      drawMixedText(page, reasonText, { x: PAGE_WIDTH - MARGIN_RIGHT - reasonWidth - 6, y: y - 15, size: 8.5, kannadaFont, latinFont: englishFont, color: labelTextColor });
-
-      y -= amendHdrH;
-
-      // ── Officer sub-row
-      const officerLine = `ಅಧಿಕಾರಿ: ${cleanVal(edit.editedByName, '—')}  |  ${cleanVal(edit.editedByDesignation, '—')}  |  Badge: ${cleanVal(edit.editedByKgid, '—')}`;
-      const offH = 20;
-      checkPageSpace(offH);
-      page.drawRectangle({ x: MARGIN_LEFT, y: y - offH, width: CONTENT_WIDTH, height: offH, color: rgb(248/255, 244/255, 240/255), borderColor, borderWidth: 0.5 });
-      drawMixedText(page, officerLine, { x: MARGIN_LEFT + 8, y: y - 13, size: 8.5, kannadaFont, latinFont: englishFont, color: navyColor });
-      y -= offH;
-
-      // ── Fields changed table header
-      const fieldsChanged = Array.isArray(edit.fieldsChanged) ? edit.fieldsChanged : [];
-      if (fieldsChanged.length > 0) {
-        const colW = [CONTENT_WIDTH * 0.22, CONTENT_WIDTH * 0.39, CONTENT_WIDTH * 0.39];
-        const tblHdrH = 18;
-        checkPageSpace(tblHdrH);
-
-        const colX = [MARGIN_LEFT, MARGIN_LEFT + colW[0], MARGIN_LEFT + colW[0] + colW[1]];
-        page.drawRectangle({ x: MARGIN_LEFT, y: y - tblHdrH, width: CONTENT_WIDTH, height: tblHdrH, color: navyColor });
-
-        const tblHeaders = ['ಕ್ಷೇತ್ರ (Field)', 'ಹಳೆಯ ಮಾಹಿತಿ (Old Value)', 'ಹೊಸ ಮಾಹಿತಿ (New Value)'];
-        for (let ci = 0; ci < 3; ci++) {
-          drawBoldMixedText(page, tblHeaders[ci], colX[ci] + 4, y - 12, kannadaFont, englishBoldFont, 8, whiteColor);
-        }
-        y -= tblHdrH;
-
-        for (const fc of fieldsChanged) {
-          const cellLines = [
-            wrapTextByWidth(cleanVal(fc.label || fc.field, '—'), colW[0] - 8, 8.5, kannadaFont, englishFont),
-            wrapTextByWidth(cleanVal(fc.old_value, '—'),         colW[1] - 8, 8.5, kannadaFont, englishFont),
-            wrapTextByWidth(cleanVal(fc.new_value, '—'),         colW[2] - 8, 8.5, kannadaFont, englishFont),
-          ];
-          const maxLines = Math.max(...cellLines.map(l => l.length));
-          const fcRowH   = Math.max(maxLines * 12 + 8, 22);
-
-          checkPageSpace(fcRowH);
-          const fcRowBg = fieldsChanged.indexOf(fc) % 2 === 0 ? whiteColor : rgb(252/255, 252/255, 252/255);
-          page.drawRectangle({ x: MARGIN_LEFT, y: y - fcRowH, width: CONTENT_WIDTH, height: fcRowH, color: fcRowBg, borderColor, borderWidth: 0.5 });
-
-          // Column dividers
-          page.drawLine({ start: { x: colX[1], y }, end: { x: colX[1], y: y - fcRowH }, thickness: 0.5, color: borderColor });
-          page.drawLine({ start: { x: colX[2], y }, end: { x: colX[2], y: y - fcRowH }, thickness: 0.5, color: borderColor });
-
-          for (let ci = 0; ci < 3; ci++) {
-            let lineY = y - 6 - 8.5;
-            const cellColor = ci === 1 ? redColor : (ci === 2 ? greenTextColor : textColor);
-            for (const ln of cellLines[ci]) {
-              drawMixedText(page, ln, { x: colX[ci] + 4, y: lineY, size: 8.5, kannadaFont, latinFont: englishFont, color: cellColor });
-              lineY -= 12;
-            }
-          }
-          y -= fcRowH;
-        }
-      } else {
-        // No specific field records
-        const noFieldH = 18;
-        checkPageSpace(noFieldH);
-        page.drawRectangle({ x: MARGIN_LEFT, y: y - noFieldH, width: CONTENT_WIDTH, height: noFieldH, color: whiteColor, borderColor, borderWidth: 0.5 });
-        drawMixedText(page, '(Field-level change details not recorded)', { x: MARGIN_LEFT + 8, y: y - 12, size: 8.5, kannadaFont, latinFont: englishFont, color: labelTextColor });
-        y -= noFieldH;
-      }
-
-      y -= 6; // gap between amendment entries
-    }
-  }
-
-  // ─── Footer on all pages ─────────────────────────────────────────────────
-  const totalPages = pages.length;
-  // Footer IST timestamp — 24-hour format, Asia/Kolkata timezone
-  const printTimestamp = new Date().toLocaleString('en-IN', {
+  // ═══════════════════════════════════════════════════════════════════════
+  // "Read Over" + SHO Signature + QR Code
+  // ═══════════════════════════════════════════════════════════════════════
+  need(80);
+  y -= 8;
+  dBold(ML + 10, y, 'Read Over and Found to be correct', FS.v, black);
+  y -= LINE_H;
+  const registeredDateTime = cleanVal(
+    data.registeredOn ||
+    data.registeredAt ||
+    data.dateOfComplaint ||
+    data.receivedOn ||
+    data.createdAt ||
+    data.created_at ||
+    data.infoReceivedDatetime,
+    ''
+  ) || new Date().toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
-    day: '2-digit', month: '2-digit', year: 'numeric',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  });
+  dText(ML + 10, y, 'ದಿನಾಂಕ ಮತ್ತು ಸಮಯ (Date and Time) : ' + registeredDateTime, FS.l, black);
+  y -= LINE_H + 20;
+
+  // SHO Signature - right aligned
+  const sigX = ML + CW * 0.55;
+  const sigName = cleanVal(data.shoName, '') || cleanVal(data.receivingOfficerKn || data.receivingOfficer, '');
+  const sigDesig = cleanVal(data.shoDesignation, '') || cleanVal(data.receivingOfficerDesignationKn || data.receivingOfficerDesignation, '');
+  if (sigName) { dBold(sigX, y, sigName, FS.v, black); y -= LINE_H; }
+  if (sigDesig) { dText(sigX, y, sigDesig, FS.v, black); y -= LINE_H; }
+  dText(sigX, y, 'ಠಾಣಾಧಿಕಾರಿಯ ಸಹಿ (Signature of the SHO)', FS.sm, black);
+  y -= LINE_H + 10;
+
+  // QR Code
+  need(90);
+  try {
+    const qrContent = cleanVal(data.complaintReferenceNumber || data.caseRefNo, 'DRAFT');
+    const qrUrl = await QRCode.toDataURL(qrContent, { width: 120, margin: 1, color: { dark: '#000000', light: '#ffffff' } });
+    const qrBytes = Buffer.from(qrUrl.split(',')[1], 'base64');
+    const qrImg = await pdfDoc.embedPng(qrBytes);
+    page.drawImage(qrImg, { x: ML + 10, y: y - 75, width: 75, height: 75 });
+    y -= 85;
+  } catch (e) {
+    console.error('QR generation failed:', e);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // SYSTEM ADDITIONS PAGE
+  // ═══════════════════════════════════════════════════════════════════════
+  newPage();
+
+  const sysH = 28;
+  page.drawRectangle({ x: ML, y: y - sysH, width: CW, height: sysH, color: navy });
+  drawCenteredBoldMixedText(page, 'KAVACH AI \u2014 SYSTEM RECORD', CX, y - 18, kannadaFont, eBold, 12, white);
+  y -= (sysH + 12);
+
+  dText(ML + 8, y, 'ಈ ವಿಭಾಗವು ಅಧಿಕೃತ FIR ಯ ಭಾಗವಲ್ಲ. ಇದು ಕವಚ AI ವ್ಯವಸ್ಥೆಯ ಆಂತರಿಕ ದಾಖಲೆ.', FS.sm, lbl);
+  y -= 11;
+  dText(ML + 8, y, '(This section is NOT part of the official FIR. It is an internal KAVACH AI system record.)', FS.sm, lbl);
+  y -= 16;
+  hLine(); y -= 16;
+
+  // ─── Receiving Officer ─────────────────────────────────────────────────
+  dBold(ML, y, 'ಸ್ವೀಕರಿಸಿದ ಅಧಿಕಾರಿ ವಿವರ (Receiving Officer Details)', FS.s, navy);
+  y -= 16;
+  h = drawField(ML + 10, y, 'ಅಧಿಕಾರಿ ಹೆಸರು', 'Officer Name', data.receivingOfficerKn || data.receivingOfficer, CW - 20);
+  y -= 2;
+  h = drawFieldPair(ML + 10, midCol, y,
+    'ಹುದ್ದೆ', 'Designation', data.receivingOfficerDesignationKn || data.receivingOfficerDesignation, CW * 0.46,
+    'ಕೆ.ಜಿ.ಐ.ಡಿ', 'KGID / Police ID', data.receivingOfficerKgid, CW * 0.46);
+  y -= 4;
+  hLine(); y -= 16;
+
+  // ─── Supporting Documents ──────────────────────────────────────────────
+  dBold(ML, y, 'ಪೂರಕ ದಾಖಲೆಗಳು (Supporting Documents)', FS.s, navy);
+  y -= 16;
+
+  const files = data.files || data.attachedDocuments || [];
+  if (files.length > 0) {
+    for (let i = 0; i < files.length; i++) {
+      need(LINE_H);
+      const fn = typeof files[i] === 'string' ? path.basename(files[i]) : (files[i].name || `Document ${i+1}`);
+      dText(ML + 10, y, `${i+1}. ${fn}`, FS.v, txt);
+      y -= LINE_H;
+    }
+  } else {
+    dText(ML + 10, y, 'ಯಾವುದೇ ದಾಖಲೆಗಳನ್ನು ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ (No supporting documents attached)', FS.v, lbl);
+    y -= LINE_H;
+  }
+  y -= 4;
+  hLine(); y -= 16;
+
+  // ─── Status ────────────────────────────────────────────────────────────
+  dBold(ML, y, 'ದೂರು ಸ್ಥಿತಿ (Complaint Status)', FS.s, navy);
+  y -= 16;
+
+  const isDraft = data.isPreview || data.status === 'draft' || data.status === 'pending' ||
+    !data.caseRefNo || String(data.caseRefNo).includes('Will be generated');
+
+  let statusStr, statusCol;
+  if (isDraft) { statusStr = 'ನೋಂದಣಿಗಾಗಿ ಬಾಕಿ (Pending Registration)'; statusCol = amber; }
+  else { statusStr = '\u2705 ನೋಂದಾಯಿಸಲಾಗಿದೆ (Registered)'; statusCol = greenTxt; }
+  dBold(ML + 10, y, statusStr, FS.v, statusCol);
+  y -= 18;
+  if (!isDraft && registeredDateTime) {
+    dText(ML + 10, y, 'ನೋಂದಾಯಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ (Registered Date & Time) : ' + registeredDateTime, FS.v, black);
+    y -= 18;
+  }
+  hLine(); y -= 16;
+
+
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // FOOTER ON ALL PAGES
+  // ═══════════════════════════════════════════════════════════════════════
+  const totalPages = pages.length;
+  const ts = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit', hour12: false
   }).replace(',', '');
 
   for (let i = 0; i < totalPages; i++) {
     const pg = pages[i];
 
-    // DRAFT watermark
     if (data.isPreview || data.draft) {
-      pg.drawText('DRAFT COPY', {
-        x: 100, y: 280, size: 60, font: englishBoldFont,
-        color: rgb(0.85, 0.85, 0.85), rotate: degrees(45), opacity: 0.15
-      });
+      pg.drawText('DRAFT COPY', { x: 100, y: 280, size: 60, font: eBold, color: rgb(0.85, 0.85, 0.85), rotate: degrees(45), opacity: 0.15 });
     }
 
-    // AMENDED watermark
-    if (hasEdits && !data.isPreview && !data.draft) {
-      pg.drawText('AMENDED', {
-        x: 80, y: 260, size: 72, font: englishBoldFont,
-        color: amendGray, rotate: degrees(45), opacity: 0.08
-      });
-    }
 
-    // Footer line
-    pg.drawLine({ start: { x: MARGIN_LEFT, y: 35 }, end: { x: PAGE_WIDTH - MARGIN_RIGHT, y: 35 }, thickness: 0.5, color: borderColor });
-
-    const footerY = 22;
-    drawMixedText(pg, 'ಅಧಿಕೃತ ದಾಖಲೆ (OFFICIAL RECORD)', { x: MARGIN_LEFT, y: footerY, size: 7, kannadaFont, latinFont: englishFont, color: labelTextColor });
-
-    const centerText  = 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್';
-    const centerWidth = getTextWidth(centerText, 7, kannadaFont, englishFont);
-    drawMixedText(pg, centerText, { x: PAGE_WIDTH / 2 - centerWidth / 2, y: footerY, size: 7, kannadaFont, latinFont: englishFont, color: labelTextColor });
-
-    const rightText  = `Page ${i + 1}/${totalPages} | ${printTimestamp}`;
-    const rightWidth = getTextWidth(rightText, 7, kannadaFont, englishFont);
-    drawMixedText(pg, rightText, { x: PAGE_WIDTH - MARGIN_RIGHT - rightWidth, y: footerY, size: 7, kannadaFont, latinFont: englishFont, color: labelTextColor });
+    pg.drawLine({ start: { x: ML, y: 35 }, end: { x: PW - MR, y: 35 }, thickness: 0.5, color: bdr });
+    const fY = 22;
+    drawMixedText(pg, 'ಅಧಿಕೃತ ಎಫ್.ಐ.ಆರ್ ದಾಖಲೆ (FIR - OFFICIAL RECORD)', { x: ML, y: fY, size: FS.xs, kannadaFont, latinFont: englishFont, color: lbl });
+    const cTxt = 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್';
+    const cW2 = getTextWidth(cTxt, FS.xs, kannadaFont, englishFont);
+    drawMixedText(pg, cTxt, { x: CX - cW2/2, y: fY, size: FS.xs, kannadaFont, latinFont: englishFont, color: lbl });
+    const rTxt2 = `Page ${i+1}/${totalPages} | ${ts}`;
+    const rW2 = getTextWidth(rTxt2, FS.xs, kannadaFont, englishFont);
+    drawMixedText(pg, rTxt2, { x: PW - MR - rW2, y: fY, size: FS.xs, kannadaFont, latinFont: englishFont, color: lbl });
   }
 }
 

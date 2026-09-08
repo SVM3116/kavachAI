@@ -17,6 +17,13 @@ class PoliceStation(Base):
     contact_number = Column(String(20), nullable=True)
     created_at     = Column(DateTime, default=now_ist_naive)
 
+    # FIR Configuration (per-station)
+    circle_sub_division = Column(String(255), nullable=True)           # "Belagavi Traffic Sub Division"
+    court_name          = Column(String(500), nullable=True)           # "JMFC - II Court, Belagavi"
+    sho_name            = Column(String(255), nullable=True)           # Station House Officer name
+    sho_designation     = Column(String(100), nullable=True)           # "Inspector" / "ASI"
+    copy_to_default     = Column(JSONB, nullable=True, default=[])     # Default copy-to list template
+
     # Relationships
     users       = relationship("User", back_populates="station")
     complaints  = relationship("Complaint", back_populates="station")
@@ -51,56 +58,108 @@ class StationComplaintSequence(Base):
     station_code     = Column(String(50), primary_key=True)
     sequence_year    = Column(Integer, primary_key=True)
     current_sequence = Column(Integer, default=0, nullable=False)
-    updated_at       = Column(DateTime, default=now_ist_naive, onupdate=now_ist_naive)
 
 
 class Complaint(Base):
     __tablename__ = "complaints"
 
+    # ═══ SYSTEM INFRASTRUCTURE (PRESERVED) ═══════════════════════════════════
     complaint_id               = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     complaint_reference_number = Column(String(64), unique=True, nullable=False, index=True)
+    # Format: "BGM-NTR-PS/104/2026" — internally unique, PDF shows Crime No "104/2026"
     police_station_id          = Column(UUID(as_uuid=True), ForeignKey("policestations.station_id", ondelete="RESTRICT"), nullable=False)
     receiving_officer_id       = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
-    
-    received_on                = Column(DateTime, default=now_ist_naive)
 
-    # Complainant Details (PDF Sec 2)
-    complainant_name            = Column(String(255), nullable=True)
-    father_or_husband_name      = Column(String(255), nullable=True)
-    age                         = Column(String(20), nullable=True)
-    gender                      = Column(String(20), nullable=True)
-    residential_address         = Column(Text, nullable=True)
-    mobile_number               = Column(String(255), nullable=True)
-    identification_details      = Column(String(255), nullable=True)
-
-    # Incident Details (PDF Sec 3)
-    incident_date        = Column(String(50), nullable=True)
-    incident_time        = Column(String(50), nullable=True)
-    incident_location    = Column(Text, nullable=True)
-    incident_description = Column(Text, nullable=True)
-    nature_of_incident   = Column(String(100), nullable=True, index=True)
-    jurisdiction_details = Column(Text, nullable=True)
-
-    # Narrative & Transcripts (PDF Sec 4)
     raw_transcript_text     = Column(Text, nullable=True)
     formal_complaint_letter = Column(Text, nullable=True)
     letter_language         = Column(String(20), default="kn", nullable=True)
+    cleaned_audio_path      = Column(Text, nullable=True)
+    supporting_documents    = Column(JSONB, nullable=True, default=[])
 
-    # Audio & Evidence Paths (PDF Sec 6)
-    cleaned_audio_path   = Column(Text, nullable=True)
-    supporting_documents = Column(JSONB, nullable=True, default=[])
-
-    # Status & Workflow Progress (PDF Sec 7)
     complaint_status     = Column(String(32), nullable=False, default="Draft")
     draft_step           = Column(Integer, default=1)
     created_at           = Column(DateTime, default=now_ist_naive)
-    updated_at           = Column(DateTime, default=now_ist_naive, onupdate=now_ist_naive)
 
-    # Relationships
+    # ═══ OFFICIAL FIR FIELDS (Section 173 BNSS) ═════════════════════════════
+
+    # ── Section 1: FIR Admin & Station Details ───────────────────────────────
+    fir_date                   = Column(String(50), nullable=True)             # "10/08/2026"
+    district                   = Column(String(255), nullable=True)            # "Belagavi City"
+
+    # ── Section 2: Act & Section ─────────────────────────────────────────────
+    act_and_section            = Column(Text, nullable=True)
+    # e.g. "THE BHARATIYA NYAYA SANHITA (BNS), 2023, (U/S 281, 125(a), 125(b))"
+
+    # ── Section 3: Occurrence of Offence ─────────────────────────────────────
+    occurrence_day             = Column(String(20), nullable=True)             # "Sunday"
+    occurrence_from_date       = Column(String(50), nullable=True)             # "09/08/2026"
+    occurrence_from_time       = Column(String(50), nullable=True)             # "20:30:00"
+    occurrence_to_date         = Column(String(50), nullable=True)             # "09/08/2026"
+    occurrence_to_time         = Column(String(50), nullable=True)             # "20:31:00"
+    info_received_datetime     = Column(String(100), nullable=True)            # "10/08/2026 17:50:00"
+    info_type                  = Column(String(20), nullable=True, default="Written")
+    delay_reason               = Column(Text, nullable=True)
+    gd_entry_no_time           = Column(String(100), nullable=True)            # "10 , 18:26:00"
+
+    # ── Section 4: Place of Occurrence ───────────────────────────────────────
+    place_of_occurrence        = Column(Text, nullable=True)                   # Full address
+    distance_direction_from_ps = Column(String(255), nullable=True)            # "Towards North 4.0 Km"
+    village_area               = Column(String(255), nullable=True)
+    beat_name                  = Column(String(255), nullable=True)
+    other_ps_jurisdiction      = Column(String(255), nullable=True)
+    other_district             = Column(String(255), nullable=True)
+
+    # ── Section 5: Complainant / Informant ───────────────────────────────────
+    complainant_name           = Column(String(255), nullable=True)            # (a)
+    father_husband_name        = Column(String(255), nullable=True)            # Father's/Husband's Name
+    complainant_age            = Column(String(20), nullable=True)             # (b)
+    complainant_occupation     = Column(String(255), nullable=True)            # (c)
+    complainant_religion       = Column(String(100), nullable=True)            # (d)
+    complainant_caste          = Column(String(100), nullable=True)            # (e)
+    complainant_email          = Column(String(255), nullable=True)            # (f)
+    complainant_phone          = Column(String(50), nullable=True)             # (g)
+    complainant_sex            = Column(String(20), nullable=True)             # (h)
+    complainant_nationality    = Column(String(100), nullable=True, default="India")  # (i)
+    complainant_passport_no    = Column(String(100), nullable=True)            # (j)
+    complainant_passport_doi   = Column(String(50), nullable=True)            # Date of Issue
+    complainant_address        = Column(Text, nullable=True)                   # (k)
+    complainant_seen_heard     = Column(Text, nullable=True)                   # (l)
+
+    # ── Section 6: Details of Accused ────────────────────────────────────────
+    accused_details            = Column(JSONB, nullable=True, default=[])
+    # [{slNo, name, fatherName, caste, address, type, personType, sex, age, occupation}]
+
+    # ── Section 7: Details of Victims ────────────────────────────────────────
+    victim_details             = Column(JSONB, nullable=True, default=[])
+    # [{slNo, name, address, injuryType, sex, age, occupation}]
+
+    # ── Section 8: Property Stolen / Involved ────────────────────────────────
+    property_stolen_details    = Column(Text, nullable=True)
+    property_total_value       = Column(String(100), nullable=True)
+
+    # ── Section 9: Inquest Report ────────────────────────────────────────────
+    inquest_ud_case_no         = Column(String(255), nullable=True)
+
+    # ── Section 10: FIR Contents (Main Narrative) ────────────────────────────
+    fir_contents               = Column(Text, nullable=True)
+
+    # ── Section 11: Action Taken ─────────────────────────────────────────────
+    action_taken               = Column(String(100), nullable=True, default="Investigation")
+    fir_read_to_complainant    = Column(String(10), nullable=True, default="Yes")
+    crpc_157_reasons           = Column(Text, nullable=True)
+
+    # ── Section 13: Court Dispatch (post-registration) ───────────────────────
+    court_dispatch_datetime    = Column(String(100), nullable=True)
+
+    # ── Section 14: FIR Carrier & SHO (post-registration) ────────────────────
+    fir_carrier_name           = Column(String(255), nullable=True)
+    sho_name                   = Column(String(255), nullable=True)            # Auto from station
+    sho_designation            = Column(String(100), nullable=True)            # Auto from station
+    copy_to_list               = Column(JSONB, nullable=True, default=[])
+
+    # ═══ RELATIONSHIPS (PRESERVED) ══════════════════════════════════════════
     station           = relationship("PoliceStation", back_populates="complaints")
     receiving_officer = relationship("User", back_populates="complaints")
-    edit_history      = relationship("ComplaintEditHistory", back_populates="complaint", cascade="all, delete-orphan", order_by="ComplaintEditHistory.edited_at.desc()")
-    edit_grants       = relationship("ComplaintEditGrant", back_populates="complaint", cascade="all, delete-orphan")
 
 
 class RolePermission(Base):
@@ -116,45 +175,6 @@ class RolePermission(Base):
     can_delete    = Column(Boolean, default=False)
     can_approve   = Column(Boolean, default=False)
     created_at    = Column(DateTime, default=now_ist_naive)
-    updated_at    = Column(DateTime, default=now_ist_naive, onupdate=now_ist_naive)
-
-
-class ComplaintEditHistory(Base):
-    """Field-level edit history for every update to a complaint record."""
-    __tablename__ = "complaint_edit_history"
-
-    history_id        = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    complaint_id      = Column(UUID(as_uuid=True), ForeignKey("complaints.complaint_id", ondelete="CASCADE"), nullable=False, index=True)
-    edited_by_user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
-    edit_reason       = Column(Text, nullable=False)          # mandatory reason for edit
-    fields_changed    = Column(JSONB, nullable=True)          # [{field, label, old_value, new_value}, ...]
-    edited_at         = Column(DateTime, default=now_ist_naive, index=True)
-
-    # Relationships
-    complaint         = relationship("Complaint", back_populates="edit_history")
-    editor            = relationship("User")
-
-
-class ComplaintEditGrant(Base):
-    """Controls which officers have been granted edit access to a specific complaint by a senior officer."""
-    __tablename__ = "complaint_edit_grants"
-
-    grant_id           = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    complaint_id       = Column(UUID(as_uuid=True), ForeignKey("complaints.complaint_id", ondelete="CASCADE"), nullable=False, index=True)
-    granted_to_user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
-    granted_by_user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
-    granted_at         = Column(DateTime, default=now_ist_naive)
-    is_active          = Column(Boolean, default=True)
-    revoked_at         = Column(DateTime, nullable=True)
-
-    # Relationships
-    complaint         = relationship("Complaint", back_populates="edit_grants")
-    granted_to_user   = relationship("User", foreign_keys=[granted_to_user_id])
-    granted_by_user   = relationship("User", foreign_keys=[granted_by_user_id])
-
-
-# Alias for backward compatibility
-CaseEditGrant = ComplaintEditGrant
 
 
 class DashboardStatistics(Base):
@@ -172,7 +192,6 @@ class DashboardStatistics(Base):
     registered_complaints = Column(BigInteger, default=0)
     draft_complaints      = Column(BigInteger, default=0)
     total_officers        = Column(BigInteger, default=0)
-    updated_at            = Column(DateTime, default=now_ist_naive)
 
     # Relationships
     station = relationship("PoliceStation", back_populates="dashboard_stats")

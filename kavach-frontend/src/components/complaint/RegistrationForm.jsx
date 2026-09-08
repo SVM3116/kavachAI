@@ -14,7 +14,7 @@ import { CustomSelect } from '../common/CustomSelect';
 import { fmtIST } from '../../utils/istTime';
 import { fetchMetaLookup, FALLBACK_INCIDENT_NATURES } from '../../utils/metaService';
 
-export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, transcriptText, letterLanguage, regFormDetails, setRegFormDetails, onSaveDraft }) => {
+export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, transcriptText, letterLanguage, regFormDetails, setRegFormDetails, onSaveDraft, readOnly = false }) => {
   const { language } = useLanguage();
   const { user } = useAuth();
 
@@ -41,38 +41,140 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
     });
   }, []);
 
+  // ── Helper: safely parse JSON string arrays (accused/victim may come as string from API) ──
+  const safeParseArray = (val) => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === 'string') { try { const p = JSON.parse(val); return Array.isArray(p) ? p : []; } catch { return []; } }
+    return [];
+  };
+
+  // ── Helper: normalize date to YYYY-MM-DD for HTML date input ──
+  const normDate = (val) => {
+    if (!val || val === 'Not Available') return '';
+    // Already YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+    // DD/MM/YYYY → YYYY-MM-DD
+    const m = val.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return val;
+  };
+
+  // ── Helper: normalize time to HH:MM for HTML time input ──
+  const normTime = (val) => {
+    if (!val || val === 'Not Available') return '';
+    // HH:MM:SS → HH:MM
+    const m = val.match(/^(\d{2}:\d{2})(:\d{2})?$/);
+    if (m) return m[1];
+    return val;
+  };
+
+  // ── Helper: current datetime-local string for infoReceivedDateTime ──
+  const nowDatetimeLocal = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  };
+
   const defaultRegValues = {
     complainantName: regFormDetails?.complainantName || initialData?.complainantName || '',
-    fatherOrHusbandName: regFormDetails?.fatherOrHusbandName || initialData?.fatherOrHusbandName || '',
-    age: regFormDetails?.age || initialData?.age || '',
-    gender: regFormDetails?.gender || initialData?.gender || '',
-    aadhaarNumber: regFormDetails?.aadhaarNumber || initialData?.aadhaarNumber || '',
-    address: regFormDetails?.address || initialData?.address || '',
-    mobileNumber: regFormDetails?.mobileNumber || initialData?.mobileNumber || '',
-    incidentDate: regFormDetails?.incidentDate || initialData?.incidentDate || '',
-    incidentTime: regFormDetails?.incidentTime || initialData?.incidentTime || '',
-    incidentLocation: regFormDetails?.incidentLocation || initialData?.incidentLocation || '',
-    incidentDescription: regFormDetails?.incidentDescription || initialData?.incidentDescription || '',
-    jurisdictionConfirmed: (regFormDetails?.jurisdictionConfirmed === 'yes' || regFormDetails?.jurisdictionConfirmed === 'no') ? regFormDetails.jurisdictionConfirmed : '',
-    incidentNature: regFormDetails?.incidentNature || initialData?.incidentNature || ''
+    fatherHusbandName: regFormDetails?.fatherHusbandName || initialData?.fatherHusbandName || '',
+    complainantAge: regFormDetails?.complainantAge || initialData?.complainantAge || '',
+    complainantSex: regFormDetails?.complainantSex || initialData?.complainantSex || '',
+    complainantOccupation: regFormDetails?.complainantOccupation || initialData?.complainantOccupation || '',
+    complainantReligion: regFormDetails?.complainantReligion || initialData?.complainantReligion || '',
+    complainantCaste: regFormDetails?.complainantCaste || initialData?.complainantCaste || '',
+    complainantEmail: regFormDetails?.complainantEmail || initialData?.complainantEmail || '',
+    complainantPhone: regFormDetails?.complainantPhone || initialData?.complainantPhone || '',
+    complainantAddress: regFormDetails?.complainantAddress || initialData?.complainantAddress || '',
+    complainantSeenHeard: regFormDetails?.complainantSeenHeard || initialData?.complainantSeenHeard || '',
+    actAndSection: regFormDetails?.actAndSection || initialData?.actAndSection || '',
+    occurrenceDay: regFormDetails?.occurrenceDay || initialData?.occurrenceDay || '',
+    occurrenceFromDate: normDate(regFormDetails?.occurrenceFromDate || initialData?.occurrenceFromDate || ''),
+    occurrenceFromTime: normTime(regFormDetails?.occurrenceFromTime || initialData?.occurrenceFromTime || ''),
+    occurrenceToDate: normDate(regFormDetails?.occurrenceToDate || initialData?.occurrenceToDate || ''),
+    occurrenceToTime: normTime(regFormDetails?.occurrenceToTime || initialData?.occurrenceToTime || ''),
+    delayReason: regFormDetails?.delayReason || initialData?.delayReason || '',
+    placeOfOccurrence: regFormDetails?.placeOfOccurrence || initialData?.placeOfOccurrence || '',
+    distanceFromPs: regFormDetails?.distanceFromPs || initialData?.distanceFromPs || '',
+    villageArea: regFormDetails?.villageArea || initialData?.villageArea || '',
+    beatName: regFormDetails?.beatName || initialData?.beatName || '',
+    gdEntryNoTime: regFormDetails?.gdEntryNoTime || initialData?.gdEntryNoTime || '',
+    accusedDetails: safeParseArray(regFormDetails?.accusedDetails || initialData?.accusedDetails),
+    victimDetails: safeParseArray(regFormDetails?.victimDetails || initialData?.victimDetails),
+    propertyStolenDetails: regFormDetails?.propertyStolenDetails || initialData?.propertyStolenDetails || '',
+    propertyTotalValue: regFormDetails?.propertyTotalValue || initialData?.propertyTotalValue || '',
+    firContents: regFormDetails?.firContents || initialData?.firContents || '',
+    infoReceivedDateTime: regFormDetails?.infoReceivedDateTime || initialData?.infoReceivedDateTime || nowDatetimeLocal(),
+    infoWrittenOral: regFormDetails?.infoWrittenOral || initialData?.infoWrittenOral || '',
+    complainantNationality: regFormDetails?.complainantNationality || initialData?.complainantNationality || 'India',
+    complainantPassportNo: regFormDetails?.complainantPassportNo || initialData?.complainantPassportNo || '',
+    complainantPassportDateOfIssue: regFormDetails?.complainantPassportDateOfIssue || initialData?.complainantPassportDateOfIssue || '',
+    otherJurisdictionPs: regFormDetails?.otherJurisdictionPs || initialData?.otherJurisdictionPs || '',
+    otherJurisdictionDistrict: regFormDetails?.otherJurisdictionDistrict || initialData?.otherJurisdictionDistrict || '',
+    inquestReportNo: regFormDetails?.inquestReportNo || initialData?.inquestReportNo || '',
+    actionTaken: regFormDetails?.actionTaken || initialData?.actionTaken || 'Investigation',
+    firReadOver: regFormDetails?.firReadOver || initialData?.firReadOver || 'Yes',
+    declineReason: regFormDetails?.declineReason || initialData?.declineReason || '',
+    courtDispatchDateTime: regFormDetails?.courtDispatchDateTime || initialData?.courtDispatchDateTime || '',
+    carriedByName: regFormDetails?.carriedByName || initialData?.carriedByName || '',
   };
 
   const {
-    register,
+    register: _register,
     handleSubmit,
     control,
     watch,
+    reset,
+    setValue,
     formState: { errors }
   } = useForm({
     defaultValues: defaultRegValues
   });
 
-  const watchAddress = watch('address');
+  // Wrap register to auto-add disabled={readOnly} for all inputs
+  const register = (name, options) => ({
+    ..._register(name, options),
+    disabled: readOnly
+  });
+
+  // ── Reset form when initialData changes (e.g. after AI extraction completes) ──
+  useEffect(() => {
+    if (initialData && Object.keys(initialData).length > 0) {
+      reset({
+        ...defaultRegValues,
+        complainantName: initialData.complainantName || defaultRegValues.complainantName,
+        fatherHusbandName: initialData.fatherHusbandName || defaultRegValues.fatherHusbandName,
+        complainantAge: initialData.complainantAge || defaultRegValues.complainantAge,
+        complainantSex: initialData.complainantSex || defaultRegValues.complainantSex,
+        complainantOccupation: initialData.complainantOccupation || defaultRegValues.complainantOccupation,
+        complainantReligion: initialData.complainantReligion || defaultRegValues.complainantReligion,
+        complainantCaste: initialData.complainantCaste || defaultRegValues.complainantCaste,
+        complainantEmail: initialData.complainantEmail || defaultRegValues.complainantEmail,
+        complainantPhone: initialData.complainantPhone || defaultRegValues.complainantPhone,
+        complainantAddress: initialData.complainantAddress || defaultRegValues.complainantAddress,
+        complainantSeenHeard: initialData.complainantSeenHeard || defaultRegValues.complainantSeenHeard,
+        actAndSection: initialData.actAndSection || defaultRegValues.actAndSection,
+        occurrenceDay: initialData.occurrenceDay || defaultRegValues.occurrenceDay,
+        occurrenceFromDate: initialData.occurrenceFromDate || defaultRegValues.occurrenceFromDate,
+        occurrenceFromTime: initialData.occurrenceFromTime || defaultRegValues.occurrenceFromTime,
+        occurrenceToDate: initialData.occurrenceToDate || defaultRegValues.occurrenceToDate,
+        occurrenceToTime: initialData.occurrenceToTime || defaultRegValues.occurrenceToTime,
+        delayReason: initialData.delayReason || defaultRegValues.delayReason,
+        placeOfOccurrence: initialData.placeOfOccurrence || defaultRegValues.placeOfOccurrence,
+        accusedDetails: safeParseArray(initialData.accusedDetails),
+        victimDetails: safeParseArray(initialData.victimDetails),
+        propertyStolenDetails: initialData.propertyStolenDetails || defaultRegValues.propertyStolenDetails,
+        propertyTotalValue: initialData.propertyTotalValue || defaultRegValues.propertyTotalValue,
+        firContents: initialData.firContents || defaultRegValues.firContents,
+      });
+    }
+  }, [initialData]);
+
+  const watchAddress = watch('complainantAddress');
 
   // Debounced auto-save to PostgreSQL DB whenever officer edits form fields (text data only)
   const watchedFormValues = watch();
   useEffect(() => {
-    if (!onSaveDraft) return;
+    if (!onSaveDraft || readOnly) return;
     const saveTimer = setTimeout(() => {
       onSaveDraft({ ...watchedFormValues, draftStep: 3 }, true);
     }, 1000);
@@ -81,6 +183,14 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
 
   const fileInputRef = useRef(null);
   const [activeCategory, setActiveCategory] = useState('documents');
+
+  // ── Reusable style objects for FIR form fields ──
+  const readOnlyInputStyle = readOnly ? { background: '#f8fafc', border: '1px solid #e2e8f0', color: '#1e293b', cursor: 'default', pointerEvents: 'none' } : {};
+  const labelStyle = { fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' };
+  const inputStyle = { width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box', ...readOnlyInputStyle };
+  const thStyle = { padding: '10px 12px', textAlign: 'left', fontWeight: '700', color: '#ffffff', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' };
+  const tdStyle = { padding: '6px 8px', verticalAlign: 'middle' };
+  const cellInputStyle = { width: '100%', height: '36px', border: '1px solid #e2e8f0', borderRadius: '5px', padding: '6px 10px', fontSize: '13px', boxSizing: 'border-box', background: '#ffffff', transition: 'border-color 0.2s, box-shadow 0.2s', outline: 'none', ...readOnlyInputStyle };
 
   const handleCategoryUploadClick = (cat) => {
     setActiveCategory(cat);
@@ -225,14 +335,6 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const onSubmit = async (data) => {
-    if (!data.jurisdictionConfirmed || (data.jurisdictionConfirmed !== 'yes' && data.jurisdictionConfirmed !== 'no')) {
-      setError('jurisdictionConfirmed', {
-        type: 'manual',
-        message: language === 'kn' ? 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ ಕಡ್ಡಾಯವಾಗಿದೆ' : 'Jurisdiction confirmation is required'
-      });
-      return;
-    }
-
     const formalLetter = letterText || regFormDetails?.formalComplaintLetter || regFormDetails?.complaintLetter || initialData?.complaintLetter || initialData?.formalComplaintLetter || '';
     const transcript = transcriptText || regFormDetails?.rawTranscriptText || regFormDetails?.transcript || '';
 
@@ -241,7 +343,6 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
       caseRefNo: regFormDetails?.caseRefNo || initialData?.caseRefNo || initialData?.complaintReferenceNumber || '',
       complaintReferenceNumber: regFormDetails?.complaintReferenceNumber || initialData?.complaintReferenceNumber || initialData?.caseRefNo || '',
       draftRef: regFormDetails?.caseRefNo || initialData?.caseRefNo || initialData?.complaintReferenceNumber || '',
-      incidentDateTime: data.incidentDate && data.incidentTime ? `${data.incidentDate}T${data.incidentTime}` : data.incidentDate || '',
       files: uploadedFiles,
       evidenceFiles: evidenceFileObjects,
       stationName: user?.station,
@@ -376,246 +477,639 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
         {/* ── Full-Width Sequential Sections Workspace ───────────────────────────── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
 
-          {/* CARD 1: Complainant Particulars */}
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 1: District / Sub-Division / PS / Crime No / FIR Date  (Auto-filled from login)
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <Building2 size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೧. ಜಿಲ್ಲೆ / ವೃತ್ತ / ಠಾಣೆ / ಅಪರಾಧ ಸಂಖ್ಯೆ' : '1. District / Circle / PS / Crime No / FIR Date'}
+              </h3>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>DISTRICT</label>
+                <div style={{ ...inputStyle, background: '#f8fafc', color: 'var(--color-navy)', fontWeight: '600', cursor: 'default' }}>
+                  {user?.district || initialData?.district || '—'}
+                </div>
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>CIRCLE / SUB-DIVISION</label>
+                <div style={{ ...inputStyle, background: '#f8fafc', color: 'var(--color-navy)', fontWeight: '600', cursor: 'default' }}>
+                  {user?.circleSubDivision || initialData?.circleSubDivision || '—'}
+                </div>
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>PS (POLICE STATION)</label>
+                <div style={{ ...inputStyle, background: '#f8fafc', color: 'var(--color-navy)', fontWeight: '600', cursor: 'default' }}>
+                  {user?.station || initialData?.policeStation || '—'}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>CRIME NO.</label>
+                <div style={{ ...inputStyle, background: '#f8fafc', color: 'var(--color-navy)', fontWeight: '600', cursor: 'default' }}>
+                  {initialData?.crimeNo || regFormDetails?.crimeNo || 'Auto-generated on finalization'}
+                </div>
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>FIR DATE</label>
+                <div style={{ ...inputStyle, background: '#f8fafc', color: 'var(--color-navy)', fontWeight: '600', cursor: 'default' }}>
+                  {initialData?.firDate || regFormDetails?.firDate || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 2: Act & Section
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <Shield size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೨. ಕಾಯ್ದೆ ಮತ್ತು ಕಲಂ' : '2. Act & Section'}
+              </h3>
+            </div>
+            <div className="form-group">
+              <label style={labelStyle}>
+                {language === 'kn' ? 'ಕಾಯ್ದೆ ಮತ್ತು ಕಲಂ' : 'ACT & SECTION'}
+              </label>
+              <input type="text" {...register('actAndSection')} placeholder="e.g. THE BHARATIYA NYAYA SANHITA (BNS), 2023, (U/S 281,125(a),125(b))" style={inputStyle} />
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 3: Occurrence of Offence
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <Calendar size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೩. ಅಪರಾಧದ ಸಂಭವ' : '3. Occurrence of Offence'}
+              </h3>
+            </div>
+
+            {/* 3(a) Day, From Date/Time, To Date/Time */}
+            <div style={{ marginBottom: '0.5rem' }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>(a)</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>OCCURRENCE DAY</label>
+                <Controller control={control} name="occurrenceDay"
+                  render={({ field: { value, onChange } }) => (
+                    <CustomSelect value={value} onChange={onChange}
+                      options={['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(d => ({ value: d, label: d }))}
+                      placeholder="Select Day..." />
+                  )} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>FROM DATE *</label>
+                <input type="date" {...register('occurrenceFromDate', { required: 'Date required' })} style={inputStyle}
+                  onClick={(e) => { try { e.target.showPicker(); } catch(err) {} }} />
+                {errors.occurrenceFromDate && <span className="error-message">{errors.occurrenceFromDate.message}</span>}
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>TO DATE</label>
+                <input type="date" {...register('occurrenceToDate')} style={inputStyle}
+                  onClick={(e) => { try { e.target.showPicker(); } catch(err) {} }} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>FROM TIME *</label>
+                <Controller control={control} name="occurrenceFromTime" rules={{ required: 'Time required' }}
+                  render={({ field: { value, onChange } }) => (
+                    <CustomTimePicker value={value} onChange={onChange} />
+                  )} />
+                {errors.occurrenceFromTime && <span className="error-message">{errors.occurrenceFromTime.message}</span>}
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>TO TIME</label>
+                <Controller control={control} name="occurrenceToTime"
+                  render={({ field: { value, onChange } }) => (
+                    <CustomTimePicker value={value} onChange={onChange} />
+                  )} />
+              </div>
+            </div>
+
+            {/* 3(b) Information received at PS */}
+            <div style={{ marginBottom: '0.5rem' }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>(b) Information received at the PS</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>DATE & TIME RECEIVED</label>
+                <input type="datetime-local" {...register('infoReceivedDateTime')} style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>WRITTEN / ORAL</label>
+                <Controller control={control} name="infoWrittenOral"
+                  render={({ field: { value, onChange } }) => (
+                    <CustomSelect value={value} onChange={onChange}
+                      options={[{ value: 'Written', label: 'Written' }, { value: 'Oral', label: 'Oral' }]}
+                      placeholder="Select..." />
+                  )} />
+              </div>
+            </div>
+
+            {/* 3(c) Delay Reason */}
+            <div style={{ marginBottom: '0.5rem' }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>(c) Reasons for Delay in reporting by the Complainant / Informant</span>
+            </div>
+            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+              <textarea rows={2} {...register('delayReason')} placeholder={language === 'kn' ? 'ತಡವಾಗಿ ದೂರು ನೀಡಿದ ಕಾರಣ' : 'Reason for delay in filing complaint...'} style={{ ...inputStyle, minHeight: '60px', resize: 'vertical' }} />
+            </div>
+
+            {/* 3(d) GD Entry */}
+            <div style={{ marginBottom: '0.5rem' }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>(d) General Diary reference Entry No. & Time</span>
+            </div>
+            <div className="form-group">
+              <input type="text" {...register('gdEntryNoTime')} placeholder="e.g. 10, 18:26:00" style={inputStyle} />
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 4: Place of Occurrence
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <MapPin size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೪. ಘಟನೆ ನಡೆದ ಸ್ಥಳ' : '4. Place of Occurrence'}
+              </h3>
+            </div>
+
+            <div style={{ marginBottom: '0.5rem' }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>(a) Place of occurrence with full address</span>
+            </div>
+            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+              <textarea rows={2} {...register('placeOfOccurrence', { required: 'Place of occurrence is required' })} placeholder="Full address of place of occurrence" style={{ ...inputStyle, minHeight: '60px', resize: 'vertical' }} />
+              {errors.placeOfOccurrence && <span className="error-message">{errors.placeOfOccurrence.message}</span>}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>(b) DISTANCE FROM PS</label>
+                <input type="text" {...register('distanceFromPs')} placeholder="e.g. Towards North 4.0 Km" style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>(c) VILLAGE</label>
+                <input type="text" {...register('villageArea')} placeholder="Village name" style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>BEAT NAME</label>
+                <input type="text" {...register('beatName')} placeholder="Beat name" style={inputStyle} />
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '0.5rem' }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>(d) If the place belongs to another jurisdiction</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>PS NAME</label>
+                <input type="text" {...register('otherJurisdictionPs')} placeholder="PS Name (if applicable)" style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>DISTRICT</label>
+                <input type="text" {...register('otherJurisdictionDistrict')} placeholder="District (if applicable)" style={inputStyle} />
+              </div>
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 5: Complainant / Informant
+              ════════════════════════════════════════════════════════════════ */}
           <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <User size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೧. ಫಿರ್ಯಾದಿದಾರರ ವೈಯಕ್ತಿಕ ವಿವರಗಳು' : '1. Complainant Particulars'}
+                {language === 'kn' ? '೫. ಫಿರ್ಯಾದಿದಾರ / ಮಾಹಿತಿದಾರ' : '5. Complainant / Informant'}
               </h3>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
+            {/* Row 1: Name, Father's Name */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
               <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರ ಹೆಸರು' : 'COMPLAINANT NAME'} *
-                </label>
-                <input type="text" {...register('complainantName', { required: 'Name is required' })} placeholder={language === 'kn' ? 'ಹೆಸರನ್ನು ನಮೂದಿಸಿ' : 'Full Name of Complainant'} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
+                <label style={labelStyle}>(a) NAME *</label>
+                <input type="text" {...register('complainantName', { required: 'Name required' })} placeholder="Full Name" style={inputStyle} />
                 {errors.complainantName && <span className="error-message">{errors.complainantName.message}</span>}
               </div>
-
               <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : 'MOBILE NUMBER'} *
-                </label>
-                <input 
-                  type="tel"
-                  maxLength={10}
-                  inputMode="numeric"
-                  {...register('mobileNumber', { 
-                    required: language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಅಗತ್ಯವಿದೆ' : 'Mobile number is required',
-                    pattern: {
-                      value: /^[0-9]{10}$/,
-                      message: language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯು ಕಟ್ಟುನಿಟ್ಟಾಗಿ 10 ಅಂಕಿಗಳನ್ನು ಹೊಂದಿರಬೇಕು' : 'Mobile number must contain exactly 10 numeric digits'
-                    },
-                    onChange: (e) => {
-                      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
-                    }
-                  })} 
-                  placeholder={language === 'kn' ? '10-ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ' : '10-digit mobile number'} 
-                  style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} 
-                />
-                {errors.mobileNumber && <span className="error-message">{errors.mobileNumber.message}</span>}
-              </div>
-
-              <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ತಂದೆ / ಪತಿಯ ಹೆಸರು' : "FATHER'S / HUSBAND'S NAME"}
-                </label>
-                <input type="text" {...register('fatherOrHusbandName')} placeholder={language === 'kn' ? 'ತಂದೆ ಅಥವಾ ಪತಿಯ ಹೆಸರು' : "Father or Husband's Name"} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
+                <label style={labelStyle}>FATHER'S / HUSBAND'S NAME</label>
+                <input type="text" {...register('fatherHusbandName')} placeholder="Father or Husband's Name" style={inputStyle} />
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
+            {/* Row 2: Age, Occupation */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
               <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ವಯಸ್ಸು' : 'AGE'}
-                </label>
-                <input type="number" {...register('age')} min="0" max="120" placeholder="e.g. 35" style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
+                <label style={labelStyle}>(b) AGE</label>
+                <input type="number" {...register('complainantAge')} min="0" max="120" placeholder="e.g. 25" style={inputStyle} />
               </div>
-
               <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಲಿಂಗ' : 'GENDER'}
-                </label>
-                <Controller
-                  control={control}
-                  name="gender"
+                <label style={labelStyle}>(c) OCCUPATION</label>
+                <input type="text" {...register('complainantOccupation')} placeholder="Occupation" style={inputStyle} />
+              </div>
+            </div>
+
+            {/* Row 3: Religion, Caste */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>(d) RELIGION</label>
+                <input type="text" {...register('complainantReligion')} placeholder="Religion" style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>(e) CASTE</label>
+                <input type="text" {...register('complainantCaste')} placeholder="Caste" style={inputStyle} />
+              </div>
+            </div>
+
+            {/* Row 4: Email, Phone */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>(f) EMAIL</label>
+                <input type="email" {...register('complainantEmail')} placeholder="Email address" style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>(g) PHONE NO.</label>
+                <input type="tel" maxLength={10} inputMode="numeric"
+                  {...register('complainantPhone', {
+                    pattern: { value: /^[0-9]{10}$/, message: 'Must be 10 digits' },
+                    onChange: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); }
+                  })}
+                  placeholder="10-digit phone number" style={inputStyle} />
+                {errors.complainantPhone && <span className="error-message">{errors.complainantPhone.message}</span>}
+              </div>
+            </div>
+
+            {/* Row 5: Sex, Nationality */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>(h) SEX</label>
+                <Controller control={control} name="complainantSex"
                   render={({ field: { value, onChange } }) => (
-                    <CustomSelect
-                      value={value}
-                      onChange={onChange}
+                    <CustomSelect value={value} onChange={onChange}
                       options={[
-                        { value: 'Male', label: language === 'kn' ? 'ಪುರುಷ (Male)' : 'Male' },
-                        { value: 'Female', label: language === 'kn' ? 'ಮಹಿಳೆ (Female)' : 'Female' },
-                        { value: 'Other', label: language === 'kn' ? 'ಇತರೆ (Other)' : 'Other' }
-                      ]}
-                      placeholder={language === 'kn' ? '-- ಲಿಂಗ ಆಯ್ಕೆಮಾಡಿ --' : '-- Select Gender --'}
-                    />
-                  )}
-                />
+                        { value: 'Male', label: 'Male' },
+                        { value: 'Female', label: 'Female' },
+                        { value: 'Other', label: 'Other' }
+                      ]} placeholder="Select..." />
+                  )} />
               </div>
-
               <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಗುರುತಿನ ಚೀಟಿ ಸಂಖ್ಯೆ' : 'IDENTIFICATION / AADHAAR NO.'}
-                </label>
-                <input type="text" {...register('aadhaarNumber')} placeholder={language === 'kn' ? 'ಉದಾ: 1234 5678 9012' : 'e.g. 1234 5678 9012'} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
+                <label style={labelStyle}>(i) NATIONALITY</label>
+                <input type="text" {...register('complainantNationality')} placeholder="e.g. India" defaultValue="India" style={inputStyle} />
               </div>
             </div>
 
-            <div className="form-group">
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                {language === 'kn' ? 'ನಿವಾಸದ ಪೂರ್ಣ ವಿಳಾಸ' : 'RESIDENTIAL ADDRESS'} *
-              </label>
-              <textarea rows={2} {...register('address', { required: 'Address is required' })} placeholder={language === 'kn' ? 'ಮನೆ ಸಂಖ್ಯೆ, ಬೀದಿ, ಗ್ರಾಮ/ನಗರ, ತಾಲೂಕು' : 'House No, Street, Village/Town, Taluk'} style={{ width: '100%', resize: 'vertical', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontFamily: 'inherit' }} />
-              {errors.address && <span className="error-message">{errors.address.message}</span>}
+            {/* Row 6: Passport No, Date of Issue */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>(j) PASSPORT NO.</label>
+                <input type="text" {...register('complainantPassportNo')} placeholder="Passport number (if any)" style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>DATE OF ISSUE</label>
+                <input type="date" {...register('complainantPassportDateOfIssue')} style={inputStyle}
+                  onClick={(e) => { try { e.target.showPicker(); } catch(err) {} }} />
+              </div>
+            </div>
+
+            {/* Row 7: Address */}
+            <div className="form-group" style={{ marginBottom: '1rem' }}>
+              <label style={labelStyle}>(k) ADDRESS *</label>
+              <textarea rows={2} {...register('complainantAddress', { required: 'Address required' })} placeholder="Full residential address" style={{ ...inputStyle, minHeight: '60px', resize: 'vertical' }} />
+              {errors.complainantAddress && <span className="error-message">{errors.complainantAddress.message}</span>}
               {/\d+[\u0c95-\u0cb9](?![\u0c82\u0c83\u0cbe-\u0ccd])/.test(watchAddress || '') && (
                 <span style={{ color: 'var(--color-warning)', fontSize: '12px', fontWeight: '500', marginTop: '0.25rem', display: 'block' }}>
-                  ⚠️ {language === 'kn' 
-                    ? 'ಗಮನಿಸಿ: ಈ ಕ್ಷೇತ್ರದಲ್ಲಿ ಲಿಪ್ಯಂತರ ದೋಷವಿರಬಹುದು, ದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ.' 
-                    : 'Please verify this field for transcription accuracy.'}
+                  ⚠️ {language === 'kn' ? 'ಲಿಪ್ಯಂತರ ದೋಷವಿರಬಹುದು, ಪರಿಶೀಲಿಸಿ.' : 'Please verify for transcription accuracy.'}
                 </span>
               )}
             </div>
+
+            {/* Row 8: Seen or Heard — AI extracted text, editable */}
+            <div className="form-group">
+              <label style={labelStyle}>(l) WHETHER COMPLAINANT HAS SEEN THE OCCURRENCE OR MERELY HEARD OF IT</label>
+              <input type="text" {...register('complainantSeenHeard')} placeholder={language === 'kn' ? 'ಉದಾ: ಕಣ್ಣಾರೆ ಕಂಡಿದ್ದಾರೆ / ಇತರರಿಂದ ಕೇಳಿದ್ದಾರೆ' : 'e.g. Seen / Heard'} style={inputStyle} />
+            </div>
           </div>
 
-          {/* CARD 2: Incident Details & Legal Narrative */}
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 6: Details of Accused
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <AlertTriangle size={18} style={{ color: 'var(--color-navy)' }} />
+                <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                  {language === 'kn' ? '೬. ಆರೋಪಿಗಳ ವಿವರಗಳು' : '6. Details of Known/Suspected/Unknown Accused'}
+                </h3>
+              </div>
+              {!readOnly && (
+              <button type="button" onClick={() => {
+                const curr = watch('accusedDetails') || [];
+                setValue('accusedDetails', [...curr, { name: '', fatherName: '', type: 'Accused', personType: '', sex: '', age: '', address: '', occupation: '' }]);
+              }} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--color-navy)', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>
+                <Plus size={14} /> Add Accused
+              </button>
+              )}
+            </div>
+
+            {(watch('accusedDetails') || []).length > 0 ? (
+              <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead>
+                    <tr style={{ background: 'linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%)' }}>
+                      <th style={{ ...thStyle, width: '50px', textAlign: 'center' }}>#</th>
+                      <th style={{ ...thStyle, minWidth: '140px' }}>Name</th>
+                      <th style={{ ...thStyle, minWidth: '130px' }}>Father Name</th>
+                      <th style={{ ...thStyle, minWidth: '160px' }}>Address</th>
+                      <th style={{ ...thStyle, width: '90px' }}>Type</th>
+                      <th style={{ ...thStyle, width: '70px' }}>Sex</th>
+                      <th style={{ ...thStyle, width: '60px' }}>Age</th>
+                      <th style={{ ...thStyle, minWidth: '110px' }}>Occupation</th>
+                      <th style={{ ...thStyle, width: '44px', textAlign: 'center' }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(watch('accusedDetails') || []).map((acc, idx) => (
+                      <tr key={idx} style={{ background: idx % 2 === 0 ? '#ffffff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}>
+                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: '700', color: '#64748b', fontSize: '13px' }}>{idx + 1}</td>
+                        <td style={tdStyle}><input type="text" value={acc.name || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Full name" /></td>
+                        <td style={tdStyle}><input type="text" value={acc.fatherName || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], fatherName: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Father/Husband" /></td>
+                        <td style={tdStyle}><input type="text" value={acc.address || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Address" /></td>
+                        <td style={tdStyle}><input type="text" value={acc.type || 'Accused'} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], type: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} /></td>
+                        <td style={tdStyle}><input type="text" value={acc.sex || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="M/F" /></td>
+                        <td style={tdStyle}><input type="text" value={acc.age || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Age" /></td>
+                        <td style={tdStyle}><input type="text" value={acc.occupation || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Occupation" /></td>
+                        {!readOnly && (
+                        <td style={{ ...tdStyle, textAlign: 'center' }}>
+                          <button type="button" onClick={() => {
+                            const curr = [...(watch('accusedDetails') || [])];
+                            curr.splice(idx, 1);
+                            setValue('accusedDetails', curr);
+                          }} style={{ background: '#fef2f2', border: '1px solid #fecaca', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', width: '32px', height: '32px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                            onMouseEnter={e => { e.currentTarget.style.background='#fee2e2'; e.currentTarget.style.borderColor='#fca5a5'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background='#fef2f2'; e.currentTarget.style.borderColor='#fecaca'; }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div style={{ padding: '1.5rem', border: '1px dashed #cbd5e1', borderRadius: '8px', textAlign: 'center' }}>
+                <p style={{ color: '#94a3b8', fontSize: '13px', margin: 0 }}>
+                  {language === 'kn' ? 'ಆರೋಪಿಗಳ ವಿವರಗಳು AI ನಿಂದ ಸ್ವಯಂ-ಭರ್ತಿಯಾಗುತ್ತವೆ' : 'Accused details will be auto-populated from AI extraction. Click "+ Add Accused" to add manually.'}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 7: Details of Victims
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <User size={18} style={{ color: 'var(--color-navy)' }} />
+                <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                  {language === 'kn' ? '೭. ಗಾಯಾಳುಗಳ ವಿವರಗಳು' : '7. Details of Victims with Full Particulars'}
+                </h3>
+              </div>
+              {!readOnly && (
+              <button type="button" onClick={() => {
+                const curr = watch('victimDetails') || [];
+                setValue('victimDetails', [...curr, { name: '', address: '', injuryType: '', sex: '', age: '', occupation: '' }]);
+              }} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--color-navy)', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>
+                <Plus size={14} /> Add Victim
+              </button>
+              )}
+            </div>
+
+            {(watch('victimDetails') || []).length > 0 ? (
+              <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead>
+                    <tr style={{ background: 'linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%)' }}>
+                      <th style={{ ...thStyle, width: '50px', textAlign: 'center' }}>#</th>
+                      <th style={{ ...thStyle, minWidth: '150px' }}>Name</th>
+                      <th style={{ ...thStyle, minWidth: '180px' }}>Address</th>
+                      <th style={{ ...thStyle, width: '100px' }}>Injury Type</th>
+                      <th style={{ ...thStyle, width: '70px' }}>Sex</th>
+                      <th style={{ ...thStyle, width: '60px' }}>Age</th>
+                      <th style={{ ...thStyle, minWidth: '110px' }}>Occupation</th>
+                      <th style={{ ...thStyle, width: '44px', textAlign: 'center' }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(watch('victimDetails') || []).map((vic, idx) => (
+                      <tr key={idx} style={{ background: idx % 2 === 0 ? '#ffffff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}>
+                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: '700', color: '#64748b', fontSize: '13px' }}>{idx + 1}</td>
+                        <td style={tdStyle}><input type="text" value={vic.name || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Full name" /></td>
+                        <td style={tdStyle}><input type="text" value={vic.address || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Address" /></td>
+                        <td style={tdStyle}><input type="text" value={vic.injuryType || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], injuryType: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Type" /></td>
+                        <td style={tdStyle}><input type="text" value={vic.sex || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="M/F" /></td>
+                        <td style={tdStyle}><input type="text" value={vic.age || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Age" /></td>
+                        <td style={tdStyle}><input type="text" value={vic.occupation || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Occupation" /></td>
+                        {!readOnly && (
+                        <td style={{ ...tdStyle, textAlign: 'center' }}>
+                          <button type="button" onClick={() => {
+                            const curr = [...(watch('victimDetails') || [])];
+                            curr.splice(idx, 1);
+                            setValue('victimDetails', curr);
+                          }} style={{ background: '#fef2f2', border: '1px solid #fecaca', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', width: '32px', height: '32px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                            onMouseEnter={e => { e.currentTarget.style.background='#fee2e2'; e.currentTarget.style.borderColor='#fca5a5'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background='#fef2f2'; e.currentTarget.style.borderColor='#fecaca'; }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div style={{ padding: '1.5rem', border: '1px dashed #cbd5e1', borderRadius: '8px', textAlign: 'center' }}>
+                <p style={{ color: '#94a3b8', fontSize: '13px', margin: 0 }}>
+                  {language === 'kn' ? 'ಗಾಯಾಳುಗಳ ವಿವರಗಳು AI ನಿಂದ ಸ್ವಯಂ-ಭರ್ತಿಯಾಗುತ್ತವೆ' : 'Victim details will be auto-populated from AI extraction. Click "+ Add Victim" to add manually.'}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 8: Property Stolen / Involved
+              ════════════════════════════════════════════════════════════════ */}
           <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <FileText size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೨. ಘಟನೆಯ ವಿವರಗಳು & ಕಾನೂನಾತ್ಮಕ ವಿವರಣೆ' : '2. Incident Particulars & Legal Narrative'}
+                {language === 'kn' ? '೮. ಕಳ್ಳತನಕ್ಕೊಳಗಾದ ಆಸ್ತಿಯ ವಿವರ' : '8. Particulars of Property Stolen / Involved'}
               </h3>
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
-              <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಘಟನೆ ನಡೆದ ದಿನಾಂಕ' : 'INCIDENT DATE'} *
-                </label>
-                <input
-                  type="date"
-                  {...register('incidentDate', { required: 'Incident date is required' })}
-                  style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }}
-                  onClick={(e) => {
-                    try {
-                      e.target.showPicker();
-                    } catch (err) {
-                      console.warn("showPicker not supported", err);
-                    }
-                  }}
-                />
-                {errors.incidentDate && <span className="error-message">{errors.incidentDate.message}</span>}
-              </div>
-
-              <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಘಟನೆ ನಡೆದ ಸಮಯ' : 'INCIDENT TIME'} *
-                </label>
-                <Controller
-                  control={control}
-                  name="incidentTime"
-                  rules={{ required: 'Incident time is required' }}
-                  render={({ field: { value, onChange } }) => (
-                    <CustomTimePicker
-                      value={value}
-                      onChange={onChange}
-                    />
-                  )}
-                />
-                {errors.incidentTime && <span className="error-message">{errors.incidentTime.message}</span>}
-              </div>
-
-              <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಘಟನೆಯ ಸ್ವರೂಪ' : 'NATURE OF INCIDENT'}
-                </label>
-                <Controller
-                  control={control}
-                  name="incidentNature"
-                  render={({ field: { value, onChange } }) => (
-                    <CustomSelect
-                      value={value}
-                      onChange={onChange}
-                      options={incidentNatures.map(n => ({
-                        value: n.value,
-                        label: language === 'kn' ? (n.labelKn || n.label) : n.label
-                      }))}
-                      placeholder="Select nature..."
-                    />
-                  )}
-                />
-              </div>
+            <div className="form-group" style={{ marginBottom: '1rem' }}>
+              <label style={labelStyle}>PROPERTY DETAILS</label>
+              <textarea rows={2} {...register('propertyStolenDetails')} placeholder="Details of property stolen/involved" style={{ ...inputStyle, minHeight: '60px', resize: 'vertical' }} />
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
-              <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಘಟನೆ ನಡೆದ ಸ್ಥಳ' : 'INCIDENT LOCATION'} *
-                </label>
-                <input type="text" {...register('incidentLocation', { required: 'Incident location is required' })} placeholder={language === 'kn' ? 'ಘಟನೆ ನಡೆದ ಸ್ಥಳದ ಹೆಸರು' : 'Exact Location of Incident'} style={{ width: '100%', height: '44px', minHeight: '44px', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.65rem 0.85rem', fontSize: '13.5px', boxSizing: 'border-box' }} />
-                {errors.incidentLocation && <span className="error-message">{errors.incidentLocation.message}</span>}
-              </div>
-
-              <div className="form-group">
-                <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                  {language === 'kn' ? 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ' : 'JURISDICTION CONFIRMED'} *
-                </label>
-                <Controller
-                  control={control}
-                  name="jurisdictionConfirmed"
-                  rules={{ required: language === 'kn' ? 'ಠಾಣಾ ವ್ಯಾಪ್ತಿ ದೃಢೀಕರಣ ಕಡ್ಡಾಯವಾಗಿದೆ' : 'Jurisdiction confirmation is required' }}
-                  render={({ field: { value, onChange } }) => (
-                    <CustomSelect
-                      value={value}
-                      onChange={onChange}
-                      hasError={!!errors.jurisdictionConfirmed}
-                      options={[
-                        { value: 'yes', label: language === 'kn' ? 'ಹೌದು (ಈ ಠಾಣಾ ವ್ಯಾಪ್ತಿ)' : 'Yes (Inside Station Jurisdiction)' },
-                        { value: 'no', label: language === 'kn' ? 'ಇಲ್ಲ (ಇತರ ಠಾಣಾ ವರ್ಗಾವಣೆ)' : 'No (Transfer to Other Station)' }
-                      ]}
-                      placeholder={language === 'kn' ? 'ವ್ಯಾಪ್ತಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ...' : 'Select jurisdiction...'}
-                    />
-                  )}
-                />
-                {errors.jurisdictionConfirmed && <span className="error-message">{errors.jurisdictionConfirmed.message}</span>}
-              </div>
-            </div>
-
             <div className="form-group">
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#1e293b', letterSpacing: '0.03em', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                {language === 'kn' ? 'ಘಟನೆಯ ಪೂರ್ಣ ವಿವರಣೆ' : 'INCIDENT DESCRIPTION / NARRATIVE'} *
-              </label>
+              <label style={labelStyle}>TOTAL VALUE OF PROPERTY STOLEN / INVOLVED</label>
+              <input type="text" {...register('propertyTotalValue')} placeholder="e.g. Rs. 50,000/-" style={inputStyle} />
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 9: Inquest Report
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <FileText size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೯. ವಿಚಾರಣಾ ವರದಿ' : '9. Inquest Report / U.D. Case No. if any'}
+              </h3>
+            </div>
+            <div className="form-group">
+              <input type="text" {...register('inquestReportNo')} placeholder="U.D. Case No. (if applicable)" style={inputStyle} />
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 10: FIR Contents
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <FileText size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೧೦. ಪ್ರಥಮ ಮಾಹಿತಿ ವರದಿ ವಿಷಯ' : '10. FIR Contents'}
+              </h3>
+            </div>
+            <div className="form-group">
               <textarea
-                rows={10}
-                {...register('incidentDescription', { required: 'Description is required' })}
-                placeholder={language === 'kn' ? 'ಘಟನೆಯ ಸಂಪೂರ್ಣ ವಿವರವನ್ನು ಇಲ್ಲಿದಾಖಲಿಸಿ...' : 'Full chronological details of the complaint...'}
+                rows={12}
+                {...register('firContents', { required: 'FIR contents are required' })}
+                placeholder={language === 'kn' ? 'ಘಟನೆಯ ಸಂಪೂರ್ಣ ವಿವರವನ್ನು ಇಲ್ಲಿ ದಾಖಲಿಸಿ...' : 'Full chronological details of the complaint...'}
                 style={{
                   width: '100%',
-                  minHeight: '240px',
+                  minHeight: '280px',
                   fontSize: '14.5px',
                   lineHeight: '1.8',
                   padding: '14px 16px',
                   borderRadius: '8px',
                   border: '1px solid #cbd5e1',
                   resize: 'vertical',
-                  fontFamily: 'inherit'
+                  fontFamily: 'inherit',
+                  boxSizing: 'border-box'
                 }}
               />
-              {errors.incidentDescription && <span className="error-message">{errors.incidentDescription.message}</span>}
+              {errors.firContents && <span className="error-message">{errors.firContents.message}</span>}
             </div>
           </div>
 
-          {/* CARD 3: Supporting Evidence & Attachments */}
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 11: Action Taken
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <Shield size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೧೧. ಕ್ರಮ ಕೈಗೊಳ್ಳಲಾಗಿದೆ' : '11. Action Taken: Since the above report reveals commission of offence(s) u/s as mentioned at Item No. 2'}
+              </h3>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>(a) ACTION TAKEN</label>
+                <Controller control={control} name="actionTaken" defaultValue="Investigation"
+                  render={({ field: { value, onChange } }) => (
+                    <CustomSelect value={value} onChange={onChange}
+                      options={[
+                        { value: 'Investigation', label: 'Investigation' },
+                        { value: 'Registered & Referred to Court', label: 'Registered & Referred to Court' },
+                        { value: 'Referred to concerned PS', label: 'Referred to concerned PS' },
+                        { value: 'FIR Registered', label: 'FIR Registered' },
+                        { value: 'Preliminary Enquiry', label: 'Preliminary Enquiry' }
+                      ]}
+                      placeholder="Select action..." />
+                  )} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>(b) IS THE FIR READ OVER AND EXPLAINED TO THE COMPLAINANT AND A COPY GIVEN FREE OF COST?</label>
+                <Controller control={control} name="firReadOver" defaultValue="Yes"
+                  render={({ field: { value, onChange } }) => (
+                    <CustomSelect value={value} onChange={onChange}
+                      options={[
+                        { value: 'Yes', label: 'Yes' },
+                        { value: 'No', label: 'No' }
+                      ]}
+                      placeholder="Select..." />
+                  )} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>(c) IF OFFICER DECLINES TO INVESTIGATE U/S 157 Cr.PC — REASONS</label>
+                <textarea rows={3} {...register('declineReason')} placeholder={language === 'kn' ? 'ಕಾರಣಗಳನ್ನು ದಾಖಲಿಸಿ (ಅನ್ವಯಿಸಿದರೆ)' : 'Type reasons if applicable...'} style={{ ...inputStyle, minHeight: '80px', resize: 'vertical' }} />
+              </div>
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 12: Signature / Thumb Impression of Complainant
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <Check size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೧೨. ಫಿರ್ಯಾದಿದಾರರ ಸಹಿ / ಹೆಬ್ಬೆರಳಿನ ಗುರುತು' : '12. Signature / Thumb Impression of the Complainant'}
+              </h3>
+            </div>
+            <div style={{ padding: '1rem', border: '1px dashed #cbd5e1', borderRadius: '8px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              {language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರ ಸಹಿ / ಹೆಬ್ಬೆರಳಿನ ಗುರುತು — ನೋಂದಣಿ ಸಮಯದಲ್ಲಿ ಪಡೆಯಲಾಗುವುದು' : 'Complainant signature / thumb impression — obtained during registration'}
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SECTION 13: Date & Time of Dispatch to Court + PC/HC Details
+              ════════════════════════════════════════════════════════════════ */}
+          <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+              <Calendar size={18} style={{ color: 'var(--color-navy)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+                {language === 'kn' ? '೧೩. ನ್ಯಾಯಾಲಯಕ್ಕೆ ರವಾನೆ ವಿವರ' : '13. Court Dispatch Details'}
+              </h3>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="form-group">
+                <label style={labelStyle}>DATE & TIME OF DISPATCH TO COURT</label>
+                <input type="datetime-local" {...register('courtDispatchDateTime')} style={inputStyle} />
+              </div>
+              <div className="form-group">
+                <label style={labelStyle}>NAME OF PC/HC WHO CARRIED FIR TO COURT</label>
+                <input type="text" {...register('carriedByName')} placeholder="e.g. S B KOPPAD - HC, 1259" style={inputStyle} />
+              </div>
+            </div>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════
+              SUPPORTING EVIDENCE & ATTACHMENTS (System Feature - Not Part of Official FIR)
+              ════════════════════════════════════════════════════════════════ */}
           <div style={{ background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--box-shadow-subtle)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <FileCheck size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೩. ಪೂರಕ ಸಾಕ್ಷ್ಯಗಳು ಮತ್ತು ದಾಖಲೆಗಳು' : '3. Supporting Evidence & Attachments'}
+                {language === 'kn' ? 'ಪೂರಕ ಸಾಕ್ಷ್ಯಗಳು ಮತ್ತು ದಾಖಲೆಗಳು' : 'Supporting Evidence & Attachments'}
               </h3>
             </div>
 
+            {!readOnly && (
+            <>
             <input
               type="file"
               ref={fileInputRef}
@@ -626,46 +1120,25 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             />
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('documents')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-              >
+              <button type="button" onClick={() => handleCategoryUploadClick('documents')} className="btn btn-outline" style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 <FileText size={14} style={{ color: '#0284c7' }} />
                 <span>{language === 'kn' ? '+ ದಾಖಲೆ / PDF ಸೇರಿಸಿ' : '+ Add Document / PDF'}</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('images')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-              >
+              <button type="button" onClick={() => handleCategoryUploadClick('images')} className="btn btn-outline" style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Camera size={14} style={{ color: '#16a34a' }} />
                 <span>{language === 'kn' ? '+ ಫೋಟೋ ಸೇರಿಸಿ' : '+ Add Photo'}</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('videos')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-              >
+              <button type="button" onClick={() => handleCategoryUploadClick('videos')} className="btn btn-outline" style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Video size={14} style={{ color: '#dc2626' }} />
                 <span>{language === 'kn' ? '+ CCTV ವೀಡಿಯೊ ಸೇರಿಸಿ' : '+ Add CCTV Video'}</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('audio')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-              >
+              <button type="button" onClick={() => handleCategoryUploadClick('audio')} className="btn btn-outline" style={{ fontSize: '12px', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Mic size={14} style={{ color: '#9333ea' }} />
                 <span>{language === 'kn' ? '+ ಆಡಿಯೋ ಕ್ಲಿಪ್ ಸೇರಿಸಿ' : '+ Add Audio Clip'}</span>
               </button>
             </div>
+            </>
+            )}
 
             {uploadedFiles.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
@@ -674,61 +1147,20 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
                   let badgeBg = '#e0f2fe';
                   let badgeText = '#0369a1';
                   let IconComp = FileText;
-
-                  if (cat === 'images') {
-                    badgeBg = '#dcfce7';
-                    badgeText = '#15803d';
-                    IconComp = Camera;
-                  } else if (cat === 'videos') {
-                    badgeBg = '#fee2e2';
-                    badgeText = '#b91c1c';
-                    IconComp = Video;
-                  } else if (cat === 'audio') {
-                    badgeBg = '#f3e8ff';
-                    badgeText = '#7e22ce';
-                    IconComp = Mic;
-                  }
-
+                  if (cat === 'images') { badgeBg = '#dcfce7'; badgeText = '#15803d'; IconComp = Camera; }
+                  else if (cat === 'videos') { badgeBg = '#fee2e2'; badgeText = '#b91c1c'; IconComp = Video; }
+                  else if (cat === 'audio') { badgeBg = '#f3e8ff'; badgeText = '#7e22ce'; IconComp = Mic; }
                   return (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justify: 'space-between',
-                        backgroundColor: 'var(--color-off-white)',
-                        border: '1px solid var(--color-border)',
-                        padding: '0.55rem 0.85rem',
-                        borderRadius: '8px',
-                        fontSize: '12px'
-                      }}
-                    >
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', justify: 'space-between', backgroundColor: 'var(--color-off-white)', border: '1px solid var(--color-border)', padding: '0.55rem 0.85rem', borderRadius: '8px', fontSize: '12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                         <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.2rem 0.4rem', borderRadius: '4px', fontSize: '10px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-                          <IconComp size={12} />
-                          {cat.toUpperCase()}
+                          <IconComp size={12} />{cat.toUpperCase()}
                         </span>
                         <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>{f.name}</span>
                         <span style={{ color: '#64748b', fontSize: '11px' }}>({(f.size / 1024).toFixed(1)} KB)</span>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveEvidenceFile(i)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#ef4444',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.25rem',
-                          fontSize: '11px',
-                          fontWeight: '600'
-                        }}
-                      >
-                        <Trash2 size={14} />
-                        <span>{language === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove'}</span>
+                      <button type="button" onClick={() => handleRemoveEvidenceFile(i)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '11px', fontWeight: '600' }}>
+                        <Trash2 size={14} /><span>{language === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove'}</span>
                       </button>
                     </div>
                   );
@@ -744,6 +1176,8 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
         </div>
 
         {/* ── Prominent Bottom Action Dock Bar (Clean Left-Right Balance) ───────── */}
+        {/* ── Action Dock (hidden in readOnly mode) ──────────────────────────────── */}
+        {!readOnly && (
         <div className="mobile-action-dock" style={{
           marginTop: '2rem',
           display: 'flex',
@@ -797,6 +1231,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             </button>
           </div>
         </div>
+        )}
 
       </form>
 

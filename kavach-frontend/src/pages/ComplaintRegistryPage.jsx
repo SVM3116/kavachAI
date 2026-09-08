@@ -8,7 +8,7 @@ import { API_BASE_URL } from '../config';
 import { fmtIST, fmtISTDate } from '../utils/istTime';
 import {
   FolderLock, Search, FileText, Download, Printer, ArrowLeft,
-  Trash2, Play, Eye, Edit3, Shield, ShieldCheck, Users,
+  Trash2, Play, Eye, Shield, ShieldCheck, Users,
   Clock, User, MapPin, Phone, Calendar, AlertCircle,
   CheckCircle, XCircle, ChevronDown, ChevronUp, Mic,
   Image as ImageIcon, Video, FileArchive, Plus, X, Camera,
@@ -78,272 +78,134 @@ const getFileBadge = (url = '') => {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-const SectionHeader = ({ title }) => (
+/** Numbered FIR Section Card — navy header with number + title, white body */
+const FirSectionCard = ({ num, titleKn, titleEn, children, style = {} }) => (
   <div style={{
-    borderBottom: '1px solid var(--color-border)',
-    paddingBottom: '8px',
-    marginBottom: '14px'
+    background: '#ffffff',
+    border: '1px solid #d1d5db',
+    borderRadius: '10px',
+    overflow: 'hidden',
+    marginBottom: '16px',
+    boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+    ...style
   }}>
-    <span style={{ fontWeight: '700', fontSize: '12.5px', letterSpacing: '0.05em', color: 'var(--color-navy)', textTransform: 'uppercase' }}>
-      {title}
-    </span>
+    <div style={{
+      background: 'linear-gradient(135deg, var(--color-navy) 0%, #1a3a5c 100%)',
+      padding: '10px 18px',
+      display: 'flex', alignItems: 'center', gap: '10px'
+    }}>
+      {num && (
+        <span style={{
+          background: 'rgba(255,255,255,0.18)', borderRadius: '6px', padding: '2px 10px',
+          fontWeight: '800', fontSize: '13px', color: '#ffffff', minWidth: '24px', textAlign: 'center'
+        }}>{num}</span>
+      )}
+      <div>
+        {titleKn && <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.8)', fontWeight: '500', marginRight: '8px' }}>{titleKn}</span>}
+        <span style={{ fontSize: '13px', color: '#ffffff', fontWeight: '700', letterSpacing: '0.03em' }}>{titleEn}</span>
+      </div>
+    </div>
+    <div style={{ padding: '16px 18px' }}>
+      {children}
+    </div>
+  </div>
+);
+
+/** System section card — lighter header for non-FIR sections */
+const SystemSectionCard = ({ icon, title, children, style = {} }) => (
+  <div style={{
+    background: '#ffffff', border: '1px solid #d1d5db', borderRadius: '10px',
+    overflow: 'hidden', marginBottom: '16px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)', ...style
+  }}>
+    <div style={{
+      background: '#f1f5f9', borderBottom: '1px solid #d1d5db',
+      padding: '10px 18px', display: 'flex', alignItems: 'center', gap: '8px'
+    }}>
+      {icon}
+      <span style={{ fontWeight: '700', fontSize: '12.5px', letterSpacing: '0.04em', color: 'var(--color-navy)', textTransform: 'uppercase' }}>{title}</span>
+    </div>
+    <div style={{ padding: '16px 18px' }}>{children}</div>
+  </div>
+);
+
+/** Grid layout for field rows */
+const FieldGrid = ({ cols = 2, children }) => (
+  <div style={{
+    display: 'grid',
+    gridTemplateColumns: `repeat(${cols}, 1fr)`,
+    gap: '14px 24px'
+  }}>{children}</div>
+);
+
+/** Read-only field: bold label + plain value */
+const Field = ({ label, value, fullWidth = false }) => (
+  <div style={{ ...(fullWidth ? { gridColumn: '1 / -1' } : {}) }}>
+    <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '3px' }}>{label}</div>
+    <div style={{ fontSize: '13.5px', fontWeight: '500', color: 'var(--color-navy)', wordBreak: 'break-word', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>{value || '-'}</div>
+  </div>
+);
+
+/** Bordered data table for accused/victims */
+const DataTable = ({ headers, rows, emptyText }) => {
+  if (!rows || rows.length === 0) {
+    return <p style={{ fontSize: '13px', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>{emptyText || 'No data available'}</p>;
+  }
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+        <thead>
+          <tr>
+            {headers.map((h, i) => (
+              <th key={i} style={{
+                padding: '8px 12px', background: '#f1f5f9', border: '1px solid #d1d5db',
+                fontWeight: '700', fontSize: '10.5px', color: 'var(--color-navy)', textTransform: 'uppercase',
+                letterSpacing: '0.04em', textAlign: 'left'
+              }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, ri) => (
+            <tr key={ri}>
+              {row.map((cell, ci) => (
+                <td key={ci} style={{
+                  padding: '8px 12px', border: '1px solid #e2e8f0',
+                  fontSize: '12.5px', color: '#1e293b',
+                  background: ri % 2 === 0 ? '#ffffff' : '#f8fafc'
+                }}>{cell || '-'}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+// Legacy components — kept for compatibility
+const SectionHeader = ({ title }) => (
+  <div style={{ borderBottom: '1px solid var(--color-border)', paddingBottom: '8px', marginBottom: '14px' }}>
+    <span style={{ fontWeight: '700', fontSize: '12.5px', letterSpacing: '0.05em', color: 'var(--color-navy)', textTransform: 'uppercase' }}>{title}</span>
   </div>
 );
 
 const InfoRow = ({ label, value }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
     <span style={{ fontSize: '10px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
-    <span style={{ fontSize: '13.5px', fontWeight: '500', color: 'var(--color-navy)', wordBreak: 'break-word' }}>{value || '—'}</span>
+    <span style={{ fontSize: '13.5px', fontWeight: '500', color: 'var(--color-navy)', wordBreak: 'break-word' }}>{value || 'Not Available'}</span>
   </div>
 );
 
 const Card = ({ children, style = {} }) => (
   <div style={{
-    background: '#ffffff',
-    border: '1px solid var(--color-border)',
-    borderRadius: '6px',
-    padding: '16px 18px',
-    boxSizing: 'border-box',
-    ...style
-  }}>
-    {children}
-  </div>
+    background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px',
+    padding: '16px 18px', boxSizing: 'border-box', ...style
+  }}>{children}</div>
 );
 
 // ─── Edit History Timeline (Government Audit Log Style) ───────────────────────
 
-const EditHistoryTimeline = ({ caseRefNo, token }) => {
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState({});
 
-  useEffect(() => {
-    if (!caseRefNo) return;
-    setLoading(true);
-    const authToken = token || localStorage.getItem('kavach_token');
-    axios.get(`${API_BASE_URL}/api/cases/${encodeURIComponent(caseRefNo)}/history`, {
-      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
-    })
-      .then(r => setHistory(r.data.history || []))
-      .catch(() => setHistory([]))
-      .finally(() => setLoading(false));
-  }, [caseRefNo, token]);
-
-  if (loading) return <div style={{ color: 'var(--color-text-secondary)', fontSize: '13px', padding: '12px 0' }}>Loading edit history…</div>;
-
-  if (!history.length) return (
-    <div style={{
-      textAlign: 'center', padding: '24px', background: '#f8fafc',
-      borderRadius: '6px', border: '1px solid var(--color-border)'
-    }}>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px', margin: 0 }}>
-        No edits have been recorded for this case record.
-      </p>
-    </div>
-  );
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      {history.map((h) => {
-        const isOpen = expanded[h.historyId] !== false; // default open
-        return (
-          <div key={h.historyId} style={{
-            background: '#ffffff',
-            border: '1px solid var(--color-border)',
-            borderRadius: '6px',
-            overflow: 'hidden'
-          }}>
-            {/* Audit Entry Header */}
-            <div
-              onClick={() => setExpanded(e => ({ ...e, [h.historyId]: !isOpen }))}
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '12px 16px', cursor: 'pointer',
-                background: '#f8fafc',
-                borderBottom: isOpen ? '1px solid var(--color-border)' : 'none',
-                flexWrap: 'wrap',
-                gap: '8px'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--color-navy)' }}>
-                    {h.editedByName || 'Station Officer'}
-                    <span style={{ fontWeight: '500', color: 'var(--color-text-secondary)', marginLeft: '8px', fontSize: '12.5px' }}>
-                      ({h.editedByDesignation || h.editedByKgid || 'Officer'})
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-                    <span>{fmt(h.editedAt)}</span>
-                    <span style={{ margin: '0 6px' }}>•</span>
-                    <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>
-                      {h.fieldsChanged?.length || 0} Field{(h.fieldsChanged?.length || 0) !== 1 ? 's' : ''} Modified
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                {h.editReason && (
-                  <span style={{
-                    fontSize: '11.5px', color: 'var(--color-text-secondary)',
-                    background: '#ffffff', border: '1px solid var(--color-border)',
-                    borderRadius: '4px', padding: '2px 8px', fontStyle: 'italic'
-                  }}>
-                    Reason: "{h.editReason}"
-                  </span>
-                )}
-                {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </div>
-            </div>
-
-            {/* Field Changes Audit Table */}
-            {isOpen && h.fieldsChanged?.length > 0 && (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                  <thead>
-                    <tr style={{ background: '#ffffff', borderBottom: '1px solid var(--color-border)' }}>
-                      <th style={{ padding: '8px 16px', textAlign: 'left', fontWeight: '700', color: 'var(--color-navy)', width: '25%', fontSize: '11px', textTransform: 'uppercase' }}>Field Name</th>
-                      <th style={{ padding: '8px 16px', textAlign: 'left', fontWeight: '700', color: '#b91c1c', width: '37.5%', fontSize: '11px', textTransform: 'uppercase' }}>Old Value</th>
-                      <th style={{ padding: '8px 16px', textAlign: 'left', fontWeight: '700', color: '#15803d', width: '37.5%', fontSize: '11px', textTransform: 'uppercase' }}>New Value</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {h.fieldsChanged.map((fc, fi) => (
-                      <tr key={fi} style={{ borderTop: '1px solid #f1f5f9' }}>
-                        <td style={{ padding: '8px 16px', fontWeight: '600', color: 'var(--color-navy)' }}>
-                          {fc.label || fc.field}
-                        </td>
-                        <td style={{ padding: '8px 16px', color: '#b91c1c', wordBreak: 'break-all' }}>
-                          {fc.old_value || '—'}
-                        </td>
-                        <td style={{ padding: '8px 16px', color: '#15803d', fontWeight: '500', wordBreak: 'break-all' }}>
-                          {fc.new_value || '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
-// ─── Edit Grant Panel ─────────────────────────────────────────────────────────
-
-const EditGrantPanel = ({ caseRefNo, token, officers }) => {
-  const [grants, setGrants] = useState([]);
-  const [grantBadge, setGrantBadge] = useState('');
-  const [msg, setMsg] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const fetchGrants = useCallback(() => {
-    const authToken = token || localStorage.getItem('kavach_token');
-    axios.get(`${API_BASE_URL}/api/cases/${encodeURIComponent(caseRefNo)}/edit-grants`, {
-      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
-    }).then(r => setGrants(r.data.grants || [])).catch(() => setGrants([]));
-  }, [caseRefNo, token]);
-
-  useEffect(() => { fetchGrants(); }, [fetchGrants]);
-
-  const handleGrant = async () => {
-    if (!grantBadge.trim()) return;
-    setLoading(true); setMsg('');
-    try {
-      const r = await axios.post(
-        `${API_BASE_URL}/api/cases/${encodeURIComponent(caseRefNo)}/grant-edit`,
-        { grantToKgidNumber: grantBadge.trim() },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      setMsg(r.data.message || 'Access granted.');
-      setGrantBadge('');
-      fetchGrants();
-    } catch (e) {
-      setMsg(e.response?.data?.detail || 'Failed to grant access.');
-    } finally { setLoading(false); }
-  };
-
-  const handleRevoke = async (badge) => {
-    try {
-      await axios.delete(
-        `${API_BASE_URL}/api/cases/${encodeURIComponent(caseRefNo)}/grant-edit/${badge}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      setMsg('Access revoked.');
-      fetchGrants();
-    } catch (e) {
-      setMsg(e.response?.data?.detail || 'Failed to revoke access.');
-    }
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {/* Active Grants List */}
-      {grants.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase' }}>Active Edit Permissions</div>
-          {grants.map(g => (
-            <div key={g.grantId} style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px', padding: '8px 12px'
-            }}>
-              <div>
-                <span style={{ fontWeight: '700', fontSize: '13px', color: 'var(--color-navy)' }}>{g.grantedToName}</span>
-                <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginLeft: '6px' }}>({g.grantedToKgid})</span>
-                <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', marginLeft: '10px' }}>
-                  Granted by {g.grantedByName} on {fmt(g.grantedAt)}
-                </span>
-              </div>
-              <button
-                onClick={() => handleRevoke(g.grantedToKgid)}
-                style={{
-                  background: '#ffffff', color: '#dc2626', border: '1px solid #dc2626',
-                  borderRadius: '4px', padding: '3px 10px', fontSize: '11.5px', cursor: 'pointer', fontWeight: '600'
-                }}
-              >
-                Revoke Access
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Grant Form Row */}
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '220px' }}>
-          <CustomSelect
-            value={grantBadge}
-            onChange={val => setGrantBadge(val)}
-            options={officers}
-            placeholder="— Select Subordinate Officer —"
-          />
-        </div>
-        <button
-          onClick={handleGrant}
-          disabled={loading || !grantBadge}
-          style={{
-            background: 'var(--color-navy)', color: '#ffffff', border: 'none',
-            borderRadius: '6px', padding: '8px 16px', fontSize: '13px', fontWeight: '700',
-            cursor: loading || !grantBadge ? 'not-allowed' : 'pointer', opacity: !grantBadge ? 0.6 : 1,
-            display: 'inline-flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap'
-          }}
-        >
-          Grant Access
-        </button>
-      </div>
-
-      {msg && (
-        <p style={{ fontSize: '12px', margin: 0, color: msg.includes('ranted') || msg.includes('success') ? '#15803d' : '#b91c1c', fontWeight: '600' }}>
-          {msg}
-        </p>
-      )}
-    </div>
-  );
-};
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -361,50 +223,25 @@ export const ComplaintRegistryPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [natureFilter, setNatureFilter] = useState('');
   const [selectedCase, setSelectedCase] = useState(null);
-  const [mode, setMode] = useState('view'); // 'view' | 'edit'
-
-  // Edit form state
-  const [editData, setEditData] = useState({});
-  const [editReason, setEditReason] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState('');
+  const [mode, setMode] = useState('view');
 
   // PDF state
   const [loadingPdf, setLoadingPdf] = useState(false);
 
-  // Officers list for grant panel
-  const [officers, setOfficers] = useState([]);
 
-  // Edit permission check
-  const [hasEditGrant, setHasEditGrant] = useState(false);
 
   // Sync state with URL caseRefNo parameter
   useEffect(() => {
     if (urlCaseRef) {
       const decodedRef = decodeURIComponent(urlCaseRef);
-      const isEditRoute = location.pathname.endsWith('/edit');
       getCaseByRef(decodedRef).then(c => {
         if (c) {
           setSelectedCase(c);
-          setMode(isEditRoute ? 'edit' : 'view');
+          setMode('view');
           if (c.status === 'Draft' || c.complaint_status === 'Draft' || c.isDraft) {
             setActiveTab('drafts');
           }
-          setEditData({
-            complainantName: c.complainantName || '',
-            fatherOrHusbandName: c.fatherOrHusbandName || '',
-            age: c.age || '',
-            gender: c.gender || 'Male',
-            mobileNumber: c.mobileNumber || '',
-            aadhaarNumber: c.aadhaarNumber || '',
-            address: c.address || '',
-            incidentDate: c.incidentDate || (c.incidentDateTime || '').split(/[T ]/)[0] || '',
-            incidentTime: c.incidentTime || (c.incidentDateTime || '').split(/[T ]/)[1] || '',
-            incidentLocation: c.incidentLocation || '',
-            incidentNature: c.incidentNature || '',
-            incidentDescription: c.incidentDescription || '',
-            jurisdictionConfirmed: c.jurisdictionConfirmed || 'Yes Within Jurisdiction',
-          });
+
         }
       });
     } else {
@@ -486,28 +323,7 @@ export const ComplaintRegistryPage = () => {
 
   const allNatures = [...new Set([...defaultCategories, ...allCases.map(c => c.incidentNature).filter(Boolean)])];
 
-  // Fetch officers list
-  useEffect(() => {
-    if (!token) return;
-    axios.get(`${API_BASE_URL}/api/users`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => setOfficers((r.data.users || r.data || []).filter(o => o.kgidNumber !== user?.kgidNumber)))
-      .catch(() => setOfficers([]));
-  }, [token, user]);
 
-  // When case selected — check edit grant
-  useEffect(() => {
-    if (!selectedCase || !user) { setHasEditGrant(false); return; }
-    if (isSenior(user)) { setHasEditGrant(true); return; }
-    const authToken = token || localStorage.getItem('kavach_token');
-    axios.get(`${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/edit-grants`, {
-      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
-    })
-      .then(r => {
-        const granted = (r.data.grants || []).some(g => g.grantedToKgid === user.kgidNumber);
-        setHasEditGrant(granted);
-      })
-      .catch(() => setHasEditGrant(false));
-  }, [selectedCase, token, user]);
 
   const openCase = (c) => {
     if (c && c.caseRefNo) {
@@ -583,47 +399,6 @@ export const ComplaintRegistryPage = () => {
     }
   };
 
-  const handleSaveEdit = async () => {
-    if (!editReason.trim()) { setSaveMsg(language === 'kn' ? '❌ ಬದಲಾವಣೆಯ ಕಾರಣವನ್ನು ನಮೂದಿಸುವುದು ಕಡ್ಡಾಯ.' : '❌ Edit reason is required.'); return; }
-    setSaving(true); setSaveMsg('');
-    try {
-      const r = await axios.put(
-        `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}`,
-        { ...editData, editReason },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (r.data.status === 'no_changes') {
-        setSaveMsg(language === 'kn' ? 'ℹ️ ಯಾವುದೇ ವಿವರಗಳನ್ನು ಬದಲಾಯಿಸಲಾಗಿಲ್ಲ.' : 'ℹ️ No fields were changed.');
-      } else {
-        setSaveMsg(`✅ ${r.data.message}`);
-        // Synchronize selectedCase state immediately so subsequent edits build on updated data
-        const updatedObj = {
-          ...selectedCase,
-          complainantName: editData.complainantName,
-          fatherOrHusbandName: editData.fatherOrHusbandName,
-          age: editData.age,
-          gender: editData.gender,
-          address: editData.address,
-          mobileNumber: editData.mobileNumber,
-          aadhaarNumber: editData.aadhaarNumber,
-          incidentDate: editData.incidentDate,
-          incidentTime: editData.incidentTime,
-          incidentLocation: editData.incidentLocation,
-          incidentNature: editData.incidentNature,
-          incidentDescription: editData.incidentDescription,
-          jurisdictionConfirmed: editData.jurisdictionConfirmed,
-        };
-        setSelectedCase(updatedObj);
-        if (typeof fetchCases === 'function') {
-          await fetchCases();
-        }
-        setMode('view');
-        setEditReason('');
-      }
-    } catch (e) {
-      setSaveMsg(`❌ ${e.response?.data?.detail || (language === 'kn' ? 'ನವೀಕರಣ ವಿಫಲವಾಗಿದೆ.' : 'Update failed.')}`);
-    } finally { setSaving(false); }
-  };
 
   const handlePrintRegistrationPdf = () => {
     if (!selectedCase) return;
@@ -639,10 +414,9 @@ export const ComplaintRegistryPage = () => {
     window.open(pdfUrl, '_blank');
   };
 
-  // ─── Detail Page (View / Edit Mode) ─────────────────────────────────────────
+  // ─── Detail Page (View Mode) ──────────────────────────────────────────────────
   if (selectedCase) {
     const c = selectedCase;
-    const isEdit = mode === 'edit';
 
     // Resolved audio URL — primary path needs NO token (open endpoint), fallback needs token
     const hasAudio = !!(c.cleanedAudioPath || c.audioUrl);
@@ -688,22 +462,25 @@ export const ComplaintRegistryPage = () => {
       return null;
     }).filter(Boolean);
 
-    const inputStyle = (disabled) => ({
-      width: '100%', padding: '8px 12px', height: '38px', borderRadius: '6px', fontSize: '13px',
-      border: `1px solid var(--color-border)`,
-      background: disabled ? '#f8fafc' : '#ffffff',
-      color: disabled ? 'var(--color-text-secondary)' : 'var(--color-text)',
-      outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s'
-    });
+
+
+    // Parse accused & victim arrays
+    const parseArr = (val) => {
+      if (Array.isArray(val)) return val;
+      if (typeof val === 'string') { try { const p = JSON.parse(val); return Array.isArray(p) ? p : []; } catch { return []; } }
+      return [];
+    };
+    const accused = parseArr(c.accusedDetails);
+    const victims = parseArr(c.victimDetails);
 
     return (
       <div style={{ width: '100%', maxWidth: '100%', padding: '0.5rem 0' }}>
 
-        {/* Top Bar / Header */}
+        {/* ═══ Top Bar / Header ═══ */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           flexWrap: 'wrap', gap: '12px', marginBottom: '20px',
-          paddingBottom: '14px', borderBottom: '1px solid var(--color-border)'
+          paddingBottom: '14px', borderBottom: '2px solid var(--color-navy)'
         }} className="mobile-action-dock">
           <button
             onClick={() => navigate('/cases')}
@@ -722,27 +499,6 @@ export const ComplaintRegistryPage = () => {
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }} className="mobile-action-group">
-            {isEdit ? (
-              <>
-                <button onClick={() => { setMode('view'); setSaveMsg(''); setEditReason(''); }}
-                  style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: 'var(--color-text)' }}>
-                  {language === 'kn' ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
-                </button>
-                <button
-                  onClick={handleSaveEdit}
-                  disabled={saving || !editReason.trim()}
-                  style={{
-                    padding: '7px 18px', borderRadius: '6px', border: 'none',
-                    background: editReason.trim() ? 'var(--color-navy)' : '#94a3b8',
-                    color: '#ffffff', cursor: editReason.trim() ? 'pointer' : 'not-allowed',
-                    fontSize: '13px', fontWeight: '700'
-                  }}
-                >
-                  {saving ? (language === 'kn' ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ…' : 'Saving…') : (language === 'kn' ? 'ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ' : 'Save Changes')}
-                </button>
-              </>
-            ) : (
-              <>
                 <button onClick={handlePrintLetterPdf} disabled={loadingPdf}
                   style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--color-navy)', background: 'var(--color-navy)', color: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <Printer size={14} /> {language === 'kn' ? 'ದೂರು ಪತ್ರ ಮುದ್ರಿಸಿ' : 'Print Complaint Letter'}
@@ -751,93 +507,203 @@ export const ComplaintRegistryPage = () => {
                   style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--color-border)', background: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <Printer size={14} /> {language === 'kn' ? 'ನೋಂದಣಿ ಪ್ರತಿ ಮುದ್ರಿಸಿ' : 'Print Registration Copy'}
                 </button>
-                {(hasEditGrant) && (
-                  <button onClick={startEditing}
-                    style={{ padding: '7px 16px', borderRadius: '6px', border: 'none', background: 'var(--color-navy)', color: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <Edit3 size={14} /> Edit Complaint
-                  </button>
-                )}
+
                 {isSenior(user) && (
                   <button onClick={() => handleDelete(c.caseRefNo)}
                     style={{ padding: '7px 14px', borderRadius: '6px', border: 'none', background: '#dc2626', color: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <Trash2 size={14} /> Delete Complaint
                   </button>
                 )}
-              </>
-            )}
           </div>
         </div>
 
-        {/* Administrative Permissions — Edit Access Control (Senior Officers Only) */}
-        {isSenior(user) && (
-          <Card style={{ marginBottom: '16px' }}>
-            <SectionHeader title="Edit Access Control (Senior Officers Only)" />
-            <EditGrantPanel caseRefNo={c.caseRefNo} token={token} officers={officers} />
-          </Card>
-        )}
+        {/* ═══ Registration Officer Info (Immutable) ═══ */}
+        <SystemSectionCard icon={<ShieldCheck size={16} style={{ color: 'var(--color-navy)' }} />} title="Original Registration Details (Immutable)" style={{ background: '#f8fafc' }}>
+          <FieldGrid cols={5}>
+            <Field label="Registered By" value={c.receivingOfficer || 'Station Duty Officer'} />
+            <Field label="KGID Number" value={c.receivingOfficerKgid || '-'} />
+            <Field label="Designation" value={c.receivingOfficerDesignation || 'Duty Officer'} />
+            <Field label="Police Station" value={c.stationName || user?.station} />
+            <Field label="Registered On" value={fmt(c.dateOfComplaint || c.received_on)} />
+          </FieldGrid>
+        </SystemSectionCard>
 
-        {/* Edit Mode Warning Banner */}
-        {isEdit && (
-          <div style={{
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: '6px',
-            padding: '10px 14px',
-            marginBottom: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '12.5px',
-            color: '#92400e'
-          }}>
-            <AlertCircle size={15} style={{ color: '#d97706', flexShrink: 0 }} />
-            <span><strong>EDIT MODE:</strong> All modifications are permanently recorded in the official station audit log with your officer credentials and timestamp.</span>
+        {/* ═══ SECTION 1: District / PS / Crime No ═══ */}
+        <FirSectionCard num="1" titleKn="ಜಿಲ್ಲೆ / ಠಾಣೆ / ಎಫ್.ಐ.ಆರ್" titleEn="District / PS / FIR Details">
+          <FieldGrid cols={3}>
+            <Field label="District / ಜಿಲ್ಲೆ" value={c.district} />
+            <Field label="Police Station / ಠಾಣೆ" value={c.stationName} />
+            <Field label="Circle / Sub Division" value={c.circleSubDivision} />
+          </FieldGrid>
+          <div style={{ borderTop: '1px solid #e2e8f0', marginTop: '12px', paddingTop: '12px' }}>
+            <FieldGrid cols={3}>
+              <Field label="Crime No / ಅಪರಾಧ ಸಂಖ್ಯೆ" value={c.caseRefNo} />
+              <Field label="FIR Date / ಎಫ್.ಐ.ಆರ್ ದಿನಾಂಕ" value={c.firDate || fmtDate(c.dateOfComplaint)} />
+              <Field label="Status / ಸ್ಥಿತಿ" value={c.status === 'registered' ? '✅ Registered' : c.status} />
+            </FieldGrid>
           </div>
-        )}
+        </FirSectionCard>
 
-        {saveMsg && (
-          <div style={{
-            padding: '10px 14px', borderRadius: '6px', marginBottom: '16px', fontSize: '13px', fontWeight: '600',
-            background: saveMsg.includes('✅') ? '#f0fdf4' : saveMsg.includes('ℹ️') ? '#eff6ff' : '#fef2f2',
-            color: saveMsg.includes('✅') ? '#15803d' : saveMsg.includes('ℹ️') ? '#1d4ed8' : '#b91c1c',
-            border: `1px solid ${saveMsg.includes('✅') ? '#bbf7d0' : saveMsg.includes('ℹ️') ? '#bfdbfe' : '#fca5a5'}`
-          }}>
-            {saveMsg}
+        {/* ═══ SECTION 2: Act & Section ═══ */}
+        <FirSectionCard num="2" titleKn="ಕಾಯ್ದೆ ಮತ್ತು ಸೆಕ್ಷನ್" titleEn="Act & Section">
+          <Field label="Applicable Act & Section / ಅನ್ವಯಿಸುವ ಕಾಯ್ದೆ ಮತ್ತು ಸೆಕ್ಷನ್" value={c.actAndSection} fullWidth />
+        </FirSectionCard>
+
+        {/* ═══ SECTION 3: Occurrence of Offence ═══ */}
+        <FirSectionCard num="3" titleKn="ಅಪರಾಧದ ಸಂಭವ" titleEn="Occurrence of Offence">
+          <FieldGrid cols={3}>
+            <Field label="(a) Day of Occurrence" value={c.occurrenceDay} />
+            <Field label="From Date" value={c.occurrenceFromDate} />
+            <Field label="From Time" value={c.occurrenceFromTime} />
+          </FieldGrid>
+          <div style={{ height: '10px' }} />
+          <FieldGrid cols={3}>
+            <div />
+            <Field label="To Date" value={c.occurrenceToDate} />
+            <Field label="To Time" value={c.occurrenceToTime} />
+          </FieldGrid>
+          <div style={{ borderTop: '1px solid #e2e8f0', marginTop: '12px', paddingTop: '12px' }}>
+            <FieldGrid cols={2}>
+              <Field label="(b) Info Received at PS" value={c.infoReceivedDatetime || fmt(c.dateOfComplaint)} />
+              <Field label="Written / Oral" value={c.infoType || 'Written'} />
+            </FieldGrid>
           </div>
-        )}
+          <div style={{ height: '10px' }} />
+          <FieldGrid cols={2}>
+            <Field label="(c) Reason for Delay in Reporting" value={c.delayReason} />
+            <Field label="(d) GD Entry No. & Time" value={c.gdEntryNoTime} />
+          </FieldGrid>
+        </FirSectionCard>
 
-        {/* EDIT MODE ONLY: 1. Edit Reason (Required *) */}
-        {isEdit && (
-          <Card style={{ marginBottom: '16px', border: '1px solid var(--color-border)' }}>
-            <SectionHeader title="Edit Reason (Required *)" />
-            <textarea
-              rows={2}
-              placeholder="Enter official reason for modifying this police record (e.g., 'Corrected complainant mobile number after verification')..."
-              value={editReason}
-              onChange={e => setEditReason(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                border: editReason.trim() ? '1px solid var(--color-border)' : '1px solid #dc2626',
-                outline: 'none',
-                resize: 'vertical',
-                boxSizing: 'border-box',
-                background: '#ffffff'
-              }}
-            />
-            {!editReason.trim() && (
-              <p style={{ fontSize: '11.5px', color: '#dc2626', marginTop: '6px', fontWeight: '600', margin: '4px 0 0' }}>
-                * Edit reason is required to enable saving changes.
-              </p>
-            )}
-          </Card>
-        )}
+        {/* ═══ SECTION 4: Place of Occurrence ═══ */}
+        <FirSectionCard num="4" titleKn="ಘಟನೆ ನಡೆದ ಸ್ಥಳ" titleEn="Place of Occurrence">
+          <Field label="(a) Place of Occurrence with Full Address" value={c.placeOfOccurrence} fullWidth />
+          <div style={{ height: '10px' }} />
+          <FieldGrid cols={3}>
+            <Field label="(b) Distance from PS" value={c.distanceFromPs} />
+            <Field label="(c) Village / Area" value={c.villageArea} />
+            <Field label="Beat Name" value={c.beatName} />
+          </FieldGrid>
+          <div style={{ height: '10px' }} />
+          <FieldGrid cols={2}>
+            <Field label="(d) Other PS Jurisdiction" value={c.otherPsJurisdiction} />
+            <Field label="District" value={c.otherDistrict} />
+          </FieldGrid>
+        </FirSectionCard>
 
-        {/* Section 2 — Official Audio Statement Recording */}
-        <Card style={{ marginBottom: '16px' }}>
-          <SectionHeader title="Official Audio Statement Recording" />
+        {/* ═══ SECTION 5: Complainant / Informant ═══ */}
+        <FirSectionCard num="5" titleKn="ದೂರುದಾರ / ಮಾಹಿತಿದಾರ" titleEn="Complainant / Informant">
+          <FieldGrid cols={3}>
+            <Field label="(a) Full Name / ಹೆಸರು" value={c.complainantName} />
+            <Field label="Father's / Husband's Name" value={c.fatherHusbandName} />
+            <Field label="(b) Age / ವಯಸ್ಸು" value={c.complainantAge} />
+          </FieldGrid>
+          <div style={{ height: '10px' }} />
+          <FieldGrid cols={4}>
+            <Field label="(c) Occupation" value={c.complainantOccupation} />
+            <Field label="(d) Religion" value={c.complainantReligion} />
+            <Field label="(e) Caste" value={c.complainantCaste} />
+            <Field label="(h) Sex / ಲಿಂಗ" value={c.complainantSex} />
+          </FieldGrid>
+          <div style={{ height: '10px' }} />
+          <FieldGrid cols={3}>
+            <Field label="(f) Email" value={c.complainantEmail} />
+            <Field label="(g) Phone No." value={c.complainantPhone} />
+            <Field label="(i) Nationality" value={c.complainantNationality || 'India'} />
+          </FieldGrid>
+          <div style={{ height: '10px' }} />
+          <FieldGrid cols={2}>
+            <Field label="(j) Passport No." value={c.complainantPassportNo} />
+            <Field label="Date of Issue" value={c.complainantPassportDoi} />
+          </FieldGrid>
+          <div style={{ borderTop: '1px solid #e2e8f0', marginTop: '12px', paddingTop: '12px' }}>
+            <Field label="(k) Address / ವಿಳಾಸ" value={c.complainantAddress} fullWidth />
+          </div>
+          <div style={{ height: '10px' }} />
+          <Field label="(l) Whether Complainant Seen or Heard the Occurrence" value={c.complainantSeenHeard} fullWidth />
+        </FirSectionCard>
+
+        {/* ═══ SECTION 6: Details of Accused ═══ */}
+        <FirSectionCard num="6" titleKn="ಆರೋಪಿಗಳ ವಿವರ" titleEn="Details of Known / Suspected / Unknown Accused">
+          <DataTable
+            headers={['Sl.No', 'Name', "Father's Name", 'Age', 'Address', 'Identification Marks']}
+            rows={accused.map((a, i) => [
+              String(i + 1),
+              a.name || a.accusedName || '',
+              a.fatherName || a.father_name || '',
+              a.age || '',
+              a.address || '',
+              a.identificationMarks || a.identification_marks || ''
+            ])}
+            emptyText="No accused details recorded for this complaint."
+          />
+        </FirSectionCard>
+
+        {/* ═══ SECTION 7: Details of Victims ═══ */}
+        <FirSectionCard num="7" titleKn="ಸಂತ್ರಸ್ತರ ವಿವರ" titleEn="Details of Victims">
+          <DataTable
+            headers={['Sl.No', 'Name', 'Address', 'Sex', 'Age', 'Occupation']}
+            rows={victims.map((v, i) => [
+              String(i + 1),
+              v.name || '',
+              v.address || '',
+              v.sex || '',
+              v.age || '',
+              v.occupation || ''
+            ])}
+            emptyText="No victim details recorded for this complaint."
+          />
+        </FirSectionCard>
+
+        {/* ═══ SECTION 8: Property Stolen / Involved ═══ */}
+        <FirSectionCard num="8" titleKn="ಕಳ್ಳತನಗೊಂಡ / ಒಳಗೊಂಡ ಆಸ್ತಿ" titleEn="Property Stolen / Involved">
+          <Field label="Details of Property Stolen / Involved" value={c.propertyStolenDetails} fullWidth />
+          <div style={{ height: '10px' }} />
+          <Field label="Total Value / ಒಟ್ಟು ಮೌಲ್ಯ" value={c.propertyTotalValue} />
+        </FirSectionCard>
+
+        {/* ═══ SECTION 9: Inquest Report ═══ */}
+        <FirSectionCard num="9" titleKn="ಸಾವಿನ ವಿಚಾರಣೆ" titleEn="Inquest Report / U.D. Case No.">
+          <Field label="Inquest Report / U.D. Case No. (if any)" value={c.inquestUdCaseNo} />
+        </FirSectionCard>
+
+        {/* ═══ SECTION 10: FIR Contents ═══ */}
+        <FirSectionCard num="10" titleKn="ಎಫ್.ಐ.ಆರ್ ವಿಷಯ" titleEn="FIR Contents">
+          <div style={{
+            background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px',
+            padding: '14px', fontSize: '13px', lineHeight: '1.7', color: '#1e293b',
+            whiteSpace: 'pre-wrap', minHeight: '60px', maxHeight: '350px', overflowY: 'auto'
+          }}>
+            {c.firContents || '-'}
+          </div>
+        </FirSectionCard>
+
+        {/* ═══ SECTION 11: Action Taken ═══ */}
+        <FirSectionCard num="11" titleKn="ಕೈಗೊಂಡ ಕ್ರಮ" titleEn="Action Taken">
+          <FieldGrid cols={3}>
+            <Field label="(a) Action Taken" value={c.actionTaken || 'Investigation'} />
+            <Field label="(b) FIR Read & Copy Given" value={c.firReadToComplainant || 'Yes'} />
+            <Field label="(c) Decline Reason (if any)" value={c.declineReason} />
+          </FieldGrid>
+        </FirSectionCard>
+
+        {/* ═══ SECTION 12: Signature ═══ */}
+        <FirSectionCard num="12" titleKn="ದೂರುದಾರರ ಸಹಿ" titleEn="Signature / Thumb Impression of Complainant">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#94a3b8', fontSize: '13px', fontStyle: 'italic' }}>
+            <CheckCircle size={16} /> Signature / Thumb impression collected during complaint registration
+          </div>
+        </FirSectionCard>
+
+        {/* ═══ SECTION 13: Court Dispatch ═══ */}
+        <FirSectionCard num="13" titleKn="ನ್ಯಾಯಾಲಯಕ್ಕೆ ರವಾನೆ" titleEn="Court Dispatch & PC/HC Details">
+          <FieldGrid cols={2}>
+            <Field label="Date & Time of Dispatch to Court" value={c.courtDispatchDatetime} />
+            <Field label="Name of PC/HC who carried the FIR" value={c.firCarrierName} />
+          </FieldGrid>
+        </FirSectionCard>
+
+        {/* ═══ Audio Statement Recording ═══ */}
+        <SystemSectionCard icon={<Mic size={16} style={{ color: 'var(--color-navy)' }} />} title="Official Audio Statement Recording">
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
             {hasAudio ? (
               <>
@@ -848,7 +714,6 @@ export const ComplaintRegistryPage = () => {
                   style={{ width: '100%', outline: 'none' }}
                   src={audioSrc}
                   onError={(e) => {
-                    // If primary fails, switch to fallback (auth-gated case audio endpoint) ONCE
                     if (fallbackAudioSrc && e.target.src !== fallbackAudioSrc && !e.target.dataset.triedFallback) {
                       e.target.dataset.triedFallback = "true";
                       e.target.src = fallbackAudioSrc;
@@ -858,12 +723,8 @@ export const ComplaintRegistryPage = () => {
                   }}
                 />
                 <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
-                  <a
-                    href={audioSrc}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--color-navy)', textDecoration: 'none' }}
-                  >
+                  <a href={audioSrc} target="_blank" rel="noreferrer"
+                    style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--color-navy)', textDecoration: 'none' }}>
                     🔊 Open / Download Official Audio Statement ↗
                   </a>
                 </div>
@@ -875,130 +736,10 @@ export const ComplaintRegistryPage = () => {
               </div>
             )}
           </div>
-        </Card>
+        </SystemSectionCard>
 
-        {/* Section 3 — Immutable Registration Details */}
-        <Card style={{ marginBottom: '16px', background: '#f8fafc', border: '1px solid var(--color-border)' }}>
-          <SectionHeader title="Original Registration Details (Immutable)" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '16px' }}>
-            <InfoRow label="Registered By" value={c.receivingOfficer || 'Station Duty Officer'} />
-            <InfoRow label="KGID Number" value={c.receivingOfficerKgid || c.receivingOfficerKgid || 'N/A'} />
-            <InfoRow label="Designation" value={c.receivingOfficerDesignation || 'Duty Officer'} />
-            <InfoRow label="Police Station" value={c.stationName || user?.station} />
-            <InfoRow label="Registered On" value={fmt(c.dateOfComplaint || c.received_on)} />
-          </div>
-        </Card>
-
-        {/* Section 4 — Complainant Details */}
-        <Card style={{ marginBottom: '16px' }}>
-          <SectionHeader title="Complainant Details" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px' }}>
-            {isEdit ? (
-              <>
-                {[
-                  ['complainantName', 'Complainant Name'],
-                  ['fatherOrHusbandName', 'Father / Husband Name'],
-                  ['age', 'Age'],
-                  ['mobileNumber', 'Mobile Number'],
-                ].map(([key, label]) => (
-                  <div key={key}>
-                    <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>{label}</label>
-                    <input style={inputStyle(false)} value={editData[key] || ''} onChange={e => setEditData(d => ({ ...d, [key]: e.target.value }))} />
-                  </div>
-                ))}
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>Gender</label>
-                  <CustomSelect
-                    value={editData.gender || 'Male'}
-                    onChange={val => setEditData(d => ({ ...d, gender: val }))}
-                    options={['Male','Female','Other'].map(g => ({
-                      value: g,
-                      label: language === 'kn' ? (g === 'Male' ? 'ಪುರುಷ (Male)' : g === 'Female' ? 'ಮಹಿಳೆ (Female)' : 'ಇತರೆ (Other)') : g
-                    }))}
-                  />
-                </div>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>Address</label>
-                  <textarea rows={2} style={{ ...inputStyle(false), height: 'auto', resize: 'vertical' }} value={editData.address || ''} onChange={e => setEditData(d => ({ ...d, address: e.target.value }))} />
-                </div>
-              </>
-            ) : (
-              <>
-                <InfoRow label="Full Name" value={c.complainantName} />
-                <InfoRow label="Father / Husband" value={c.fatherOrHusbandName} />
-                <InfoRow label="Age" value={c.age} />
-                <InfoRow label="Gender" value={c.gender} />
-                <InfoRow label="Mobile" value={c.mobileNumber} />
-                <div style={{ gridColumn: '1 / -1' }}><InfoRow label="Address" value={c.address} /></div>
-              </>
-            )}
-          </div>
-        </Card>
-
-        {/* Section 5 — Incident Details */}
-        <Card style={{ marginBottom: '16px' }}>
-          <SectionHeader title="Incident Details" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px' }}>
-            {isEdit ? (
-              <>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>Incident Date</label>
-                  <input type="date" style={inputStyle(false)} value={editData.incidentDate || ''} onChange={e => setEditData(d => ({ ...d, incidentDate: e.target.value }))} />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>Incident Time</label>
-                  <input type="time" style={inputStyle(false)} value={editData.incidentTime || ''} onChange={e => setEditData(d => ({ ...d, incidentTime: e.target.value }))} />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>Nature of Incident</label>
-                  <CustomSelect
-                    value={editData.incidentNature || 'Theft'}
-                    onChange={val => setEditData(d => ({ ...d, incidentNature: val }))}
-                    options={['Theft','Assault','Robbery','Fraud','Harassment','Domestic Violence','Murder','Kidnapping','Accident','Other'].map(n => ({
-                      value: n,
-                      label: getNatureDisplay(n, language)
-                    }))}
-                  />
-                </div>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>Incident Location</label>
-                  <input style={inputStyle(false)} value={editData.incidentLocation || ''} onChange={e => setEditData(d => ({ ...d, incidentLocation: e.target.value }))} />
-                </div>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>Incident Description / Narrative</label>
-                  <textarea 
-                    rows={6} 
-                    style={{ 
-                      ...inputStyle(false), 
-                      height: 'auto',
-                      minHeight: '140px', 
-                      fontSize: '13.5px', 
-                      lineHeight: '1.6', 
-                      padding: '10px 12px', 
-                      resize: 'vertical',
-                      fontFamily: 'inherit'
-                    }} 
-                    value={editData.incidentDescription || ''} 
-                    onChange={e => setEditData(d => ({ ...d, incidentDescription: e.target.value }))} 
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <InfoRow label="Date" value={fmtDate(c.incidentDate || (c.incidentDateTime || '').split('T')[0])} />
-                <InfoRow label="Time" value={(c.incidentTime || (c.incidentDateTime || '').split('T')[1] || '').substring(0,5) || '—'} />
-                <InfoRow label={language === 'kn' ? 'ಸ್ವರೂಪ' : 'Nature of Incident'} value={formatIncidentNature(c.incidentNature, language)} />
-                <InfoRow label="Jurisdiction" value={c.jurisdictionConfirmed} />
-                <div style={{ gridColumn: '1 / -1' }}><InfoRow label="Location" value={c.incidentLocation} /></div>
-                <div style={{ gridColumn: '1 / -1' }}><InfoRow label="Description / Narrative" value={c.incidentDescription} /></div>
-              </>
-            )}
-          </div>
-        </Card>
-
-        {/* Section 6 — Supporting Evidence & Documents */}
-        <Card style={{ marginBottom: '16px' }}>
-          <SectionHeader title={`Supporting Evidence & Documents (${docs.length})`} />
+        {/* ═══ Supporting Evidence & Documents ═══ */}
+        <SystemSectionCard icon={<FileText size={16} style={{ color: 'var(--color-navy)' }} />} title={`Supporting Evidence & Documents (${docs.length})`}>
           {docs.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {docs.map((doc, i) => {
@@ -1007,35 +748,23 @@ export const ComplaintRegistryPage = () => {
                 let badgeText = '#0369a1';
                 let IconComp = FileText;
 
-                if (cat === 'images') {
-                  badgeBg = '#dcfce7';
-                  badgeText = '#15803d';
-                  IconComp = Camera;
-                } else if (cat === 'videos') {
-                  badgeBg = '#fee2e2';
-                  badgeText = '#b91c1c';
-                  IconComp = Video;
-                } else if (cat === 'audio') {
-                  badgeBg = '#f3e8ff';
-                  badgeText = '#7e22ce';
-                  IconComp = Mic;
-                }
+                if (cat === 'images') { badgeBg = '#dcfce7'; badgeText = '#15803d'; IconComp = Camera; }
+                else if (cat === 'videos') { badgeBg = '#fee2e2'; badgeText = '#b91c1c'; IconComp = Video; }
+                else if (cat === 'audio') { badgeBg = '#f3e8ff'; badgeText = '#7e22ce'; IconComp = Mic; }
 
                 return (
                   <div key={i} style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    backgroundColor: 'var(--color-off-white, #f8fafc)', border: '1px solid var(--color-border)',
+                    backgroundColor: '#f8fafc', border: '1px solid var(--color-border)',
                     padding: '0.65rem 0.95rem', borderRadius: '8px', fontSize: '12.5px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                       <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.25rem 0.5rem', borderRadius: '4px', fontSize: '10.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <IconComp size={13} />
-                        {cat.toUpperCase()}
+                        <IconComp size={13} /> {cat.toUpperCase()}
                       </span>
                       <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>{doc.name}</span>
                       {doc.size && <span style={{ color: '#64748b', fontSize: '11px' }}>({(doc.size / 1024).toFixed(1)} KB)</span>}
                     </div>
-
                     {doc.url ? (
                       <a href={doc.url} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ fontSize: '11.5px', padding: '0.35rem 0.75rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <span>View / Download</span> ↗
@@ -1052,23 +781,15 @@ export const ComplaintRegistryPage = () => {
               No supporting documents or evidence files were attached during complaint registration.
             </p>
           )}
-        </Card>
+        </SystemSectionCard>
 
-        {/* Section 7 — Statement Transcript */}
-        <Card style={{ marginBottom: '16px' }}>
-          <SectionHeader title={language === 'kn' ? 'ಹೇಳಿಕೆಯ ಪಠ್ಯ' : 'Statement Transcript'} />
+        {/* ═══ Statement Transcript ═══ */}
+        <SystemSectionCard icon={<FileText size={16} style={{ color: 'var(--color-navy)' }} />} title={language === 'kn' ? 'ಹೇಳಿಕೆಯ ಪಠ್ಯ' : 'Statement Transcript'}>
           {c.rawTranscriptText ? (
             <div style={{
-              background: '#ffffff',
-              border: '1px solid var(--color-border)',
-              borderRadius: '6px',
-              padding: '12px 14px',
-              fontSize: '13px',
-              lineHeight: '1.6',
-              color: 'var(--color-navy)',
-              whiteSpace: 'pre-wrap',
-              maxHeight: '220px',
-              overflowY: 'auto'
+              background: '#ffffff', border: '1px solid var(--color-border)', borderRadius: '6px',
+              padding: '12px 14px', fontSize: '13px', lineHeight: '1.6', color: 'var(--color-navy)',
+              whiteSpace: 'pre-wrap', maxHeight: '220px', overflowY: 'auto'
             }}>
               {c.rawTranscriptText}
             </div>
@@ -1077,15 +798,7 @@ export const ComplaintRegistryPage = () => {
               No raw transcript recorded for this statement.
             </p>
           )}
-        </Card>
-
-        {/* Complete Edit History Audit Log (View Mode only) */}
-        {!isEdit && (
-          <Card style={{ marginBottom: '24px' }}>
-            <SectionHeader title="Complete Edit History Audit Log" />
-            <EditHistoryTimeline caseRefNo={c.caseRefNo} token={token} />
-          </Card>
-        )}
+        </SystemSectionCard>
 
         {/* Professional Police Delete Confirmation Modal */}
         <PoliceModal
@@ -1098,7 +811,7 @@ export const ComplaintRegistryPage = () => {
           }}
           message={{
             en: `Are you sure you want to permanently delete complaint record ${deleteTargetRef} and all associated audio and evidence files? This operation cannot be undone.`,
-            kn: `ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ${deleteTargetRef} ಮತ್ತು ಸಂಬಂಧಿತ ಎಲ್ಲಾ ಆಡಿಯೋ ಹಾಗೂ ಸಾಕ್ಷ್ಯಾಧಾರ ಕಡತಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿದ್ದೀರಾ? ಈ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಮರುಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.`
+            kn: `ದೂರು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ${deleteTargetRef} ಮತ್ತು ಸಂಬಂಧಿತ ಎಲ್ಲಾ ಆಡಿಯೋ ಹಾಗೂ ಸಾಕ್ಯಾಧಾರ ಕಡತಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿದ್ದೀರಾ? ಈ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಮರುಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.`
           }}
           confirmText={{
             en: 'Permanently Delete',

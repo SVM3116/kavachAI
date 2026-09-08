@@ -812,7 +812,7 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
     NOTE: receiving_officer_id is NULL for all existing complaints — falls back to JWT user.
     """
     from app.core.database import AsyncSessionLocal
-    from app.models.models import Complaint, PoliceStation, User, ComplaintEditHistory
+    from app.models.models import Complaint, PoliceStation, User
     from sqlalchemy import select
 
     enriched = dict(payload)
@@ -829,23 +829,55 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
 
                 if complaint:
                     enriched["complainantName"] = complaint.complainant_name or payload.get("complainantName", "")
-                    enriched["fatherOrHusbandName"] = complaint.father_or_husband_name or payload.get("fatherOrHusbandName", "")
-                    enriched["age"] = complaint.age or payload.get("age", "")
-                    enriched["gender"] = complaint.gender or payload.get("gender", "")
-                    enriched["address"] = complaint.residential_address or payload.get("address", "")
-                    enriched["mobileNumber"] = complaint.mobile_number or payload.get("mobileNumber", "")
-                    enriched["aadhaarNumber"] = complaint.identification_details or payload.get("aadhaarNumber", "")
-                    enriched["incidentDate"] = complaint.incident_date or payload.get("incidentDate", "")
-                    enriched["incidentTime"] = complaint.incident_time or payload.get("incidentTime", "")
-                    enriched["incidentLocation"] = complaint.incident_location or payload.get("incidentLocation", "")
-                    enriched["incidentNature"] = complaint.nature_of_incident or payload.get("incidentNature", "")
-                    enriched["incidentDescription"] = complaint.incident_description or payload.get("incidentDescription", "")
-                    enriched["jurisdictionConfirmed"] = getattr(complaint, "jurisdiction_details", None) or payload.get("jurisdictionConfirmed", "")
+                    enriched["fatherHusbandName"] = complaint.father_husband_name or payload.get("fatherHusbandName", "")
+                    enriched["complainantAge"] = complaint.complainant_age or payload.get("complainantAge", "")
+                    enriched["complainantSex"] = complaint.complainant_sex or payload.get("complainantSex", "")
+                    enriched["complainantOccupation"] = complaint.complainant_occupation or payload.get("complainantOccupation", "")
+                    enriched["complainantReligion"] = complaint.complainant_religion or payload.get("complainantReligion", "")
+                    enriched["complainantCaste"] = complaint.complainant_caste or payload.get("complainantCaste", "")
+                    enriched["complainantEmail"] = complaint.complainant_email or payload.get("complainantEmail", "")
+                    enriched["complainantPhone"] = complaint.complainant_phone or payload.get("complainantPhone", "")
+                    enriched["complainantNationality"] = complaint.complainant_nationality or "India"
+                    enriched["complainantPassportNo"] = complaint.complainant_passport_no or ""
+                    enriched["complainantPassportDoi"] = complaint.complainant_passport_doi or ""
+                    enriched["complainantAddress"] = complaint.complainant_address or payload.get("complainantAddress", "")
+                    enriched["complainantSeenHeard"] = complaint.complainant_seen_heard or ""
+                    enriched["actAndSection"] = complaint.act_and_section or payload.get("actAndSection", "")
+                    enriched["occurrenceDay"] = complaint.occurrence_day or ""
+                    enriched["occurrenceFromDate"] = complaint.occurrence_from_date or payload.get("occurrenceFromDate", "")
+                    enriched["occurrenceFromTime"] = complaint.occurrence_from_time or payload.get("occurrenceFromTime", "")
+                    enriched["occurrenceToDate"] = complaint.occurrence_to_date or ""
+                    enriched["occurrenceToTime"] = complaint.occurrence_to_time or ""
+                    enriched["infoReceivedDatetime"] = complaint.info_received_datetime or ""
+                    enriched["infoType"] = complaint.info_type or "Written"
+                    enriched["delayReason"] = complaint.delay_reason or ""
+                    enriched["gdEntryNoTime"] = complaint.gd_entry_no_time or ""
+                    enriched["placeOfOccurrence"] = complaint.place_of_occurrence or payload.get("placeOfOccurrence", "")
+                    enriched["distanceFromPs"] = complaint.distance_direction_from_ps or ""
+                    enriched["villageArea"] = complaint.village_area or ""
+                    enriched["beatName"] = complaint.beat_name or ""
+                    enriched["otherPsJurisdiction"] = complaint.other_ps_jurisdiction or ""
+                    enriched["otherDistrict"] = complaint.other_district or ""
+                    enriched["accusedDetails"] = complaint.accused_details or []
+                    enriched["victimDetails"] = complaint.victim_details or []
+                    enriched["propertyStolenDetails"] = complaint.property_stolen_details or ""
+                    enriched["propertyTotalValue"] = complaint.property_total_value or ""
+                    enriched["inquestUdCaseNo"] = complaint.inquest_ud_case_no or ""
+                    enriched["firContents"] = complaint.fir_contents or payload.get("firContents", "")
+                    enriched["firDate"] = complaint.fir_date or ""
+                    enriched["actionTaken"] = complaint.action_taken or "Investigation"
+                    enriched["firReadToComplainant"] = complaint.fir_read_to_complainant or "Yes"
+                    enriched["courtDispatchDatetime"] = complaint.court_dispatch_datetime or ""
+                    enriched["firCarrierName"] = complaint.fir_carrier_name or ""
+                    enriched["shoName"] = complaint.sho_name or ""
+                    enriched["shoDesignation"] = complaint.sho_designation or ""
+                    enriched["copyToList"] = complaint.copy_to_list or []
                     enriched["status"] = complaint.complaint_status or payload.get("status", "Registered")
-                    # receivedOn: format complaint.received_on (UTC in DB -> IST string)
-                    db_received_on = format_ist(complaint.received_on) if complaint.received_on else ""
-                    payload_received_on = payload.get("receivedOn") or payload.get("dateOfComplaint") or ""
-                    enriched["receivedOn"] = db_received_on or payload_received_on or now_display()
+                    reg_time_str = format_ist(complaint.created_at) if complaint.created_at else now_display()
+                    enriched["receivedOn"] = reg_time_str
+                    enriched["registeredOn"] = reg_time_str
+                    enriched["registeredAt"] = reg_time_str
+                    enriched["dateOfComplaint"] = reg_time_str
                     enriched["formalComplaintLetter"] = (
                         complaint.formal_complaint_letter or
                         payload.get("formalComplaintLetter", "")
@@ -868,6 +900,8 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                             enriched["stationNameKn"] = st.station_name or ""
                             enriched["district"] = st.district or ""
                             enriched["districtKn"] = st.district or ""
+                            enriched["courtName"] = getattr(st, 'court_name', '') or ""
+                            enriched["circleSubDivision"] = getattr(st, 'circle_sub_division', '') or ""
 
                     # Fetch Receiving Officer from DB if linked
                     officer_populated = False
@@ -935,43 +969,11 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                             deduped_files.append(f)
                     enriched["files"] = deduped_files
 
-                    # Fetch Full Edit History (ordered oldest → newest for chronology) with User JOIN
-                    hist_res = await session.execute(
-                        select(ComplaintEditHistory, User)
-                        .outerjoin(User, ComplaintEditHistory.edited_by_user_id == User.user_id)
-                        .where(ComplaintEditHistory.complaint_id == complaint.complaint_id)
-                        .order_by(ComplaintEditHistory.edited_at.asc())
-                    )
-                    history_rows = hist_res.all()
-                    enriched["editHistory"] = [
-                        {
-                            "editedByName": u.full_name if u else "Officer",
-                            "editedByKgid": u.kgid_number if u else "",
-                            "editedByDesignation": u.designation if u else "",
-                            "editReason": h.edit_reason or "",
-                            "fieldsChanged": h.fields_changed or [],
-                            "editedAt": (
-                                format_ist(h.edited_at)
-                                if h.edited_at else ""
-                            )
-                        }
-                        for h, u in history_rows
-                    ]
-
-                    if history_rows:
-                        last_h, last_u = history_rows[-1]
-                        enriched["lastEditedByName"] = last_u.full_name if last_u else "Officer"
-                        enriched["lastEditedByKgid"] = last_u.kgid_number if last_u else ""
-                        enriched["lastEditedByDesignation"] = last_u.designation if last_u else ""
-                        enriched["lastEditedAt"] = (
-                            format_ist(last_h.edited_at)
-                            if last_h.edited_at else ""
-                        )
-                    else:
-                        enriched["editHistory"] = []
-                        enriched["lastEditedByName"] = ""
-                        enriched["lastEditedByKgid"] = ""
-                        enriched["lastEditedAt"] = ""
+                    # Editing disabled - no edit history exists
+                    enriched["editHistory"] = []
+                    enriched["lastEditedByName"] = ""
+                    enriched["lastEditedByKgid"] = ""
+                    enriched["lastEditedAt"] = ""
 
         except Exception as e:
             logger.warning("PDF enrichment from DB failed", exc_info=True)

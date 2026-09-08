@@ -225,7 +225,15 @@ def extract_complaint_fields(client, complaint_letter: str, model_name: str = "g
                     
     if not result:
         raise ValueError("Could not parse JSON from model response")
-        
+
+    # Ensure structured array fields are properly typed
+    for arr_key in ("accusedDetails", "victimDetails"):
+        val = result.get(arr_key)
+        if val is None or val == "Not Available" or isinstance(val, str):
+            result[arr_key] = []
+        elif not isinstance(val, list):
+            result[arr_key] = []
+
     return result
 
 def translate_station_details_to_kannada(station_name: str, district_name: str):

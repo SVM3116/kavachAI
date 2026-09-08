@@ -205,17 +205,21 @@ export const ComplaintModule = () => {
         letterLanguage: extraData?.letterLanguage || extraData?.letter_language || letterLanguage || 'kn',
         letter_language: extraData?.letter_language || extraData?.letterLanguage || letterLanguage || 'kn',
         complainantName: extraData?.complainantName || regFormDetails?.complainantName || extractedData?.complainantName || null,
-        fatherOrHusbandName: extraData?.fatherOrHusbandName || regFormDetails?.fatherOrHusbandName || extractedData?.fatherOrHusbandName || null,
-        age: extraData?.age || regFormDetails?.age || extractedData?.age || null,
-        gender: extraData?.gender || regFormDetails?.gender || extractedData?.gender || null,
-        address: extraData?.address || regFormDetails?.address || extractedData?.address || null,
-        mobileNumber: extraData?.mobileNumber || regFormDetails?.mobileNumber || extractedData?.mobileNumber || null,
-        aadhaarNumber: extraData?.aadhaarNumber || regFormDetails?.aadhaarNumber || extractedData?.aadhaarNumber || null,
-        incidentDate: extraData?.incidentDate || regFormDetails?.incidentDate || extractedData?.incidentDate || null,
-        incidentTime: extraData?.incidentTime || regFormDetails?.incidentTime || extractedData?.incidentTime || null,
-        incidentLocation: extraData?.incidentLocation || regFormDetails?.incidentLocation || extractedData?.incidentLocation || null,
-        incidentNature: extraData?.incidentNature || regFormDetails?.incidentNature || extractedData?.incidentNature || null,
-        incidentDescription: extraData?.incidentDescription || regFormDetails?.incidentDescription || extractedData?.incidentDescription || null,
+        fatherHusbandName: extraData?.fatherHusbandName || regFormDetails?.fatherHusbandName || extractedData?.fatherHusbandName || null,
+        complainantAge: extraData?.complainantAge || regFormDetails?.complainantAge || extractedData?.complainantAge || null,
+        complainantSex: extraData?.complainantSex || regFormDetails?.complainantSex || extractedData?.complainantSex || null,
+        complainantOccupation: extraData?.complainantOccupation || regFormDetails?.complainantOccupation || extractedData?.complainantOccupation || null,
+        complainantReligion: extraData?.complainantReligion || regFormDetails?.complainantReligion || extractedData?.complainantReligion || null,
+        complainantCaste: extraData?.complainantCaste || regFormDetails?.complainantCaste || extractedData?.complainantCaste || null,
+        complainantPhone: extraData?.complainantPhone || regFormDetails?.complainantPhone || extractedData?.complainantPhone || null,
+        complainantAddress: extraData?.complainantAddress || regFormDetails?.complainantAddress || extractedData?.complainantAddress || null,
+        actAndSection: extraData?.actAndSection || regFormDetails?.actAndSection || extractedData?.actAndSection || null,
+        occurrenceFromDate: extraData?.occurrenceFromDate || regFormDetails?.occurrenceFromDate || extractedData?.occurrenceFromDate || null,
+        occurrenceFromTime: extraData?.occurrenceFromTime || regFormDetails?.occurrenceFromTime || extractedData?.occurrenceFromTime || null,
+        placeOfOccurrence: extraData?.placeOfOccurrence || regFormDetails?.placeOfOccurrence || extractedData?.placeOfOccurrence || null,
+        accusedDetails: extraData?.accusedDetails || regFormDetails?.accusedDetails || extractedData?.accusedDetails || null,
+        victimDetails: extraData?.victimDetails || regFormDetails?.victimDetails || extractedData?.victimDetails || null,
+        firContents: extraData?.firContents || regFormDetails?.firContents || extractedData?.firContents || null,
         files: extraData?.files || regFormDetails?.files || regFormDetails?.supporting_documents || extractedData?.supporting_documents || null
       };
 
@@ -293,20 +297,22 @@ export const ComplaintModule = () => {
         // 4. Hydrate Form & Extracted Fields State
         const formObj = {
           complainantName: draft.complainantName || '',
-          fatherOrHusbandName: draft.fatherOrHusbandName || '',
-          age: draft.age || '',
-          gender: draft.gender || '',
-          address: draft.address || '',
-          mobileNumber: draft.mobileNumber || '',
-          aadhaarNumber: draft.aadhaarNumber || '',
-          incidentDate: draft.incidentDate || '',
-          incidentTime: draft.incidentTime || '',
-          incidentLocation: draft.incidentLocation || '',
-          incidentNature: draft.incidentNature || '',
-          incidentDescription: draft.incidentDescription || ''
+          fatherHusbandName: draft.fatherHusbandName || '',
+          complainantAge: draft.complainantAge || '',
+          complainantSex: draft.complainantSex || '',
+          complainantOccupation: draft.complainantOccupation || '',
+          complainantReligion: draft.complainantReligion || '',
+          complainantCaste: draft.complainantCaste || '',
+          complainantPhone: draft.complainantPhone || '',
+          complainantAddress: draft.complainantAddress || '',
+          actAndSection: draft.actAndSection || '',
+          occurrenceFromDate: draft.occurrenceFromDate || '',
+          occurrenceFromTime: draft.occurrenceFromTime || '',
+          placeOfOccurrence: draft.placeOfOccurrence || '',
+          firContents: draft.firContents || ''
         };
 
-        if (draft.complainantName || draft.incidentLocation || draft.incidentNature) {
+        if (draft.complainantName || draft.placeOfOccurrence || draft.actAndSection) {
           setRegFormDetails(formObj);
           setExtractedData(prev => ({ ...(prev || {}), ...formObj }));
         }

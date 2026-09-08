@@ -38,7 +38,7 @@ graph TD
         FastApiGateway -->|KGID Auth & Security| SecurityModule[PyJWT & Bcrypt Security]
         FastApiGateway -->|Audio Noise Reduction| DeepFilter[DeepFilterNet v0.5.6 Engine]
         FastApiGateway -->|Speech Recognition & Synthesis| GeminiAI[Google Gemini 2.5 ASR & Flash Engine]
-        FastApiGateway -->|PDF Generation Router| PDFService[Node.js PDF Microservice]
+        FastApiGateway -->|PDF Generation Router| PDFService[Node.js PDF Microservice - Port 3001]
         FastApiGateway -->|Async ORM Engine| CloudSQL[(PostgreSQL Database)]
     end
 
@@ -56,8 +56,8 @@ graph TD
 - **KGID Number Primary Identity**: All police personnel log in using their official **Karnataka Government Insurance Department (KGID) Number** (`KGID-XXXXXXX`).
 - **Role-Based Access Control (RBAC)**:
   - **`developer`**: System-wide configuration, police station provisioning, SI admin assignment, and environment diagnostics.
-  - **`system_admin` (Station Inspector / SI)**: Personnel account governance, station-level case edit grants, and station analytics.
-  - **`station_officer` (Constable / Head Constable / ASI)**: Complaint registration, audio recording, draft generation, and FIR case tracking.
+  - **`system_admin` (Station Inspector / SI)**: Personnel account governance, station analytics dashboard, and case oversight.
+  - **`station_officer` (Constable / Head Constable / ASI)**: Complaint intake, audio recording, draft generation, and FIR complaint registration.
 - **JWT Session Security**: Stateless JSON Web Tokens with bcrypt password cryptography.
 
 ### 🎙️ 2. Tri-Lingual Audio Processing & Speech Recognition
@@ -68,17 +68,23 @@ graph TD
 
 ### 🤖 3. AI Legal Petition Synthesizer & Mandatory Kannada Extraction
 - **Tri-Lingual Legal Petition Generator**: Converts raw conversational transcripts into formal complaint letters complete with legal headers, complainant details, incident facts, and legal petitions in **Kannada, English, or Hindi**.
-- **Mandatory Kannada Metadata Extraction**: All case metadata fields (`complainantName`, `fatherOrHusbandName`, `address`, `incidentLocation`, `incidentDescription`) are compulsorily extracted in **Kannada script ONLY** (`ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ`).
-- **Automatic Incident Classification**: Classifies complaints by nature (e.g., Theft, Assault, Cyber Fraud, Missing Person, Property Dispute).
+- **Mandatory Kannada Metadata Extraction (BNSS §173)**: All 24 FIR case metadata fields (`complainantName`, `fatherHusbandName`, `complainantAddress`, `placeOfOccurrence`, `firContents`, `accusedDetails`, `victimDetails`, etc.) are compulsorily extracted in **Kannada script ONLY** (`ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ`).
+- **Dynamic BNS 2023 Section Categorization**: Intelligent legal classification recommending applicable sections under the Bharatiya Nyaya Sanhita (BNS) 2023 based on incident facts.
 
-### 📄 4. Official Bilingual PDF Generation
-- **Microservice PDF Engine**: Powered by Node.js, `pdf-lib`, and Puppeteer.
-- **Unicode Kannada Font Integration**: Embedded official **Nudi Unicode** (`NudiUni01e.ttf`) and **Noto Sans Kannada** fonts for clean typography.
-- **Official Government Branding**: Embedded Karnataka State Police logo, State Motto emblem, digital signature placeholders, and officer signature blocks.
+### 📄 4. Official Bilingual FIR PDF Generation
+- **Microservice PDF Engine**: Powered by Node.js, `pdf-lib`, `fontkit`, and custom Kannada/Hindi shaping layout engines on port 3001.
+- **14-Section Official FIR Copy (BNSS §173)**: Full statutory layout including Court header, Crime Number (`STATION/SEQ/YEAR`), acts & sections, occurrence details, dynamic multi-column Accused & Victim tables, FIR contents narrative, action taken, and SHO signature block.
+- **Dynamic Y-Coordinate Pagination**: Page-break-aware coordinate calculations preventing overlapping text and erratic section gaps across multi-page FIR documents.
+- **Dynamic "Read Over" Timestamp**: The date and time field under complainant confirmation is bound dynamically to the official registration timestamp (`registeredOn`), ensuring it is always accurately populated.
+- **Pure Black Typography & Full-Grid Tables**: High-contrast official styling (`rgb(0,0,0)`) with 0.5px black borders on all table cells, light gray headers, and zero legacy amendment sections or "AMENDED" watermarks to uphold immutable record integrity.
+- **Unicode Kannada Font Integration**: Embedded official **Nudi Unicode** (`NudiUni01e.ttf`) font delivering zero tofu glyph rendering and margin-to-margin paragraph alignment.
 
-### 📊 5. Station Control Room Dashboard & Interactive Registry
+### 📊 5. Station Control Room Dashboard & Immutable FIR Registry
 - **Draft Auto-Save & Resume Engine**: Seamless draft state persistence and automatic data hydration upon resuming pending complaint registration drafts.
-- **Interactive Complaint Registry**: Filterable directory of all station cases with search by Case Reference Number, Complainant Name, or Incident Type.
+- **14-Section Card-Based Dashboard Viewer**: Full read-only complaint inspection matching the FIR form layout across all 14 statutory sections plus 4 system record cards (Original Immutable Officer Registration Details, Audio Statement Recording, Supporting Evidence & Documents, and Verbatim Transcript).
+- **Permanent Record Immutability**: All registered complaints are strictly immutable (all edit capabilities, routes, and amendment histories completely removed).
+- **Senior-Officer-Only Deletion Security**: Case deletion is restricted exclusively to senior supervisory officers (Sub-Inspector, Inspector, DSP, SP, SHO, admin) enforced via backend `_is_senior(actor)` authorization returning HTTP 403 and frontend `isSenior(user)` permission checks.
+- **Interactive Complaint Registry**: Filterable directory of all station cases with search by Case Reference Number, Complainant Name, or Receiving Officer.
 
 ### 🌐 6. Native Multilingual UI & Public Legal Policies
 - **Dynamic Language Toggle**: Instant toggle between **English** and **Kannada (`ಕನ್ನಡ`)** across all screens, navigation bars, tables, and buttons.
@@ -94,11 +100,28 @@ graph TD
 | **Frontend Framework** | **React 18** | SPA built with `Vite 8.1`, React Router v6, Lucide React |
 | **Frontend Styling** | **Vanilla CSS3** | Custom HSL-tailored Navy/Saffron design system |
 | **Backend Engine** | **FastAPI** | Python 3.11, Uvicorn ASGI Server, Gunicorn Production Server |
-| **Database ORM** | **SQLAlchemy 2.0** | PostgreSQL 15+ Async Engine, AsyncPG driver |
+| **Database ORM** | **SQLAlchemy 2.0** | PostgreSQL 15+ Async Engine, AsyncPG driver (Streamlined 6-table schema) |
 | **Audio Processing** | **DeepFilterNet v0.5.6** | Neural network binary, PyDub, FFmpeg |
 | **AI / ASR Engine** | **Google Gemini 2.5 Flash** | Native REST client for speech-to-text and legal synthesis |
-| **PDF Microservice** | **Node.js + Express** | `pdf-lib`, `fontkit`, Puppeteer PDF generator |
+| **PDF Microservice** | **Node.js + Express** | Port 3001, `pdf-lib`, `fontkit`, custom Kannada/Hindi shaping engines |
 | **Cloud Infrastructure** | **Google Cloud Platform** | Cloud Run, Cloud SQL PostgreSQL, Cloud Storage, Secret Manager |
+
+---
+
+## 🗄️ Database Architecture & Schema (PostgreSQL)
+
+Kavach AI utilizes a streamlined, tamper-resistant relational schema in PostgreSQL comprising **exactly 6 core tables** with zero redundant audit or edit overhead (all registered FIR records are legally immutable under BNSS §173):
+
+| Table Name | Primary Key | Description & Role |
+| :--- | :--- | :--- |
+| **`complaints`** | `complaint_id` (UUID) | Master FIR records (59 fields) including mandatory Kannada legal metadata, accused/victim JSON arrays, occurrence facts, and audio/evidence paths. Strictly immutable post-registration. |
+| **`policestations`** | `station_id` (UUID) | Station master directory (district, circle, station code, contact particulars, SHO name). |
+| **`users`** | `user_id` (UUID) | KSP personnel accounts mapped to permanent KGID numbers, bcrypt-hashed passwords, designations, and station affiliations. |
+| **`station_complaint_sequences`** | `(station_code, sequence_year)` | Atomic sequential counter ensuring gapless Crime Numbers (`STATION/SEQ/YEAR`) per calendar year. |
+| **`role_permissions`** | `permission_id` (UUID) | RBAC matrix defining granular access permissions for `developer`, `system_admin`, and `station_officer`. |
+| **`dashboard_statistics`** | `stat_id` (UUID) | Station KPI aggregate cache for rapid dashboard loading. |
+
+> **Immutability & Integrity Note**: Legacy edit tables (`complaint_edit_history`, `complaint_edit_grants`) and all redundant `updated_at` columns have been permanently excised across all tables. Deletion is strictly reserved for senior supervisory officers (Sub-Inspector and above) via backend authorization.
 
 ---
 
@@ -119,17 +142,17 @@ KavachAI/
 │   ├── requirements.txt         # Python Dependencies
 │   ├── app/
 │   │   ├── api/v1/              # API Routers
-│   │   │   ├── auth_cases.py    # Auth, Station Setup & User CRUD API
+│   │   │   ├── auth_cases.py    # Auth, Station Setup & Case Management API
 │   │   │   ├── complaint.py     # Audio Preprocessing, Transcription & FIR API
 │   │   │   ├── meta.py          # District & Rank Metadata Lookup API
-│   │   │   └── otp_router.py    # Email Verification Router
+│   │   │   └── otp_router.py    # Authentication & Mobile Verification Router
 │   │   ├── core/                # Core Configuration
 │   │   │   ├── config.py        # Global Env Settings
 │   │   │   ├── database.py      # SQLAlchemy Async Session Factory
 │   │   │   ├── security.py      # Password Hashing & JWT Processing
 │   │   │   └── storage.py       # Storage Path Resolvers
 │   │   └── models/
-│   │       └── models.py        # PostgreSQL SQLAlchemy Database Models
+│   │       └── models.py        # PostgreSQL SQLAlchemy Database Models (6 Tables)
 │   ├── audio/
 │   │   └── processor.py         # DeepFilterNet v0.5.6 Audio Cleaning Pipeline
 │   ├── config/
@@ -163,7 +186,7 @@ KavachAI/
     │   │   ├── AuthContext.jsx  # JWT & User State Provider
     │   │   └── LanguageContext.jsx # Global Multilingual State (KN/EN)
     │   ├── pages/
-    │   │   ├── ComplaintRegistryPage.jsx # Case Directory & Audit Logs
+    │   │   ├── ComplaintRegistryPage.jsx # Case Directory & 14-Section Read-Only FIR Viewer
     │   │   ├── LandingPage.jsx  # Public Workstation Landing Page
     │   │   ├── LoginPage.jsx    # KGID Login Screen
     │   │   ├── RegisterPage.jsx # Station Officer Directory
@@ -232,7 +255,7 @@ sequenceDiagram
 
 ### 4. Interactive Complaint Registry & Case Archive
 ![Complaint Registry Mockup](https://raw.githubusercontent.com/KavachAI/kavach-assets/main/screenshots/complaint_registry.png)
-*Searchable case archive with edit grant status, officer details, and instant PDF download buttons.*
+*Searchable case archive with officer details, 14-section read-only FIR viewer, and instant PDF download buttons.*
 
 ---
 
@@ -268,13 +291,21 @@ cd ../kavach-frontend
 npm install
 ```
 
-### 4. Running Backend & Frontend
+### 4. Running Backend, PDF Service & Frontend
 - **Backend ASGI Server**:
   ```bash
   cd backend
   python run.py
   ```
   *Server starts at `http://localhost:8080` (OpenAPI Docs at `http://localhost:8080/docs`).*
+
+- **Node.js PDF Microservice**:
+  ```bash
+  cd backend/pdf-service
+  npm install
+  node index.js
+  ```
+  *Service starts at `http://localhost:3001`.*
 
 - **Frontend Development Server**:
   ```bash
@@ -295,8 +326,8 @@ ENVIRONMENT=development
 DEBUG=True
 PORT=8080
 
-# Database Configuration
-DATABASE_URL=postgresql+asyncpg://postgres:password@localhost:5432/kavachai_db
+# Database Configuration (PostgreSQL)
+DATABASE_URL=postgresql+asyncpg://kavach_user:kavach_pass@localhost:5432/kavach_db
 
 # Security & Tokens
 SECRET_KEY=your-super-secret-rsa-or-jwt-signing-key-here
@@ -304,12 +335,21 @@ ACCESS_TOKEN_EXPIRE_MINUTES=480
 
 # AI Service Credentials
 GEMINI_API_KEY=your-google-gemini-api-key-here
+GCP_PROJECT_ID=your-gcp-project-id
+GCP_LOCATION=asia-south1
 
-# Storage Paths
+# Audio & Media Storage
 STORAGE_DIR=storage/media
+FFMPEG_PATH=ffmpeg
 
-# PDF Service
-PDF_SERVICE_URL=http://localhost:3000
+# Node.js PDF Generation Microservice (Port 3001)
+PDF_SERVICE_URL=http://localhost:3001/generate-pdf
+
+# Gmail SMTP Configuration (Officer Onboarding OTP Verification)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=kavachai.official.ksp@gmail.com
+SMTP_PASSWORD=your-app-password
 ```
 
 ### Frontend Environment Variables (`kavach-frontend/.env`)
@@ -341,14 +381,19 @@ gcloud builds submit --config=backend/cloudbuild.yaml .
 2. **Password Cryptography**: Passwords salted and hashed using **Bcrypt**.
 3. **Stateless JWT Tokens**: Session authorization enforced via JWT tokens carrying officer role claims.
 4. **Data Isolation**: Multi-station schema separation with strict SQL query isolation per station code.
+5. **Strict Complaint Immutability & Senior Deletion Guard**: All registered FIR records are strictly tamper-proof and immutable (all edit capabilities, routes, and amendment histories removed). Case deletions are restricted exclusively to senior officers (Sub-Inspector, Inspector, DSP, SP, SHO, admin) enforced via backend `_is_senior(actor)` authorization returning HTTP 403.
+6. **Workstation Inactivity Protection**: Automated 15-minute workstation inactivity timer with countdown warning dialog securing unattended police terminals.
 
 ---
 
 ## 🔮 Roadmap & Release Milestones
 
 - [x] **Tri-Lingual Speech & Legal Petition Engine (v2.2.0)**: Speech recognition and legal complaint synthesis in **Kannada, English, and Hindi**.
-- [x] **Mandatory Kannada Metadata Extraction (v2.2.0)**: Automatic translation and field extraction in Kannada script ONLY for station registry compliance.
-- [x] **Streamlined Direct Workstation Registration (v2.2.0)**: Removal of citizen Mobile OTP gating for instant workstation case creation.
+- [x] **Mandatory Kannada Metadata Extraction (v2.2.0)**: Automatic translation and 24-field FIR extraction in Kannada script ONLY for station registry compliance.
+- [x] **Streamlined Direct Workstation Registration (v2.2.0)**: Removal of citizen OTP gating for instant workstation case creation.
+- [x] **Official KSP FIR Transformation (BNSS §173)**: Full 14-section official FIR structure with dynamic accused/victim tables, crime numbers (`STATION/SEQ/YEAR`), and dynamic layout PDF generation.
+- [x] **Complaint Immutability & Access Security**: Complete removal of complaint editing, enforcing permanent record integrity with senior-officer-only deletion guards.
+- [x] **Database Optimization & Schema Streamlining**: Dropped unused edit/grant tables and removed all redundant `updated_at` columns across all tables.
 - [x] **Draft Auto-Save & Resume Engine (v2.2.0)**: Automatic draft state persistence at every step with 100% data hydration upon resuming.
 - [x] **Public Legal Policy Pages (v2.2.0)**: Unrestricted public access to Privacy Policy, Terms & Conditions, and Disclaimer pages.
 - [ ] **Meta WhatsApp Cloud API Integration**: Automated post-registration WhatsApp receipt dispatches to complainant mobile numbers.

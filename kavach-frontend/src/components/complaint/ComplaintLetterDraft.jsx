@@ -212,7 +212,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
     const name = initialData?.complainantName || '__________________';
     const age = initialData?.age || '___';
     const address = initialData?.address || '____________________________________';
-    const desc = initialData?.incidentDescription || '__________________________________________________________________';
+    const desc = initialData?.firContents || '__________________________________________________________________';
     
     const natureObj = INCIDENT_NATURES.find(n => n.value === initialData?.incidentNature);
     const nature = natureObj ? (language === 'kn' ? natureObj.labelKn : natureObj.label) : 'ಕಳ್ಳತನ';

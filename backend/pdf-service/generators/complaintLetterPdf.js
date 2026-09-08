@@ -134,7 +134,7 @@ async function generateComplaintLetterPdf(pdfDoc, kannadaFont, englishFont, engl
     }
   }
 
-  // 1. Top Right Meta Header (Bold Labels) — language-aware
+  // 1. Top Right Meta Header (Bold Labels) - language-aware
   checkPageSpace(2 * lineSpacing);
   const placeLabel = `${LBL.place}: `;
   const dateLabel  = `${LBL.date}: `;
@@ -181,7 +181,7 @@ async function generateComplaintLetterPdf(pdfDoc, kannadaFont, englishFont, engl
       continue;
     }
 
-    // Special Line Types — detect all three languages
+    // Special Line Types - detect all three languages
     const isToHeading = trimmed === '\u0c97\u0cc6,' || trimmed === '\u0c97\u0cc6' ||
       trimmed === 'To,' || trimmed === 'To' ||
       trimmed === '\u0938\u0947\u0935\u093e \u092e\u0947\u0902,' || trimmed === '\u0938\u0947\u0935\u093e \u092e\u0947\u0902';

@@ -242,14 +242,7 @@ export const App = () => {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/cases/:caseRefNo/edit"
-            element={
-              <ProtectedRoute requiredPermission="canAccessCases">
-                <ComplaintRegistryPage />
-              </ProtectedRoute>
-            }
-          />
+
           
           <Route
             path="/panchanama"

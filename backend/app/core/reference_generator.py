@@ -30,21 +30,25 @@ async def generate_official_complaint_number(
     clean_station_code = station_code.strip()
     effective_date = reg_date or now_ist_naive()
     current_year = effective_date.year
-    prefix_pattern = f"{clean_station_code}/{current_year}/"
+    # New format: "STATION/SEQ/YEAR" e.g. "BGM-NTR-PS/104/2026"
+    suffix_pattern = f"/{current_year}"
 
     # 1. Query highest existing numeric sequence in complaints table for this station & year
     stmt_db = select(Complaint.complaint_reference_number).where(
-        Complaint.complaint_reference_number.like(f"{prefix_pattern}%")
+        Complaint.complaint_reference_number.like(f"{clean_station_code}/%/{current_year}")
     )
     db_result = await session.execute(stmt_db)
     ref_list = db_result.scalars().all()
 
     max_db_seq = 0
     for ref_str in ref_list:
-        if ref_str and ref_str.startswith(prefix_pattern):
-            suffix = ref_str[len(prefix_pattern):]
-            if suffix.isdigit():
-                max_db_seq = max(max_db_seq, int(suffix))
+        if ref_str and ref_str.startswith(clean_station_code + "/") and ref_str.endswith(suffix_pattern):
+            # Extract middle segment: "BGM-NTR-PS/104/2026" -> "104"
+            parts = ref_str.split("/")
+            if len(parts) >= 3:
+                seq_part = parts[-2]  # second-to-last segment
+                if seq_part.isdigit():
+                    max_db_seq = max(max_db_seq, int(seq_part))
 
     # Next sequence is strictly max(existing_in_db) + 1
     next_seq = max_db_seq + 1
@@ -73,8 +77,8 @@ async def generate_official_complaint_number(
 
     await session.flush()
 
-    official_ref_no = f"{clean_station_code}/{current_year}/{next_seq:06d}"
+    official_ref_no = f"{clean_station_code}/{next_seq}/{current_year}"
     logger.info(
-        f"Generated Official KSP Complaint Reference Number: {official_ref_no} (Station: {clean_station_code}, Year: {current_year}, DB Max: {max_db_seq})"
+        f"Generated Official KSP FIR Crime Number: {official_ref_no} (Station: {clean_station_code}, Year: {current_year}, Crime No: {next_seq}/{current_year})"
     )
     return official_ref_no
