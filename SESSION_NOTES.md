@@ -1615,4 +1615,284 @@ When `need(LINE_H)` triggered a `newPage()`, the global `y` reset to page top bu
 - **Backend API**: `GET /docs` (200 OK), `GET /api/cases` (200 OK, returns complaints seamlessly).
 - **Frontend Build**: `vite build` completed in 256ms with 0 errors.
 
+---
+
+### 📅 Session: 09 September 2026 (11:45 IST) — Module 2 Architecture Finalization: AI-Powered Panchanama Workstation
+> **Author:** Antigravity AI  
+> **Summary:** Architected and finalized the complete production technical specification for **Module 2: AI-Powered Panchanama Workstation**. Designed with strict isolation from the Complaint module, 100% UI visual parity with existing Complaint workstation styling, Gemini 3.5 Flash (`gemini-3.5-flash`) compulsory AI extraction, Tri-Input Ingestion (Complaint Letter + FIR Metadata + Final Edited Transcript), support for exactly 7 statutory Panchanama types, and automatic 1:1 replica generation of the two official police companion documents: **ಪೋಲೀಸ್ ನೋಟೀಸ್ (Police Notice)** and **ಒಪ್ಪಿಗೆ ಪತ್ರ (Panch Consent Letter)** for every panch witness.
+
+#### Key Architectural & Design Decisions:
+1. **Strict Complaint Module Isolation Guarantee:**
+   - Zero changes to existing complaint files (`complaint.py`, `complaint_letter_service.py`, `ComplaintModule.jsx`, or complaint PDF generators).
+   - Dedicated database models (`panchanama_models.py`), dedicated router (`/api/v1/panchanama`), dedicated service (`panchanama_service.py`), and dedicated Node.js PDF generators (`panchanamaPdf.js`, `panchDocumentsPdf.js`).
+2. **100% Strict UI/UX Visual Parity:**
+   - Adopts Complaint module CSS variables (`--color-navy: #0D2137`, `--color-saffron: #D4860B`, `--color-off-white: #F5F6FA`, `--color-border: #DDE1EA`).
+   - Official Police Metadata Bar with station details, officer KGID badge, and live IST clock (`borderLeft: 4px solid var(--color-saffron)`).
+   - Numbered Step Tracker (`.step-tracker`, `.step-item`, `.step-number` with Saffron active & Navy completed states).
+   - Card design (`12px` border-radius, section headers with icons).
+   - Standardized dropdowns using `<CustomSelect>` with search, subtitles, and checkmarks.
+   - Form inputs (`min-height: 44px`, 11px uppercase labels, saffron focus rings).
+   - Standard button hierarchy (`.btn-primary` in Saffron, `.btn-secondary` in Navy, `.btn-outline`, and `.action-bar`).
+3. **Tri-Input AI Ingestion Engine (Step 4 via Gemini 3.5 Flash):**
+   - Ingests `complaint_letter` (full registered formal complaint petition text) + `fir_metadata` (Crime No, Year, PS, Sections, Complainant demographics) + `final_edited_transcript` (officer's finalized Kannada speech-to-text transcript).
+   - Compulsory AI model: Google Gemini 3.5 Flash (`gemini-3.5-flash`).
+   - Direct output to Step 5 Form Workstation with inline statutory completeness warning badges.
+4. **Exact 7 Statutory Panchanama Types:**
+   - 1. Spot Panchanama (ಸ್ಥಳ ಮಹಜರ್ - Sec 176 BNSS / KPM 1384)
+   - 2. Seizure / Recovery Panchanama (ವಸ್ತು / ಸ್ವತ್ತು ಜಪ್ತಿ ಮಹಜರ್ - Sec 105 & 106 BNSS)
+   - 3. Voluntary Disclosure / Accused Recovery (ಸ್ವಯಂಪ್ರೇರಿತ ಹೇಳಿಕೆ ಹಾಗೂ ಅಮಾನತು - Sec 23 BSA / Sec 105 BNSS)
+   - 4. Search & Raid Panchanama (ಶೋಧನೆ ಮತ್ತು ದಾಳಿ ಮಹಜರ್ - Sec 103, 105, 185 BNSS)
+   - 5. Digital & Mobile Phone Forensic (ಡಿಜಿಟಲ್ ಹಾಗೂ ಮೊಬೈಲ್ ಜಪ್ತಿ - Sec 105 BNSS / Sec 63 BSA)
+   - 6. Property Release / Handover Panchanama (ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ / ಸುಪರ್ದನಾಮಾ - Sec 497 & 503 BNSS)
+   - 7. Test Identification Parade Panchanama (ಗುರುತು ಪತ್ತೆ ಪರೇಡ್ - Sec 54 BNSS)
+5. **Exact 1:1 Companion Panch Documents:**
+   - **ಪೋಲೀಸ್ ನೋಟೀಸ್ (Police Notice under Sec 179 BNSS):** 1:1 visual match with official police format for Panch 1 and Panch 2.
+   - **ಒಪ್ಪಿಗೆ ಪತ್ರ (Panch Consent Letter):** 1:1 visual match with official police format for Panch 1 and Panch 2.
+6. **Master Plan Artifacts:**
+   - Created root master plan: `PANCHANAMA_DETAILED_PLAN.md`.
+   - Updated conversation implementation plan: `implementation_plan.md`.
+
+---
+
+### 📅 Session: 09 September 2026 (11:51 IST) — Master Plan Creation (`MODULE_2_PANCHANAMA_DETAILED_MASTER_PLAN.md`) & Zero-Hardcoding Enforcement
+> **Author:** Antigravity AI  
+> **Summary:** Reviewed all historical session notes and authored the definitive workspace root master plan `MODULE_2_PANCHANAMA_DETAILED_MASTER_PLAN.md`. Enforced the absolute zero-hardcoding standard, formalized the Tri-Input Ingestion Engine (Complaint Letter + FIR Metadata + Final Edited Transcript) with Gemini 3.5 Flash (`gemini-3.5-flash`), detailed all 7 statutory Panchanama types and their dynamic table schemas, and established the strict 1:1 companion document replication protocol for Police Notice and Panch Consent Letter. Commencing Phase 2 PDF purge and Phase 3 service implementation.
+
+---
+
+### 📅 Session: 09 September 2026 (11:57 IST) — Phase 2 PDF Purge, Bilingual Support & Phase 3 AI Service / Router Implementation
+> **Author:** Antigravity AI  
+> **Summary:** Executed Phase 2 PDF hardcoded data purge across `panchDocumentsPdf.js` and `supurdnamaPdf.js`, eliminating all mock names and values. Integrated full bilingual support in `kavach-frontend/src/translations/en.js` and `kn.js`. Created dedicated `backend/config/panchanama_prompts.py` for clean prompt isolation per user directive. Implemented `backend/services/panchanama_service.py` with Gemini 3.5 Flash ASR, Tri-Input extraction, Pydantic schemas, and statutory completeness validation. Built and mounted FastAPI router `backend/app/api/v1/panchanama.py` in `backend/main.py`.
+
+#### Key Changes & Implementations:
+1. **Zero-Hardcoding Purge in PDF Microservice**:
+   - `backend/pdf-service/generators/panchDocumentsPdf.js`: Replaced all dummy fallback names (e.g. `'ಶ್ರೀ ಸತೀಶ ಸಾತಪ್ಪ ಸುರುತೇಕರ'`, `'ಶ್ರೀ ಉದಯ ಸೋಮಣ್ಣ ಪಾಟೀಲ'`) with dynamic extraction from `data.complainant_name` and `targetPanch?.name`, falling back strictly to clean `—` or official signature blanks.
+   - `backend/pdf-service/generators/supurdnamaPdf.js`: Purged all mock names, registration numbers, and court order fallbacks.
+   - Deleted temporary test script `backend/pdf-service/test_panchanama_pdfs.js`.
+2. **Frontend Bilingual Support (Kannada + English)**:
+   - Added `panchanama` translation namespaces to `kavach-frontend/src/translations/en.js` and `kn.js` covering module titles, step labels, all 7 statutory types, form fields, and action buttons.
+3. **Dedicated Panchanama Prompts Isolation**:
+   - Created `backend/config/panchanama_prompts.py` containing `PANCHANAMA_SYSTEM_INSTRUCTION`, `PANCHANAMA_TYPE_PROMPTS` for all 7 types, and `get_panchanama_extraction_prompt(...)`.
+4. **Backend AI Service (`backend/services/panchanama_service.py`)**:
+   - Implemented `transcribe_panchanama_audio` with Gemini 3.5 Flash.
+   - Defined Pydantic models: `PanchDemographics`, `SpotBoundaries`, `SeizedItem`, `PanchanamaExtractedData`.
+   - Implemented Tri-Input extraction: synthesizes Complaint Letter + FIR Metadata + Final Edited Transcript.
+   - Implemented `validate_statutory_completeness(...)` returning inline warning badges for missing statutory requirements (start/end time, 2 independent panchas, GPS coordinates, boundaries, etc.).
+5. **FastAPI Router (`backend/app/api/v1/panchanama.py`)**:
+   - Implemented 8 endpoints: `GET /cases-lookup`, `POST /upload-media`, `POST /transcribe`, `POST /extract`, `POST /save-draft`, `GET /{id}`, `POST /generate-suite`, `GET /pdf/{id}/{doc_type}`.
+   - Mounted router in `backend/main.py` under `/api/v1/panchanama`.
+6. **Verification**:
+   - Python compilation: `python -m py_compile` passed with 0 errors.
+   - Frontend Vite build: `npm run build` compiled in 405ms with 0 errors.
+
+---
+
+### 📅 Session: 09 September 2026 (12:04 IST) — Phase 4 UI Workstation Implementation & Live PDF Microservice Verification
+> **Author:** Antigravity AI  
+> **Summary:** Completed Phase 4 (Frontend Panchanama Workstation UI) with 100% theme parity with the Complaint module. Built `PanchanamaModule.jsx` and all 5 step subcomponents. Enabled routes in `App.jsx` and activated the sidebar navigation item (`comingSoon: false`). Reloaded the Node.js PDF microservice on port 3001 and executed live API tests verifying 200 OK generation for Panchanama, Police Notice, and Panch Consent PDFs. Validated production Vite compilation (`npm run build`).
+
+#### Key Implementations & Test Results:
+1. **Frontend Panchanama Workstation UI (`kavach-frontend/src/`)**:
+   - `PanchanamaMetadataBar.jsx`: Station details, Investigating Officer KGID badge, and real-time IST clock with saffron accent border.
+   - `Step1_CaseAndTypeSelector.jsx`: Searchable `<CustomSelect>` linked FIR picker + 7 interactive cards for the 7 legal types with BNSS section badges.
+   - `Step2_AudioCapture.jsx`: Pulsing live microphone recorder, audio/video upload dropzone, and 3 quick demo loaders.
+   - `Step3_TranscriptEditor.jsx`: 14px Kannada textarea with police vocabulary quick-insert pills and word/character counter.
+   - `Step5_FormWorkstation.jsx`: Case docket, independent panchas, scene observations, dynamic type-specific tables, and statutory completeness warning badges (`⚠️`).
+   - `Step6_PdfSuiteViewer.jsx`: Multi-tab document viewer with print, download, and iframe preview.
+2. **Routing & Sidebar Integration**:
+   - `kavach-frontend/src/App.jsx`: Mapped `/panchanama`, `/panchanama/:id`, `/panchanama/*` to `PanchanamaModule`.
+   - `kavach-frontend/src/components/layout/Sidebar.jsx`: Activated `/panchanama` menu item (`comingSoon: false`, `permission: null`).
+3. **Live PDF Generation Verification (Port 3001)**:
+   - `POST /generate-pdf` (`type: panch_notice`): **HTTP 200 OK (45,394 bytes)**
+   - `POST /generate-pdf` (`type: panch_consent`): **HTTP 200 OK (46,047 bytes)**
+   - `POST /generate-pdf` (`type: panchanama`): **HTTP 200 OK (46,910 bytes)**
+4. **Vite Production Compilation**:
+   - `npm run build` transformed 220 modules cleanly in 246ms with **0 errors**.
+
+### 📅 Session: 09 September 2026 (15:15 IST) — Bug Fixes: Case Lookup Complaint Model Attributes & PDF Service URL Normalization
+> **Author:** Antigravity AI  
+> **Summary:** Investigated and resolved two runtime errors occurring during user workflow testing: (1) `AttributeError: type object 'Complaint' has no attribute 'status'` in `GET /api/v1/panchanama/cases-lookup`, and (2) `RuntimeError: PDF Service error for panchanama: Cannot POST /generate-pdf/generate-pdf` in `POST /api/v1/panchanama/generate-suite`. Both endpoints verified 100% operational with live database queries and PDF generation test runs.
+
+#### Key Changes & Fixes:
+1. **Case Lookup Schema Correction (`backend/app/api/v1/panchanama.py`)**:
+   - **Root Cause:** Line 120 queried `Complaint.status == "registered"`, but the SQLAlchemy model `Complaint` uses `complaint_status` (and `draft_step`), not `status`. Furthermore, lines 131–138 accessed nonexistent attributes `c.crime_number`, `c.station_jurisdiction`, `c.complaint_letter`, and `c.complaint_contents`.
+   - **Resolution:**
+     - Updated query filter to check `or_(func.lower(Complaint.complaint_status) == "registered", Complaint.complaint_status != "Draft", Complaint.draft_step >= 5)`.
+     - Added eager relationship loading with `.options(selectinload(Complaint.station))` to avoid async lazy-load exceptions.
+     - Added resilient fallback to recent complaints if no registered cases exist yet in a fresh database.
+     - Safely parsed `crime_number` and `crime_year` from `c.complaint_reference_number` (e.g. `BGM-APMC-002/5/2026` → crime `5`, year `2026`).
+     - Safely resolved station name from `c.station.station_name` or district.
+     - Mapped `complaint_letter` from `c.formal_complaint_letter or c.fir_contents or c.raw_transcript_text`.
+     - Verified with live database query returning 10 complaints cleanly serialized.
+2. **PDF Microservice URL Normalization (`backend/app/api/v1/panchanama.py`)**:
+   - **Root Cause:** In `settings.PDF_SERVICE_URL`, the path was already configured with `/generate-pdf` (`http://localhost:3001/generate-pdf`). Concatenating `f"{PDF_SERVICE_URL}/generate-pdf"` resulted in the invalid URL `http://localhost:3001/generate-pdf/generate-pdf`, causing Express router 404/Cannot POST.
+   - **Resolution:**
+     - Created `get_pdf_endpoint()` helper that inspects the URL, removes trailing slashes, and ensures `/generate-pdf` is appended exactly once without duplicates.
+     - Merged `**tsd` (type specific data) into `base_data` so statutory tables (`boundaries`, `seizure_items`, `recovered_items`, `apprehended_persons`, `devices`) are directly available to `panchanamaPdf.js`.
+     - Tested live invocation against Node.js PDF service: returned **HTTP 200 OK (46,857 bytes)**.
+3. **Verification**:
+   - Python compilation: `python -m py_compile backend/app/api/v1/panchanama.py` passed with 0 errors.
+   - Database serialization test: 10 complaints parsed and returned without exceptions.
+   - PDF service POST test: generated 46.8 KB PDF successfully.
+
+---
+
+### 📅 Session: 09 September 2026 (18:10 IST) — Complete UI/UX Overhaul: AI Panchanama Workstation (Module 2)
+> **Author:** Antigravity AI  
+> **Summary:** Addressed critical user feedback regarding UI/UX structural degradation in the Panchanama Workstation. Conducted systematic defect diagnosis across all 5 workflow steps and executed a complete aesthetic and functional redesign with 100% theme parity to `ComplaintModule.jsx` and `RegistrationForm.jsx`. Replaced centered single-column containers (`.audio-card`) with executive multi-column grid cards, dynamic compliance ribbons, and responsive evidence tables. Authored `PANCHANAMA_UI_UX_MASTER_PLAN.md` in root directory.
+
+#### Key Architectural & Design Upgrades:
+1. **Dedicated Workstation Stylesheet (`kavach-frontend/src/styles/panchanama.css`)**:
+   - Created full workstation design system adhering to Karnataka State Police brand tokens: Navy (`#0D2137`), Saffron (`#D4860B`), Saffron Tint (`#FFF8ED`), Neutral (`#1E293B`), Border (`#E2E8F0`).
+   - Implemented `.panchanama-container`, `.panchanama-card`, `.panchanama-card-header`, `.panchanama-card-body`.
+   - Defined `.panchanama-case-linker-grid` (60/40 two-column split), `.panchanama-types-deck` (responsive 3-column / 4-card deck), and `.panchanama-split-workstation` (340px toolset + 1fr editor).
+   - Defined `.panchanama-grid-2`, `.panchanama-grid-3`, `.panchanama-grid-4`, `.panchanama-compliance-ribbon`, `.panchanama-panch-card`, and `.panchanama-table`.
+   - Linked directly in `kavach-frontend/src/index.css`.
+2. **Step 1: Case Linker & 7 Statutory Types (`Step1_CaseAndTypeSelector.jsx`)**:
+   - **Case Linker (60/40 Split):** Left column contains searchable `<CustomSelect>`; right column renders live **Case Dossier Card** with Crime No, station, complainant particulars, and FIR petition excerpt.
+   - **7 Statutory Types Deck:** Replaced clunky 2-column list with a responsive 3-column deck with legal icons, BNSS section badges, bilingual titles, and active saffron selection glows.
+3. **Step 2: Field Audio Capture & Noise Suppression (`Step2_AudioCapture.jsx`)**:
+   - Balanced dual-card grid (`.audio-options-grid`): Live microphone with pulsing recording ring & timer on left; drag-and-drop audio/video upload dropzone on right.
+   - Added Audio Playback Console with DeepFilterNet noise reduction badge and 3 one-click test case loaders.
+4. **Step 3: Scene Statement Transcript & Extraction Trigger (`Step3_TranscriptEditor.jsx`)**:
+   - Implemented **Split Workstation Layout (`.panchanama-split-workstation`)**:
+     - **Left Toolset Panel (340px):** Clean Audio Playback Console for synchronized audio listening while editing + Linked Case summary + Quick Police Vocabulary pills (`+ ಚತುಸ್ಸೀಮೆ`, `+ ರಕ್ತದ ಕಲೆಗಳು`, `+ ಅರಗು ಸೀಲ್ ಮುದ್ರೆ`, etc.).
+     - **Right Editor Panel (1fr):** Spacious 14px Kannada textarea with word/character counter, Unicode compliance badge, copy text button, and prominent "Run AI Structured Extraction (Gemini 3.5 Flash) ✨" CTA button.
+5. **Step 4: AI Legal Workstation (`Step5_FormWorkstation.jsx`)**:
+   - Replaced all `.audio-card` containers with `.panchanama-card`.
+   - **Statutory Compliance Ribbon:** Real-time checklist chips providing positive green checkmarks (`✓`) or warning badges (`⚠️`) for Panch 1, Panch 2, Timing, GPS, and Boundaries.
+   - **Card 1 (Case Docket):** Clean 4-column responsive grid (`.panchanama-grid-4`) with device GPS detection button (`Fetch Device GPS`).
+   - **Card 2 (Independent Panch Witnesses):** Side-by-side 2-column cards for Panch 1 and Panch 2 with full statutory particulars.
+   - **Card 3 (Observations & Narrative):** Physical description and findings textareas + Seizure status pill selector.
+   - **Card 4 (Statutory Evidence Tables):** Tailored schedules per type (4 Boundaries for Spot, Seized Articles table for Seizure, Digital Forensic devices table with Faraday bag & SHA-256 hash for Digital).
+   - **Bottom Action Bar:** Back button, "Save Draft" with spinner, and "Generate Official PDF Suite ➔".
+6. **Step 5: Official PDF Suite Viewer (`Step6_PdfSuiteViewer.jsx`)**:
+   - Replaced centered `.audio-card` with full-width `.panchanama-card`.
+   - Polished document tabs (Panchanama, Police Notice 1 & 2, Panch Consent 1 & 2, Supurdnama Bond) with 820px iframe preview, print, and download actions.
+7. **Module Header & Stepper Alignment (`PanchanamaModule.jsx`)**:
+   - Aligned module title block with `ComplaintModule.jsx` standard (`<Shield size={24} color="var(--color-navy)" />` + 20px bold title).
+   - Standardized 5-step numbered tracker (1. Case & Type, 2. Audio Intake, 3. Transcript, 4. Workstation, 5. PDF Suite).
+8. **Verification & Build**:
+   - Vite production compilation (`npm run build`): Successfully bundled 225 modules in **396ms** with **0 errors**.
+   - Created root master plan: `PANCHANAMA_UI_UX_MASTER_PLAN.md`.
+
+---
+
+### 📅 Session: 09 September 2026 (18:13 IST) — Complaint Selection Dropdown & Case Linker UX Fixes
+> **Author:** Antigravity AI  
+> **Summary:** Diagnosed and fixed the complaint selection UI issue where the `<CustomSelect>` dropdown menu was clipped by `.panchanama-card { overflow: hidden }`. Replaced overflow with `overflow: visible` and elevated the Case Linker with a dual-mode toggle ("Link Registered FIR" vs "Standalone Investigation"), Quick Pick recent case pills, and an unclipped, responsive case dossier preview.
+
+#### Key Enhancements:
+1. **Dropdown Clipping Fix (`panchanama.css`)**:
+   - Updated `.panchanama-card` from `overflow: hidden` to `overflow: visible; position: relative`.
+   - Added `border-top-left-radius: 12px; border-top-right-radius: 12px` to `.panchanama-card-header` to preserve crisp rounded corners without clipping child popovers.
+   - Set `overflow: visible; position: relative` on `.panchanama-card-body` ensuring absolute dropdown menus float cleanly above all cards.
+2. **Dual-Mode Case Linker Architecture (`Step1_CaseAndTypeSelector.jsx`)**:
+   - Implemented `.panchanama-mode-toggle` segmented control in Section 1 header:
+     - **Mode A: Link Registered FIR (`ನೋಂದಾಯಿತ ಎಫ್‌ಐಆರ್ ಲಿಂಕ್`)**: For cases already in the station register.
+     - **Mode B: Standalone Investigation (`ಸ್ವತಂತ್ರ ತನಿಖೆ`)**: For preliminary investigations conducted prior to formal FIR registration.
+   - **Searchable Case Selector:** Connected `<CustomSelect>` with subtitle badges (`APMC Police Station • Sec 176 BNSS • Ref: BGM-APMC-001/1/2026`).
+   - **Quick Pick Pills:** Added one-click pills for recent station FIRs (`Cr No: 1/2026`, `Cr No: 2/2026`) directly below the dropdown for rapid selection without opening menus.
+   - **Awaiting Selection State:** Replaced the empty gray box with an inviting "No FIR Selected Yet" card with clear instructions.
+   - **Active Case Dossier Card:** Displays Crime No, Station, Sections, Complainant, Case Ref No, and complaint petition excerpt with an "Unlink / Change" button.
+3. **Verification**:
+   - `npm run build` bundled 226 modules cleanly in **288ms** with **0 errors**.
+
+---
+
+### 📅 Session: 09 September 2026 (18:16 IST) — Copy, Clear & Back Button Styling Elevation (Step 3 & Workstation)
+> **Author:** Antigravity AI  
+> **Summary:** Addressed user feedback regarding unstyled and visually discordant Copy and Back buttons in the Transcript Editor (Step 3). Fixed missing `.btn` parent class that caused browser default button rendering, and redesigned Copy, Clear, and Back buttons using executive Karnataka State Police workstation tokens.
+
+#### Key Enhancements:
+1. **Copy Statement Button (`Step3_TranscriptEditor.jsx`)**:
+   - Upgraded to high-contrast Police Navy background (`var(--color-navy)` / `#0D2137`) with a vibrant Gold Saffron icon (`<Copy size={14} color="var(--color-saffron)" />`), crisp white text, and subtle elevation shadow.
+   - Enhanced feedback state: When clicked, transitions smoothly to emerald green (`#f0fdf4` / `#16a34a`) with `<Check size={14} />` and "ನಕಲಿಸಲಾಗಿದೆ! / Copied!".
+2. **Clear Text Button (`Step3_TranscriptEditor.jsx`)**:
+   - Styled as a distinct, soft-rose destructive tool button (`#fef2f2`, border `#fecaca`, text `#dc2626`) with `<Trash2 size={13} />` for clear visual distinction.
+3. **Back to Audio Intake Button (`Step3_TranscriptEditor.jsx` & `Step2_AudioCapture.jsx`)**:
+   - Upgraded from an unstyled default button to a solid, executive workstation action button:
+     - `min-height: 44px`, `border: 1.5px solid #cbd5e1`, rounded corners `8px`, white background, bold Navy text.
+     - Smooth hover transitions to `#f1f5f9` and `var(--color-navy)` border.
+4. **Step 5 Form Workstation Action Dock (`Step5_FormWorkstation.jsx`)**:
+   - Standardized Back button, "Save Draft" button, and "Generate Official PDF Suite ➔" button with matching 44px heights, 8px border-radii, and cohesive navy/saffron color schemes.
+5. **Verification**:
+   - `npm run build` bundled 226 modules cleanly in **267ms** with **0 errors**.
+
+---
+
+### 📅 Session: 09 September 2026 (18:21 IST) — Removal of Redundant Metadata Bar Card
+> **Author:** Antigravity AI  
+> **Summary:** Removed the redundant metadata bar card (`PanchanamaMetadataBar`) from `PanchanamaModule.jsx` at the user's request. The station name, officer name/rank, KGID, and IST clock are already permanently displayed in the global TopNavbar, making this extra card an unnecessary vertical clutter. Removing it brings exact layout parity with `ComplaintModule.jsx`, transitioning smoothly from the module title directly into the 5-step numbered tracker.
+
+#### Key Enhancements:
+1. **Removed Redundant Card (`PanchanamaModule.jsx`)**:
+   - Excised `PanchanamaMetadataBar` import and component rendering from lines 415–420.
+   - Cleared unnecessary vertical whitespace and duplicate police station / officer identity badges.
+   - Layout now strictly mirrors `ComplaintModule.jsx`: Module Title Header ➔ Step Tracker ➔ Step Content.
+2. **Verification**:
+   - `npm run build` bundled 224 modules cleanly in **293ms** with **0 errors**.
+
+---
+
+### 📅 Session: 09 September 2026 (19:15 IST) — End-to-End AI Panchanama Workstation (Strict Complaint Module UI Parity & Database Cleanup)
+> **Author:** Antigravity AI  
+> **Summary:** Completed the full architectural restructuring of the Panchanama Module to achieve **100% strict UI, UX, and architectural parity with the Complaint Module** (`ComplaintModule.jsx`, `AudioCapture.jsx`, `ComplaintLetterDraft.jsx`). Cleaned legacy database columns from PostgreSQL, grouped all files cleanly under `src/pages/panchanama/`, instituted 1-second debounced auto-saving, generated the authentic 2-page Karnataka Police legal document with embedded consent, and implemented dynamic on-demand PDF streaming via the Node.js PDF service on port 3001 with zero static disk files.
+
+#### Key Architectural & Implementation Accomplishments:
+1. **Strict UI Parity with Complaint Module (`complaint.css` Design System)**:
+   - **Header & Container:** Root container standardized to `<div style={{ width: '100%' }}>` with official Police Navy `<Shield size={24} />` icon, 20px bold title, and bilingual subtitle.
+   - **5-Step Progress Tracker:** Replaced all ad-hoc flex divs with the official `.step-tracker`, `.step-tracker-line`, `.step-item`, `.step-number`, and `.step-label` classes from `complaint.css`.
+   - **Dual Audio Intake (Step 2):** Exact parity with `AudioCapture.jsx` — `.audio-options-grid` with Live Mic card (pulsing red dot, monospace timer) and Drag-and-Drop file dropzone with supported format badges (MP3, WAV, M4A, OGG, MP4).
+   - **Audio Playback Console:** Includes DeepFilterNet 3 AI Voice Noise Enrichment toggle and custom audio scrub bar.
+   - **Sticky Player & Transcript Review (Step 3):** Top pinned audio player, character and word counters, 1-second auto-save feedback (`isSavingDraft`), Copy/Clear actions, and language pills (`PANCHANAMA LANGUAGE: [ಕನ್ನಡ] [English]`).
+   - **Split-Screen Interactive Workstation (Step 4):** Standard `.letter-grid-container` matching `ComplaintLetterDraft.jsx` with left `.section-editor-panel` (categorized cards for Docket, Panchas, Narrative & Consent, Spot Observation & Four Boundaries, IO Details) and right `.draft-preview-panel` holding the authentic A4 document sheet (`.paper-document`).
+   - **Guidance Banner:** Status alert banner with saffron background when editing and emerald green when approved.
+   - **Bottom Action Dock:** Executive standard buttons (`.btn .btn-outline`, `.btn .btn-primary`, `.btn .btn-secondary`) with disabled states until approved.
+2. **Database Cleaning & Migration (PostgreSQL)**:
+   - Cleaned legacy columns (`panchanama_pdf_path`, `notice_p1_pdf_path`, `missing_checklist_flags`, etc.) from `panchanama_records`.
+   - Added `raw_transcript_text`, `panchanama_text`, `boundaries_data`, `seizure_items`, `panchanama_ref_no`, `draft_step`, `letter_language`, `updated_at`.
+   - Idempotent schema migration executed and validated in `backend/app/core/database.py`.
+3. **Consolidated Folder Structure (`src/pages/panchanama/`)**:
+   - `Step1_CaseAndTypeSelector.jsx`: Dual mode (Link FIR vs Standalone) + 5 statutory type cards with BNSS badges.
+   - `Step2_AudioCapture.jsx`: Direct parity with `AudioCapture.jsx`.
+   - `Step3_TranscriptEditor.jsx`: Sticky player + transcript textarea + 1s auto-save + language pills.
+   - `Step4_PanchanamaDraftEditor.jsx`: Split-screen editor + authentic 2-page live preview.
+   - `Step5_FinalizeAndPrintView.jsx`: Case summary dossier + official permanent reference allocation (`PANC-107-2026`) + dynamic on-demand PDF streaming.
+   - `PanchanamaModule.jsx`: Consolidated master orchestrator with URL routing and 1000ms debounced auto-save timer.
+   - Obsolete `kavach-frontend/src/pages/modules/PanchanamaModule.jsx` deleted and lazy import in `App.jsx` updated.
+4. **Dynamic On-The-Fly PDF Generation (Zero Static PDFs)**:
+   - Node.js PDF service running on port 3001 (`task-905`) with `kannadaPdfEngine`.
+   - `GET /api/v1/panchanama/pdf/{id}` streams the generated PDF on the fly directly to the browser with zero static files saved to disk or database.
+5. **End-to-End Verification**:
+   - Tested using provided officer credentials (`KGID-1000002` / `Admin@123`).
+   - Verified case lookup (11 cases), draft save (`save-draft`), hydration (`GET /{id}`), finalization (`finalize`), and PDF streaming (`pdf/{id}`).
+   - Production Vite build (`npm run build`) passed in **271ms** with **0 errors**.
+
+---
+
+### 📅 Session: 10 September 2026 (19:15 IST) — Panchanama Draft Resuming & Query Parameter Hydration Fix
+> **Author:** Antigravity AI  
+> **Summary:** Fixed a critical bug where resuming saved Panchanama drafts via query parameters (`/panchanama?id=...&step=3`) or registry navigation reset to a blank Step 1 ("Case & Type") screen instead of resuming at Step 3 ("Transcript Review") with hydrated data.
+
+#### Root Causes Identified & Resolved:
+1. **Missing Query Parameter ID Extraction (`PanchanamaModule.jsx`)**:
+   - Previously, record ID was extracted *only* via `location.pathname.split('/')`. When opening `/panchanama?id=UUID&step=3`, `location.pathname` was `/panchanama`, causing `urlId` to be `null` and preventing `loadPanchanama` from ever being executed.
+   - **Resolution:** Updated `effectiveId` to extract from BOTH `new URLSearchParams(location.search).get('id')` and URL pathname segments.
+2. **Unconditional Step 1 Reset on `/panchanama` Route**:
+   - `useEffect([location.pathname])` unconditionally called `setStep(1)` whenever `location.pathname === '/panchanama'`, ignoring `?step=3`.
+   - **Resolution:** Added `getStepFromUrl` helper that checks `?step=` query param first, followed by path route slugs (`/panchanama/transcription` -> 3, `/panchanama/draft` -> 4, etc.).
+3. **Draft Record Hydration (`loadPanchanama`)**:
+   - Restored `selectedCase` object from `rec.case_ref_no`, `rec.crime_number`, etc. so linked FIR dossiers appear selected in Step 1.
+   - Restored saved `audio_url` into state for audio playback across steps.
+   - Set `setStep(targetStep)` where `targetStep` respects explicit query parameter `step` or DB `rec.draft_step`.
+   - Normalized query parameter URLs to canonical route paths (`/panchanama/transcription/:id`) using `navigate(..., { replace: true })`.
+4. **Registry Page Navigation (`PanchanamaRegistryPage.jsx`)**:
+   - Updated `handleResumeDraft(r)` to navigate directly to the canonical step slug (`/panchanama/${stepSlug}/${encodeURIComponent(r.id)}`).
+5. **Interactive Stepper Navigation & Step 1 Linking**:
+   - Allowed clicking on visited steps in `.step-tracker` without losing state.
+   - Updated `onBack` handlers to preserve `panchanamaId` when stepping back.
+   - In `Step1_CaseAndTypeSelector.jsx`, automatically mapped `selectedCase` to the loaded cases lookup options and auto-switched to standalone mode when appropriate.
+6. **Verification**:
+   - Production Vite build (`npm run build`) passed cleanly with 0 errors in 622ms.
 

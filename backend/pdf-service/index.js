@@ -9,9 +9,12 @@ const { loadKannadaFont } = require('../pdf/kannadaPdfEngine');
 const { loadDevanagariFont } = require('../pdf/hindiPdfEngine');
 const { generateComplaintLetterPdf } = require('./generators/complaintLetterPdf');
 const { generateComplaintRegistrationPdf } = require('./generators/complaintRegistrationPdf');
+const { generatePanchanamaPdf } = require('./generators/panchanamaPdf');
+const { generatePoliceNoticePdf, generatePanchConsentPdf } = require('./generators/panchDocumentsPdf');
+const { generateSupurdnamaPdf } = require('./generators/supurdnamaPdf');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
 
 app.post('/generate-pdf', async (req, res) => {
   const { type, data } = req.body;
@@ -23,37 +26,49 @@ app.post('/generate-pdf', async (req, res) => {
   try {
     const pdfDoc = await PDFDocument.create();
     
-    // Set clean PDF document metadata title using Complaint Reference Number
-    const rawRef = data.complaintReferenceNumber || data.caseRefNo || data.case_reference_number || 'UNKNOWN';
+    // Set clean PDF document metadata title using Reference Number or Crime Number
+    const rawRef = data.crime_number || data.complaintReferenceNumber || data.caseRefNo || data.case_reference_number || 'UNKNOWN';
     const cleanRef = String(rawRef).replace(/[\/\\:\*\?"<>\|]/g, '_');
-    const docTitle = type === 'letter' 
-      ? `Complaint_Letter_${cleanRef}` 
-      : `Complaint_Registration_${cleanRef}`;
+    let docTitle = `Document_${cleanRef}`;
+    if (type === 'letter') docTitle = `Complaint_Letter_${cleanRef}`;
+    else if (type === 'registration') docTitle = `Complaint_Registration_${cleanRef}`;
+    else if (type === 'panchanama') docTitle = `Panchanama_${cleanRef}`;
+    else if (type === 'panch_notice') docTitle = `Panch_Notice_${cleanRef}`;
+    else if (type === 'panch_consent') docTitle = `Panch_Consent_${cleanRef}`;
+    else if (type === 'supurdnama') docTitle = `Supurdnama_Bond_${cleanRef}`;
 
     pdfDoc.setTitle(docTitle);
-    pdfDoc.setSubject('Karnataka State Police Official Complaint Record');
+    pdfDoc.setSubject('Karnataka State Police Official Investigation Record');
     pdfDoc.setProducer('Karnataka State Police - Kavach AI Workstation');
     pdfDoc.setCreator('Karnataka State Police');
 
-    // Read explicit letter language strictly from user selection / DB (no automatic regex detection)
+    // Read explicit letter language strictly from user selection / DB
     const rawLang = (data.letter_language || data.letterLanguage || 'kn').toLowerCase();
     const resolvedLang = ['kn', 'en', 'hi'].includes(rawLang) ? rawLang : 'kn';
 
     // Load script font:
-    //   Registration Copy (type === 'registration') → STRICTLY ALWAYS Kannada font (NudiUni01e)
-    //   Letter PDF (type === 'letter') → Devanagari font if Hindi letter ('hi'), Kannada font for 'kn' / 'en'
-    const isRegistrationType = type === 'registration';
-    const kannadaFont = (!isRegistrationType && resolvedLang === 'hi')
+    // Registration & Panchanamas strictly use official Nudi Unicode Kannada font
+    const isHindiLetter = type === 'letter' && resolvedLang === 'hi';
+    const kannadaFont = isHindiLetter
       ? await loadDevanagariFont(pdfDoc)
       : await loadKannadaFont(pdfDoc);
 
-    const englishFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
-    const englishBoldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    // English / Latin rendering: strictly use Times New Roman as standard official police typeface
+    const englishFont = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+    const englishBoldFont = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
 
     if (type === 'letter') {
       await generateComplaintLetterPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
     } else if (type === 'registration') {
-      await generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont, data);
+      await generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
+    } else if (type === 'panchanama') {
+      await generatePanchanamaPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
+    } else if (type === 'panch_notice') {
+      await generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
+    } else if (type === 'panch_consent') {
+      await generatePanchConsentPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
+    } else if (type === 'supurdnama') {
+      await generateSupurdnamaPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
     } else {
       return res.status(400).json({ error: 'Invalid pdf type specified' });
     }

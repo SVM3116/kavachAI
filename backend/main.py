@@ -26,6 +26,7 @@ from app.api.v1.complaint import router as complaint_router
 from app.api.v1.auth_cases import router as auth_cases_router
 from app.api.v1.meta import router as meta_router
 from app.api.v1.otp_router import router as otp_router
+from app.api.v1.panchanama import router as panchanama_router
 
 # ── Structured Logging Setup (Cloud Logging compatible) ─────────────────────
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -191,6 +192,7 @@ app.include_router(complaint_router)
 app.include_router(auth_cases_router)
 app.include_router(meta_router)
 app.include_router(otp_router)
+app.include_router(panchanama_router)
 
 # Mount Storage & Uploads static directories (development local serving)
 storage_dir = settings.UPLOAD_DIR

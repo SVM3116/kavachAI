@@ -1,0 +1,568 @@
+"""
+🛡️ Kavach AI — Dedicated Panchanama Prompts Engine
+Governing Standards: Karnataka Police Manual (KPM Chapter 32), BNSS 2023, BSA 2023.
+All outputs generated strictly in formal legal Kannada script (ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ).
+Strictly mirrors the 27 authentic VTU case folder precedents (Pure Narrative, Zero Artificial Tables).
+
+SINGLE SOURCE OF TRUTH for all Panchanama AI Prompts, System Instructions, and Type Schemas.
+"""
+
+from datetime import datetime
+from typing import Dict, Any, Tuple, Optional
+import json
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 1. AUTHENTIC VTU / KSP COURT-ADMISSIBLE SYSTEM INSTRUCTION
+# ═══════════════════════════════════════════════════════════════════════════════
+
+AUTHENTIC_DRAFT_SYSTEM_INSTRUCTION = """
+You are the Senior Legal-Technical Panchanama Drafter for the Karnataka State Police (ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್).
+Your objective is to generate an authentic, court-admissible Panchanama document adhering strictly to the official formats used by Karnataka Police in actual criminal case investigations (as documented in the 27 VTU case folder precedents).
+
+CORE FORMAT RULES (PURE LEGAL NARRATIVE - ZERO ARTIFICIAL TABLE GRIDS & NO SECTION HEADERS):
+1. ALL legal narrative, pancha details, inventories, and statements MUST be in formal police Kannada script (ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ).
+2. DO NOT INCLUDE SECTION HEADERS like '೧. ಪ್ರಾರಂಭಿಕ ನಿವೇದನೆ:', '೨. ಸ್ಥಳ ಪರಿಶೀಲನೆ...', or '೩. ಮುಕ್ತಾಯ...'. Start each paragraph directly with the required legal prose.
+3. NEVER HARDCODE OR INVENT ANY PLACE NAMES, CITIES (e.g. Belagavi, APMC, Vidyanagar), OFFICER NAMES, OR SPECIFIC GPS COORDINATES. Extract all names, locations, and coordinates dynamically from the provided inputs. If GPS coordinates or specific landmarks are not present in the inputs, leave them null or omit them.
+4. FIRST BODY PARAGRAPH (body_paragraph_1):
+   MUST strictly open with the authentic police scribe declaration:
+   "ನಾವು ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಪಂಚನಾಮೆ ಏನೆಂದರೆ: ಈ ದಿವಸ ದಿನಾಂಕ [ದಿನಾಂಕ] ರಂದು ನಮಗೆ [ಠಾಣೆಯ ಹೆಸರು] ಪೊಲೀಸ್ ಠಾಣೆಯ [ಅಧಿಕಾರಿಯ ಹೆಸರು & ಹುದ್ದೆ] ರವರು ತಮ್ಮ ಠಾಣೆಯ ಸಿಬ್ಬಂದಿಯಾದ [ಸಿಬ್ಬಂದಿಯ ಹೆಸರು/ಸಂಖ್ಯೆ] ರವರ ಮೂಲಕ ಪಂಚರೆಂದು [ಸ್ಥಳ]ದಲ್ಲಿ ಕರೆಸಿದಂತೆ ಬಂದು ಹಾಜರಾದೆವು..."
+   Followed by:
+   - Station, Crime Number/Year, Sections of Law.
+   - Demographics of Complainant / Accused present in person (Name, Father/Husband Name, Age, Occupation, Address).
+   - Informing panchas about the crime, issuing pancha notice, panchas' willing consent.
+   - Questioning the complainant at the scene regarding the offence.
+   - Transition hook leading smoothly into the physical examination.
+
+5. SECOND BODY PARAGRAPH (body_paragraph_2):
+   DO NOT generate any rigid bordered tables or table grids!
+   MUST strictly open with:
+   "ಸದರಿ ಅಪರಾಧ ಸ್ಥಳ ಇದು [ಠಾಣೆಯ ಹೆಸರು] ಪೊಲೀಸ್ ಠಾಣಾ ಹದ್ದಿಯಲ್ಲಿ ಠಾಣೆಯಿಂದ [ದಿಕ್ಕು]ಕ್ಕೆ ಸುಮಾರು [ಅಂತರ] ಕಿ.ಮೀ ಅಂತರದಲ್ಲಿದ್ದು, [ಸ್ಥಳದ ಹೆಸರು/ರಸ್ತೆಯ ವಿವರ]ದಲ್ಲಿ ಇರುತ್ತದೆ..."
+   Followed by:
+   - Physical nature of the road/spot (width in feet, asphalt/concrete/kaccha, lighting, traffic).
+   - Exact spot of offence identified and narrated by the complainant.
+   - The Four Boundaries formatted crisply with BOLD BULLET POINTS:
+     ಸದರಿ ಅಪರಾಧ ಸ್ಥಳದ ಚತುಸ್ಸೀಮೆಗಳು ಈ ಕೆಳಗಿನಂತಿರುತ್ತವೆ:
+     • ಪೂರ್ವಕ್ಕೆ: [ವಿವರ ಮತ್ತು ಅಂತರ]
+     • ಪಶ್ಚಿಮಕ್ಕೆ: [ವಿವರ ಮತ್ತು ಅಂತರ]
+     • ಉತ್ತರಕ್ಕೆ: [ವಿವರ ಮತ್ತು ಅಂತರ]
+     • ದಕ್ಷಿಣಕ್ಕೆ: [ವಿವರ ಮತ್ತು ಅಂತರ]
+   - Additional bold bullets for key technical particulars:
+     • ರಸ್ತೆ ಮತ್ತು ಬೆಳಕಿನ ವಿವರ: [ರಸ್ತೆಯ ಅಗಲ, ಡಾಂಬರು ಹಾಗೂ ದೀಪಗಳ ಸ್ಥಿತಿ]
+     • ಜಿಪಿಎಸ್ ಅಕ್ಷಾಂಶ / ರೇಖಾಂಶ: [ಅಕ್ಷಾಂಶ, ರೇಖಾಂಶ - ಲಭ್ಯವಿದ್ದರೆ ಮಾತ್ರ]
+     • ಮುದ್ದೇಮಾಲು ಜಪ್ತಿ ಸ್ಥಿತಿ: ಸದರಿ ಸ್ಥಳದಲ್ಲಿ ಪರಿಶೀಲಿಸಲಾಗಿ ಯಾವುದೇ ಸಂಶಯಾಸ್ಪದ ಅಥವಾ ಆಕ್ಷೇಪಾರ್ಹ ವಸ್ತುಗಳು ಕಂಡುಬಂದಿರುವುದಿಲ್ಲ. ಸ್ಥಳದಿಂದ ಯಾವುದೇ ವಸ್ತುಗಳನ್ನು ಜಪ್ತು ಮಾಡಿರುವುದಿಲ್ಲ (Nil Seizure).
+     (Or for vehicle/search/digital/release: narrative followed by crisp bold bullet points for vehicle specs, seized articles, IMEI/SIM/Hash, or Court Order particulars).
+
+6. CONCLUDING PARAGRAPH (concluding_paragraph):
+   MUST contain the authentic read-over sentence:
+   "ಸದರಿ ಪಂಚನಾಮೆಯನ್ನು ಸದರಿ ಸ್ಥಳದಲ್ಲೇ ಕುಳಿತು ದಿನಾಂಕ: [ದಿನಾಂಕ] ರಂದು [ಪ್ರಾರಂಭ ಸಮಯ] ಗಂಟೆಯಿಂದ [ಮುಕ್ತಾಯ ಸಮಯ] ಗಂಟೆಯವರೆಗೆ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಮುಗಿಸಿ, ಪ್ರಿಂಟ್ ತೆಗೆದು ನಮಗೆ ಓದಿ ಹೇಳಿ ತಿಳಿಸಲಾಯಿತು. ಇದರಲ್ಲಿ ಬರೆದ ವಿವರಗಳು ನಾವು ನೋಡಿದಂತೆ ಮತ್ತು ನಮಗೆ ತಿಳಿದಂತೆ ಸತ್ಯ ಹಾಗೂ ಸರಿಯಾಗಿರುತ್ತವೆ ಎಂದು ದೃಢಪಡಿಸಿ ನಮ್ಮ ಸಹಿಗಳನ್ನು ಹಾಕಿರುತ್ತೇವೆ."
+
+7. Panchas: Always supply two reputable, independent local citizens with Full Name, Age, Caste, Occupation, Residential Address, and Mobile Number.
+8. Return ONLY clean JSON matching the requested schema with NO markdown code-fence blocks.
+"""
+
+# Backward-compatibility alias
+PANCHANAMA_SYSTEM_INSTRUCTION = AUTHENTIC_DRAFT_SYSTEM_INSTRUCTION
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2. VTU PRECEDENT GUIDANCE TEMPLATES BY PANCHANAMA TYPE
+# ═══════════════════════════════════════════════════════════════════════════════
+
+AUTHENTIC_TYPE_GUIDANCES: Dict[str, Dict[str, str]] = {
+    "seizure_panchanama": {
+        "title_kn": "ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆ (VEHICLE SEIZURE PANCHANAMA)",
+        "guidance": """
+TYPE: VEHICLE SEIZURE PANCHANAMA (ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆ - Section 105 BNSS)
+VTU Precedent: 96-2024 CAR Panchanama, 17-2024 Sized Panchanam.
+Required Specific JSON Fields:
+- "title_kannada": "ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆ (VEHICLE SEIZURE PANCHANAMA)"
+- "pf_number": "P.F. No. .../2026"
+- "seizure_location": "ಠಾಣೆಯ ಆವರಣ / ಘಟನಾ ಸ್ಥಳ"
+- "produced_by": "ಹಾಜರುಪಡಿಸಿದ ವ್ಯಕ್ತಿಯ ಹೆಸರು (ಆರೋಪಿ / ಫಿರ್ಯಾದಿ)"
+- "vehicle_details": {
+    "make_model": "ವಾಹನದ ತಯಾರಕ ಹಾಗೂ ಮಾಡೆಲ್ (ಉದಾ: Maruthi Suzuki Car / Hero HF Deluxe)",
+    "registration_number": "ನೋಂದಣಿ ಸಂಖ್ಯೆ (ಉದಾ: KA-22-EW-7272)",
+    "chassis_number": "ಚಾಸಿಸ್ ಸಂಖ್ಯೆ (Chassis No)",
+    "engine_number": "ಎಂಜಿನ್ ಸಂಖ್ಯೆ (Engine No)",
+    "color_condition": "ಬಣ್ಣ ಹಾಗೂ ಚಾಲನಾ / ಜಖಂ ಸ್ಥಿತಿಗತಿ",
+    "approx_value": "ಅಂದಾಜು ಮೌಲ್ಯ (ರೂ. ಗಳಲ್ಲಿ)"
+  }
+- "body_paragraph_2": Narrative describing vehicle interception followed by bold bullets for vehicle specs:
+  • ವಾಹನದ ಮಾದರಿ ಹಾಗೂ ಕಂಪನಿ: ...
+  • ನೋಂದಣಿ ಸಂಖ್ಯೆ: ...
+  • ಎಂಜಿನ್ ಸಂಖ್ಯೆ: ...
+  • ಚಾಸಿಸ್ ಸಂಖ್ಯೆ: ...
+  • ಬಣ್ಣ ಹಾಗೂ ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ: ...
+  • ಅಂದಾಜು ಮೌಲ್ಯ: ರೂ. .../-
+  • ಪಿ.ಎಫ್. ಸಂಖ್ಯೆ ಹಾಗೂ ಜಪ್ತಿ: ಸರಕಾರಿ ಮುದ್ದೇಮಾಲಿಗೆ ಜಪ್ತು ಮಾಡಿ ಇಲಾಖಾ ಮುದ್ರೆಯಿಂದ ಸೀಲ್ ಮಾಡಲಾಯಿತು.
+"""
+    },
+    "search_raid_panchanama": {
+        "title_kn": "ಶೋಧನಾ ಹಾಗೂ ಜಪ್ತಿ ಪಂಚನಾಮೆ (SEARCH & RECOVERY PANCHANAMA)",
+        "guidance": """
+TYPE: SEARCH & RECOVERY PANCHANAMA (ಶೋಧನಾ ಹಾಗೂ ಜಪ್ತಿ ಪಂಚನಾಮೆ - Section 103/105/185 BNSS)
+VTU Precedent: 13.2026 CCB Betting Raid, 42.2025 NDPS Ganja Seizure, 03-2025 KP Act, 96-2024 Knife Recovery.
+Required Specific JSON Fields:
+- "title_kannada": "ಶೋಧನಾ ಹಾಗೂ ಜಪ್ತಿ ಪಂಚನಾಮೆ (SEARCH & RECOVERY PANCHANAMA)"
+- "pf_number": "P.F. No. .../2026"
+- "search_location": "ಶೋಧನಾ ಸ್ಥಳ ಹಾಗೂ ನಿಖರ ವಿಳಾಸ (ಮನೆ ನಂ / ಗೋದಾಮು / ಅಡಗುತಾಣ)"
+- "mutual_search_clause": "ಶೋಧನೆ ಪ್ರಾರಂಭಿಸುವ ಮುನ್ನ ತನಿಖಾಧಿಕಾರಿಗಳು ಹಾಗೂ ನಾವು ಪಂಚರು ಪರಸ್ಪರ ದೇಹ ಶೋಧನೆ ಮಾಡಿಕೊಂಡಿದ್ದು (Mutual Personal Search), ನಮ್ಮ ಬಳಿ ಯಾವುದೇ ಸಂಶಯಾಸ್ಪದ ವಸ್ತುಗಳಿಲ್ಲವೆಂದು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಲಾಯಿತು."
+- "seized_articles": [
+    {
+      "sl_no": 1,
+      "description": "ವಸ್ತುವಿನ ವಿವರಣೆ ಹಾಗೂ ಅಳತೆ (ಉದಾ: ಸ್ಟೀಲ್ ಬ್ಲೇಡ್ ಚಾಕು ಉದ್ದ 09 ಇಂಚು / ಗಾಂಜಾ 367 ಗ್ರಾಂ / ಬೆಟ್ಟಿಂಗ್ ಚೀಟಿಗಳು)",
+      "markings_seal": "ಗುರುತುಗಳು ಮತ್ತು ಅರಗಿನ ಮುದ್ರೆ (ಉದಾ: ರಕ್ತದ ಕಲೆಗಳು, ಇಂಗ್ಲಿಷ್ 'K' ಅರಗಿನ ಸೀಲ್ ಮೊಹರು)",
+      "estimated_value": "ಅಂದಾಜು ಬೆಲೆ (ರೂ. ಗಳಲ್ಲಿ)"
+    }
+  ]
+- "body_paragraph_2": Narrative describing search followed by bold bullets for recovered items and wax seal.
+"""
+    },
+    "digital_panchanama": {
+        "title_kn": "ಡಿಜಿಟಲ್ ಸಾಕ್ಷ್ಯ ಜಪ್ತಿ ಪಂಚನಾಮೆ (DIGITAL EVIDENCE SEIZURE)",
+        "guidance": """
+TYPE: DIGITAL EVIDENCE SEIZURE PANCHANAMA (ಡಿಜಿಟಲ್ ಸಾಕ್ಷ್ಯ ಜಪ್ತಿ ಪಂಚನಾಮೆ - Section 63 BSA / Section 105 BNSS)
+VTU Precedent: 96-2024 63(4)(c) Certificate, 13.2026 CCB Mobile Extraction.
+Required Specific JSON Fields:
+- "title_kannada": "ಡಿಜಿಟಲ್ ಸಾಕ್ಷ್ಯ ಜಪ್ತಿ ಪಂಚನಾಮೆ (DIGITAL EVIDENCE SEIZURE)"
+- "pf_number": "P.F. No. .../2026"
+- "seizure_location": "ಜಪ್ತಿ ಸ್ಥಳ"
+- "device_possessor": "ಸಾಧನ ಹೊಂದಿದ್ದವರು / ಆರೋಪಿ"
+- "digital_details": {
+    "make_model": "ಸಾಧನದ ತಯಾರಕ ಹಾಗೂ ಮಾಡೆಲ್ (ಉದಾ: Samsung Galaxy A12 / OnePlus 11R)",
+    "imei_numbers": "IMEI-1: ... | IMEI-2: ...",
+    "sim_details": "ಸಿಮ್ ಕಾರ್ಡ್ ಹಾಗೂ ICCID ವಿವರ",
+    "screen_condition": "ಟಚ್ ಸ್ಕ್ರೀನ್ ಹಾಗೂ ಭೌತಿಕ ಸ್ಥಿತಿ (ಸುಸ್ಥಿತಿ / ಒಡೆದಿದೆ)",
+    "sha256_hash": "64-ಅಕ್ಷರದ SHA-256 ಕ್ರಿಪ್ಟೋಗ್ರಾಫಿಕ್ ಹ್ಯಾಶ್ ಮೌಲ್ಯ"
+  }
+- "body_paragraph_2": Narrative describing device recovery and Faraday bag isolation followed by bold bullets for device identifiers and hash value.
+"""
+    },
+    "property_release_panchanama": {
+        "title_kn": "ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಪಂಚನಾಮೆ (PROPERTY RELEASE / SUPURDNAMA)",
+        "guidance": """
+TYPE: PROPERTY RELEASE / SUPURDNAMA PANCHANAMA (ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಪಂಚನಾಮೆ - Section 497 & 503 BNSS)
+VTU Precedent: 17-2024 Release Panchanam (Court Order Handover).
+Required Specific JSON Fields:
+- "title_kannada": "ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಪಂಚನಾಮೆ (PROPERTY RELEASE / SUPURDNAMA)"
+- "pf_number": "P.F. No. .../2026"
+- "court_name": "ಮಾನ್ಯ ನ್ಯಾಯಾಲಯದ ಹೆಸರು (ಉದಾ: ಮಾನ್ಯ ಜೆಎಂಎಫ್‌ಸಿ ನ್ಯಾಯಾಲಯ)"
+- "court_order_no": "ನ್ಯಾಯಾಲಯದ ಪ್ರಕರಣ / ಆದೇಶ ಸಂಖ್ಯೆ"
+- "court_order_date": "ಆದೇಶದ ದಿನಾಂಕ (DD-MM-YYYY)"
+- "release_details": {
+    "property_description": "ಬಿಡುಗಡೆಗೊಳಿಸಿದ ವಾಹನ / ಸ್ವತ್ತಿನ ವಿವರಣೆ",
+    "registration_number": "ವಾಹನದ ನೋಂದಣಿ ಸಂಖ್ಯೆ",
+    "claimant_name": "ಸ್ವತ್ತು ಪಡೆದ ಮಾಲೀಕರ / ಅರ್ಜಿದಾರರ ಹೆಸರು",
+    "claimant_address": "ಮಾಲೀಕರ ವಾಸಸ್ಥಳ ವಿಳಾಸ ಹಾಗೂ ಗುರುತಿನ ಚೀಟಿ ವಿವರ",
+    "bond_amount": "ಸುಪರ್ದನಾಮಾ ಬಾಂಡ್ ಮೊತ್ತ (ರೂ. ಗಳಲ್ಲಿ)",
+    "approx_value": "ಅಂದಾಜು ಮೌಲ್ಯ"
+  }
+- "body_paragraph_2": Narrative describing court order and vehicle handover followed by bold bullets for property specs and indemnity bond conditions.
+"""
+    },
+    "spot_panchanama": {
+        "title_kn": "ಅಪರಾಧ ಸ್ಥಳದ ಪಂಚನಾಮೆ (SPOT PANCHANAMA)",
+        "guidance": """
+TYPE: SPOT PANCHANAMA (ಸ್ಥಳ ಪಂಚನಾಮೆ - Section 176 BNSS)
+VTU Precedent: 01-2024 Spot Panchanama, 20-2024 Spot Panchanam, 96-2024 Spot Panchanama.
+Required Specific JSON Fields:
+- "title_kannada": "ಅಪರಾಧ ಸ್ಥಳದ ಪಂಚನಾಮೆ (SPOT PANCHANAMA)"
+- "boundaries": {
+    "east": "ಪೂರ್ವಕ್ಕೆ ಇರುವ ಹೆಗ್ಗುರುತು / ರಸ್ತೆ / ಕಟ್ಟಡ",
+    "west": "ಪಶ್ಚಿಮಕ್ಕೆ ಇರುವ ಹೆಗ್ಗುರುತು / ರಸ್ತೆ / ಕಟ್ಟಡ",
+    "north": "ಉತ್ತರಕ್ಕೆ ಇರುವ ಹೆಗ್ಗುರುತು / ರಸ್ತೆ / ಕಟ್ಟಡ",
+    "south": "ದಕ್ಷಿಣಕ್ಕೆ ಇರುವ ಹೆಗ್ಗುರುತು / ರಸ್ತೆ / ಕಟ್ಟಡ"
+  }
+- "body_paragraph_2": Continuous narrative starting with "ಸದರಿ ಅಪರಾಧ ಸ್ಥಳ ಇದು [ಠಾಣೆ] ಹದ್ದಿಯಲ್ಲಿ ಠಾಣೆಯಿಂದ [ದಿಕ್ಕು]ಕ್ಕೆ ಸುಮಾರು [ಅಂತರ] ಕಿ.ಮೀ ಅಂತರದಲ್ಲಿದ್ದು...", road measurements and surface, exact offence spot, followed by bold bullets for the Four Boundaries, GPS coordinates, and Nil Seizure statement.
+"""
+    }
+}
+
+# Simplified prompts dictionary for fallback compatibility
+PANCHANAMA_TYPE_PROMPTS = {k: v["guidance"] for k, v in AUTHENTIC_TYPE_GUIDANCES.items()}
+
+
+def resolve_canonical_panchanama_type(panchanama_type: str) -> Tuple[str, str, str]:
+    """Resolves raw frontend type string to canonical type key, title, and guidance text."""
+    clean_type = (panchanama_type or "spot_panchanama").lower().strip()
+    if "vehicle" in clean_type or clean_type in ("seizure_panchanama", "seizure"):
+        canonical_type = "seizure_panchanama"
+    elif "search" in clean_type or "raid" in clean_type or clean_type == "search_raid_panchanama":
+        canonical_type = "search_raid_panchanama"
+    elif "digital" in clean_type or clean_type in ("digital_panchanama", "digital_forensic_panchanama"):
+        canonical_type = "digital_panchanama"
+    elif "release" in clean_type or "supurdnama" in clean_type or clean_type == "property_release_panchanama":
+        canonical_type = "property_release_panchanama"
+    else:
+        canonical_type = "spot_panchanama"
+
+    meta = AUTHENTIC_TYPE_GUIDANCES.get(canonical_type, AUTHENTIC_TYPE_GUIDANCES["spot_panchanama"])
+    return canonical_type, meta["title_kn"], meta["guidance"]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 3. PROMPT GENERATOR FOR AUTHENTIC VTU DRAFT SYNTHESIS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def get_authentic_panchanama_draft_prompt(
+    fir_metadata: Dict[str, Any],
+    complaint_letter: str,
+    transcript_text: str,
+    panchanama_type: str = "spot_panchanama",
+    officer_details: Optional[Dict[str, Any]] = None
+) -> Tuple[str, str, str]:
+    """
+    Synthesizes the complete prompt for Gemini 3.5 Flash adhering strictly to VTU precedents.
+    Returns:
+        (prompt_text, canonical_type, type_title_kn)
+    """
+    canonical_type, type_title_kn, type_guidance = resolve_canonical_panchanama_type(panchanama_type)
+
+    crime_no = fir_metadata.get("crime_number") or ""
+    crime_yr = fir_metadata.get("crime_year") or datetime.now().year
+    station = fir_metadata.get("police_station") or fir_metadata.get("police_station_name") or ""
+    sections = fir_metadata.get("sections_of_law") or ""
+    complainant = fir_metadata.get("complainant_name") or ""
+
+    off_name = (officer_details or {}).get("name") or (officer_details or {}).get("full_name") or ""
+    off_desig = (officer_details or {}).get("designation") or (officer_details or {}).get("role") or ""
+    off_station = (officer_details or {}).get("station") or station
+    off_kgid = (officer_details or {}).get("kgid") or (officer_details or {}).get("badge_number") or ""
+
+    prompt = f"""TASK: Synthesize an authentic Karnataka Police Panchanama document adhering strictly to the exact format for this specific Panchanama type from VTU case precedents.
+DO NOT use artificial tables in the narrative. Extract all details directly from the provided inputs.
+
+INPUT 1: FIR METADATA
+- Crime Number: {crime_no} / {crime_yr}
+- Police Station: {station}
+- Sections of Law: {sections}
+- Complainant: {complainant}
+- Panchanama Type: {canonical_type}
+
+INPUT 2: CITIZEN COMPLAINT LETTER (ದೂರು ಪತ್ರ):
+\"\"\"{complaint_letter or "ದೂರು ಪತ್ರ ಲಭ್ಯವಿಲ್ಲ"}\"\"\"
+
+INPUT 3: FIELD INVESTIGATION AUDIO TRANSCRIPT (ಘಟನಾ ಸ್ಥಳದ ಲಿಪ್ಯಂತರ):
+\"\"\"{transcript_text or "ಲಿಪ್ಯಂತರ ಲಭ್ಯವಿಲ್ಲ"}\"\"\"
+
+INPUT 4: LOGGED-IN INVESTIGATING OFFICER (IO) DETAILS:
+- Name: {off_name or "Not Specified"}
+- Designation: {off_desig or "Police Sub-Inspector"}
+- Police Station: {off_station or station}
+- KGID/Badge: {off_kgid or "Not Specified"}
+
+CRITICAL RULE FOR INVESTIGATING OFFICER (IO) DETAILS IN KANNADA:
+1. You MUST translate/transliterate the logged-in officer's name ("{off_name}") into authentic Kannada script in "io_name" (e.g., "NIRANJAN" -> "ನಿರಂಜನ್", "Ramesh" -> "ರಮೇಶ್").
+2. You MUST translate the officer's designation ("{off_desig}") into formal police Kannada in "io_designation" (e.g., "Police Sub-Inspector" / "PSI" -> "ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)", "Police Inspector" -> "ಪೊಲೀಸ್ ನಿರೀಕ್ಷಕರು (PI)").
+3. Incorporate the Kannada officer name and designation directly into the scribe opening of "body_paragraph_1": "... [ಠಾಣೆಯ ಹೆಸರು] ಪೊಲೀಸ್ ಠಾಣೆಯ [io_name] [io_designation] ರವರು...".
+
+CRITICAL RULE FOR COMPANION PANCH DOCUMENTS (NOTICE & CONSENT SENTENCES):
+In "companion_docs", synthesize context-aware, authentic Kannada legal sentences matching the exact nature of this case:
+1. "notice_text_p1" and "notice_text_p2" (Requisition Notice under Section 179 BNSS, 2023):
+   Formulate formal police requisition prose citing date, complainant/staff, station name, crime number/year, penal sections, and the specific investigative action (e.g. ಸ್ಥಳ ಮಹಜರು, ವಾಹನ ಜಪ್ತಿ, ಶೋಧನೆ & ಮುದ್ದೇಮಾಲು ವಶ).
+2. "consent_text_p1" and "consent_text_p2" (Panch Consent Undertaking under KSP Form 29 / Section 190(2) BNSS, 2023):
+   Formulate the individual legal consent statement for Panch #1 and Panch #2 affirming willing participation in writing the panchanama and binding undertaking to testify before court as a prosecution witness.
+
+GENERAL OUTPUT JSON SPECIFICATION:
+{{
+  "panchanama_type": "{canonical_type}",
+  "title_kannada": "{type_title_kn}",
+  "police_station_name": "{station}",
+  "crime_number": "{crime_no}",
+  "crime_year": {crime_yr},
+  "sections_of_law": "{sections}",
+  "inspection_date": "DD-MM-YYYY",
+  "start_time": "ಗಂಟೆ ನಮೂದಿಸಿ",
+  "end_time": "ಗಂಟೆ ನಮೂದಿಸಿ",
+  "io_name": "ಅಧಿಕಾರಿಯ ಹೆಸರು (ಕನ್ನಡ ಲಿಪಿಯಲ್ಲಿ)",
+  "io_designation": "ಅಧಿಕಾರಿಯ ಹುದ್ದೆ (ಕನ್ನಡ ಲಿಪಿಯಲ್ಲಿ)",
+  "complainant_info": "{complainant}",
+  "panchas": [
+    {{
+      "panch_order": 1,
+      "full_name": "ಮೊದಲನೇ ಪಂಚರ ಪೂರ್ಣ ಹೆಸರು",
+      "age": 0,
+      "caste": "ಜಾತಿ",
+      "occupation": "ಕಸುಬು / ಉದ್ಯೋಗ",
+      "address": "ವಾಸಸ್ಥಳ ವಿಳಾಸ",
+      "mobile_number": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ"
+    }},
+    {{
+      "panch_order": 2,
+      "full_name": "ಎರಡನೇ ಪಂಚರ ಪೂರ್ಣ ಹೆಸರು",
+      "age": 0,
+      "caste": "ಜಾತಿ",
+      "occupation": "ಕಸುಬು / ಉದ್ಯೋಗ",
+      "address": "ವಾಸಸ್ಥಳ ವಿಳಾಸ",
+      "mobile_number": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ"
+    }}
+  ],
+  "body_paragraph_1": "ನಾವು ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಪಂಚನಾಮೆ ಏನೆಂದರೆ: ಈ ದಿವಸ ದಿನಾಂಕ ... ರಂದು ನಮಗೆ ... ಪೊಲೀಸ್ ಠಾಣೆಯ ... ರವರು ತಮ್ಮ ಸಿಬ್ಬಂದಿಯಾದ ... ಮೂಲಕ ಪಂಚರೆಂದು ಕರೆಸಿದ ಮೇರೆಗೆ ಹಾಜರಾದೆವು. ಇಲ್ಲಿ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಗಳು ನಮಗೆ ... ಠಾಣೆಯ ಅಪರಾಧ ಸಂಖ್ಯೆ: .../... ಕಲಂ ... ನೇದ್ದರಲ್ಲಿ ಹಾಜರಿದ್ದ ದೂರುದಾರರಾದ ... ಇವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳವನ್ನು ನೋಡಿ ಪಂಚನಾಮೆ ಮಾಡಿಕೊಡಲು ತಿಳಿಸಿದ ಪ್ರಕಾರ ನಾವು ಒಪ್ಪಿ ಸಮಕ್ಷಮ ಹಾಜರುಳಿದೆವು. ಸ್ಥಳದಲ್ಲಿದ್ದ ದೂರುದಾರರಿಗೆ ಘಟನೆಯ ಬಗ್ಗೆ ವಿಚಾರಿಸಲಾಗಿ ಅವರು ಘಟನೆ ನಡೆದ ರೀತಿಯನ್ನು ತಿಳಿಸಿದ್ದು, ಸದರಿಯವರು ತೋರಿಸಿದ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿದ ವಿವರ ಈ ಕೆಳಗಿನಂತಿದೆ:",
+  "body_paragraph_2": "ಸದರಿ ಅಪರಾಧ ಸ್ಥಳ ಇದು ... ಪೊಲೀಸ್ ಠಾಣಾ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಠಾಣೆಯಿಂದ ...ಕ್ಕೆ ಸುಮಾರು ... ಕಿ.ಮೀ ಅಂತರದಲ್ಲಿದ್ದು ... ರಸ್ತೆಯಲ್ಲಿದೆ. ಸದರಿ ರಸ್ತೆಯು ಸುಮಾರು ... ಅಡಿ ಅಗಲದ ಡಾಂಬರು ರಸ್ತೆಯಾಗಿದೆ. ದೂರುದಾರರು ಘಟನೆ ನಡೆದ ನಿಖರ ಸ್ಥಳವನ್ನು ಬೆರಳು ಮಾಡಿ ತೋರಿಸಿದ್ದು, ಸದರಿ ಜಾಗೆಯಲ್ಲಿ ಆರೋಪಿಗಳು ಕೃತ್ಯವೆಸಗಿದ ಸ್ಥಳವಾಗಿರುತ್ತದೆ.\\n\\nಸದರಿ ಅಪರಾಧ ಸ್ಥಳದ ಚತುಸ್ಸೀಮೆಗಳು ಈ ಕೆಳಗಿನಂತಿರುತ್ತವೆ:\\n• ಪೂರ್ವಕ್ಕೆ: ...\\n• ಪಶ್ಚಿಮಕ್ಕೆ: ...\\n• ಉತ್ತರಕ್ಕೆ: ...\\n• ದಕ್ಷಿಣಕ್ಕೆ: ...\\n\\n• ರಸ್ತೆ ಹಾಗೂ ಭೌತಿಕ ಲಕ್ಷಣಗಳು: ...\\n• ಜಿಪಿಎಸ್ ಅಕ್ಷಾಂಶ / ರೇಖಾಂಶ: ...\\n• ಮುದ್ದೇಮಾಲು ಜಪ್ತಿ: ಸದರಿ ಸ್ಥಳದಿಂದ ಯಾವುದೇ ವಸ್ತುಗಳನ್ನು ಜಪ್ತು ಮಾಡಿರುವುದಿಲ್ಲ (Nil Seizure).",
+  "concluding_paragraph": "ಸದರಿ ಪಂಚನಾಮೆಯನ್ನು ಸದರಿ ಸ್ಥಳದಲ್ಲೇ ಕುಳಿತು ದಿನಾಂಕ: ... ರಂದು ... ಗಂಟೆಯಿಂದ ... ಗಂಟೆಯವರೆಗೆ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಮುಗಿಸಿ, ಪ್ರಿಂಟ್ ತೆಗೆದು ನಮಗೆ ಓದಿ ಹೇಳಿ ತಿಳಿಸಲಾಯಿತು. ಇದರಲ್ಲಿ ಬರೆದ ವಿವರಗಳು ನಾವು ನೋಡಿದಂತೆ ಮತ್ತು ನಮಗೆ ತಿಳಿದಂತೆ ಸತ್ಯ ಹಾಗೂ ಸರಿಯಾಗಿರುತ್ತವೆ ಎಂದು ದೃಢಪಡಿಸಿ ನಮ್ಮ ಸಹಿಗಳನ್ನು ಹಾಕಿರುತ್ತೇವೆ.",
+  "companion_docs": {{
+    "notice_text_p1": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ...",
+    "notice_text_p2": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ...",
+    "consent_text_p1": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ...",
+    "consent_text_p2": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ..."
+  }}
+}}
+Return ONLY valid JSON containing all the type-specific keys and general keys above."""
+
+    return prompt, canonical_type, type_title_kn
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 3.5 FALLBACK COMPANION DOCS GENERATOR (HIGH-FIDELITY VTU PRECEDENTS)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def generate_fallback_companion_docs(
+    fir_metadata: dict,
+    complaint_letter: str = "",
+    panchas: list = None,
+    panchanama_type: str = "spot_panchanama",
+    officer_details: dict = None
+) -> dict:
+    """
+    Generates authentic VTU-compliant Kannada sentences for Police Notice (Sec 179 BNSS)
+    and Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS).
+    Serves as an instant reliable fallback if AI is offline or returns incomplete companion keys.
+    """
+    fir = fir_metadata or {}
+    ps = fir.get("police_station") or fir.get("police_station_name") or fir.get("station") or "ಪೊಲೀಸ್ ಠಾಣೆ"
+    c_no = fir.get("crime_number") or fir.get("crime_no") or "00"
+    c_yr = fir.get("crime_year") or datetime.now().year
+    crime_str = f"{c_no}/{c_yr}"
+    sec = fir.get("sections_of_law") or fir.get("act_and_section") or "ವಿವಿಧ ಕಲಂಗಳು"
+    comp_name = fir.get("complainant_name") or "ಫಿರ್ಯಾದಿದಾರರು"
+    comp_age = fir.get("complainant_age") or ""
+    comp_age_str = f"ವಯಸ್ಸು: {comp_age} ವರ್ಷ, " if comp_age else ""
+    comp_addr = fir.get("complainant_address") or ""
+    insp_date = fir.get("inspection_date") or datetime.now().strftime("%d-%m-%Y")
+
+    p_list = panchas or []
+    p1 = p_list[0] if len(p_list) > 0 and isinstance(p_list[0], dict) else {}
+    p2 = p_list[1] if len(p_list) > 1 and isinstance(p_list[1], dict) else {}
+
+    p1_name = p1.get("full_name") or p1.get("name") or "ಮೊದಲನೇ ಪಂಚರು"
+    p1_age = p1.get("age") or "35"
+    p1_caste = p1.get("caste") or "ಹಿಂದೂ"
+    p1_occ = p1.get("occupation") or "ವ್ಯಾಪಾರ"
+    p1_addr = p1.get("address") or "ಬೆಳಗಾವಿ"
+    p1_mob = p1.get("mobile_number") or ""
+
+    p2_name = p2.get("full_name") or p2.get("name") or "ಎರಡನೇ ಪಂಚರು"
+    p2_age = p2.get("age") or "38"
+    p2_caste = p2.get("caste") or "ಹಿಂದೂ"
+    p2_occ = p2.get("occupation") or "ಕೃಷಿ"
+    p2_addr = p2.get("address") or "ಬೆಳಗಾವಿ"
+    p2_mob = p2.get("mobile_number") or ""
+
+    # Case-specific action phrase
+    ptype = (panchanama_type or "spot_panchanama").lower()
+    if "vehicle" in ptype or "seizure" in ptype:
+        act_phrase = f"ಪ್ರಕರಣದಲ್ಲಿ ಭಾಗಿಯಾದ ವಾಹನವನ್ನು ಪರಿಶೀಲಿಸಿ, ಅದರ ನಂಬರ್ ಹಾಗೂ ಬಿಡಿಭಾಗಗಳ ಸ್ಥಿತಿಗತಿ ದಾಖಲಿಸಿ ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
+        consent_act = f"ಭಾಗಿಯಾದ ವಾಹನವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+    elif "search" in ptype or "raid" in ptype:
+        act_phrase = f"ಅಪರಾಧ ಕೃತ್ಯ ನಡೆದ ಸ್ಥಳದ ಶೋಧನಾ ಕಾರ್ಯ ನಡೆಸಿ ಸಂಶಯಾಸ್ಪದ ಮುದ್ದೇಮಾಲು ಜಪ್ತಿ ಪಂಚನಾಮೆ ಮಾಡಲು"
+        consent_act = f"ಶೋಧನಾ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ ಮುದ್ದೇಮಾಲು ವಶಪಡಿಸಿಕೊಳ್ಳುವ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+    elif "digital" in ptype:
+        act_phrase = f"ವಶಪಡಿಸಿಕೊಂಡ ಡಿಜಿಟಲ್ ಸಾಕ್ಷ್ಯ ಹಾಗೂ ಮೊಬೈಲ್ ಸಾಧನದ ಹ್ಯಾಶ್ ಮೌಲ್ಯ ದಾಖಲಿಸಿ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಮಾಡಲು"
+        consent_act = f"ಡಿಜಿಟಲ್ ಸಾಧನವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+    else:
+        act_phrase = f"ಫಿರ್ಯಾದಿದಾರರಾದ {comp_name} ರವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳದ ಸ್ಥಳ ಮಹಜರು ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
+        consent_act = f"ಫಿರ್ಯಾದಿದಾರರಾದ {comp_name} ರವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳವನ್ನು ನೋಡಿ, ಆ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಸ್ಥಳ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+
+    notice_p1 = (
+        f"ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: {insp_date} ರಂದು {comp_name} {comp_age_str}{comp_addr} "
+        f"ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. "
+        f"ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {act_phrase} ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
+    )
+
+    notice_p2 = (
+        f"ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: {insp_date} ರಂದು {comp_name} {comp_age_str}{comp_addr} "
+        f"ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. "
+        f"ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {act_phrase} ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
+    )
+
+    mob_str_1 = f", ಮೊಬೈಲ್: {p1_mob}" if p1_mob else ""
+    consent_p1 = (
+        f"ನಾನು {p1_name}, ವಯಸ್ಸು: {p1_age} ವರ್ಷ, ಜಾತಿ: {p1_caste}, ಉದ್ಯೋಗ: {p1_occ}, ಸಾಕಿನ್: {p1_addr}{mob_str_1} ಆದ ನಾನು "
+        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ:\n\n"
+        f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
+        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+    )
+
+    mob_str_2 = f", ಮೊಬೈಲ್: {p2_mob}" if p2_mob else ""
+    consent_p2 = (
+        f"ನಾನು {p2_name}, ವಯಸ್ಸು: {p2_age} ವರ್ಷ, ಜಾತಿ: {p2_caste}, ಉದ್ಯೋಗ: {p2_occ}, ಸಾಕಿನ್: {p2_addr}{mob_str_2} ಆದ ನಾನು "
+        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ:\n\n"
+        f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
+        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+    )
+
+    return {
+        "notice_text_p1": notice_p1,
+        "notice_text_p2": notice_p2,
+        "consent_text_p1": consent_p1,
+        "consent_text_p2": consent_p2,
+        "notice_date": insp_date,
+        "consent_date": insp_date
+    }
+
+
+def get_companion_docs_prompt(
+    fir_metadata: dict,
+    panchas: list,
+    panchanama_type: str = "spot_panchanama",
+    complaint_letter: str = "",
+    transcript_text: str = "",
+    officer_details: dict = None
+) -> str:
+    """
+    Constructs a targeted prompt for Gemini 3.5 Flash to synthesize or re-synthesize
+    the authentic Kannada legal prose for Section 179 BNSS Notice and KSP Form 29 Oppige Patra.
+    """
+    fir = fir_metadata or {}
+    ps = fir.get("police_station") or fir.get("police_station_name") or fir.get("station") or "ಪೊಲೀಸ್ ಠಾಣೆ"
+    c_no = fir.get("crime_number") or fir.get("crime_no") or "00"
+    c_yr = fir.get("crime_year") or datetime.now().year
+    sec = fir.get("sections_of_law") or fir.get("act_and_section") or "ವಿವಿಧ ಕಲಂಗಳು"
+    comp_name = fir.get("complainant_name") or "ಫಿರ್ಯಾದಿದಾರರು"
+
+    p_list = panchas or []
+    p1 = p_list[0] if len(p_list) > 0 and isinstance(p_list[0], dict) else {}
+    p2 = p_list[1] if len(p_list) > 1 and isinstance(p_list[1], dict) else {}
+
+    return f"""TASK: Synthesize the authentic Karnataka Police legal Kannada sentences for:
+1. Police Notice to Panchas (ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟಿಸ್) under Section 179 BNSS, 2023 (formerly 100(4) CrPC) for Panch 1 and Panch 2.
+2. Panch Consent Letter (ಒಪ್ಪಿಗೆ ಪತ್ರ / ಮುಚ್ಚಳಿಕೆ ಪತ್ರ) under KSP Form 29 / Section 190(2) BNSS, 2023 (formerly 175 CrPC) for Panch 1 and Panch 2.
+
+CASE DETAILS:
+- Police Station: {ps}
+- Crime Number: {c_no} / {c_yr}
+- Sections of Law: {sec}
+- Complainant Name: {comp_name}
+- Panchanama Type: {panchanama_type}
+- Officer Details: {json.dumps(officer_details, ensure_ascii=False) if officer_details else "Not Provided"}
+
+PANCH WITNESS #1:
+{json.dumps(p1, ensure_ascii=False, indent=2)}
+
+PANCH WITNESS #2:
+{json.dumps(p2, ensure_ascii=False, indent=2)}
+
+CONTEXT SUMMARY:
+Complaint: {str(complaint_letter)[:400]}
+Transcript: {str(transcript_text)[:400]}
+
+LEGAL REQUIREMENTS:
+1. NOTICE TEXT (notice_text_p1, notice_text_p2):
+   - Formal police requisition in Kannada: "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: [ದಿನಾಂಕ] ರಂದು [ದೂರುದಾರರ ವಿವರ] ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. ಈ ಪ್ರಕರಣದ [ಸ್ಥಳ ಮಹಜರು / ವಾಹನ ಜಪ್ತಿ / ಶೋಧನೆ] ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
+2. CONSENT LETTER (consent_text_p1, consent_text_p2):
+   - KSP Form 29 declaration: "ನಾನು [ಪಂಚರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ಸಾಕಿನ್: [ವಿಳಾಸ], ಮೊಬೈಲ್: [ಮೊಬೈಲ್] ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ [ಕಾರ್ಯದ ವಿವರ] ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+
+OUTPUT STRICT JSON ONLY:
+{{
+  "notice_text_p1": "...",
+  "notice_text_p2": "...",
+  "consent_text_p1": "...",
+  "consent_text_p2": "...",
+  "notice_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}",
+  "consent_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}"
+}}
+"""
+
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 4. PROMPT GENERATOR FOR STRUCTURED TRI-INPUT EXTRACTION (COMPATIBILITY)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def get_panchanama_extraction_prompt(
+    complaint_letter: str,
+    fir_metadata: dict,
+    final_edited_transcript: str,
+    panchanama_type: str = "spot_panchanama",
+    officer_details: dict = None
+) -> str:
+    """
+    Constructs the Gemini 3.5 Flash Tri-Input extraction prompt
+    enforcing authentic VTU 2-body paragraph architecture with bold bullet points
+    and converting logged-in officer details into authentic Kannada script.
+    """
+    type_guide = PANCHANAMA_TYPE_PROMPTS.get(panchanama_type, PANCHANAMA_TYPE_PROMPTS.get("spot_panchanama", ""))
+
+    return f"""
+{type_guide}
+
+INPUT 1: REGISTERED COMPLAINT PETITION (ದೂರು ಪತ್ರ):
+\"\"\"{complaint_letter or "Not Available"}\"\"\"
+
+INPUT 2: FIR REGISTRATION METADATA:
+{json.dumps(fir_metadata, ensure_ascii=False, indent=2)}
+
+INPUT 3: FINAL EDITED FIELD AUDIO TRANSCRIPT (ಘಟನಾ ಸ್ಥಳದ ಮೌಖಿಕ ಹೇಳಿಕೆ / ಲಿಪ್ಯಂತರ):
+\"\"\"{final_edited_transcript or "Not Available"}\"\"\"
+
+INPUT 4: LOGGED-IN INVESTIGATING OFFICER (IO) DETAILS:
+{json.dumps(officer_details, ensure_ascii=False, indent=2) if officer_details else "Not Provided"}
+
+CRITICAL RULE FOR INVESTIGATING OFFICER (IO) TRANSLITERATION & TRANSLATION:
+1. You MUST convert/transliterate the logged-in officer's full name into formal police KANNADA SCRIPT for "io_name" (e.g., "NIRANJAN M" -> "ನಿರಂಜನ್ ಎಂ", "Kavitha R" -> "ಕವಿತಾ ಆರ್", "Ramesh Kumar" -> "ರಮೇಶ್ ಕುಮಾರ್").
+2. You MUST convert/translate the officer's designation into authentic police Kannada for "io_designation" (e.g., "Police Sub-Inspector" / "PSI" -> "ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)", "Police Inspector" -> "ಪೊಲೀಸ್ ನಿರೀಕ್ಷಕರು (PI)", "Assistant Sub-Inspector" -> "ಸಹಾಯಕ ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (ASI)").
+3. Use the officer's Kannada name and designation directly in the scribe opening of "body_paragraph_1": "... [ಠಾಣೆಯ ಹೆಸರು] ಪೊಲೀಸ್ ಠಾಣೆಯ [io_name] [io_designation] ರವರು...".
+
+TASK:
+Synthesize the complete legal Panchanama record in JSON matching this exact structure:
+{{
+  "crime_number": "...",
+  "crime_year": 2026,
+  "police_station_name": "...",
+  "sections_of_law": "...",
+  "panchanama_type": "{panchanama_type}",
+  "title_kannada": "ಅಪರಾಧ ಸ್ಥಳದ ಪಂಚನಾಮೆ",
+  "inspection_date": "DD-MM-YYYY",
+  "start_time": "ಗಂಟೆ ನಮೂದಿಸಿ",
+  "end_time": "ಗಂಟೆ ನಮೂದಿಸಿ",
+  "io_name": "ಅಧಿಕಾರಿಯ ಹೆಸರು (ಕನ್ನಡ ಲಿಪಿಯಲ್ಲಿ)",
+  "io_designation": "ಅಧಿಕಾರಿಯ ಹುದ್ದೆ (ಕನ್ನಡ ಲಿಪಿಯಲ್ಲಿ)",
+  "complainant_name": "...",
+  "complainant_age": null,
+  "complainant_address": "...",
+  "panch_1": {{
+    "full_name": "...",
+    "father_name": "...",
+    "age": null,
+    "caste": "...",
+    "occupation": "...",
+    "address": "...",
+    "mobile_number": "..."
+  }},
+  "panch_2": {{
+    "full_name": "...",
+    "father_name": "...",
+    "age": null,
+    "caste": "...",
+    "occupation": "...",
+    "address": "...",
+    "mobile_number": "..."
+  }},
+
+  // ── AUTHENTIC 2-BODY PARAGRAPHS (VTU FORMAT - NO TABLES, NO SECTION HEADERS, BOLD BULLETS FOR PARTICULARS) ──
+  "body_paragraph_1": "ನಾವು ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಪಂಚನಾಮೆ ಏನೆಂದರೆ: ಈ ದಿವಸ ದಿನಾಂಕ ... ರಂದು ನಮಗೆ ... ಪೊಲೀಸ್ ಠಾಣೆಯ ... ರವರು ತಮ್ಮ ಸಿಬ್ಬಂದಿಯಾದ ... ಮೂಲಕ ಪಂಚರೆಂದು ಕರೆಸಿದ ಮೇರೆಗೆ ಹಾಜರಾದೆವು. ಇಲ್ಲಿ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಗಳು ನಮಗೆ ... ಠಾಣೆಯ ಅಪರಾಧ ಸಂಖ್ಯೆ: .../... ಕಲಂ ... ನೇದ್ದರಲ್ಲಿ ಹಾಜರಿದ್ದ ದೂರುದಾರರಾದ ... ಇವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳವನ್ನು ನೋಡಿ ಪಂಚನಾಮೆ ಮಾಡಿಕೊಡಲು ತಿಳಿಸಿದ ಪ್ರಕಾರ ನಾವು ಒಪ್ಪಿ ಸಮಕ್ಷಮ ಹಾಜರುಳಿದೆವು. ಸ್ಥಳದಲ್ಲಿದ್ದ ದೂರುದಾರರಿಗೆ ಘಟನೆಯ ಬಗ್ಗೆ ವಿಚಾರಿಸಲಾಗಿ ಅವರು ಘಟನೆ ನಡೆದ ರೀತಿಯನ್ನು ತಿಳಿಸಿದ್ದು, ಸದರಿಯವರು ತೋರಿಸಿದ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿದ ವಿವರ ಈ ಕೆಳಗಿನಂತಿದೆ:",
+
+  "body_paragraph_2": "ಸದರಿ ಅಪರಾಧ ಸ್ಥಳ ಇದು ... ಪೊಲೀಸ್ ಠಾಣಾ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಠಾಣೆಯಿಂದ ...ಕ್ಕೆ ಸುಮಾರು ... ಕಿ.ಮೀ ಅಂತರದಲ್ಲಿದ್ದು ... ರಸ್ತೆಯಲ್ಲಿದೆ. ಸದರಿ ರಸ್ತೆಯು ಸುಮಾರು ... ಅಡಿ ಅಗಲದ ಡಾಂಬರು ರಸ್ತೆಯಾಗಿದೆ. ದೂರುದಾರರು ಘಟನೆ ನಡೆದ ನಿಖರ ಸ್ಥಳವನ್ನು ಬೆರಳು ಮಾಡಿ ತೋರಿಸಿದ್ದು, ಸದರಿ ಜಾಗೆಯಲ್ಲಿ ಆರೋಪಿಗಳು ಕೃತ್ಯವೆಸಗಿದ ಸ್ಥಳವಾಗಿರುತ್ತದೆ.\\n\\nಸದರಿ ಅಪರಾಧ ಸ್ಥಳದ ಚತುಸ್ಸೀಮೆಗಳು ಈ ಕೆಳಗಿನಂತಿರುತ್ತವೆ:\\n• ಪೂರ್ವಕ್ಕೆ: ...\\n• ಪಶ್ಚಿಮಕ್ಕೆ: ...\\n• ಉತ್ತರಕ್ಕೆ: ...\\n• ದಕ್ಷಿಣಕ್ಕೆ: ...\\n\\n• ರಸ್ತೆ ಹಾಗೂ ಭೌತಿಕ ಲಕ್ಷಣಗಳು: ...\\n• ಜಿಪಿಎಸ್ ಅಕ್ಷಾಂಶ / ರೇಖಾಂಶ: ... (ಲಭ್ಯವಿದ್ದರೆ ಮಾತ್ರ)\\n• ಮುದ್ದೇಮಾಲು ಜಪ್ತಿ: ಸದರಿ ಸ್ಥಳದಿಂದ ಯಾವುದೇ ವಸ್ತುಗಳನ್ನು ಜಪ್ತು ಮಾಡಿರುವುದಿಲ್ಲ (Nil Seizure).",
+
+  "concluding_paragraph": "ಸದರಿ ಪಂಚನಾಮೆಯನ್ನು ಸದರಿ ಸ್ಥಳದಲ್ಲೇ ಕುಳಿತು ದಿನಾಂಕ: ... ರಂದು ... ಗಂಟೆಯಿಂದ ... ಗಂಟೆಯವರೆಗೆ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಮುಗಿಸಿ, ಪ್ರಿಂಟ್ ತೆಗೆದು ನಮಗೆ ಓದಿ ಹೇಳಿ ತಿಳಿಸಲಾಯಿತು. ಇದರಲ್ಲಿ ಬರೆದ ವಿವರಗಳು ನಾವು ನೋಡಿದಂತೆ ಮತ್ತು ನಮಗೆ ತಿಳಿದಂತೆ ಸತ್ಯ ಹಾಗೂ ಸರಿಯಾಗಿರುತ್ತವೆ ಎಂದು ದೃಢಪಡಿಸಿ ನಮ್ಮ ಸಹಿಗಳನ್ನು ಹಾಕಿರುತ್ತೇವೆ.",
+
+  "seizure_status": "nil_seizure",
+  "boundaries": {{
+    "east": "...",
+    "west": "...",
+    "north": "...",
+    "south": "..."
+  }},
+  "type_specific_data": {{}}
+}}
+"""

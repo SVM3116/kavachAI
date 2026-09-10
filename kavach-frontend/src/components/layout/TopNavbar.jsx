@@ -47,9 +47,9 @@ export const TopNavbar = ({ onToggleMobileSidebar, isSidebarCollapsed, setIsSide
     if (path.startsWith('/dashboard')) return t('nav.dashboard');
     if (path.startsWith('/complaints')) return t('nav.complaints');
     if (path.startsWith('/cases')) return t('nav.cases');
+    if (path.startsWith('/panchanama-registry')) return language === 'kn' ? 'ಪಂಚನಾಮೆ ರಿಜಿಸ್ಟ್ರಿ' : 'Panchanama Registry';
     if (path.startsWith('/panchanama')) return t('nav.panchanama');
     if (path.startsWith('/witness')) return t('nav.witness');
-    if (path.startsWith('/inquest')) return t('nav.inquest');
     if (path.startsWith('/accounts')) return t('nav.accounts');
     if (path.startsWith('/privacy-policy')) return language === 'kn' ? 'ಗೌಪ್ಯತೆ ನೀತಿ' : 'Privacy Policy';
     if (path.startsWith('/terms-and-conditions')) return language === 'kn' ? 'ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು' : 'Terms & Conditions';

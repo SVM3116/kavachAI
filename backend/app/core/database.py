@@ -65,10 +65,68 @@ async def apply_schema_migrations():
         try:
             await session.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS jurisdiction_details TEXT"))
             await session.execute(text("ALTER TABLE complaints ADD COLUMN IF NOT EXISTS letter_language VARCHAR(20) DEFAULT 'kn'"))
+            
+            # Panchanama Table Clean & Migrate (Authentic VTU Narrative Architecture)
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS raw_transcript_text TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS body_paragraph_1 TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS body_paragraph_2 TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS concluding_paragraph TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS io_name TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS io_designation TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS panchanama_ref_no VARCHAR(100)"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS type_specific_data JSONB"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS draft_step INTEGER DEFAULT 1"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS letter_language VARCHAR(20) DEFAULT 'kn'"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS supporting_documents JSONB DEFAULT '[]'::jsonb"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS audio_path TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ADD COLUMN IF NOT EXISTS companion_docs JSONB DEFAULT '{}'::jsonb"))
+
+            # Alter restrictive VARCHAR lengths to TEXT to avoid StringDataRightTruncationError
+            await session.execute(text("ALTER TABLE panchanamas ALTER COLUMN complainant_name TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ALTER COLUMN police_station_name TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ALTER COLUMN sections_of_law TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ALTER COLUMN case_ref_no TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanamas ALTER COLUMN panchanama_ref_no TYPE TEXT"))
+
+            await session.execute(text("ALTER TABLE panchanama_panchas ALTER COLUMN full_name TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanama_panchas ALTER COLUMN father_name TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanama_panchas ALTER COLUMN caste TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanama_panchas ALTER COLUMN occupation TYPE TEXT"))
+            await session.execute(text("ALTER TABLE panchanama_panchas ALTER COLUMN mobile_number TYPE VARCHAR(100)"))
+
+            # Clean legacy / unused columns and tables
+            await session.execute(text("""
+                ALTER TABLE panchanamas 
+                DROP COLUMN IF EXISTS distance_from_ps,
+                DROP COLUMN IF EXISTS direction_from_ps,
+                DROP COLUMN IF EXISTS gps_latitude,
+                DROP COLUMN IF EXISTS gps_longitude,
+                DROP COLUMN IF EXISTS spot_shown_by,
+                DROP COLUMN IF EXISTS scene_description,
+                DROP COLUMN IF EXISTS incident_summary,
+                DROP COLUMN IF EXISTS seizure_status,
+                DROP COLUMN IF EXISTS panchanama_text,
+                DROP COLUMN IF EXISTS boundaries_data,
+                DROP COLUMN IF EXISTS seizure_items,
+                DROP COLUMN IF EXISTS complainant_age,
+                DROP COLUMN IF EXISTS complainant_address,
+                DROP COLUMN IF EXISTS panchanama_pdf_path,
+                DROP COLUMN IF EXISTS notice_p1_pdf_path,
+                DROP COLUMN IF EXISTS notice_p2_pdf_path,
+                DROP COLUMN IF EXISTS consent_p1_pdf_path,
+                DROP COLUMN IF EXISTS consent_p2_pdf_path,
+                DROP COLUMN IF EXISTS supurdnama_pdf_path,
+                DROP COLUMN IF EXISTS companion_doc_path,
+                DROP COLUMN IF EXISTS missing_checklist_flags;
+            """))
+            await session.execute(text("DROP TABLE IF EXISTS panchanama_media CASCADE;"))
+
             await session.commit()
-            logger.info("Schema migration: jurisdiction_details and letter_language columns verified/added")
+            logger.info("Schema migration: Complaints & Panchanama columns cleaned & verified cleanly")
         except Exception as e:
             logger.warning("Schema migration warning", exc_info=True)
+
 
 
 async def auto_assign_user_stations():
@@ -156,6 +214,7 @@ async def seed_default_users_and_stations():
 async def init_db():
     """Creates all tables, applies Phase 3 schema migrations, and seeds default data."""
     from app.models.models import Base
+    import app.models.panchanama_models  # noqa: F401 - registers panchanama tables on Base.metadata
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     logger.info("All database tables created & verified cleanly from models.py")

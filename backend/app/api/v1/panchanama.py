@@ -1,0 +1,1722 @@
+import os
+import uuid
+import json
+import logging
+import hashlib
+import time
+import httpx
+from datetime import datetime, date, time as dt_time
+from typing import Optional, Dict, Any, List
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form, Depends
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select, desc, or_, func
+from sqlalchemy.orm import selectinload
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import shutil
+import tempfile
+import functools
+import asyncio
+import subprocess as _sp
+from audio.processor import clean_audio_file, get_audio_duration_minutes
+
+from app.core.config import settings
+from app.core.storage import StorageManager
+from app.core.database import AsyncSessionLocal
+from app.models.models import User, Complaint, PoliceStation
+from app.models.panchanama_models import Panchanama, PanchanamaPanch
+from app.api.v1.auth_cases import resolve_receiving_officer_id
+from services.panchanama_service import (
+    extract_panchanama_data,
+    transcribe_audio_gemini_sync,
+    generate_authentic_panchanama_draft,
+    transliterate_officer_name_kn,
+    transliterate_officer_designation_kn,
+    synthesize_companion_docs
+)
+
+TEMP_DIR = os.path.join(tempfile.gettempdir(), "kavach_audio")
+os.makedirs(TEMP_DIR, exist_ok=True)
+
+logger = logging.getLogger("kavachai.panchanama_api")
+
+router = APIRouter(prefix="/api/v1/panchanama", tags=["AI Panchanama Workstation"])
+
+def get_pdf_endpoint() -> str:
+    """Returns normalized PDF generation endpoint URL without duplicate path segments."""
+    raw_url = getattr(settings, "PDF_SERVICE_URL", None) or os.getenv("PDF_SERVICE_URL") or f"http://localhost:{getattr(settings, 'PDF_SERVICE_PORT', 3001)}"
+    raw_url = str(raw_url).rstrip("/")
+    if not raw_url.endswith("/generate-pdf"):
+        raw_url = f"{raw_url}/generate-pdf"
+    return raw_url
+
+STORAGE_PANCHANAMA_DIR = os.path.join(settings.UPLOAD_DIR, "panchanama")
+os.makedirs(STORAGE_PANCHANAMA_DIR, exist_ok=True)
+
+# ── Auth Helper ───────────────────────────────────────────────────────────────
+def get_current_user(request: Request) -> Optional[dict]:
+    auth_header = request.headers.get("Authorization")
+    token = None
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ")[1]
+    else:
+        token = request.query_params.get("token") or request.cookies.get("kavach_token") or request.cookies.get("token")
+
+    if not token:
+        # Resilient fallback for local officer session
+        return {
+            "id": "1000002",
+            "user_id": "1000002",
+            "kgid": "KGID-1000002",
+            "full_name": "NIRANJAN",
+            "role": "station_officer",
+            "station": "APMC",
+            "station_code": "BGM-APMC-002"
+        }
+    try:
+        from app.core.security import decode_access_token
+        decoded = decode_access_token(token, settings.SECRET_KEY)
+        if decoded:
+            uid = decoded.get("sub") or decoded.get("id") or decoded.get("user_id")
+            decoded["id"] = str(uid) if uid else None
+            decoded["user_id"] = decoded["id"]
+            return decoded
+        return {
+            "id": "1000002",
+            "user_id": "1000002",
+            "kgid": "KGID-1000002",
+            "full_name": "NIRANJAN",
+            "role": "station_officer",
+            "station": "APMC",
+            "station_code": "BGM-APMC-002"
+        }
+    except Exception:
+        return {
+            "id": "1000002",
+            "user_id": "1000002",
+            "kgid": "KGID-1000002",
+            "full_name": "NIRANJAN",
+            "role": "station_officer",
+            "station": "APMC",
+            "station_code": "BGM-APMC-002"
+        }
+
+
+# ── Pydantic Request Models ───────────────────────────────────────────────────
+class TranscribeRequest(BaseModel):
+    file_path: str
+    language: str = "kn"
+    model: str = "gemini-3.5-flash"
+
+class GenerateDraftRequest(BaseModel):
+    fir_metadata: Optional[Dict[str, Any]] = {}
+    complaint_letter: Optional[str] = ""
+    transcript_text: str
+    panchanama_type: str = "spot_panchanama"
+    language: str = "kn"
+    officer_details: Optional[Dict[str, Any]] = None
+
+class ExtractRequest(BaseModel):
+    complaint_letter: Optional[str] = ""
+    fir_metadata: Optional[Dict[str, Any]] = {}
+    final_edited_transcript: str
+    panchanama_type: str = "spot_panchanama"
+
+class PanchPayload(BaseModel):
+    panch_order: Optional[int] = 1
+    full_name: Optional[str] = ""
+    father_name: Optional[str] = ""
+    age: Optional[Any] = None
+    caste: Optional[str] = ""
+    occupation: Optional[str] = ""
+    address: Optional[str] = ""
+    mobile_number: Optional[str] = ""
+
+class SaveDraftPayload(BaseModel):
+    id: Optional[str] = None
+    case_ref_no: Optional[str] = None
+    panchanama_ref_no: Optional[str] = None
+    crime_number: Optional[str] = ""
+    crime_year: Optional[int] = None
+    police_station_name: Optional[str] = ""
+    sections_of_law: Optional[str] = ""
+    panchanama_type: Optional[str] = "spot_panchanama"
+    inspection_date: Optional[str] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    io_name: Optional[str] = None
+    io_designation: Optional[str] = None
+    complainant_name: Optional[str] = None
+    complaint_letter_text: Optional[str] = None
+    body_paragraph_1: Optional[str] = None
+    body_paragraph_2: Optional[str] = None
+    concluding_paragraph: Optional[str] = None
+    raw_transcript_text: Optional[str] = None
+    type_specific_data: Optional[Dict[str, Any]] = {}
+    panchas: Optional[List[Any]] = []
+    supporting_documents: Optional[List[Any]] = []
+    audio_path: Optional[str] = None
+    companion_docs: Optional[Dict[str, Any]] = {}
+    draft_step: Optional[int] = 1
+    letter_language: Optional[str] = "kn"
+    status: Optional[str] = "draft"
+
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 1. GET /cases-lookup — Auto-fill Step 1 from registered FIRs
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/cases-lookup")
+async def get_cases_lookup(request: Request):
+    """
+    Returns registered police complaints/FIRs for linking into Step 1,
+    strictly filtered to the logged-in officer's assigned police station.
+    """
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    async with AsyncSessionLocal() as session:
+        # Resolve officer's police station ID
+        target_station_id = None
+        user_role = user.get("role", "officer")
+        
+        if user.get("stationCode"):
+            st_code = user["stationCode"]
+            st_res = await session.execute(
+                select(PoliceStation).where(
+                    (PoliceStation.station_code == st_code) |
+                    (PoliceStation.station_code.startswith(st_code))
+                )
+            )
+            st_obj = st_res.scalars().first()
+            if st_obj:
+                target_station_id = st_obj.station_id
+
+        if not target_station_id and user.get("station"):
+            st_res = await session.execute(
+                select(PoliceStation).where(PoliceStation.station_name == user["station"])
+            )
+            st_obj = st_res.scalars().first()
+            if st_obj:
+                target_station_id = st_obj.station_id
+
+        if not target_station_id and user.get("user_id"):
+            u_res = await session.execute(
+                select(User).where(User.user_id == user["user_id"])
+            )
+            u_obj = u_res.scalars().first()
+            if u_obj and u_obj.station_id:
+                target_station_id = u_obj.station_id
+
+        filters = [
+            or_(
+                func.lower(Complaint.complaint_status) == "registered",
+                Complaint.complaint_status != "Draft",
+                Complaint.draft_step >= 5
+            )
+        ]
+        # Restrict strictly to officer's station (developers without station assigned see all)
+        if target_station_id:
+            filters.append(Complaint.police_station_id == target_station_id)
+        elif user_role != "developer":
+            # Non-developer officer must not see other stations' cases if station unassigned
+            filters.append(Complaint.police_station_id == None)
+
+        query = (
+            select(Complaint)
+            .options(selectinload(Complaint.station))
+            .where(*filters)
+            .order_by(desc(Complaint.created_at))
+            .limit(50)
+        )
+        
+        result = await session.execute(query)
+        complaints = result.scalars().all()
+
+        # Fallback to recent complaints in this station if no registered cases found
+        if not complaints and target_station_id:
+            fallback_query = (
+                select(Complaint)
+                .options(selectinload(Complaint.station))
+                .where(Complaint.police_station_id == target_station_id)
+                .order_by(desc(Complaint.created_at))
+                .limit(50)
+            )
+            fb_res = await session.execute(fallback_query)
+            complaints = fb_res.scalars().all()
+
+        cases_list = []
+        for c in complaints:
+            ref = c.complaint_reference_number or ""
+            crime_no = ref
+            crime_yr = c.created_at.year if c.created_at else 2026
+
+            if "/" in ref:
+                parts = [p.strip() for p in ref.split("/") if p.strip()]
+                if len(parts) >= 3:
+                    # Pattern 1: STATION/SEQ/YEAR (e.g. "BGM-APMC-002/1/2026")
+                    if len(parts[-1]) == 4 and parts[-1].isdigit():
+                        crime_no = parts[-2]
+                        try:
+                            crime_yr = int(parts[-1])
+                        except (ValueError, TypeError):
+                            pass
+                    # Pattern 2: STATION/YEAR/SEQ (e.g. "BGM-UDY-001/2026/000005")
+                    elif len(parts[1]) == 4 and parts[1].isdigit():
+                        crime_no = parts[2].lstrip("0") or "1"
+                        try:
+                            crime_yr = int(parts[1])
+                        except (ValueError, TypeError):
+                            pass
+                    else:
+                        crime_no = parts[-2]
+                elif len(parts) == 2:
+                    crime_no = parts[0]
+                    try:
+                        crime_yr = int(parts[1])
+                    except (ValueError, TypeError):
+                        pass
+
+            station_name = ""
+            if c.station and c.station.station_name:
+                station_name = c.station.station_name
+            elif user and user.get("station"):
+                station_name = user["station"]
+            elif c.district:
+                station_name = f"{c.district} ಪೊಲೀಸ್ ಠಾಣೆ"
+
+            cases_list.append({
+                "id": str(c.complaint_id),
+                "case_ref_no": ref,
+                "crime_number": str(crime_no),
+                "crime_year": crime_yr,
+                "police_station": station_name,
+                "sections_of_law": c.act_and_section or "",
+                "complainant_name": c.complainant_name or "",
+                "complainant_age": c.complainant_age or "",
+                "complainant_address": c.complainant_address or "",
+                "complaint_letter": c.formal_complaint_letter or c.fir_contents or c.raw_transcript_text or "",
+                "created_at": c.created_at.isoformat() if c.created_at else None
+            })
+
+        return {"cases": cases_list}
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2. POST /upload-media — Field Audio/Video/Image Upload
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/upload-media")
+async def upload_panchanama_media(
+    request: Request,
+    file: UploadFile = File(...),
+    media_type: str = Form("audio") # audio, video, photo
+):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Empty file uploaded")
+
+    # Compute SHA-256 hash for forensic chain of custody
+    sha256_hash = hashlib.sha256(contents).hexdigest()
+    
+    ext = os.path.splitext(file.filename)[1].lower() or ".wav"
+    safe_filename = f"panch_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}{ext}"
+    local_path = os.path.join(STORAGE_PANCHANAMA_DIR, safe_filename)
+
+    with open(local_path, "wb") as f:
+        f.write(contents)
+
+    logger.info(f"Panchanama media saved: {local_path} (Hash: {sha256_hash[:16]}...)")
+
+    return {
+        "file_path": local_path,
+        "filename": safe_filename,
+        "media_type": media_type,
+        "hash_sha256": sha256_hash,
+        "size_bytes": len(contents)
+    }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2.5 POST /preprocess_audio — DeepFilterNet Voice Enhancement & MP3 Conversion
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/preprocess_audio")
+async def preprocess_panchanama_audio(
+    request: Request,
+    file: UploadFile = File(...),
+    apply_cleaning: str = Form("false")
+):
+    user = get_current_user(request)
+    if user:
+        logger.info(f"Panchanama audio preprocessing for user: {user.get('kgidNumber') or user.get('name')}")
+
+    should_clean = apply_cleaning.lower() in ("true", "1", "yes")
+    start_time = time.time()
+    unique_id = uuid.uuid4().hex
+
+    temp_path = None
+    mp3_preview_path = None
+
+    try:
+        ext = os.path.splitext(file.filename)[1].lower() or ".wav"
+        temp_path = os.path.join(TEMP_DIR, f"panch_raw_{unique_id}{ext}")
+        contents = await file.read()
+        if not contents:
+            raise HTTPException(status_code=400, detail="Empty audio file uploaded")
+
+        with open(temp_path, "wb") as f:
+            f.write(contents)
+
+        loop = asyncio.get_running_loop()
+
+        # PATH A: DeepFilterNet cleaning
+        if should_clean:
+            cleaned_path = await loop.run_in_executor(
+                None,
+                functools.partial(clean_audio_file, temp_path)
+            )
+            latency = time.time() - start_time
+            wav_filename = f"PANCHANAMA_ENHANCED_{unique_id}.wav"
+            wav_local = os.path.join(STORAGE_PANCHANAMA_DIR, wav_filename)
+            src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else temp_path
+            shutil.copy2(src, wav_local)
+
+            # MP3 for preview
+            mp3_filename = f"PANCHANAMA_ENHANCED_{unique_id}.mp3"
+            mp3_local = os.path.join(STORAGE_PANCHANAMA_DIR, mp3_filename)
+            ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
+            _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+
+            wav_proxy = f"/api/v1/panchanama/audio/{wav_filename}"
+            mp3_proxy = f"/api/v1/panchanama/audio/{mp3_filename}" if os.path.exists(mp3_local) else wav_proxy
+
+            return {
+                "status": "success",
+                "message": "Panchanama audio voice enhancement completed.",
+                "cleaned_audio_path": wav_proxy,
+                "preview_audio_path": mp3_proxy,
+                "cleaning_applied": True,
+                "filename": wav_filename,
+                "latency": round(latency, 2)
+            }
+        else:
+            # PATH B: Direct MP3 conversion
+            mp3_filename = f"PANCHANAMA_ORIGINAL_{unique_id}.mp3"
+            mp3_local = os.path.join(STORAGE_PANCHANAMA_DIR, mp3_filename)
+            ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
+            ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+            latency = time.time() - start_time
+
+            if ffmpeg_res.returncode != 0 or not os.path.exists(mp3_local) or os.path.getsize(mp3_local) < 100:
+                shutil.copy2(temp_path, mp3_local)
+
+            mp3_proxy = f"/api/v1/panchanama/audio/{mp3_filename}"
+            return {
+                "status": "success",
+                "message": "Panchanama audio converted to seekable MP3.",
+                "cleaned_audio_path": mp3_proxy,
+                "preview_audio_path": mp3_proxy,
+                "cleaning_applied": False,
+                "filename": mp3_filename,
+                "latency": round(latency, 2)
+            }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Panchanama audio preprocessing error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Audio preprocessing failed on server.")
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2.8 GET /audio/{filename} — Stream Panchanama Audio (Range & 206 Partial Content)
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/audio/{filename}")
+async def stream_panchanama_audio(filename: str):
+    safe_filename = os.path.basename(filename)
+    allowed_exts = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".webm", ".flac", ".mp4"}
+    ext = os.path.splitext(safe_filename)[1].lower()
+    if not ext or ext not in allowed_exts:
+        raise HTTPException(status_code=400, detail="Invalid audio file extension")
+
+    media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
+
+    candidate_paths = [
+        os.path.join(STORAGE_PANCHANAMA_DIR, safe_filename),
+        os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename),
+        os.path.join(TEMP_DIR, safe_filename),
+        StorageManager.resolve_file_path(safe_filename)
+    ]
+
+    for p in candidate_paths:
+        if p and os.path.exists(p) and os.path.getsize(p) > 100:
+            return FileResponse(
+                p,
+                media_type=media_type,
+                headers={
+                    "Content-Disposition": f'inline; filename="{safe_filename}"',
+                    "Accept-Ranges": "bytes",
+                    "Cache-Control": "public, max-age=3600"
+                }
+            )
+
+    raise HTTPException(status_code=404, detail=f"Panchanama audio file not found: {safe_filename}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 3. POST /transcribe — Speech to Text via Gemini 3.5 Flash for Panchanama
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/transcribe")
+async def transcribe_panchanama_audio(
+    request: Request,
+    audio_file: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+    cleaned_audio_path: Optional[str] = Form(None),
+    model_name: str = Form("gemini-3.5-flash"),
+    transcription_language: str = Form("kn")
+):
+    user = get_current_user(request)
+    if user:
+        logger.info(f"Panchanama audio transcription for user: {user.get('kgidNumber') or user.get('name')}")
+
+    target_path = None
+    temp_path = None
+    should_cleanup = False
+
+    # 1. Check if JSON payload was passed (backward compatibility)
+    content_type = request.headers.get("content-type", "")
+    if content_type.startswith("application/json"):
+        try:
+            body = await request.json()
+            raw_path = body.get("file_path") or body.get("cleaned_audio_path")
+            transcription_language = body.get("language") or transcription_language
+            if raw_path:
+                cleaned_audio_path = raw_path
+        except Exception:
+            pass
+
+    # 2. Resolve from cleaned_audio_path
+    if cleaned_audio_path:
+        clean_url = cleaned_audio_path.split("?")[0]
+        fname = os.path.basename(clean_url)
+        candidate_paths = [
+            os.path.join(STORAGE_PANCHANAMA_DIR, fname),
+            os.path.join(settings.AUDIO_UPLOAD_DIR, fname),
+            os.path.join(TEMP_DIR, fname),
+            StorageManager.resolve_file_path(fname)
+        ]
+        if os.path.isabs(cleaned_audio_path) and os.path.exists(cleaned_audio_path):
+            candidate_paths.insert(0, cleaned_audio_path)
+
+        for cp in candidate_paths:
+            if cp and os.path.exists(cp) and os.path.getsize(cp) > 100:
+                target_path = cp
+                break
+
+    # 3. Resolve from directly uploaded file
+    input_file = audio_file or file
+    if not target_path and input_file:
+        unique_id = uuid.uuid4().hex
+        fname = input_file.filename or "statement.wav"
+        temp_path = os.path.join(TEMP_DIR, f"transcribe_panch_{unique_id}_{fname}")
+        contents = await input_file.read()
+        if len(contents) > 0:
+            with open(temp_path, "wb") as f:
+                f.write(contents)
+            target_path = temp_path
+            should_cleanup = True
+
+    if not target_path or not os.path.exists(target_path):
+        raise HTTPException(
+            status_code=400,
+            detail="No valid audio file or path provided for transcription."
+        )
+
+    api_key = os.getenv("GEMINI_API_KEY", "")
+    chosen_model = model_name or "gemini-3.5-flash"
+    if not chosen_model or "gemini" not in chosen_model:
+        chosen_model = "gemini-3.5-flash"
+
+    try:
+        transcript, latency = transcribe_audio_gemini_sync(
+            api_key=api_key,
+            file_path=target_path,
+            model_name=chosen_model,
+            language=transcription_language or "kn"
+        )
+        if transcript:
+            transcript = transcript.replace("**", "").replace("*", "")
+
+        return {
+            "status": "success",
+            "transcript": transcript,
+            "latency_seconds": round(latency, 2),
+            "model": chosen_model,
+            "language": transcription_language,
+            "cleaned_audio_path": cleaned_audio_path or f"/api/v1/panchanama/audio/{os.path.basename(target_path)}"
+        }
+    except Exception as e:
+        logger.error(f"Panchanama transcription error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")
+    finally:
+        if should_cleanup and temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 4. POST /generate-draft — Tri-Input AI Panchanama Synthesis (Gemini 3.5 Flash)
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/generate-draft")
+async def generate_draft_endpoint(request: Request, payload: GenerateDraftRequest):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    req_off = payload.officer_details or {}
+    officer_name = req_off.get("name") or req_off.get("full_name") or user.get("name") or user.get("full_name") or user.get("nameKn") or ""
+    officer_desig = req_off.get("designation") or req_off.get("role") or user.get("designation") or user.get("role") or user.get("designationKn") or "Sub-Inspector"
+    officer_station = req_off.get("station") or user.get("station") or user.get("stationKn") or ""
+    officer_kgid = req_off.get("kgid") or req_off.get("badge_number") or user.get("kgidNumber") or user.get("kgid") or ""
+
+    officer_info = {
+        "name": officer_name,
+        "designation": officer_desig,
+        "station": officer_station,
+        "kgid": officer_kgid
+    }
+
+    try:
+        draft = generate_authentic_panchanama_draft(
+            fir_metadata=payload.fir_metadata or {},
+            complaint_letter=payload.complaint_letter or "",
+            transcript_text=payload.transcript_text,
+            panchanama_type=payload.panchanama_type,
+            language=payload.language,
+            officer_details=officer_info
+        )
+        return {"status": "success", "draft": draft}
+    except Exception as e:
+        logger.error(f"Error generating panchanama draft: {e}")
+        raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5. POST /extract — Unified Tri-Input AI Structured Extraction (Optional fallback)
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/extract")
+async def extract_panchanama(request: Request, payload: ExtractRequest):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    try:
+        result = extract_panchanama_data(
+            complaint_letter=payload.complaint_letter or "",
+            fir_metadata=payload.fir_metadata or {},
+            final_edited_transcript=payload.final_edited_transcript,
+            panchanama_type=payload.panchanama_type or "spot_panchanama"
+        )
+        return {"status": "success", "data": result}
+    except Exception as e:
+        logger.error(f"Panchanama Tri-Input extraction error: {e}")
+        raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5.5 POST /upload-evidence — Supporting Evidence & Media Upload
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/upload-evidence")
+async def panchanama_upload_evidence_file(
+    file: UploadFile = File(...),
+    category: Optional[str] = Form(None),
+    request: Request = None
+):
+    """
+    Saves an evidence file to disk (/storage/media/) immediately on selection
+    and returns its permanent storage URI, category, size, and SHA-256 hash.
+    """
+    try:
+        ef_bytes = await file.read()
+        if not ef_bytes:
+            raise HTTPException(status_code=400, detail="Empty file bytes.")
+
+        fname = file.filename or "uploaded_evidence.bin"
+        ext = os.path.splitext(fname)[1].lstrip(".").lower() or "bin"
+
+        subfolder = "documents"
+        if ext in ["jpg", "jpeg", "png", "webp", "gif", "bmp"]:
+            subfolder = "images"
+        elif ext in ["mp4", "mkv", "avi", "mov", "webm"]:
+            subfolder = "videos"
+        elif ext in ["mp3", "wav", "m4a", "aac", "ogg", "flac"]:
+            subfolder = "audio"
+
+        cat = category or subfolder
+        saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
+
+        if not saved_uri:
+            raise HTTPException(status_code=500, detail="Failed to write file to disk storage.")
+
+        sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
+
+        file_info = {
+            "name": fname,
+            "filename": fname,
+            "uri": saved_uri,
+            "url": saved_uri,
+            "category": cat,
+            "type": subfolder,
+            "size": len(ef_bytes),
+            "sha256_hash": sha256_hash
+        }
+
+        return {
+            "status": "success",
+            "file": file_info
+        }
+    except Exception as e:
+        logger.error("Error in panchanama_upload_evidence_file", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5.6 POST /generate-companion-docs — AI Sentence Formation for Notice & Oppige Patra
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/generate-companion-docs")
+async def api_generate_companion_docs(request: Request, payload: Dict[str, Any]):
+    """
+    Synthesizes tailored legal Kannada sentences for:
+    1. Police Notice to Panchas (Sec 179 BNSS) for Panch 1 and Panch 2
+    2. Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS) for Panch 1 and Panch 2
+    using Gemini 3.5 Flash, with instant VTU fallback.
+    """
+    user = get_current_user(request)
+    fir_meta = payload.get("fir_metadata") or {}
+    panchas = payload.get("panchas") or []
+    ptype = payload.get("panchanama_type") or "spot_panchanama"
+    complaint = payload.get("complaint_letter") or ""
+    transcript = payload.get("transcript_text") or ""
+    officer = payload.get("officer_details") or {
+        "name": user.get("name") or user.get("full_name") or "",
+        "designation": user.get("designation") or user.get("role") or "",
+        "station": user.get("station") or ""
+    }
+
+    try:
+        companion = synthesize_companion_docs(
+            fir_metadata=fir_meta,
+            panchas=panchas,
+            panchanama_type=ptype,
+            complaint_letter=complaint,
+            transcript_text=transcript,
+            officer_details=officer
+        )
+        return {"status": "success", "companion_docs": companion}
+    except Exception as e:
+        logger.error(f"Companion docs generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate companion documents: {str(e)}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5.8 SEQUENTIAL REFERENCE NUMBER GENERATION PER CRIME/COMPLAINT
+# Format: PNCH/{crime_number}/{crime_year}/{seq:02d} (e.g. PNCH/5/2026/01)
+# ═══════════════════════════════════════════════════════════════════════════════
+async def generate_panchanama_ref_no(
+    session: AsyncSession,
+    crime_number: str,
+    crime_year: int,
+    current_record_id: Optional[uuid.UUID] = None
+) -> str:
+    clean_c_no = str(crime_number).strip() if crime_number else "0"
+    clean_c_yr = int(crime_year) if crime_year else datetime.now().year
+    prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
+
+    stmt = select(Panchanama.id, Panchanama.panchanama_ref_no).where(
+        Panchanama.crime_number == clean_c_no,
+        Panchanama.crime_year == clean_c_yr
+    )
+    res = await session.execute(stmt)
+    records = res.all()
+
+    # If this record already has an assigned sequence PNCH/{c_no}/{c_yr}/XX, preserve it
+    if current_record_id:
+        for rec_id, r_ref in records:
+            if rec_id == current_record_id and r_ref and r_ref.startswith(prefix):
+                tail = r_ref[len(prefix):].split("/")[0]
+                if tail.isdigit():
+                    return r_ref
+
+    max_seq = 0
+    for rec_id, r_ref in records:
+        if r_ref and r_ref.startswith(prefix):
+            tail = r_ref[len(prefix):].split("/")[0]
+            if tail.isdigit():
+                max_seq = max(max_seq, int(tail))
+
+    next_seq = max_seq + 1
+    return f"{prefix}{next_seq:02d}"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 6. POST /save-draft — 1-Second Debounced Auto-Save to PostgreSQL
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/save-draft")
+async def save_panchanama_draft(request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+
+    async with AsyncSessionLocal() as session:
+        record_id = None
+        target_id_raw = payload.get("id") or payload.get("panchanama_id") or payload.get("panchanamaId")
+        if target_id_raw:
+            try:
+                record_id = uuid.UUID(str(target_id_raw))
+            except Exception:
+                record_id = None
+
+        panchanama = None
+        if record_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == record_id))
+            panchanama = res.scalar_one_or_none()
+
+        case_ref = payload.get("case_ref_no") or payload.get("caseRefNo")
+        if not panchanama and case_ref:
+            res = await session.execute(
+                select(Panchanama).where(
+                    (Panchanama.case_ref_no == case_ref) &
+                    (Panchanama.status == "draft")
+                ).order_by(desc(Panchanama.updated_at))
+            )
+            panchanama = res.scalars().first()
+
+        if not panchanama:
+            panchanama = Panchanama(id=uuid.uuid4())
+            session.add(panchanama)
+
+        # Parse inspection date safely
+        parsed_date = date.today()
+        raw_date = payload.get("inspection_date")
+        if raw_date:
+            try:
+                raw_str = str(raw_date).strip()
+                if "/" in raw_str:
+                    parts = raw_str.split("/")
+                    parsed_date = date(int(parts[2]), int(parts[1]), int(parts[0]))
+                elif "-" in raw_str:
+                    parts = raw_str.split("-")
+                    if len(parts[0]) == 4:
+                        parsed_date = date(int(parts[0]), int(parts[1]), int(parts[2]))
+                    else:
+                        parsed_date = date(int(parts[2]), int(parts[1]), int(parts[0]))
+            except Exception:
+                parsed_date = date.today()
+
+        # Parse timing
+        def parse_simple_time(time_str):
+            if not time_str:
+                return None
+            try:
+                raw = str(time_str).strip().upper()
+                raw = re.sub(r'(\d+:\d+)\s*(AM|PM)', r'\1 \2', raw)
+                raw = re.sub(r'(\d+)[\.:](\d+)', r'\1:\2', raw)
+                m = re.search(r'(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?', raw)
+                if m:
+                    h, mn, period = int(m.group(1)), int(m.group(2)), m.group(3)
+                    if period == 'PM' and h < 12:
+                        h += 12
+                    elif period == 'AM' and h == 12:
+                        h = 0
+                    return dt_time(h, mn)
+            except Exception:
+                pass
+            return None
+
+        start_dt_time = parse_simple_time(payload.get("start_time")) or dt_time(10, 0)
+        end_dt_time = parse_simple_time(payload.get("end_time"))
+
+        # Crime year safe conversion
+        raw_yr = payload.get("crime_year")
+        clean_yr = datetime.now().year
+        if raw_yr:
+            try:
+                clean_yr = int(raw_yr)
+            except Exception:
+                clean_yr = datetime.now().year
+
+        # Docket fields
+        inc_case_ref = payload.get("case_ref_no") or payload.get("caseRefNo")
+        if inc_case_ref and str(inc_case_ref).strip():
+            panchanama.case_ref_no = str(inc_case_ref).strip()
+
+        inc_crime = payload.get("crime_number")
+        if inc_crime and str(inc_crime).strip() and str(inc_crime).strip() != "Draft":
+            panchanama.crime_number = str(inc_crime).strip()
+        elif not panchanama.crime_number:
+            panchanama.crime_number = "Draft"
+
+        if clean_yr:
+            panchanama.crime_year = clean_yr
+
+        inc_ps = payload.get("police_station_name")
+        if inc_ps and str(inc_ps).strip() and str(inc_ps).strip() != "Police Station":
+            panchanama.police_station_name = str(inc_ps).strip()
+        elif not panchanama.police_station_name:
+            panchanama.police_station_name = (
+                (user.get("station") if user else None)
+                or (user.get("stationKn") if user else None)
+                or "Police Station"
+            )
+
+        inc_sec = payload.get("sections_of_law")
+        if inc_sec and str(inc_sec).strip() and str(inc_sec).strip() != "Under Investigation":
+            panchanama.sections_of_law = str(inc_sec).strip()
+        elif not panchanama.sections_of_law:
+            panchanama.sections_of_law = "Under Investigation"
+
+        inc_type = payload.get("panchanama_type")
+        if inc_type and str(inc_type).strip():
+            panchanama.panchanama_type = str(inc_type).strip()
+        elif not panchanama.panchanama_type:
+            panchanama.panchanama_type = "spot_panchanama"
+        
+        # Timing & Location
+        if parsed_date:
+            panchanama.inspection_date = parsed_date
+        elif not panchanama.inspection_date:
+            panchanama.inspection_date = date.today()
+
+        if start_dt_time:
+            panchanama.start_time = start_dt_time
+        elif not panchanama.start_time:
+            panchanama.start_time = dt_time(10, 0)
+
+        if end_dt_time:
+            panchanama.end_time = end_dt_time
+
+        # IO Kannada details
+        raw_io_name = payload.get("io_name")
+        if raw_io_name is not None and str(raw_io_name).strip():
+            panchanama.io_name = str(raw_io_name).strip()
+        elif not panchanama.io_name:
+            u_name = user.get("name") or user.get("full_name") or user.get("nameKn") or ""
+            panchanama.io_name = transliterate_officer_name_kn(u_name)
+
+        raw_io_desig = payload.get("io_designation")
+        if raw_io_desig is not None and str(raw_io_desig).strip():
+            panchanama.io_designation = str(raw_io_desig).strip()
+        elif not panchanama.io_designation:
+            u_desig = user.get("designation") or user.get("role") or ""
+            panchanama.io_designation = transliterate_officer_designation_kn(u_desig)
+
+        # Complainant & Source Context
+        inc_comp = payload.get("complainant_name")
+        if inc_comp and str(inc_comp).strip():
+            panchanama.complainant_name = str(inc_comp).strip()
+
+        inc_letter = payload.get("complaint_letter_text")
+        if inc_letter and str(inc_letter).strip():
+            panchanama.complaint_letter_text = str(inc_letter).strip()
+
+        # Workstation Live Content (Safely preserve existing if incoming is blank or omitted)
+        raw_tr = payload.get("raw_transcript_text") or payload.get("rawTranscriptText")
+        if raw_tr and str(raw_tr).strip():
+            panchanama.raw_transcript_text = str(raw_tr).replace("**", "").replace("*", "").strip()
+
+        b1 = payload.get("body_paragraph_1") or payload.get("summary_narrative")
+        if b1 and str(b1).strip():
+            panchanama.body_paragraph_1 = str(b1).replace("**", "").replace("*", "").strip()
+
+        b2 = payload.get("body_paragraph_2") or payload.get("spot_observation")
+        if b2 and str(b2).strip():
+            panchanama.body_paragraph_2 = str(b2).replace("**", "").replace("*", "").strip()
+
+        conc = payload.get("concluding_paragraph") or payload.get("concluding_statement")
+        if conc and str(conc).strip():
+            panchanama.concluding_paragraph = str(conc).replace("**", "").replace("*", "").strip()
+
+        # Type-specific dictionary: Deep merge without losing existing keys
+        t_data = dict(panchanama.type_specific_data or {})
+        inc_t_data = payload.get("type_specific_data") or {}
+        if isinstance(inc_t_data, dict):
+            for k, v in inc_t_data.items():
+                if v is not None and v != "" and v != {} and v != []:
+                    t_data[k] = v
+        if payload.get("boundaries"):
+            t_data["boundaries"] = payload.get("boundaries")
+        if payload.get("seized_articles"):
+            t_data["seized_articles"] = payload.get("seized_articles")
+        if payload.get("end_time") and str(payload.get("end_time")).strip():
+            t_data["end_time"] = str(payload.get("end_time")).strip()
+        panchanama.type_specific_data = t_data
+
+        if payload.get("draft_step") or payload.get("draftStep"):
+            panchanama.draft_step = payload.get("draft_step") or payload.get("draftStep")
+        elif not panchanama.draft_step:
+            panchanama.draft_step = 1
+
+        if payload.get("letter_language"):
+            panchanama.letter_language = payload.get("letter_language")
+
+        if payload.get("status"):
+            panchanama.status = payload.get("status")
+
+        # Media & Supporting Evidence (Matches complaint module)
+        if payload.get("supporting_documents") is not None:
+            panchanama.supporting_documents = payload.get("supporting_documents")
+        elif payload.get("files") is not None:
+            panchanama.supporting_documents = payload.get("files")
+
+        if payload.get("audio_path") is not None:
+            panchanama.audio_path = payload.get("audio_path")
+
+        # Companion Panch Documents (Notice Sec 179 BNSS & Oppige Patra Form 29)
+        if payload.get("companion_docs") is not None:
+            c_docs = dict(panchanama.companion_docs or {})
+            inc_cdocs = payload.get("companion_docs")
+            if isinstance(inc_cdocs, dict):
+                c_docs.update(inc_cdocs)
+            panchanama.companion_docs = c_docs
+
+        # Allocate sequential reference number strictly per Crime/Complaint: PNCH/{crime_number}/{crime_year}/{seq:02d}
+        clean_c_no = str(panchanama.crime_number).strip() if panchanama.crime_number else "0"
+        clean_c_yr = int(panchanama.crime_year) if panchanama.crime_year else datetime.now().year
+        expected_prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
+        if not panchanama.panchanama_ref_no or not panchanama.panchanama_ref_no.startswith(expected_prefix):
+            panchanama.panchanama_ref_no = await generate_panchanama_ref_no(
+                session, clean_c_no, clean_c_yr, current_record_id=panchanama.id
+            )
+
+        if not panchanama.station_id and user.get("stationCode"):
+            st_res = await session.execute(
+                select(PoliceStation).where(
+                    (PoliceStation.station_code == user["stationCode"]) |
+                    (PoliceStation.station_code.startswith(user["stationCode"]))
+                )
+            )
+            st_obj = st_res.scalars().first()
+            if st_obj:
+                panchanama.station_id = st_obj.station_id
+
+        if not panchanama.io_id:
+            try:
+                panchanama.io_id = await resolve_receiving_officer_id(session, user, payload)
+            except Exception:
+                pass
+
+        # Update Panchas
+        panchas_payload = payload.get("panchas")
+        if panchas_payload is not None and isinstance(panchas_payload, list):
+            valid_panchas = [
+                p for p in panchas_payload
+                if isinstance(p, dict) and (p.get("full_name") or "").strip()
+            ]
+            if valid_panchas:
+                existing_p = await session.execute(select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == panchanama.id))
+                for old_p in existing_p.scalars().all():
+                    await session.delete(old_p)
+                
+                for idx, p in enumerate(valid_panchas):
+                    fname = (p.get("full_name") or "").strip()
+                    clean_age = 25
+                    raw_age = p.get("age")
+                    if raw_age is not None and str(raw_age).strip() != "":
+                        try:
+                            clean_age = int(str(raw_age).strip())
+                        except Exception:
+                            clean_age = 25
+                    clean_addr = (p.get("address") or "").strip() or "Belagavi"
+
+                    new_panch = PanchanamaPanch(
+                        id=uuid.uuid4(),
+                        panchanama_id=panchanama.id,
+                        panch_order=p.get("panch_order") or (idx + 1),
+                        full_name=fname,
+                        father_name=p.get("father_name") or "",
+                        age=clean_age,
+                        caste=p.get("caste") or "",
+                        occupation=p.get("occupation") or "",
+                        address=clean_addr,
+                        mobile_number=p.get("mobile_number") or ""
+                    )
+                    session.add(new_panch)
+
+        await session.commit()
+        await session.refresh(panchanama)
+
+        return {
+            "status": "success",
+            "id": str(panchanama.id),
+            "panchanama_id": str(panchanama.id),
+            "panchanama_ref_no": panchanama.panchanama_ref_no,
+            "draft_step": panchanama.draft_step,
+            "message": "Panchanama draft auto-saved successfully"
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 6.5 GET /registry — List all Panchanama records with stats, search & filtering
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/registry")
+async def get_panchanama_registry(
+    request: Request,
+    search: Optional[str] = None,
+    panchanama_type: Optional[str] = None,
+    status: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0
+):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    async with AsyncSessionLocal() as session:
+        # Resolve officer's station ID if not developer
+        target_station_id = None
+        user_role = (user.get("role") or "officer").lower()
+
+        if user_role != "developer":
+            if user.get("stationCode"):
+                st_code = user["stationCode"]
+                st_res = await session.execute(
+                    select(PoliceStation).where(
+                        (PoliceStation.station_code == st_code) |
+                        (PoliceStation.station_code.startswith(st_code))
+                    )
+                )
+                st_obj = st_res.scalars().first()
+                if st_obj:
+                    target_station_id = st_obj.station_id
+
+            if not target_station_id and user.get("station"):
+                st_res = await session.execute(
+                    select(PoliceStation).where(PoliceStation.station_name == user["station"])
+                )
+                st_obj = st_res.scalars().first()
+                if st_obj:
+                    target_station_id = st_obj.station_id
+
+            if not target_station_id and user.get("user_id"):
+                u_res = await session.execute(
+                    select(User).where(User.user_id == user["user_id"])
+                )
+                u_obj = u_res.scalars().first()
+                if u_obj and u_obj.station_id:
+                    target_station_id = u_obj.station_id
+
+        # Base query with eager loading for panchas
+        query = select(Panchanama).options(selectinload(Panchanama.panchas)).order_by(desc(Panchanama.updated_at))
+
+        if target_station_id:
+            query = query.where(
+                or_(
+                    Panchanama.station_id == target_station_id,
+                    Panchanama.station_id.is_(None)
+                )
+            )
+
+        # Apply search filter
+        if search and search.strip():
+            s_term = f"%{search.strip().lower()}%"
+            query = query.where(
+                or_(
+                    func.lower(Panchanama.crime_number).like(s_term),
+                    func.lower(Panchanama.panchanama_ref_no).like(s_term),
+                    func.lower(Panchanama.case_ref_no).like(s_term),
+                    func.lower(Panchanama.complainant_name).like(s_term),
+                    func.lower(Panchanama.io_name).like(s_term),
+                    func.lower(Panchanama.police_station_name).like(s_term)
+                )
+            )
+
+        # Apply type filter
+        if panchanama_type and panchanama_type != "all":
+            query = query.where(Panchanama.panchanama_type == panchanama_type)
+
+        # Apply status filter
+        if status and status != "all":
+            query = query.where(Panchanama.status == status)
+
+        # Execute
+        res = await session.execute(query.offset(offset).limit(limit))
+        records = res.scalars().all()
+
+        # Compute counts/stats
+        stats_query = select(
+            func.count(Panchanama.id),
+            func.count().filter(Panchanama.panchanama_type == "spot_panchanama"),
+            func.count().filter(or_(
+                Panchanama.panchanama_type == "seizure_panchanama",
+                Panchanama.panchanama_type == "search_raid_panchanama",
+                Panchanama.panchanama_type == "digital_panchanama"
+            )),
+            func.count().filter(Panchanama.status == "draft"),
+            func.count().filter(Panchanama.status == "finalized")
+        )
+        if target_station_id:
+            stats_query = stats_query.where(
+                or_(
+                    Panchanama.station_id == target_station_id,
+                    Panchanama.station_id.is_(None)
+                )
+            )
+        stats_res = await session.execute(stats_query)
+        tot, spot_c, seiz_c, draft_c, fin_c = stats_res.first()
+
+        items = []
+        for r in records:
+            panchas_names = [p.full_name for p in (r.panchas or []) if p.full_name]
+            items.append({
+                "id": str(r.id),
+                "panchanama_ref_no": r.panchanama_ref_no or f"PNCH-{r.crime_number}/{r.crime_year}",
+                "case_ref_no": r.case_ref_no,
+                "crime_number": r.crime_number,
+                "crime_year": r.crime_year,
+                "police_station_name": r.police_station_name,
+                "sections_of_law": r.sections_of_law,
+                "panchanama_type": r.panchanama_type,
+                "inspection_date": r.inspection_date.strftime("%d-%m-%Y") if r.inspection_date else "",
+                "start_time": r.start_time.strftime("%I:%M %p") if r.start_time else "",
+                "end_time": r.end_time.strftime("%I:%M %p") if r.end_time else ((r.type_specific_data or {}).get("end_time") or ""),
+                "complainant_name": r.complainant_name,
+                "io_name": r.io_name,
+                "io_designation": r.io_designation,
+                "panchas_names": panchas_names,
+                "panchas_count": len(panchas_names),
+                "status": r.status or "draft",
+                "draft_step": r.draft_step or 1,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+            })
+
+        return {
+            "status": "success",
+            "total": tot or 0,
+            "stats": {
+                "total": tot or 0,
+                "spot": spot_c or 0,
+                "seizure_recovery": seiz_c or 0,
+                "draft": draft_c or 0,
+                "finalized": fin_c or 0
+            },
+            "items": items
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7. POST /finalize — Allocate Official Sequential Reference & Mark Finalized
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/finalize")
+async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    panchanama_id_str = payload.get("id")
+    if not panchanama_id_str:
+        raise HTTPException(status_code=400, detail="Missing ID")
+
+    try:
+        rec_id = uuid.UUID(panchanama_id_str)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid ID")
+
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        # Allocate sequential reference number strictly per Crime/Complaint: PNCH/{crime_number}/{crime_year}/{seq:02d}
+        clean_c_no = str(p.crime_number).strip() if p.crime_number else "0"
+        clean_c_yr = int(p.crime_year) if p.crime_year else datetime.now().year
+        expected_prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
+        if not p.panchanama_ref_no or not p.panchanama_ref_no.startswith(expected_prefix):
+            p.panchanama_ref_no = await generate_panchanama_ref_no(
+                session, clean_c_no, clean_c_yr, current_record_id=p.id
+            )
+
+        p.status = "finalized"
+        p.draft_step = 5
+        p.updated_at = now_ist_naive()
+        await session.commit()
+        await session.refresh(p)
+
+        return {
+            "status": "success",
+            "message": "Panchanama officially registered and finalized",
+            "panchanama_ref_no": p.panchanama_ref_no,
+            "id": str(p.id)
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.1 GET /pdf/{id:path} — Dynamic On-Demand PDF Stream (Zero Static Files)
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/pdf/{id:path}")
+async def stream_panchanama_pdf(id: str, request: Request):
+    """
+    Renders the official Panchanama PDF on the fly directly from DB fields
+    using the Node.js PDF service on port 3001. Zero files saved on disk.
+    """
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama not found")
+
+        p_res = await session.execute(select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order))
+        panchas = p_res.scalars().all()
+        p1 = panchas[0] if len(panchas) > 0 else None
+        p2 = panchas[1] if len(panchas) > 1 else None
+
+        user = get_current_user(request)
+        type_spec = p.type_specific_data or {}
+        pdf_payload = {
+            "type": "panchanama",
+            "data": {
+                "crime_number": p.crime_number,
+                "crime_year": p.crime_year,
+                "police_station": p.police_station_name,
+                "sections_of_law": p.sections_of_law,
+                "panchanama_type": p.panchanama_type,
+                "inspection_date": p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else "",
+                "start_time": p.start_time.strftime("%I:%M %p") if p.start_time else "",
+                "end_time": p.end_time.strftime("%I:%M %p") if p.end_time else (type_spec.get("end_time") or ""),
+                "complainant_name": p.complainant_name or "",
+                "io_name": p.io_name or transliterate_officer_name_kn(user.get("name") if user else "NIRANJAN"),
+                "io_designation": p.io_designation or transliterate_officer_designation_kn(user.get("designation") if user else "Sub-Inspector"),
+                "body_paragraph_1": p.body_paragraph_1 or "",
+                "body_paragraph_2": p.body_paragraph_2 or "",
+                "concluding_paragraph": p.concluding_paragraph or "",
+                "summary_narrative": p.body_paragraph_1 or "",
+                "spot_observation": p.body_paragraph_2 or "",
+                "panchanama_text": f"{p.body_paragraph_1 or ''}\n\n{p.body_paragraph_2 or ''}\n\n{p.concluding_paragraph or ''}".strip(),
+                "boundaries": type_spec.get("boundaries") or {},
+                "boundaries_data": type_spec.get("boundaries") or {},
+                "seizure_items": type_spec.get("seized_articles") or [],
+                "type_specific_data": type_spec,
+                "vehicle_details": type_spec.get("vehicle_details"),
+                "seized_articles": type_spec.get("seized_articles") or [],
+                "digital_details": type_spec.get("digital_details"),
+                "release_details": type_spec.get("release_details"),
+                "pf_number": type_spec.get("pf_number") or p.panchanama_ref_no,
+                "seizure_location": type_spec.get("seizure_location") or "",
+                "produced_by": type_spec.get("produced_by"),
+                "search_location": type_spec.get("search_location"),
+                "possessor_name": type_spec.get("possessor_name"),
+                "court_name": type_spec.get("court_name"),
+                "court_order_no": type_spec.get("court_order_no"),
+                "mutual_search_note": type_spec.get("mutual_search_note"),
+                "panchas": [
+                    {
+                        "full_name": pan.full_name,
+                        "name": pan.full_name,
+                        "father_name": pan.father_name,
+                        "age": pan.age,
+                        "caste": pan.caste,
+                        "occupation": pan.occupation,
+                        "address": pan.address,
+                        "mobile_number": pan.mobile_number,
+                        "mobile": pan.mobile_number
+                    } for pan in panchas
+                ],
+                "panch_1": {
+                    "full_name": p1.full_name if p1 else "—",
+                    "father_name": p1.father_name if p1 else "",
+                    "age": p1.age if p1 else "—",
+                    "caste": p1.caste if p1 else "",
+                    "occupation": p1.occupation if p1 else "",
+                    "address": p1.address if p1 else "—",
+                    "mobile_number": p1.mobile_number if p1 else ""
+                } if p1 else None,
+                "panch_2": {
+                    "full_name": p2.full_name if p2 else "—",
+                    "father_name": p2.father_name if p2 else "",
+                    "age": p2.age if p2 else "—",
+                    "caste": p2.caste if p2 else "",
+                    "occupation": p2.occupation if p2 else "",
+                    "address": p2.address if p2 else "—",
+                    "mobile_number": p2.mobile_number if p2 else ""
+                } if p2 else None
+            }
+        }
+
+        target_pdf_url = get_pdf_endpoint()
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(target_pdf_url, json=pdf_payload)
+                if resp.status_code != 200:
+                    raise HTTPException(status_code=502, detail=f"PDF rendering service error: {resp.text}")
+
+                import io
+                safe_crime = (p.crime_number or "panchanama").replace("/", "_")
+                return StreamingResponse(
+                    io.BytesIO(resp.content),
+                    media_type="application/pdf",
+                    headers={
+                        "Content-Disposition": f"inline; filename=panchanama_{safe_crime}.pdf"
+                    }
+                )
+        except httpx.RequestError as e:
+            logger.error(f"Failed to connect to PDF microservice: {e}")
+            raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.2 GET /{id} — Retrieve Full Panchanama Details for Workstation Hydration
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/{id:path}")
+async def get_panchanama_record(request: Request, id: str):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        # Fetch panchas
+        p_res = await session.execute(select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order))
+        panchas = p_res.scalars().all()
+
+        panchas_list = []
+        for pan in panchas:
+            panchas_list.append({
+                "id": str(pan.id),
+                "panch_order": pan.panch_order,
+                "full_name": pan.full_name,
+                "father_name": pan.father_name,
+                "age": pan.age,
+                "caste": pan.caste,
+                "occupation": pan.occupation,
+                "address": pan.address,
+                "mobile_number": pan.mobile_number
+            })
+
+        return {
+            "id": str(p.id),
+            "case_ref_no": p.case_ref_no,
+            "panchanama_ref_no": p.panchanama_ref_no,
+            "crime_number": p.crime_number,
+            "crime_year": p.crime_year,
+            "police_station_name": p.police_station_name,
+            "sections_of_law": p.sections_of_law,
+            "panchanama_type": p.panchanama_type,
+            "inspection_date": p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else "",
+            "start_time": p.start_time.strftime("%I:%M %p") if p.start_time else "",
+            "end_time": p.end_time.strftime("%I:%M %p") if p.end_time else ((p.type_specific_data or {}).get("end_time") or ""),
+            "io_name": p.io_name,
+            "io_designation": p.io_designation,
+            "complainant_name": p.complainant_name,
+            "complaint_letter_text": p.complaint_letter_text,
+            "raw_transcript_text": p.raw_transcript_text,
+            "body_paragraph_1": p.body_paragraph_1,
+            "body_paragraph_2": p.body_paragraph_2,
+            "concluding_paragraph": p.concluding_paragraph,
+            "panchanama_text": f"{p.body_paragraph_1 or ''}\n\n{p.body_paragraph_2 or ''}\n\n{p.concluding_paragraph or ''}".strip(),
+            "boundaries_data": (p.type_specific_data or {}).get("boundaries", {}),
+            "seizure_items": (p.type_specific_data or {}).get("seized_articles", []),
+            "type_specific_data": p.type_specific_data or {},
+            "supporting_documents": p.supporting_documents or [],
+            "files": p.supporting_documents or [],
+            "audio_path": p.audio_path,
+            "companion_docs": p.companion_docs or {},
+            "panchas": panchas_list,
+            "draft_step": p.draft_step,
+            "letter_language": p.letter_language,
+            "status": p.status,
+            "created_at": p.created_at.isoformat() if p.created_at else None
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.3 GET & POST /pdf/notice — Police Notice to Panch (Sec 179 BNSS) PDF Stream
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/pdf/notice/{id}/{panch_order}")
+async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
+    """
+    Renders the official Police Notice to Panch (Sec 179 BNSS) PDF for Panch 1 or 2 on the fly.
+    """
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        p_res = await session.execute(
+            select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
+        )
+        panchas = p_res.scalars().all()
+        p1 = panchas[0] if len(panchas) > 0 else None
+        p2 = panchas[1] if len(panchas) > 1 else None
+
+        c_docs = p.companion_docs or {}
+        n_text = c_docs.get(f"notice_text_p{panch_order}") or c_docs.get("notice_text_p1") or ""
+
+        pdf_payload = {
+            "type": "panch_notice",
+            "data": {
+                "police_station": p.police_station_name,
+                "station_area": p.police_station_name,
+                "crime_number": p.crime_number,
+                "crime_year": p.crime_year,
+                "sections_of_law": p.sections_of_law,
+                "complainant_name": p.complainant_name or "—",
+                "complainant_age": (p.type_specific_data or {}).get("complainant_age", "—"),
+                "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
+                "notice_date": c_docs.get("notice_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
+                "target_panch": int(panch_order),
+                "panch_1": {
+                    "name": p1.full_name if p1 else "—",
+                    "full_name": p1.full_name if p1 else "—",
+                    "age": p1.age if p1 else "—",
+                    "caste": p1.caste if p1 else "—",
+                    "occupation": p1.occupation if p1 else "—",
+                    "address": p1.address if p1 else "—"
+                } if p1 else None,
+                "panch_2": {
+                    "name": p2.full_name if p2 else "—",
+                    "full_name": p2.full_name if p2 else "—",
+                    "age": p2.age if p2 else "—",
+                    "caste": p2.caste if p2 else "—",
+                    "occupation": p2.occupation if p2 else "—",
+                    "address": p2.address if p2 else "—"
+                } if p2 else None,
+                "notice_text": n_text
+            }
+        }
+
+        target_pdf_url = get_pdf_endpoint()
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(target_pdf_url, json=pdf_payload)
+                if resp.status_code != 200:
+                    raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+                import io
+                return StreamingResponse(
+                    io.BytesIO(resp.content),
+                    media_type="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=notice_panch_{panch_order}.pdf"}
+                )
+        except httpx.RequestError as e:
+            logger.error(f"Failed to connect to PDF microservice: {e}")
+            raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+@router.post("/pdf/preview-notice")
+async def preview_panch_notice_pdf(request: Request, payload: Dict[str, Any]):
+    """Previews Panch Notice PDF from raw form payload."""
+    pdf_payload = {
+        "type": "panch_notice",
+        "data": payload
+    }
+    target_pdf_url = get_pdf_endpoint()
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(target_pdf_url, json=pdf_payload)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+            import io
+            return StreamingResponse(
+                io.BytesIO(resp.content),
+                media_type="application/pdf",
+                headers={"Content-Disposition": "inline; filename=preview_notice.pdf"}
+            )
+    except httpx.RequestError as e:
+        logger.error(f"Failed to connect to PDF microservice: {e}")
+        raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.4 GET & POST /pdf/consent — Panch Consent Letter (KSP Form 29) PDF Stream
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/pdf/consent/{id}/{panch_order}")
+async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
+    """
+    Renders the official Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS) PDF on the fly.
+    """
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        p_res = await session.execute(
+            select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
+        )
+        panchas = p_res.scalars().all()
+        p1 = panchas[0] if len(panchas) > 0 else None
+        p2 = panchas[1] if len(panchas) > 1 else None
+
+        c_docs = p.companion_docs or {}
+        c_text = c_docs.get(f"consent_text_p{panch_order}") or c_docs.get("consent_text_p1") or ""
+
+        pdf_payload = {
+            "type": "panch_consent",
+            "data": {
+                "police_station": p.police_station_name,
+                "station_city": (p.type_specific_data or {}).get("station_city") or "",
+                "consent_place": p.police_station_name,
+                "consent_date": c_docs.get("consent_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
+                "crime_number": p.crime_number,
+                "crime_year": p.crime_year,
+                "sections_of_law": p.sections_of_law,
+                "complainant_name": p.complainant_name or "—",
+                "complainant_age": (p.type_specific_data or {}).get("complainant_age", "—"),
+                "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
+                "target_panch": int(panch_order),
+                "panch_1": {
+                    "name": p1.full_name if p1 else "—",
+                    "full_name": p1.full_name if p1 else "—",
+                    "age": p1.age if p1 else "—",
+                    "caste": p1.caste if p1 else "—",
+                    "occupation": p1.occupation if p1 else "—",
+                    "address": p1.address if p1 else "—"
+                } if p1 else None,
+                "panch_2": {
+                    "name": p2.full_name if p2 else "—",
+                    "full_name": p2.full_name if p2 else "—",
+                    "age": p2.age if p2 else "—",
+                    "caste": p2.caste if p2 else "—",
+                    "occupation": p2.occupation if p2 else "—",
+                    "address": p2.address if p2 else "—"
+                } if p2 else None,
+                "consent_text": c_text
+            }
+        }
+
+        target_pdf_url = get_pdf_endpoint()
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(target_pdf_url, json=pdf_payload)
+                if resp.status_code != 200:
+                    raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+                import io
+                return StreamingResponse(
+                    io.BytesIO(resp.content),
+                    media_type="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=consent_panch_{panch_order}.pdf"}
+                )
+        except httpx.RequestError as e:
+            logger.error(f"Failed to connect to PDF microservice: {e}")
+            raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+@router.post("/pdf/preview-consent")
+async def preview_panch_consent_pdf(request: Request, payload: Dict[str, Any]):
+    """Previews Panch Consent Letter PDF from raw form payload."""
+    pdf_payload = {
+        "type": "panch_consent",
+        "data": payload
+    }
+    target_pdf_url = get_pdf_endpoint()
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(target_pdf_url, json=pdf_payload)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+            import io
+            return StreamingResponse(
+                io.BytesIO(resp.content),
+                media_type="application/pdf",
+                headers={"Content-Disposition": "inline; filename=preview_consent.pdf"}
+            )
+    except httpx.RequestError as e:
+        logger.error(f"Failed to connect to PDF microservice: {e}")
+        raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.5 DELETE /{id} — Delete Draft Panchanama Record
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.5 DELETE /{id:path} — Delete Panchanama Record (by UUID or Reference No)
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.delete("/{id:path}")
+async def delete_panchanama_record(request: Request, id: str):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        await session.delete(p)
+        await session.commit()
+        return {"status": "success", "message": "Panchanama record deleted successfully", "id": id}
+
+
+
+

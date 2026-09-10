@@ -29,6 +29,8 @@ const safeLazy = (importFn) => {
 // Lazy Loaded Heavy Modules (Vite Code Splitting with Auto-Recovery)
 const DeveloperPanel = safeLazy(() => import('./pages/dashboard/DeveloperPanel').then(m => ({ default: m.DeveloperPanel })));
 const ComplaintModule = safeLazy(() => import('./pages/modules/ComplaintModule').then(m => ({ default: m.ComplaintModule })));
+const PanchanamaModule = safeLazy(() => import('./pages/panchanama/PanchanamaModule').then(m => ({ default: m.PanchanamaModule })));
+const PanchanamaRegistryPage = safeLazy(() => import('./pages/panchanama/PanchanamaRegistryPage').then(m => ({ default: m.PanchanamaRegistryPage })));
 const ComplaintRegistryPage = safeLazy(() => import('./pages/ComplaintRegistryPage').then(m => ({ default: m.ComplaintRegistryPage })));
 const RegisterPage = safeLazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
 const PrivacyPolicyPage = safeLazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
@@ -101,6 +103,23 @@ class AppErrorBoundary extends React.Component {
             <p style={{ margin: '0 0 1.5rem', color: '#64748b', fontSize: '13px', lineHeight: '1.5' }}>
               A workstation update or asset version change was detected. Click below to reload your station session cleanly.
             </p>
+            {this.state.error && (
+              <div style={{
+                textAlign: 'left',
+                backgroundColor: '#fef2f2',
+                border: '1px solid #fca5a5',
+                color: '#991b1b',
+                padding: '0.75rem',
+                borderRadius: '8px',
+                fontSize: '11.5px',
+                marginBottom: '1rem',
+                maxHeight: '120px',
+                overflowY: 'auto',
+                fontFamily: 'monospace'
+              }}>
+                {this.state.error.message || String(this.state.error)}
+              </div>
+            )}
             <button
               onClick={this.handleReload}
               style={{
@@ -245,10 +264,27 @@ export const App = () => {
 
           
           <Route
-            path="/panchanama"
+            path="/panchanama/*"
             element={
               <ProtectedRoute requiredPermission="canAccessPanchanama">
-                <ComingSoon moduleName="panchanama" />
+                <PanchanamaModule />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/panchanama-registry"
+            element={
+              <ProtectedRoute requiredPermission="canAccessPanchanama">
+                <PanchanamaRegistryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/panchanama-registry/:id"
+            element={
+              <ProtectedRoute requiredPermission="canAccessPanchanama">
+                <PanchanamaRegistryPage />
               </ProtectedRoute>
             }
           />
@@ -258,15 +294,6 @@ export const App = () => {
             element={
               <ProtectedRoute requiredPermission="canAccessWitness">
                 <ComingSoon moduleName="witness" />
-              </ProtectedRoute>
-            }
-          />
-          
-          <Route
-            path="/inquest"
-            element={
-              <ProtectedRoute requiredPermission="canAccessInquest">
-                <ComingSoon moduleName="inquest" />
               </ProtectedRoute>
             }
           />

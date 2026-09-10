@@ -1,0 +1,396 @@
+import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
+import { Shield, FileText, ArrowRight, CheckCircle2, Search, Link2, Sparkles, AlertCircle } from 'lucide-react';
+import axios from 'axios';
+import { API_BASE_URL } from '../../config';
+import { CustomSelect } from '../../components/common/CustomSelect';
+
+const PANCHANAMA_TYPES = [
+  {
+    id: 'spot_panchanama',
+    titleKn: 'ಸ್ಥಳ ಪಂಚನಾಮೆ',
+    titleEn: 'Spot Panchanama',
+    descKn: 'ಘಟನಾ ಸ್ಥಳದ ಭೌತಿಕ ಪರಿಸ್ಥಿತಿ, ರಸ್ತೆ ಅಳತೆ ಹಾಗೂ 4 ಚತುಸ್ಸೀಮೆಗಳ ತನಿಖಾ ದಾಖಲೆ.',
+    descEn: 'On-site scene inspection, road dimensions & four directional boundaries.',
+    badge: 'Section 176 BNSS'
+  },
+  {
+    id: 'seizure_panchanama',
+    titleKn: 'ವಾಹನ / ವಸ್ತು ಜಪ್ತಿ ಪಂಚನಾಮೆ',
+    titleEn: 'Vehicle / Property Seizure',
+    descKn: 'ಕೃತ್ಯಕ್ಕೆ ಬಳಸಿದ ವಾಹನ, ಆಯುಧ, ನಗದು ಅಥವಾ ಸ್ವತ್ತುಗಳನ್ನು ಪಂಚರ ಸಮಕ್ಷಮ ವಶಪಡಿಸಿಕೊಳ್ಳುವುದು.',
+    descEn: 'Official seizure of involved vehicles, weapons, cash or physical evidence.',
+    badge: 'Section 105 BNSS'
+  },
+  {
+    id: 'search_raid_panchanama',
+    titleKn: 'ಶೋಧನೆ ಮತ್ತು ಜಪ್ತಿ ಪಂಚನಾಮೆ',
+    titleEn: 'Search & Seizure Panchanama',
+    descKn: 'ಅನುಮಾನಾಸ್ಪದ ಸ್ಥಳ, ಗೋದಾಮು ಅಥವಾ ನಿವಾಸದಲ್ಲಿ ಶೋಧನೆ ನಡೆಸಿ ಮಾಲು ವಶಪಡಿಸಿಕೊಳ್ಳುವುದು.',
+    descEn: 'Premises raid, search warrant inspection & recovery of contraband.',
+    badge: 'Section 103/185 BNSS'
+  },
+  {
+    id: 'property_release_panchanama',
+    titleKn: 'ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಪಂಚನಾಮೆ',
+    titleEn: 'Property Release (Supurdnama)',
+    descKn: 'ನ್ಯಾಯಾಲಯದ ಆದೇಶದಂತೆ ಜಪ್ತು ಮಾಡಿದ ವಾಹನ ಅಥವಾ ಸ್ವತ್ತನ್ನು ಮಾಲೀಕರಿಗೆ ಶರತ್ತುಬದ್ಧವಾಗಿ ಬಿಡುಗಡೆ ಮಾಡುವುದು.',
+    descEn: 'Court-ordered release of seized vehicle/property to legitimate owner on indemnity bond.',
+    badge: 'Section 497/503 BNSS'
+  },
+  {
+    id: 'digital_panchanama',
+    titleKn: 'ಡಿಜಿಟಲ್ ಮೊಬೈಲ್ ಜಪ್ತಿ ಪಂಚನಾಮೆ',
+    titleEn: 'Digital Device Seizure',
+    descKn: 'ಮೊಬೈಲ್, ಲ್ಯಾಪ್‌ಟಾಪ್, ಡಿವಿಆರ್ ಜಪ್ತಿ ಹಾಗೂ ಹ್ಯಾಶ್ ಮೌಲ್ಯ ಮತ್ತು ಫ್ಯಾರಡೆ ಬ್ಯಾಗ್ ಸೀಲಿಂಗ್.',
+    descEn: 'Mobile/laptop forensic seizure, SHA-256 hash & Faraday bag isolation.',
+    badge: 'Sec 63 BSA / 105 BNSS'
+  }
+];
+
+export const Step1_CaseAndTypeSelector = ({
+  selectedCase,
+  setSelectedCase,
+  selectedType,
+  setSelectedType,
+  formData,
+  setFormData,
+  onProceed
+}) => {
+  const { language } = useLanguage();
+  const [mode, setMode] = useState('registered'); // 'registered' | 'standalone'
+  const [cases, setCases] = useState([]);
+  const [loadingCases, setLoadingCases] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    loadCases();
+  }, []);
+
+  const loadCases = async () => {
+    setLoadingCases(true);
+    try {
+      const token = localStorage.getItem('kavach_token');
+      const res = await axios.get(`${API_BASE_URL}/api/v1/panchanama/cases-lookup`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.data && res.data.cases) {
+        setCases(res.data.cases);
+      }
+    } catch (err) {
+      console.warn('Could not load registered cases:', err);
+    } finally {
+      setLoadingCases(false);
+    }
+  };
+
+  // Auto-link selectedCase with loaded cases list once cases are loaded
+  useEffect(() => {
+    if (selectedCase && !selectedCase.id && cases.length > 0) {
+      const match = cases.find(c => 
+        (selectedCase.case_ref_no && c.case_ref_no === selectedCase.case_ref_no) ||
+        (selectedCase.crime_number && String(c.crime_number) === String(selectedCase.crime_number) && Number(c.crime_year) === Number(selectedCase.crime_year))
+      );
+      if (match) {
+        setSelectedCase(match);
+      }
+    }
+  }, [cases, selectedCase, setSelectedCase]);
+
+  // Auto-detect mode if standalone draft is resumed
+  useEffect(() => {
+    if (formData?.crime_number && !formData?.case_ref_no && !selectedCase?.case_ref_no && formData.crime_number !== 'Draft') {
+      setMode('standalone');
+    }
+  }, [formData?.crime_number, formData?.case_ref_no, selectedCase?.case_ref_no]);
+
+  const handleSelectCase = (c) => {
+    setSelectedCase(c);
+    setFormData(prev => ({
+      ...prev,
+      case_ref_no: c.case_ref_no,
+      crime_number: c.crime_number || '',
+      crime_year: c.crime_year || new Date().getFullYear(),
+      police_station_name: c.police_station || prev.police_station_name,
+      sections_of_law: c.sections_of_law || '',
+      complainant_name: c.complainant_name || '',
+      complaint_letter_text: c.complaint_letter || ''
+    }));
+  };
+
+  const filteredCases = cases.filter(c => {
+    const q = searchQuery.toLowerCase();
+    return (
+      (c.crime_number && c.crime_number.toLowerCase().includes(q)) ||
+      (c.case_ref_no && c.case_ref_no.toLowerCase().includes(q)) ||
+      (c.complainant_name && c.complainant_name.toLowerCase().includes(q)) ||
+      (c.sections_of_law && c.sections_of_law.toLowerCase().includes(q))
+    );
+  });
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%' }}>
+      
+      {/* ── Mode Selection Header Banner ───────────────────────────────────── */}
+      <div style={{
+        background: '#ffffff',
+        border: '1px solid var(--color-border)',
+        borderRadius: '12px',
+        padding: '1.25rem 1.5rem',
+        boxShadow: 'var(--box-shadow-subtle)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '1rem',
+        width: '100%',
+        boxSizing: 'border-box'
+      }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              background: 'rgba(13,33,55,0.08)',
+              color: 'var(--color-navy)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <Link2 size={18} />
+            </div>
+            <h2 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
+              {language === 'kn' ? '೧. ಪ್ರಕರಣ ಜೋಡಣೆ ಹಾಗೂ ಪಂಚನಾಮೆ ವಿಧ' : '1. Case Linkage & Panchanama Type'}
+            </h2>
+          </div>
+          <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', margin: '4px 0 0 40px' }}>
+            {language === 'kn'
+              ? 'ದಾಖಲಾದ ಎಫ್.ಐ.ಆರ್. ನಿಂದ ವಿವರಗಳನ್ನು ಪಡೆದುಕೊಳ್ಳಿ ಅಥವಾ ಹೊಸ ಪಂಚನಾಮೆಯನ್ನು ಆರಂಭಿಸಿ.'
+              : 'Link registered FIR dossier or proceed with a standalone on-site inspection.'}
+          </p>
+        </div>
+
+        {/* Segmented Mode Control */}
+        <div style={{
+          display: 'inline-flex',
+          background: '#f1f5f9',
+          padding: '3px',
+          borderRadius: '8px',
+          border: '1px solid #e2e8f0'
+        }}>
+          <button
+            type="button"
+            onClick={() => setMode('registered')}
+            style={{
+              padding: '6px 14px',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              borderRadius: '6px',
+              border: 'none',
+              cursor: 'pointer',
+              background: mode === 'registered' ? '#ffffff' : 'transparent',
+              color: mode === 'registered' ? 'var(--color-navy)' : 'var(--color-text-secondary)',
+              boxShadow: mode === 'registered' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              transition: 'all 0.15s'
+            }}
+          >
+            {language === 'kn' ? 'ದಾಖಲಾದ ಎಫ್.ಐ.ಆರ್. ಜೋಡಿಸಿ' : 'Link Registered FIR'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('standalone');
+              setSelectedCase(null);
+            }}
+            style={{
+              padding: '6px 14px',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              borderRadius: '6px',
+              border: 'none',
+              cursor: 'pointer',
+              background: mode === 'standalone' ? '#ffffff' : 'transparent',
+              color: mode === 'standalone' ? 'var(--color-navy)' : 'var(--color-text-secondary)',
+              boxShadow: mode === 'standalone' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              transition: 'all 0.15s'
+            }}
+          >
+            {language === 'kn' ? 'ನೇರ ಪಂಚನಾಮೆ (Standalone)' : 'Standalone Panchanama'}
+          </button>
+        </div>
+      </div>
+
+      {/* ── Mode A: Case Selector Dropdown ─────────────────────────── */}
+      {mode === 'registered' && (
+        <div style={{
+          background: '#ffffff',
+          border: '1px solid var(--color-border)',
+          borderRadius: '12px',
+          padding: '1.25rem 1.5rem',
+          boxShadow: 'var(--box-shadow-subtle)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '1.25rem',
+          width: '100%',
+          boxSizing: 'border-box'
+        }}>
+          <div>
+            <label style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-navy)', display: 'block', marginBottom: '8px' }}>
+              {language === 'kn' ? 'ದಾಖಲಾದ ಎಫ್.ಐ.ಆರ್. / ಮೊಕದ್ದಮೆ ಆಯ್ಕೆ ಮಾಡಿ:' : 'Select Registered FIR / Complaint:'}
+            </label>
+            <CustomSelect
+              value={selectedCase?.id || ''}
+              onChange={(caseId) => {
+                const found = cases.find(c => String(c.id) === String(caseId));
+                if (found) handleSelectCase(found);
+              }}
+              options={cases.map(c => {
+                const secStr = c.sections_of_law ? ` (${c.sections_of_law})` : '';
+                const compStr = c.complainant_name ? ` — ${c.complainant_name}` : '';
+                return {
+                  value: c.id,
+                  label: `ಗುನ್ನೆ ಸಂಖ್ಯೆ: ${c.crime_number}/${c.crime_year || 2026}${compStr}${secStr}`,
+                  subtitle: `${c.police_station || ''}${c.case_ref_no ? ` • Ref: ${c.case_ref_no}` : ''}`
+                };
+              })}
+              placeholder={language === 'kn' ? 'ದಾಖಲಾದ ಎಫ್.ಐ.ಆರ್. ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ...' : 'Search & select registered FIR / case...'}
+              searchable={true}
+              disabled={loadingCases}
+            />
+          </div>
+
+          {/* Linked Case Dossier Card */}
+          {selectedCase && (
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #cbd5e1',
+              borderRadius: '8px',
+              padding: '1.25rem',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '14px'
+            }}>
+              <div>
+                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಗುನ್ನೆ ನಂ. / ವರ್ಷ</span>
+                <div style={{ fontSize: '14px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                  {selectedCase.crime_number} / {selectedCase.crime_year}
+                </div>
+              </div>
+              <div>
+                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಪೊಲೀಸ್ ಠಾಣೆ</span>
+                <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                  {selectedCase.police_station}
+                </div>
+              </div>
+              <div>
+                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಕಲಂಗಳು</span>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#b45309' }}>
+                  {selectedCase.sections_of_law}
+                </div>
+              </div>
+              <div>
+                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಫಿರ್ಯಾದಿದಾರರು</span>
+                <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                  {selectedCase.complainant_name}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Panchanama Type Selection Cards ────────────────────────────────── */}
+      <div style={{
+        background: '#ffffff',
+        border: '1px solid var(--color-border)',
+        borderRadius: '12px',
+        padding: '1.25rem 1.5rem',
+        boxShadow: 'var(--box-shadow-subtle)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1rem'
+      }}>
+        <div>
+          <h3 style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
+            {language === 'kn' ? 'ಪಂಚನಾಮೆಯ ವಿಧವನ್ನು ಆರಿಸಿ:' : 'Select Panchanama Type:'}
+          </h3>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)', margin: '3px 0 0 0' }}>
+            {language === 'kn'
+              ? 'ಕಾನೂನಿನ ನಿಯಮಗಳಿಗೆ ಅನುಗುಣವಾಗಿ ಸೂಕ್ತವಾದ ಮಹಜರ್ ವಿಧವನ್ನು ನಿಗದಿಪಡಿಸಿ.'
+              : 'Choose the appropriate statutory inspection or seizure classification.'}
+          </p>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+          {PANCHANAMA_TYPES.map(type => {
+            const isSelected = selectedType === type.id;
+            return (
+              <div
+                key={type.id}
+                onClick={() => {
+                  setSelectedType(type.id);
+                  setFormData(prev => ({ ...prev, panchanama_type: type.id }));
+                }}
+                style={{
+                  border: `1.5px solid ${isSelected ? 'var(--color-navy)' : 'var(--color-border)'}`,
+                  borderRadius: '10px',
+                  padding: '1.1rem',
+                  background: isSelected ? 'rgba(13,33,55,0.03)' : '#ffffff',
+                  boxShadow: isSelected ? '0 4px 12px rgba(13,33,55,0.08)' : 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  position: 'relative'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                  <span style={{
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    background: isSelected ? 'var(--color-navy)' : '#f1f5f9',
+                    color: isSelected ? '#ffffff' : '#64748b',
+                    padding: '2px 8px',
+                    borderRadius: '4px'
+                  }}>
+                    {type.badge}
+                  </span>
+                  {isSelected && (
+                    <CheckCircle2 size={18} style={{ color: 'var(--color-navy)' }} />
+                  )}
+                </div>
+
+                <div style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '4px' }}>
+                  {language === 'kn' ? type.titleKn : type.titleEn}
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', lineHeight: '1.5' }}>
+                  {language === 'kn' ? type.descKn : type.descEn}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Action Bar ─────────────────────────────────────────────────────── */}
+      <div className="action-bar mobile-action-dock" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginTop: '0.5rem' }}>
+        <button
+          type="button"
+          onClick={onProceed}
+          className="btn btn-secondary"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '0.75rem 1.75rem',
+            fontSize: '14px',
+            fontWeight: '700'
+          }}
+        >
+          <span>{language === 'kn' ? 'ಆಡಿಯೋ ಹೇಳಿಕೆಗೆ ಮುಂದುವರಿಯಿರಿ' : 'Proceed to Audio Statement'}</span>
+          <ArrowRight size={16} />
+        </button>
+      </div>
+
+    </div>
+  );
+};

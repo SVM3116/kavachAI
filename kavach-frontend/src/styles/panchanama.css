@@ -1,0 +1,583 @@
+/* ══════════════════════════════════════════════════════════════════════════════
+   KAVACH AI — MODULE 2: AI PANCHANAMA WORKSTATION DESIGN SYSTEM
+   Theme Parity: Karnataka State Police (Navy #0D2137, Saffron #D4860B, White #FFF)
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Modular Workstation Container ────────────────────────────────────────── */
+.panchanama-container {
+  width: 100%;
+  max-width: 100%;
+  text-align: left;
+}
+
+/* ── Standard Workstation Police Card ─────────────────────────────────────── */
+/* ── Standard Workstation Police Card ─────────────────────────────────────── */
+.panchanama-card {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(13, 33, 55, 0.04);
+  margin-bottom: 1.5rem;
+  overflow: visible;
+  text-align: left;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  position: relative;
+}
+
+.panchanama-card:hover {
+  box-shadow: 0 4px 16px rgba(13, 33, 55, 0.07);
+}
+
+.panchanama-card-header {
+  padding: 0.9rem 1.25rem;
+  background: #ffffff;
+  border-bottom: 1px solid var(--color-border);
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.panchanama-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.panchanama-header-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: rgba(13, 33, 55, 0.06);
+  color: var(--color-navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.panchanama-header-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--color-navy);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.panchanama-header-subtitle {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  margin: 1px 0 0 0;
+}
+
+.panchanama-card-body {
+  padding: 1.25rem 1.5rem;
+  overflow: visible;
+  position: relative;
+}
+
+/* ── Mode Toggle Segmented Control ────────────────────────────────────────── */
+.panchanama-mode-toggle {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 1.15rem;
+}
+
+.panchanama-mode-btn {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.panchanama-mode-btn:hover {
+  color: var(--color-navy);
+}
+
+.panchanama-mode-btn.active {
+  background: #ffffff;
+  color: var(--color-navy);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.panchanama-recent-case-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: var(--color-navy);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.panchanama-recent-case-pill:hover {
+  background: var(--color-saffron-pale);
+  border-color: var(--color-saffron);
+  color: var(--color-navy);
+}
+
+.panchanama-recent-case-pill.selected {
+  background: var(--color-navy);
+  border-color: var(--color-navy);
+  color: #ffffff;
+}
+
+/* ── Step 1: Case Linker 2-Column Grid ────────────────────────────────────── */
+.panchanama-case-linker-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .panchanama-case-linker-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panchanama-dossier-card {
+  background: linear-gradient(135deg, #f8fafc 0%, #fffdf8 100%);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-saffron);
+  border-radius: 10px;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+}
+
+.panchanama-dossier-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--color-border);
+}
+
+.panchanama-dossier-badge {
+  background: var(--color-navy);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+}
+
+.panchanama-dossier-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem 1rem;
+  font-size: 12.5px;
+}
+
+.panchanama-dossier-item-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.panchanama-dossier-item-value {
+  font-weight: 600;
+  color: var(--color-navy);
+  word-break: break-word;
+}
+
+/* ── Step 1: 7 Statutory Types Responsive Deck ────────────────────────────── */
+.panchanama-types-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1rem;
+  width: 100%;
+}
+
+.panchanama-type-card {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  min-height: 135px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+}
+
+.panchanama-type-card:hover {
+  border-color: var(--color-saffron-light);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(212, 134, 11, 0.1);
+}
+
+.panchanama-type-card.selected {
+  background: #fffbf2;
+  border: 2px solid var(--color-saffron);
+  box-shadow: 0 4px 16px rgba(212, 134, 11, 0.16);
+}
+
+.panchanama-type-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+.panchanama-type-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: var(--color-navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.panchanama-type-card.selected .panchanama-type-icon-box {
+  background: var(--color-saffron);
+  color: #ffffff;
+}
+
+.panchanama-type-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: var(--color-text-secondary);
+  border: 1px solid #e2e8f0;
+}
+
+.panchanama-type-card.selected .panchanama-type-badge {
+  background: var(--color-saffron-pale);
+  color: var(--color-navy);
+  border-color: rgba(212, 134, 11, 0.3);
+}
+
+.panchanama-type-title-kn {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-navy);
+  margin: 0 0 2px 0;
+  line-height: 1.3;
+}
+
+.panchanama-type-title-en {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin: 0 0 0.5rem 0;
+}
+
+.panchanama-type-desc {
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.panchanama-type-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+/* ── Step 3: Split Workstation (Audio + Context vs Editor) ────────────────── */
+.panchanama-split-workstation {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+@media (max-width: 1000px) {
+  .panchanama-split-workstation {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panchanama-sidebar-panel {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  box-shadow: var(--box-shadow-subtle);
+}
+
+.panchanama-editor-panel {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--box-shadow-subtle);
+}
+
+.panchanama-pill-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: var(--color-navy);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.panchanama-pill-chip:hover {
+  background: var(--color-saffron-pale);
+  border-color: var(--color-saffron);
+  color: var(--color-navy);
+  transform: translateY(-1px);
+}
+
+/* ── Step 4: Form Grid Systems & Form Inputs ──────────────────────────────── */
+.panchanama-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.panchanama-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.panchanama-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .panchanama-grid-2,
+  .panchanama-grid-3,
+  .panchanama-grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panchanama-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.panchanama-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panchanama-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  color: var(--color-text-primary);
+  font-size: 13.5px;
+  font-family: inherit;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.panchanama-input:focus {
+  border-color: var(--color-saffron);
+  box-shadow: 0 0 0 3px rgba(212, 134, 11, 0.15);
+}
+
+.panchanama-textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 0.75rem 0.85rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  color: var(--color-text-primary);
+  font-size: 13.5px;
+  font-family: 'Inter', 'Noto Sans Kannada', sans-serif;
+  line-height: 1.6;
+  box-sizing: border-box;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.panchanama-textarea:focus {
+  border-color: var(--color-saffron);
+  box-shadow: 0 0 0 3px rgba(212, 134, 11, 0.15);
+}
+
+/* ── Statutory Compliance Ribbon ─────────────────────────────────────────── */
+.panchanama-compliance-ribbon {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #fde68a;
+  border-left: 4px solid var(--color-saffron);
+  border-radius: 10px;
+  padding: 0.75rem 1.25rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  box-shadow: 0 2px 6px rgba(180, 83, 9, 0.06);
+}
+
+.panchanama-compliance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.panchanama-compliance-badge.ok {
+  color: var(--color-success);
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.panchanama-compliance-badge.warn {
+  color: #b45309;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+/* ── Panch 1 & Panch 2 Side-by-Side Cards ────────────────────────────────── */
+.panchanama-panch-card {
+  background: #fcfcfd;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.panchanama-panch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--color-border);
+}
+
+.panchanama-panch-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-navy);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Dynamic Tables for Panchanama Evidence ──────────────────────────────── */
+.panchanama-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #ffffff;
+  margin-top: 0.5rem;
+}
+
+.panchanama-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.panchanama-table th {
+  background: #f8fafc;
+  color: var(--color-navy);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 12px;
+  border-bottom: 2px solid var(--color-border);
+}
+
+.panchanama-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.panchanama-table tr:hover td {
+  background: #fdfdfd;
+}
+
+/* ── Unified Police Action Buttons ────────────────────────────────────────── */
+.ksp-table-btn-pdf {
+  height: 28px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--color-navy) !important;
+  background: var(--color-navy) !important;
+  color: #ffffff !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease-in-out !important;
+  box-sizing: border-box !important;
+}
+
+.ksp-table-btn-pdf:hover {
+  background: #163352 !important;
+  border-color: #163352 !important;
+}

@@ -48,6 +48,12 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage, 
       titleKn: "ಅಧಿಕೃತ ದೂರು ದಾಖಲಿಸುವ ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ",
       subEn: "Saving complaint details to police database...",
       subKn: "ದೂರಿನ ಮಾಹಿತಿಯನ್ನು ದತ್ತಸಂಚಯಕ್ಕೆ ಅಳವಡಿಸಲಾಗುತ್ತಿದೆ..."
+    },
+    panchanama: {
+      titleEn: "Drafting Panchanama",
+      titleKn: "ಪಂಚನಾಮೆ ರಚನೆ ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ",
+      subEn: "",
+      subKn: ""
     }
   };
 
@@ -163,9 +169,15 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage, 
         </div>
 
         {/* 6. Short One-Line Status Message */}
-        <div style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', fontWeight: '500' }}>
-          {subMessage || (language === 'kn' ? currentConfig.subKn : currentConfig.subEn)}
-        </div>
+        {subMessage ? (
+          <div style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', fontWeight: '500' }}>
+            {subMessage}
+          </div>
+        ) : (!message && (language === 'kn' ? currentConfig.subKn : currentConfig.subEn)) ? (
+          <div style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', fontWeight: '500' }}>
+            {language === 'kn' ? currentConfig.subKn : currentConfig.subEn}
+          </div>
+        ) : null}
       </div>
     </div>
   );
