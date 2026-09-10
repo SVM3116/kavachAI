@@ -1269,7 +1269,226 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# 7.1 GET /pdf/{id:path} — Dynamic On-Demand PDF Stream (Zero Static Files)
+# 7.1 GET & POST /pdf/notice — Police Notice to Panch (Sec 179 BNSS) PDF Stream
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/pdf/notice/{id}/{panch_order}")
+async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
+    """
+    Renders the official Police Notice to Panch (Sec 179 BNSS) PDF for Panch 1 or 2 on the fly.
+    """
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        p_res = await session.execute(
+            select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
+        )
+        panchas = p_res.scalars().all()
+        p1 = next((pan for pan in panchas if pan.panch_order == 1), (panchas[0] if len(panchas) > 0 else None))
+        p2 = next((pan for pan in panchas if pan.panch_order == 2), (panchas[1] if len(panchas) > 1 else None))
+
+        c_docs = p.companion_docs or {}
+        n_text = c_docs.get(f"notice_text_p{panch_order}") or c_docs.get("notice_text_p1") or ""
+
+        pdf_payload = {
+            "type": "panch_notice",
+            "data": {
+                "police_station": p.police_station_name,
+                "station_area": p.police_station_name,
+                "crime_number": p.crime_number,
+                "crime_year": p.crime_year,
+                "sections_of_law": p.sections_of_law,
+                "complainant_name": p.complainant_name or "—",
+                "complainant_age": (p.type_specific_data or {}).get("complainant_age", "—"),
+                "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
+                "notice_date": c_docs.get("notice_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
+                "target_panch": int(panch_order),
+                "panch_1": {
+                    "name": p1.full_name if p1 else "—",
+                    "full_name": p1.full_name if p1 else "—",
+                    "age": p1.age if p1 else "—",
+                    "caste": p1.caste if p1 else "—",
+                    "occupation": p1.occupation if p1 else "—",
+                    "address": p1.address if p1 else "—"
+                } if p1 else None,
+                "panch_2": {
+                    "name": p2.full_name if p2 else "—",
+                    "full_name": p2.full_name if p2 else "—",
+                    "age": p2.age if p2 else "—",
+                    "caste": p2.caste if p2 else "—",
+                    "occupation": p2.occupation if p2 else "—",
+                    "address": p2.address if p2 else "—"
+                } if p2 else None,
+                "notice_text": n_text
+            }
+        }
+
+        target_pdf_url = get_pdf_endpoint()
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(target_pdf_url, json=pdf_payload)
+                if resp.status_code != 200:
+                    raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+                import io
+                return StreamingResponse(
+                    io.BytesIO(resp.content),
+                    media_type="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=notice_panch_{panch_order}.pdf"}
+                )
+        except httpx.RequestError as e:
+            logger.error(f"Failed to connect to PDF microservice: {e}")
+            raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+@router.post("/pdf/preview-notice")
+async def preview_panch_notice_pdf(request: Request, payload: Dict[str, Any]):
+    """Previews Panch Notice PDF from raw form payload."""
+    pdf_payload = {
+        "type": "panch_notice",
+        "data": payload
+    }
+    target_pdf_url = get_pdf_endpoint()
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(target_pdf_url, json=pdf_payload)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+            import io
+            return StreamingResponse(
+                io.BytesIO(resp.content),
+                media_type="application/pdf",
+                headers={"Content-Disposition": "inline; filename=preview_notice.pdf"}
+            )
+    except httpx.RequestError as e:
+        logger.error(f"Failed to connect to PDF microservice: {e}")
+        raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.2 GET & POST /pdf/consent — Panch Consent Letter (KSP Form 29) PDF Stream
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/pdf/consent/{id}/{panch_order}")
+async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
+    """
+    Renders the official Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS) PDF on the fly.
+    """
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        p_res = await session.execute(
+            select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
+        )
+        panchas = p_res.scalars().all()
+        p1 = next((pan for pan in panchas if pan.panch_order == 1), (panchas[0] if len(panchas) > 0 else None))
+        p2 = next((pan for pan in panchas if pan.panch_order == 2), (panchas[1] if len(panchas) > 1 else None))
+
+        c_docs = p.companion_docs or {}
+        c_text = c_docs.get(f"consent_text_p{panch_order}") or c_docs.get("consent_text_p1") or ""
+
+        pdf_payload = {
+            "type": "panch_consent",
+            "data": {
+                "police_station": p.police_station_name,
+                "station_city": (p.type_specific_data or {}).get("station_city") or (p.police_station_name or ""),
+                "consent_place": p.police_station_name,
+                "consent_date": c_docs.get("consent_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
+                "crime_number": p.crime_number,
+                "crime_year": p.crime_year,
+                "sections_of_law": p.sections_of_law,
+                "complainant_name": p.complainant_name or "—",
+                "complainant_age": (p.type_specific_data or {}).get("complainant_age", "—"),
+                "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
+                "target_panch": int(panch_order),
+                "panch_1": {
+                    "name": p1.full_name if p1 else "—",
+                    "full_name": p1.full_name if p1 else "—",
+                    "age": p1.age if p1 else "—",
+                    "caste": p1.caste if p1 else "—",
+                    "occupation": p1.occupation if p1 else "—",
+                    "address": p1.address if p1 else "—"
+                } if p1 else None,
+                "panch_2": {
+                    "name": p2.full_name if p2 else "—",
+                    "full_name": p2.full_name if p2 else "—",
+                    "age": p2.age if p2 else "—",
+                    "caste": p2.caste if p2 else "—",
+                    "occupation": p2.occupation if p2 else "—",
+                    "address": p2.address if p2 else "—"
+                } if p2 else None,
+                "consent_text": c_text
+            }
+        }
+
+        target_pdf_url = get_pdf_endpoint()
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(target_pdf_url, json=pdf_payload)
+                if resp.status_code != 200:
+                    raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+                import io
+                return StreamingResponse(
+                    io.BytesIO(resp.content),
+                    media_type="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=consent_panch_{panch_order}.pdf"}
+                )
+        except httpx.RequestError as e:
+            logger.error(f"Failed to connect to PDF microservice: {e}")
+            raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+@router.post("/pdf/preview-consent")
+async def preview_panch_consent_pdf(request: Request, payload: Dict[str, Any]):
+    """Previews Panch Consent Letter PDF from raw form payload."""
+    pdf_payload = {
+        "type": "panch_consent",
+        "data": payload
+    }
+    target_pdf_url = get_pdf_endpoint()
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(target_pdf_url, json=pdf_payload)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+
+            import io
+            return StreamingResponse(
+                io.BytesIO(resp.content),
+                media_type="application/pdf",
+                headers={"Content-Disposition": "inline; filename=preview_consent.pdf"}
+            )
+    except httpx.RequestError as e:
+        logger.error(f"Failed to connect to PDF microservice: {e}")
+        raise HTTPException(status_code=503, detail="PDF microservice unreachable")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7.3 GET /pdf/{id:path} — Dynamic On-Demand Panchanama PDF Stream (Zero Files)
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/pdf/{id:path}")
 async def stream_panchanama_pdf(id: str, request: Request):
@@ -1294,8 +1513,8 @@ async def stream_panchanama_pdf(id: str, request: Request):
 
         p_res = await session.execute(select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order))
         panchas = p_res.scalars().all()
-        p1 = panchas[0] if len(panchas) > 0 else None
-        p2 = panchas[1] if len(panchas) > 1 else None
+        p1 = next((pan for pan in panchas if pan.panch_order == 1), (panchas[0] if len(panchas) > 0 else None))
+        p2 = next((pan for pan in panchas if pan.panch_order == 2), (panchas[1] if len(panchas) > 1 else None))
 
         user = get_current_user(request)
         type_spec = p.type_specific_data or {}
@@ -1391,7 +1610,7 @@ async def stream_panchanama_pdf(id: str, request: Request):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# 7.2 GET /{id} — Retrieve Full Panchanama Details for Workstation Hydration
+# 7.4 GET /{id:path} — Retrieve Full Panchanama Details for Workstation Hydration
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/{id:path}")
 async def get_panchanama_record(request: Request, id: str):
@@ -1468,227 +1687,6 @@ async def get_panchanama_record(request: Request, id: str):
         }
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# 7.3 GET & POST /pdf/notice — Police Notice to Panch (Sec 179 BNSS) PDF Stream
-# ═══════════════════════════════════════════════════════════════════════════════
-@router.get("/pdf/notice/{id}/{panch_order}")
-async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
-    """
-    Renders the official Police Notice to Panch (Sec 179 BNSS) PDF for Panch 1 or 2 on the fly.
-    """
-    rec_id = None
-    try:
-        rec_id = uuid.UUID(id)
-    except Exception:
-        pass
-
-    async with AsyncSessionLocal() as session:
-        if rec_id:
-            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
-        else:
-            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
-        p = res.scalar_one_or_none()
-        if not p:
-            raise HTTPException(status_code=404, detail="Panchanama record not found")
-
-        p_res = await session.execute(
-            select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
-        )
-        panchas = p_res.scalars().all()
-        p1 = panchas[0] if len(panchas) > 0 else None
-        p2 = panchas[1] if len(panchas) > 1 else None
-
-        c_docs = p.companion_docs or {}
-        n_text = c_docs.get(f"notice_text_p{panch_order}") or c_docs.get("notice_text_p1") or ""
-
-        pdf_payload = {
-            "type": "panch_notice",
-            "data": {
-                "police_station": p.police_station_name,
-                "station_area": p.police_station_name,
-                "crime_number": p.crime_number,
-                "crime_year": p.crime_year,
-                "sections_of_law": p.sections_of_law,
-                "complainant_name": p.complainant_name or "—",
-                "complainant_age": (p.type_specific_data or {}).get("complainant_age", "—"),
-                "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
-                "notice_date": c_docs.get("notice_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
-                "target_panch": int(panch_order),
-                "panch_1": {
-                    "name": p1.full_name if p1 else "—",
-                    "full_name": p1.full_name if p1 else "—",
-                    "age": p1.age if p1 else "—",
-                    "caste": p1.caste if p1 else "—",
-                    "occupation": p1.occupation if p1 else "—",
-                    "address": p1.address if p1 else "—"
-                } if p1 else None,
-                "panch_2": {
-                    "name": p2.full_name if p2 else "—",
-                    "full_name": p2.full_name if p2 else "—",
-                    "age": p2.age if p2 else "—",
-                    "caste": p2.caste if p2 else "—",
-                    "occupation": p2.occupation if p2 else "—",
-                    "address": p2.address if p2 else "—"
-                } if p2 else None,
-                "notice_text": n_text
-            }
-        }
-
-        target_pdf_url = get_pdf_endpoint()
-        try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(target_pdf_url, json=pdf_payload)
-                if resp.status_code != 200:
-                    raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
-
-                import io
-                return StreamingResponse(
-                    io.BytesIO(resp.content),
-                    media_type="application/pdf",
-                    headers={"Content-Disposition": f"inline; filename=notice_panch_{panch_order}.pdf"}
-                )
-        except httpx.RequestError as e:
-            logger.error(f"Failed to connect to PDF microservice: {e}")
-            raise HTTPException(status_code=503, detail="PDF microservice unreachable")
-
-
-@router.post("/pdf/preview-notice")
-async def preview_panch_notice_pdf(request: Request, payload: Dict[str, Any]):
-    """Previews Panch Notice PDF from raw form payload."""
-    pdf_payload = {
-        "type": "panch_notice",
-        "data": payload
-    }
-    target_pdf_url = get_pdf_endpoint()
-    try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(target_pdf_url, json=pdf_payload)
-            if resp.status_code != 200:
-                raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
-
-            import io
-            return StreamingResponse(
-                io.BytesIO(resp.content),
-                media_type="application/pdf",
-                headers={"Content-Disposition": "inline; filename=preview_notice.pdf"}
-            )
-    except httpx.RequestError as e:
-        logger.error(f"Failed to connect to PDF microservice: {e}")
-        raise HTTPException(status_code=503, detail="PDF microservice unreachable")
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# 7.4 GET & POST /pdf/consent — Panch Consent Letter (KSP Form 29) PDF Stream
-# ═══════════════════════════════════════════════════════════════════════════════
-@router.get("/pdf/consent/{id}/{panch_order}")
-async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
-    """
-    Renders the official Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS) PDF on the fly.
-    """
-    rec_id = None
-    try:
-        rec_id = uuid.UUID(id)
-    except Exception:
-        pass
-
-    async with AsyncSessionLocal() as session:
-        if rec_id:
-            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
-        else:
-            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
-        p = res.scalar_one_or_none()
-        if not p:
-            raise HTTPException(status_code=404, detail="Panchanama record not found")
-
-        p_res = await session.execute(
-            select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
-        )
-        panchas = p_res.scalars().all()
-        p1 = panchas[0] if len(panchas) > 0 else None
-        p2 = panchas[1] if len(panchas) > 1 else None
-
-        c_docs = p.companion_docs or {}
-        c_text = c_docs.get(f"consent_text_p{panch_order}") or c_docs.get("consent_text_p1") or ""
-
-        pdf_payload = {
-            "type": "panch_consent",
-            "data": {
-                "police_station": p.police_station_name,
-                "station_city": (p.type_specific_data or {}).get("station_city") or "",
-                "consent_place": p.police_station_name,
-                "consent_date": c_docs.get("consent_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
-                "crime_number": p.crime_number,
-                "crime_year": p.crime_year,
-                "sections_of_law": p.sections_of_law,
-                "complainant_name": p.complainant_name or "—",
-                "complainant_age": (p.type_specific_data or {}).get("complainant_age", "—"),
-                "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
-                "target_panch": int(panch_order),
-                "panch_1": {
-                    "name": p1.full_name if p1 else "—",
-                    "full_name": p1.full_name if p1 else "—",
-                    "age": p1.age if p1 else "—",
-                    "caste": p1.caste if p1 else "—",
-                    "occupation": p1.occupation if p1 else "—",
-                    "address": p1.address if p1 else "—"
-                } if p1 else None,
-                "panch_2": {
-                    "name": p2.full_name if p2 else "—",
-                    "full_name": p2.full_name if p2 else "—",
-                    "age": p2.age if p2 else "—",
-                    "caste": p2.caste if p2 else "—",
-                    "occupation": p2.occupation if p2 else "—",
-                    "address": p2.address if p2 else "—"
-                } if p2 else None,
-                "consent_text": c_text
-            }
-        }
-
-        target_pdf_url = get_pdf_endpoint()
-        try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(target_pdf_url, json=pdf_payload)
-                if resp.status_code != 200:
-                    raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
-
-                import io
-                return StreamingResponse(
-                    io.BytesIO(resp.content),
-                    media_type="application/pdf",
-                    headers={"Content-Disposition": f"inline; filename=consent_panch_{panch_order}.pdf"}
-                )
-        except httpx.RequestError as e:
-            logger.error(f"Failed to connect to PDF microservice: {e}")
-            raise HTTPException(status_code=503, detail="PDF microservice unreachable")
-
-
-@router.post("/pdf/preview-consent")
-async def preview_panch_consent_pdf(request: Request, payload: Dict[str, Any]):
-    """Previews Panch Consent Letter PDF from raw form payload."""
-    pdf_payload = {
-        "type": "panch_consent",
-        "data": payload
-    }
-    target_pdf_url = get_pdf_endpoint()
-    try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(target_pdf_url, json=pdf_payload)
-            if resp.status_code != 200:
-                raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
-
-            import io
-            return StreamingResponse(
-                io.BytesIO(resp.content),
-                media_type="application/pdf",
-                headers={"Content-Disposition": "inline; filename=preview_consent.pdf"}
-            )
-    except httpx.RequestError as e:
-        logger.error(f"Failed to connect to PDF microservice: {e}")
-        raise HTTPException(status_code=503, detail="PDF microservice unreachable")
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# 7.5 DELETE /{id} — Delete Draft Panchanama Record
 # ═══════════════════════════════════════════════════════════════════════════════
 # 7.5 DELETE /{id:path} — Delete Panchanama Record (by UUID or Reference No)
 # ═══════════════════════════════════════════════════════════════════════════════
