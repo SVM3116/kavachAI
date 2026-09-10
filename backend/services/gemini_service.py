@@ -47,12 +47,12 @@ def prepare_uncompressed_pcm_audio(input_path: str) -> tuple[str, bool]:
 def _create_vertex_client(location: str = None, model_name: str = None):
     """
     Creates a Vertex AI GenAI client using GCP Application Default Credentials (ADC).
-    Uses asia-south1 (Mumbai) for gemini-2.5-flash, us-central1 for other models.
+    Uses asia-south1 (Mumbai) for gemini-3.5-flash, us-central1 for other models.
     """
     from google import genai
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
     if not location:
-        if model_name and "2.5-flash" in model_name.lower():
+        if model_name and "flash" in model_name.lower():
             location = "asia-south1"  # Mumbai region
         else:
             location = os.getenv("GCP_LOCATION", "us-central1")
@@ -60,13 +60,15 @@ def _create_vertex_client(location: str = None, model_name: str = None):
     return genai.Client(vertexai=True, project=gcp_project, location=location)
 
 
-def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str = "gemini-2.5-flash", language: str = "kn") -> tuple[str, float]:
+def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str = "gemini-3.5-flash", language: str = "kn") -> tuple[str, float]:
     """
     Transcribes an audio file using Google Gemini via Vertex AI SDK (GCP credits).
-    Uses asia-south1 (Mumbai) for gemini-2.5-flash.
+    Uses asia-south1 (Mumbai) for gemini-3.5-flash.
     Synchronous function — safe to call from thread pool executors.
     Returns (transcript, latency_seconds).
     """
+    if not model_name or "gemini" not in model_name:
+        model_name = "gemini-3.5-flash"
     from google.genai import types
 
     abs_path = os.path.abspath(file_path)
@@ -163,6 +165,8 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
 
         raw_res = res.text or ""
         transcript = clean_json_wrapping(raw_res) if raw_res else ""
+        if transcript:
+            transcript = transcript.replace("**", "").replace("*", "")
         latency = time.time() - start_time
         return transcript, latency
     finally:

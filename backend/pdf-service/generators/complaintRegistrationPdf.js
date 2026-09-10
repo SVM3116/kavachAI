@@ -1,4 +1,4 @@
-const { rgb, degrees } = require('pdf-lib');
+const { rgb, degrees, StandardFonts } = require('pdf-lib');
 const fs = require('fs');
 const path = require('path');
 const QRCode = require('qrcode');
@@ -51,8 +51,18 @@ function drawCenteredBoldMixedText(page, text, centerX, y, kf, ebf, size, color)
 // ═══════════════════════════════════════════════════════════════════════════════
 // MAIN GENERATOR
 // ═══════════════════════════════════════════════════════════════════════════════
-async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont, data) {
-  const eBold = await pdfDoc.embedFont('Helvetica-Bold');
+async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data) {
+  // Support both 4-argument (legacy) and 5-argument calls
+  let payloadData = data;
+  let boldFont = englishBoldFont;
+  if (!payloadData && englishBoldFont && !englishBoldFont.widthOfTextAtSize) {
+    payloadData = englishBoldFont;
+    boldFont = null;
+  }
+  data = payloadData || {};
+  const eFont = englishFont || await pdfDoc.embedFont(StandardFonts.TimesRoman);
+  const eBold = boldFont || await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  englishFont = eFont;
 
   const PW = 595, PH = 842, ML = 50, MR = 50, MT = 40;
   const CW = PW - ML - MR;

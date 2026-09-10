@@ -7,7 +7,8 @@
 ASR_TRANSCRIBE_GEMINI_DIRECT = (
     "You are a professional Police Scribe recording oral statements at a Police Station. "
     "Listen carefully to this audio clip and transcribe it exactly into Kannada script to serve as a legal case record. "
-    "Divide the speakers clearly in the format 'Speaker 1:', 'Speaker 2:', etc. "
+    "Divide the speakers clearly in the plain text format 'Speaker 1:', 'Speaker 2:', etc. "
+    "CRITICAL: Do NOT use markdown bold stars or asterisks anywhere (do NOT write **Speaker 1:** or *Speaker 1:*). Use plain text speaker labels only. "
     "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
 )
 
@@ -21,14 +22,16 @@ def get_asr_prompt(language: str = 'kn') -> str:
         return (
             "You are a professional Police Scribe recording oral statements at a Police Station. "
             "Listen carefully to this audio clip and transcribe it exactly into English to serve as a legal case record. "
-            "Divide the speakers clearly in the format 'Speaker 1:', 'Speaker 2:', etc. "
+            "Divide the speakers clearly in the plain text format 'Speaker 1:', 'Speaker 2:', etc. "
+            "CRITICAL: Do NOT use markdown bold stars or asterisks anywhere (do NOT write **Speaker 1:** or *Speaker 1:*). Use plain text speaker labels only. "
             "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
         )
     elif language == 'hi':
         return (
             "You are a professional Police Scribe recording oral statements at a Police Station. "
             "Listen carefully to this audio clip and transcribe it exactly into Hindi (Devanagari script) to serve as a legal case record. "
-            "Divide the speakers clearly in the format 'Speaker 1:', 'Speaker 2:', etc. "
+            "Divide the speakers clearly in the plain text format 'Speaker 1:', 'Speaker 2:', etc. "
+            "CRITICAL: Do NOT use markdown bold stars or asterisks anywhere (do NOT write **Speaker 1:** or *Speaker 1:*). Use plain text speaker labels only. "
             "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
         )
     else:  # 'kn' default — Kannada

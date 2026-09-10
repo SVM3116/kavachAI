@@ -19,7 +19,7 @@ def initialize_clients() -> dict:
     if gemini_key:
         engines["google-gemini"] = {
             "client": gemini_key,
-            "model": "gemini-2.5-pro",
+            "model": "gemini-3.5-flash",
             "name": "Google Gemini"
         }
         

@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/v1/complaint", tags=["Complaint AI Model"])
 
 class LetterRequestPayload(BaseModel):
     transcript: str
-    model: str = "gemini-2.5-flash"
+    model: str = "gemini-3.5-flash"
     station_name: Optional[str] = None
     district_name: Optional[str] = None
     letter_language: str = "kn"  # 'kn' = Kannada (default), 'en' = English, 'hi' = Hindi
@@ -40,7 +40,7 @@ class LetterRequestPayload(BaseModel):
 class ExtractionPayload(BaseModel):
     transcript: Optional[str] = None   # no longer used for extraction — kept for backward compat
     complaint_letter: str               # PRIMARY: approved letter used for all field extraction
-    model: str = "gemini-2.5-flash"
+    model: str = "gemini-3.5-flash"
     fact_list: Optional[str] = None     # deprecated
 
 
@@ -48,7 +48,7 @@ class AmendLetterPayload(BaseModel):
     existing_letter: str
     supplementary_transcript: str
     letter_language: Optional[str] = "kn"
-    model: Optional[str] = "gemini-2.5-flash"
+    model: Optional[str] = "gemini-3.5-flash"
     case_ref_no: Optional[str] = None
 
 import uuid
@@ -572,7 +572,7 @@ async def generate_letter_endpoint(payload: LetterRequestPayload):
     """Generates Chronological Fact List and Formal Petition Letter."""
     try:
         start_time = time.time()
-        resolved_model = payload.model if "gemini" in payload.model else "gemini-2.5-flash"
+        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
 
         print_job_start("AI Complaint Letter Generation", {
             "AI Model": resolved_model,
@@ -619,7 +619,7 @@ async def extract_fields_endpoint(payload: ExtractionPayload):
     """Extracts structured metadata fields from the approved complaint letter (NOT from transcript)."""
     try:
         start_time = time.time()
-        resolved_model = payload.model if "gemini" in payload.model else "gemini-2.5-flash"
+        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
 
         if not payload.complaint_letter or not payload.complaint_letter.strip():
             raise HTTPException(status_code=400,
@@ -662,7 +662,7 @@ async def amend_letter_endpoint(payload: AmendLetterPayload):
     """Updates an existing formal Complaint Letter by merging a new supplementary transcript into it."""
     try:
         start_time = time.time()
-        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-2.5-flash"
+        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
         lang = payload.letter_language or "kn"
 
         if not payload.existing_letter or not payload.existing_letter.strip():

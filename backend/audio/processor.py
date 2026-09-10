@@ -190,7 +190,7 @@ def clean_audio_file(file_path: str) -> str:
             df_env["OMP_NUM_THREADS"] = "4"
             df_env["MKL_NUM_THREADS"] = "4"
             df_env["OPENBLAS_NUM_THREADS"] = "4"
-            df_result = subprocess.run(cmd_df, capture_output=True, text=True, env=df_env)
+            df_result = subprocess.run(cmd_df, capture_output=True, text=True, env=df_env, timeout=180)
             if df_result.returncode != 0:
                 raise RuntimeError(f"deep-filter failed (code {df_result.returncode}): {df_result.stderr[:300]}")
             df_output_file = os.path.join(df_out_dir, os.path.basename(input_wav))
@@ -217,12 +217,15 @@ def clean_audio_file(file_path: str) -> str:
         return enhanced_final
 
     except Exception as e:
-        logger.warning("Audio preprocessing failed, using original file", extra={"error": str(e)})
-        if os.path.exists(input_wav):
-            try:
-                os.remove(input_wav)
-            except Exception:
-                pass
+        logger.warning("Audio preprocessing failed, falling back to converted audio", extra={"error": str(e)})
         if os.path.exists(df_out_dir):
             shutil.rmtree(df_out_dir, ignore_errors=True)
+        # If input_wav was decoded by ffmpeg, return it so caller gets a valid WAV (not raw MP4/video)
+        if os.path.exists(input_wav) and os.path.getsize(input_wav) > 1000:
+            try:
+                shutil.move(input_wav, enhanced_final)
+                return enhanced_final
+            except Exception:
+                return input_wav
         return abs_path
+

@@ -28,7 +28,7 @@ def strip_transcript_metadata(text: str) -> str:
     lines = [line.strip() for line in cleaned.split('\n') if line.strip()]
     return "\n".join(lines)
 
-def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-flash", json_mode: bool = False, log_metrics: bool = False, system_instruction: str = None) -> str:
+def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-flash", json_mode: bool = False, log_metrics: bool = False, system_instruction: str = None) -> str:
     """
     Calls Gemini via Vertex AI SDK only (GCP Application Default Credentials).
     Primary: asia-south1 (Mumbai). Fallback: us-central1.
@@ -41,7 +41,7 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-f
     from google.genai import types
 
     if not model_name or "gemini" not in model_name:
-        model_name = "gemini-2.5-flash"
+        model_name = "gemini-3.5-flash"
 
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
     cfg = types.GenerateContentConfig(temperature=0.0)
@@ -94,7 +94,7 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-2.5-f
 
 
 
-def extract_chronological_fact_list(client, transcript: str, model_name: str = "gemini-2.5-flash", force_model: str = None, language: str = 'kn') -> str:
+def extract_chronological_fact_list(client, transcript: str, model_name: str = "gemini-3.5-flash", force_model: str = None, language: str = 'kn') -> str:
     """
     Extracts a complete, detailed, and chronological list of every distinct fact, event,
     and background context stated in the transcript using Google Gemini.
@@ -106,7 +106,7 @@ def extract_chronological_fact_list(client, transcript: str, model_name: str = "
     return call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model)
 
 
-def check_and_align_narrative_names(client, letter_text: str, incident_desc: str, fact_list: str, model_name: str = "gemini-2.5-flash", force_model: str = None) -> str:
+def check_and_align_narrative_names(client, letter_text: str, incident_desc: str, fact_list: str, model_name: str = "gemini-3.5-flash", force_model: str = None) -> str:
 
 
     """
@@ -180,7 +180,7 @@ def check_and_align_narrative_names(client, letter_text: str, incident_desc: str
             
     return incident_desc
 
-def extract_complaint_fields(client, complaint_letter: str, model_name: str = "gemini-2.5-flash", force_model: str = None) -> dict:
+def extract_complaint_fields(client, complaint_letter: str, model_name: str = "gemini-3.5-flash", force_model: str = None) -> dict:
     """
     Extracts structured metadata fields from an approved complaint letter using Google Gemini.
     Uses ONLY the complaint letter — transcript and fact_list are no longer used.
@@ -446,7 +446,7 @@ Verified Case Metadata:
     return (cleaned_letter or raw_text.strip()), fact_list
 
 
-def extract_names_from_narrative(client, narrative_text: str, letter_text: str = "", model_name: str = "gemini-2.5-flash", force_model: str = None) -> list:
+def extract_names_from_narrative(client, narrative_text: str, letter_text: str = "", model_name: str = "gemini-3.5-flash", force_model: str = None) -> list:
     """
     Extracts all proper names of individual people mentioned in the Kannada narrative or letter using Google Gemini.
     """

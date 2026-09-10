@@ -30,8 +30,8 @@ export const ComplaintModule = () => {
   const [recordTime, setRecordTime] = useState(0);
   const [transcriptionModel, setTranscriptionModel] = useState("gemini-3.5-flash");
   const [transcriptionApproach, setTranscriptionApproach] = useState("direct");
-  const [letterModel, setLetterModel] = useState("gemini-2.5-flash");
-  const [extractionModel, setExtractionModel] = useState("gemini-2.5-flash");
+  const [letterModel, setLetterModel] = useState("gemini-3.5-flash");
+  const [extractionModel, setExtractionModel] = useState("gemini-3.5-flash");
   const [transcriptText, setTranscriptText] = useState('');
   const [detectedLanguage, setDetectedLanguage] = useState('');
   const [showTranscriptView, setShowTranscriptView] = useState(false);
@@ -334,8 +334,8 @@ export const ComplaintModule = () => {
     setRecordTime(0);
     setTranscriptionModel("gemini-3.5-flash");
     setTranscriptionApproach("direct");
-    setLetterModel("gemini-2.5-flash");
-    setExtractionModel("gemini-2.5-flash");
+    setLetterModel("gemini-3.5-flash");
+    setExtractionModel("gemini-3.5-flash");
 
     setTranscriptText('');
     setDetectedLanguage('');

@@ -914,8 +914,8 @@ export const AudioCapture = ({
                       </label>
                       <CustomSelect value={letterModel} onChange={(val) => setLetterModel(val)}
                         options={[
-                          { value: 'gemini-2.5-flash', label: 'Google Gemini 2.5 Flash (Recommended)' },
-                          { value: 'gemini-3.5-flash', label: 'Google Gemini 3.5 Flash' },
+                          { value: 'gemini-3.5-flash', label: 'Google Gemini 3.5 Flash (Recommended)' },
+                          { value: 'gemini-2.5-flash', label: 'Google Gemini 2.5 Flash' },
                           { value: 'gemini-2.5-pro', label: 'Google Gemini 2.5 Pro' }
                         ]}
                       />
@@ -926,8 +926,8 @@ export const AudioCapture = ({
                       </label>
                       <CustomSelect value={extractionModel} onChange={(val) => setExtractionModel(val)}
                         options={[
-                          { value: 'gemini-2.5-flash', label: 'Google Gemini 2.5 Flash (Recommended)' },
-                          { value: 'gemini-3.5-flash', label: 'Google Gemini 3.5 Flash' },
+                          { value: 'gemini-3.5-flash', label: 'Google Gemini 3.5 Flash (Recommended)' },
+                          { value: 'gemini-2.5-flash', label: 'Google Gemini 2.5 Flash' },
                           { value: 'gemini-2.5-pro', label: 'Google Gemini 2.5 Pro' }
                         ]}
                       />

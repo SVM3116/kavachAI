@@ -165,7 +165,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
         existing_letter: currentLetter,
         supplementary_transcript: finalSuppTranscript,
         letter_language: effectiveLang,
-        model: 'gemini-2.5-flash'
+        model: 'gemini-3.5-flash'
       });
 
       const amendedText = amendRes.data?.amended_letter || amendRes.data?.formal_complaint_letter;
