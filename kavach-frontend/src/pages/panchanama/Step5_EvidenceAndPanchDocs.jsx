@@ -21,7 +21,16 @@ import {
   FileBadge,
   CheckCircle,
   ExternalLink,
-  Info
+  Info,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  Calendar,
+  Building,
+  UserCheck,
+  Clock,
+  Edit3
 } from 'lucide-react';
 
 export const Step5_EvidenceAndPanchDocs = ({
@@ -35,6 +44,13 @@ export const Step5_EvidenceAndPanchDocs = ({
   isSavingDraft
 }) => {
   const { language } = useLanguage();
+
+  // ── Document and Panch Mode Switchers ─────────────────────────────────────
+  const [activeDocTab, setActiveDocTab] = useState('notice'); // 'notice' | 'consent'
+  const [activePanchOrder, setActivePanchOrder] = useState(1); // 1 | 2
+  const [isEvidenceCollapsed, setIsEvidenceCollapsed] = useState(true);
+  const [copyToast, setCopyToast] = useState('');
+  const [companionNoticeToast, setCompanionNoticeToast] = useState('');
 
   // ── Section A: Media & Evidence States ────────────────────────────────────
   const initialFiles = draftData?.supporting_documents || draftData?.files || panchanamaRecord?.supporting_documents || [];
@@ -52,7 +68,7 @@ export const Step5_EvidenceAndPanchDocs = ({
     messageKn: ''
   });
 
-  // ── Substantive Body Paragraph Cleaners ──────────────────────────────────────
+  // ── Substantive Body Paragraph Cleaners ───────────────────────────────────
   const cleanNoticeText = (text) => {
     if (!text) return '';
     let t = String(text).trim();
@@ -108,131 +124,174 @@ export const Step5_EvidenceAndPanchDocs = ({
     return t.replace(/\n*(?:ಸ್ಥಳ:|ದಿನಾಂಕ:|ತಮ್ಮ ವಿಶ್ವಾಸಿ)[\s\S]*$/, '').trim();
   };
 
-  // ── Section B & C: Companion Panch Documents States ────────────────────────
+  // ── Extract Panch Details & State ─────────────────────────────────────────
+  const initialPanchasList = draftData?.panchas && draftData.panchas.length > 0 ? draftData.panchas : [
+    {
+      panch_order: 1,
+      full_name: '',
+      father_name: '',
+      age: '',
+      caste: '',
+      occupation: '',
+      address: '',
+      mobile_number: ''
+    },
+    {
+      panch_order: 2,
+      full_name: '',
+      father_name: '',
+      age: '',
+      caste: '',
+      occupation: '',
+      address: '',
+      mobile_number: ''
+    }
+  ];
+
+  const [panchas, setPanchas] = useState(initialPanchasList);
+
+  // ── Companion Panch Documents Text States ─────────────────────────────────
   const rawNoticeP1 = draftData?.companion_docs?.notice_text_p1 || panchanamaRecord?.companion_docs?.notice_text_p1 || '';
   const rawNoticeP2 = draftData?.companion_docs?.notice_text_p2 || panchanamaRecord?.companion_docs?.notice_text_p2 || '';
   const rawConsentP1 = draftData?.companion_docs?.consent_text_p1 || panchanamaRecord?.companion_docs?.consent_text_p1 || '';
   const rawConsentP2 = draftData?.companion_docs?.consent_text_p2 || panchanamaRecord?.companion_docs?.consent_text_p2 || '';
 
   const initialCompanion = {
-    notice_text_p1: cleanNoticeText(rawNoticeP1),
-    notice_text_p2: cleanNoticeText(rawNoticeP2),
-    consent_text_p1: cleanConsentText(rawConsentP1),
-    consent_text_p2: cleanConsentText(rawConsentP2),
+    notice_text_p1: cleanNoticeText(rawNoticeP1) || `ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ಸದರಿ ಪ್ರಕರಣದ ತನಿಖೆಗಾಗಿ ಘಟನಾ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ಪಂಚನಾಮೆಯನ್ನು ಬರೆಯಲು ನಿಮ್ಮನ್ನು ಸ್ವತಂತ್ರ ಪಂಚರನ್ನಾಗಿ ನಿಯೋಜಿಸಲಾಗಿದ್ದು, ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಹಾಜರಿರಲು ಕೋರಲಾಗಿದೆ.`,
+    notice_text_p2: cleanNoticeText(rawNoticeP2) || `ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ಸದರಿ ಪ್ರಕರಣದ ತನಿಖೆಗಾಗಿ ಘಟನಾ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ಪಂಚನಾಮೆಯನ್ನು ಬರೆಯಲು ನಿಮ್ಮನ್ನು ಸ್ವತಂತ್ರ ಪಂಚರನ್ನಾಗಿ ನಿಯೋಜಿಸಲಾಗಿದ್ದು, ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಹಾಜರಿರಲು ಕೋರಲಾಗಿದೆ.`,
+    consent_text_p1: cleanConsentText(rawConsentP1) || `ನಾನು ಪಂಚರಾದ ಮೇಲೆ ತಿಳಿಸಿದ ವಿಳಾಸದವನಾಗಿದ್ದು, ಪೊಲೀಸರು ಕರೆದ ಮೇರೆಗೆ ಸದರಿ ಪ್ರಕರಣದ ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಸ್ವಯಂಪ್ರೇರಿತನಾಗಿ ಹಾಜರಿದ್ದು, ಪಂಚನಾಮೆಯಲ್ಲಿ ದಾಖಲಿಸಿದ ಸತ್ಯ ಸಂಗತಿಗಳನ್ನು ಕಣ್ಣಾರೆ ಕಂಡು ಒಪ್ಪಿಗೆ ನೀಡಿರುತ್ತೇನೆ.`,
+    consent_text_p2: cleanConsentText(rawConsentP2) || `ನಾನು ಪಂಚರಾದ ಮೇಲೆ ತಿಳಿಸಿದ ವಿಳಾಸದವನಾಗಿದ್ದು, ಪೊಲೀಸರು ಕರೆದ ಮೇರೆಗೆ ಸದರಿ ಪ್ರಕರಣದ ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಸ್ವಯಂಪ್ರೇರಿತನಾಗಿ ಹಾಜರಿದ್ದು, ಪಂಚನಾಮೆಯಲ್ಲಿ ದಾಖಲಿಸಿದ ಸತ್ಯ ಸಂಗತಿಗಳನ್ನು ಕಣ್ಣಾರೆ ಕಂಡು ಒಪ್ಪಿಗೆ ನೀಡಿರುತ್ತೇನೆ.`,
     notice_date: draftData?.companion_docs?.notice_date || draftData?.inspection_date || new Date().toLocaleDateString('en-GB').replace(/\//g, '-'),
     consent_date: draftData?.companion_docs?.consent_date || draftData?.inspection_date || new Date().toLocaleDateString('en-GB').replace(/\//g, '-')
   };
 
   const [companionDocs, setCompanionDocs] = useState(initialCompanion);
-  const [activeNoticePanch, setActiveNoticePanch] = useState(1);
-  const [activeConsentPanch, setActiveConsentPanch] = useState(1);
+
+  // ── Station, Place, Case Docket & IO States ───────────────────────────────
+  const [docket, setDocket] = useState({
+    police_station_name: draftData?.police_station_name || 'ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ',
+    place: draftData?.police_station_name || 'ಬೆಳಗಾವಿ',
+    crime_number: draftData?.crime_number || '128',
+    crime_year: draftData?.crime_year || new Date().getFullYear(),
+    sections_of_law: draftData?.sections_of_law || 'ಕಲಂ 303(2), 317(2) ಬಿಎನ್‌ಎಸ್‌ಎಸ್, 2023',
+    complainant_name: draftData?.complainant_name || draftData?.complainant_info || 'ರಾಜು ಶಿಂಧೆ'
+  });
+
+  const [ioDetails, setIoDetails] = useState({
+    name: draftData?.io_name || 'ಎಸ್. ಬಿ. ಪಾಟೀಲ',
+    designation: draftData?.io_designation || 'ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)',
+    station_name: draftData?.police_station_name || 'ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ'
+  });
+
   const [isGeneratingCompanion, setIsGeneratingCompanion] = useState(false);
-  const [companionNoticeToast, setCompanionNoticeToast] = useState('');
 
-  // Extract Panch Details
-  const panchasList = draftData?.panchas || panchanamaRecord?.panchas || [];
-  const p1 = panchasList[0] || {};
-  const p2 = panchasList[1] || {};
-
-  // ── Dynamic Panch Name Extraction from Editor Textareas ───────────────────
-  const extractPanchNameFromConsent = (text) => {
-    if (!text) return null;
-    const clean = String(text).trim();
-    const mKn = clean.match(/^(?:ನಾನು|ನನ್ನ ಹೆಸರು)\s+(?:ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+ವಯಸ್ಸು|\s+ಆದ|\s+ಜಾತಿ|\s+ಉದ್ಯೋಗ|\s+ಸಾಕಿನ್|\s+ತಮಗೆ|\s+ಎಂಬ|\.|$|\n)/i);
-    if (mKn && mKn[1]?.trim()) return mKn[1].trim();
-    const mEn = clean.match(/^I,?\s+(?:Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+age|\s+residing|\s+s\/o|\s+d\/o|\s+w\/o|\.|$|\n)/i);
-    if (mEn && mEn[1]?.trim()) return mEn[1].trim();
-    return null;
-  };
-
-  const extractPanchNameFromNotice = (text) => {
-    if (!text) return null;
-    const clean = String(text).trim();
-    const mAddressee = clean.match(/(?:ಇವರಿಗೆ|ರಿಗೆ)[,:]?\s*\n+([^\n,]+)/);
-    if (mAddressee && mAddressee[1]?.trim()) return mAddressee[1].trim();
-    const m = clean.match(/(?:ಪಂಚರಾದ|ಪಂಚರು\s+|ಇವರಿಗೆ[,:]?\s*|ರಿಗೆ[,:]?\s*|ಶ್ರೀ|ಶ್ರೀಮತಿ)\s*([^\n,:]+?)(?:,\s*|ರವರಿಗೆ|ಅವರಿಗೆ|\s+ವಾಸ|\s+ಇವರಿಗೆ|\s+ಆದ|\s+ತಮಗೆ|$|\n)/);
-    if (m && m[1]?.trim()) return m[1].trim();
-    return null;
-  };
-
-  const consentP1Name = extractPanchNameFromConsent(companionDocs.consent_text_p1);
-  const noticeP1Name = extractPanchNameFromNotice(companionDocs.notice_text_p1);
-  const dynamicP1Name = consentP1Name || noticeP1Name || p1.full_name || '';
-
-  const consentP2Name = extractPanchNameFromConsent(companionDocs.consent_text_p2);
-  const noticeP2Name = extractPanchNameFromNotice(companionDocs.notice_text_p2);
-  const dynamicP2Name = consentP2Name || noticeP2Name || p2.full_name || '';
-
-  // Notice-specific active names (Notice editor box has primary precedence)
-  const noticeActiveName = (activeNoticePanch === 2 ? (noticeP2Name || consentP2Name || p2.full_name) : (noticeP1Name || consentP1Name || p1.full_name)) || '—';
-
-  // Consent-specific active names (Consent editor box has primary precedence)
-  const consentActiveName = (activeConsentPanch === 2 ? (consentP2Name || noticeP2Name || p2.full_name) : (consentP1Name || noticeP1Name || p1.full_name)) || '—';
-
-  // ── Sync Companion Docs from parent draftData if populated asynchronously ────
+  // Synchronize from parent draftData if updated
   useEffect(() => {
-    const parentDocs = draftData?.companion_docs || panchanamaRecord?.companion_docs;
-    if (parentDocs && (parentDocs.notice_text_p1 || parentDocs.consent_text_p1)) {
-      setCompanionDocs(prev => {
-        const updated = { ...prev };
-        let changed = false;
-        if (parentDocs.notice_text_p1) {
-          const cleaned = cleanNoticeText(parentDocs.notice_text_p1);
-          if (cleaned && cleaned !== prev.notice_text_p1) {
-            updated.notice_text_p1 = cleaned;
-            changed = true;
-          }
-        }
-        if (parentDocs.notice_text_p2) {
-          const cleaned = cleanNoticeText(parentDocs.notice_text_p2);
-          if (cleaned && cleaned !== prev.notice_text_p2) {
-            updated.notice_text_p2 = cleaned;
-            changed = true;
-          }
-        }
-        if (parentDocs.consent_text_p1) {
-          const cleaned = cleanConsentText(parentDocs.consent_text_p1);
-          if (cleaned && cleaned !== prev.consent_text_p1) {
-            updated.consent_text_p1 = cleaned;
-            changed = true;
-          }
-        }
-        if (parentDocs.consent_text_p2) {
-          const cleaned = cleanConsentText(parentDocs.consent_text_p2);
-          if (cleaned && cleaned !== prev.consent_text_p2) {
-            updated.consent_text_p2 = cleaned;
-            changed = true;
-          }
-        }
-        if (!prev.notice_date && parentDocs.notice_date) {
-          updated.notice_date = parentDocs.notice_date;
-          changed = true;
-        }
-        if (!prev.consent_date && parentDocs.consent_date) {
-          updated.consent_date = parentDocs.consent_date;
-          changed = true;
-        }
-        return changed ? updated : prev;
-      });
+    if (draftData) {
+      if (draftData.panchas && Array.isArray(draftData.panchas) && draftData.panchas.length > 0) {
+        setPanchas(draftData.panchas);
+      }
+      setDocket(prev => ({
+        ...prev,
+        police_station_name: draftData.police_station_name || prev.police_station_name,
+        crime_number: draftData.crime_number || prev.crime_number,
+        crime_year: draftData.crime_year || prev.crime_year,
+        sections_of_law: draftData.sections_of_law || prev.sections_of_law,
+        complainant_name: draftData.complainant_name || draftData.complainant_info || prev.complainant_name
+      }));
+      if (draftData.io_name || draftData.io_designation) {
+        setIoDetails(prev => ({
+          ...prev,
+          name: draftData.io_name || prev.name,
+          designation: draftData.io_designation || prev.designation,
+          station_name: draftData.police_station_name || prev.station_name
+        }));
+      }
+      if (draftData.companion_docs) {
+        const c = draftData.companion_docs;
+        setCompanionDocs(prev => ({
+          ...prev,
+          notice_text_p1: c.notice_text_p1 ? cleanNoticeText(c.notice_text_p1) : prev.notice_text_p1,
+          notice_text_p2: c.notice_text_p2 ? cleanNoticeText(c.notice_text_p2) : prev.notice_text_p2,
+          consent_text_p1: c.consent_text_p1 ? cleanConsentText(c.consent_text_p1) : prev.consent_text_p1,
+          consent_text_p2: c.consent_text_p2 ? cleanConsentText(c.consent_text_p2) : prev.consent_text_p2,
+          notice_date: c.notice_date || prev.notice_date,
+          consent_date: c.consent_date || prev.consent_date
+        }));
+      }
     }
-  }, [draftData?.companion_docs, panchanamaRecord?.companion_docs]);
+  }, [draftData?.id]);
 
-  // Keep parent draftData synchronized with media and companion docs
+  // Current active Panch
+  const currentPanchIndex = activePanchOrder - 1;
+  const currentPanch = panchas[currentPanchIndex] || { panch_order: activePanchOrder };
+
+  // Helper to update active Panch field
+  const handlePanchFieldChange = (field, value) => {
+    setPanchas(prev => {
+      const copy = [...prev];
+      if (!copy[currentPanchIndex]) {
+        copy[currentPanchIndex] = { panch_order: activePanchOrder };
+      }
+      copy[currentPanchIndex] = {
+        ...copy[currentPanchIndex],
+        [field]: value
+      };
+      return copy;
+    });
+  };
+
+  // Helper to update Docket field
+  const handleDocketFieldChange = (field, value) => {
+    setDocket(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Helper to update IO field
+  const handleIoFieldChange = (field, value) => {
+    setIoDetails(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Auto-save debounce effect to keep parent draftData and storage in sync
   useEffect(() => {
-    const updatedPanchas = [
-      { ...p1, full_name: dynamicP1Name || p1.full_name, name: dynamicP1Name || p1.full_name },
-      { ...p2, full_name: dynamicP2Name || p2.full_name, name: dynamicP2Name || p2.full_name }
-    ];
-    setDraftData(prev => ({
-      ...prev,
-      supporting_documents: uploadedFiles,
-      files: uploadedFiles,
-      companion_docs: companionDocs,
-      panchas: updatedPanchas
-    }));
-  }, [uploadedFiles, companionDocs, dynamicP1Name, dynamicP2Name]);
+    const timer = setTimeout(() => {
+      if (setDraftData) {
+        setDraftData(prev => ({
+          ...prev,
+          police_station_name: docket.police_station_name,
+          crime_number: docket.crime_number,
+          crime_year: docket.crime_year,
+          sections_of_law: docket.sections_of_law,
+          complainant_name: docket.complainant_name,
+          io_name: ioDetails.name,
+          io_designation: ioDetails.designation,
+          panchas: panchas,
+          companion_docs: companionDocs,
+          supporting_documents: uploadedFiles,
+          files: uploadedFiles
+        }));
+      }
+      if (onSaveDraft) {
+        onSaveDraft({
+          police_station_name: docket.police_station_name,
+          crime_number: docket.crime_number,
+          crime_year: docket.crime_year,
+          sections_of_law: docket.sections_of_law,
+          complainant_name: docket.complainant_name,
+          io_name: ioDetails.name,
+          io_designation: ioDetails.designation,
+          panchas: panchas,
+          companion_docs: companionDocs,
+          supporting_documents: uploadedFiles,
+          files: uploadedFiles,
+          draftStep: 5
+        }, true);
+      }
+    }, 1200);
 
-  // ── File Upload Handlers (1:1 with Complaint RegistrationForm) ────────────
+    return () => clearTimeout(timer);
+  }, [panchas, companionDocs, docket, ioDetails, uploadedFiles]);
+
+  // ── File Upload Handlers (1:1 with Complaint Module) ──────────────────────
   const handleCategoryUploadClick = (category) => {
     setActiveCategory(category);
     if (fileInputRef.current) {
@@ -259,118 +318,94 @@ export const Step5_EvidenceAndPanchDocs = ({
   const handleAddEvidenceFiles = async (e) => {
     if (e.target.files && e.target.files.length > 0) {
       const newRawFiles = Array.from(e.target.files);
-      const validRawFiles = [];
-
       const docExts = ['pdf'];
       const imgExts = ['jpg', 'jpeg', 'png', 'webp'];
       const vidExts = ['mp4', 'webm', 'mkv', 'avi', 'mov'];
       const audExts = ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac', 'mp4'];
+      const validRawFiles = [];
 
       for (const f of newRawFiles) {
         const ext = f.name.split('.').pop().toLowerCase();
-
-        if (activeCategory === 'documents') {
-          if (!docExts.includes(ext)) {
-            setFileErrorModal({
-              show: true,
-              fileName: f.name,
-              categoryName: 'Documents / PDF',
-              allowedTypes: 'PDF (.pdf)',
-              messageEn: `Only PDF documents (.pdf) can be uploaded under Documents.`,
-              messageKn: `ದಾಖಲೆಗಳ ವಿಭಾಗದಲ್ಲಿ ಪಿಡಿಎಫ್ (.pdf) ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-            });
-            continue;
-          }
-        } else if (activeCategory === 'images') {
-          if (!imgExts.includes(ext)) {
-            setFileErrorModal({
-              show: true,
-              fileName: f.name,
-              categoryName: 'Photos',
-              allowedTypes: 'JPG, PNG, WEBP',
-              messageEn: `Only Image files (.jpg, .jpeg, .png, .webp) can be uploaded under Photos.`,
-              messageKn: `ಫೋಟೋಗಳ ವಿಭಾಗದಲ್ಲಿ ಚಿತ್ರ ಫೈಲ್‌ಗಳನ್ನು (.jpg, .png, .webp) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-            });
-            continue;
-          }
-        } else if (activeCategory === 'videos') {
-          if (!vidExts.includes(ext)) {
-            setFileErrorModal({
-              show: true,
-              fileName: f.name,
-              categoryName: 'CCTV Video',
-              allowedTypes: 'MP4, WEBM, MKV, AVI, MOV',
-              messageEn: `Only Video files (.mp4, .webm, .mkv, .avi) can be uploaded under CCTV Videos.`,
-              messageKn: `ಸಿಸಿಟಿವಿ ವೀಡಿಯೊಗಳ ವಿಭಾಗದಲ್ಲಿ ವೀಡಿಯೊ ಫೈಲ್‌ಗಳನ್ನು (.mp4, .mkv, .avi) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-            });
-            continue;
-          }
-        } else if (activeCategory === 'audio') {
-          if (!audExts.includes(ext)) {
-            setFileErrorModal({
-              show: true,
-              fileName: f.name,
-              categoryName: 'Audio Clip',
-              allowedTypes: 'MP3, WAV, M4A, MP4, OGG',
-              messageEn: `Only Audio files (.mp3, .wav, .m4a, .mp4) can be uploaded under Audio Clips.`,
-              messageKn: `ಆಡಿಯೋ ವಿಭಾಗದಲ್ಲಿ ಧ್ವನಿ ಫೈಲ್‌ಗಳನ್ನು (.mp3, .wav, .m4a, .mp4) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-            });
-            continue;
-          }
+        if (activeCategory === 'documents' && !docExts.includes(ext)) {
+          setFileErrorModal({
+            show: true,
+            fileName: f.name,
+            categoryName: 'Documents / PDF',
+            allowedTypes: 'PDF (.pdf)',
+            messageEn: `Only PDF documents (.pdf) can be uploaded under Documents.`,
+            messageKn: `ದಾಖಲೆಗಳ ವಿಭಾಗದಲ್ಲಿ ಪಿಡಿಎಫ್ (.pdf) ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+          });
+          continue;
         }
-
-        validRawFiles.push({ file: f, category: activeCategory });
+        if (activeCategory === 'images' && !imgExts.includes(ext)) {
+          setFileErrorModal({
+            show: true,
+            fileName: f.name,
+            categoryName: 'Photos',
+            allowedTypes: 'JPG, PNG, WEBP',
+            messageEn: `Only Image files (.jpg, .jpeg, .png, .webp) can be uploaded under Photos.`,
+            messageKn: `ಫೋಟೋಗಳ ವಿಭಾಗದಲ್ಲಿ ಚಿತ್ರ ಫೈಲ್‌ಗಳನ್ನು (.jpg, .png, .webp) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+          });
+          continue;
+        }
+        if (activeCategory === 'videos' && !vidExts.includes(ext)) {
+          setFileErrorModal({
+            show: true,
+            fileName: f.name,
+            categoryName: 'CCTV Videos',
+            allowedTypes: 'MP4, WEBM, MKV, AVI, MOV',
+            messageEn: `Only Video files (.mp4, .webm, .mkv, .avi, .mov) can be uploaded under CCTV Videos.`,
+            messageKn: `ವೀಡಿಯೊ ವಿಭಾಗದಲ್ಲಿ ಮಾನ್ಯ ವೀಡಿಯೊ ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+          });
+          continue;
+        }
+        if (activeCategory === 'audio' && !audExts.includes(ext)) {
+          setFileErrorModal({
+            show: true,
+            fileName: f.name,
+            categoryName: 'Audio Recordings',
+            allowedTypes: 'MP3, WAV, M4A, OGG',
+            messageEn: `Only Audio files (.mp3, .wav, .m4a, .ogg) can be uploaded under Audio.`,
+            messageKn: `ಆಡಿಯೋ ವಿಭಾಗದಲ್ಲಿ ಮಾನ್ಯ ಧ್ವನಿಮುದ್ರಣ ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
+          });
+          continue;
+        }
+        validRawFiles.push(f);
       }
 
-      if (validRawFiles.length > 0) {
-        setIsUploading(true);
+      if (validRawFiles.length === 0) return;
+      setIsUploading(true);
+      try {
         const token = localStorage.getItem('kavach_token');
-        const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+        const formData = new FormData();
+        validRawFiles.forEach(f => formData.append('files', f));
+        formData.append('category', activeCategory);
 
-        const newUploadedItems = [];
-        for (const item of validRawFiles) {
-          try {
-            const formData = new FormData();
-            formData.append("file", item.file, item.file.name);
-            formData.append("category", item.category);
-
-            const res = await axios.post(`${API_BASE_URL}/api/v1/panchanama/upload-evidence`, formData, {
-              headers: { ...authHeaders, 'Content-Type': 'multipart/form-data' }
-            });
-
-            if (res.data && res.data.file) {
-              newUploadedItems.push(res.data.file);
-            } else {
-              newUploadedItems.push({
-                name: item.file.name,
-                category: item.category,
-                size: item.file.size,
-                type: item.file.type
-              });
-            }
-          } catch (err) {
-            console.error('Evidence file upload error:', err);
-            newUploadedItems.push({
-              name: item.file.name,
-              category: item.category,
-              size: item.file.size,
-              type: item.file.type
-            });
+        const res = await axios.post(`${API_BASE_URL}/api/v1/panchanama/upload-evidence`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
           }
-        }
+        });
 
-        const updated = [...uploadedFiles, ...newUploadedItems];
-        setUploadedFiles(updated);
+        if (res.data && res.data.uploaded_files) {
+          const formatted = res.data.uploaded_files.map(uf => ({
+            name: uf.filename,
+            filename: uf.filename,
+            category: uf.category || activeCategory,
+            type: uf.category || activeCategory,
+            size: uf.size,
+            uri: uf.url,
+            url: uf.url,
+            sha256_hash: uf.sha256_hash
+          }));
+          const updated = [...uploadedFiles, ...formatted];
+          setUploadedFiles(updated);
+        }
+      } catch (err) {
+        console.error('Evidence upload failed:', err);
+      } finally {
         setIsUploading(false);
-
-        // Auto save to database
-        if (onSaveDraft) {
-          onSaveDraft({
-            supporting_documents: updated,
-            files: updated,
-            companion_docs: companionDocs
-          }, true);
-        }
       }
     }
   };
@@ -378,37 +413,30 @@ export const Step5_EvidenceAndPanchDocs = ({
   const handleRemoveEvidenceFile = (indexToRemove) => {
     const updated = uploadedFiles.filter((_, idx) => idx !== indexToRemove);
     setUploadedFiles(updated);
-    if (onSaveDraft) {
-      onSaveDraft({
-        supporting_documents: updated,
-        files: updated,
-        companion_docs: companionDocs
-      }, true);
-    }
   };
 
-  // ── AI Companion Sentence Synthesis ────────────────────────────────────────
+  // ── AI Companion Sentence Synthesis ───────────────────────────────────────
   const handleSynthesizeCompanionDocs = async (isSilent = false) => {
     if (!isSilent) setIsGeneratingCompanion(true);
     try {
       const token = localStorage.getItem('kavach_token');
       const payload = {
         fir_metadata: {
-          police_station: draftData?.police_station_name,
-          crime_number: draftData?.crime_number,
-          crime_year: draftData?.crime_year,
-          sections_of_law: draftData?.sections_of_law,
-          complainant_name: draftData?.complainant_name || draftData?.complainant_info,
-          inspection_date: draftData?.inspection_date
+          police_station: docket.police_station_name,
+          crime_number: docket.crime_number,
+          crime_year: docket.crime_year,
+          sections_of_law: docket.sections_of_law,
+          complainant_name: docket.complainant_name,
+          inspection_date: companionDocs.notice_date
         },
-        panchas: draftData?.panchas || [],
+        panchas: panchas,
         panchanama_type: draftData?.panchanama_type || 'spot_panchanama',
         complaint_letter: draftData?.complaint_letter_text || '',
         transcript_text: draftData?.raw_transcript_text || '',
         officer_details: {
-          name: draftData?.io_name || '',
-          designation: draftData?.io_designation || '',
-          station: draftData?.police_station_name || ''
+          name: ioDetails.name,
+          designation: ioDetails.designation,
+          station: ioDetails.station_name
         }
       };
 
@@ -440,23 +468,26 @@ export const Step5_EvidenceAndPanchDocs = ({
     }
   };
 
-  // ── PDF Print / Preview Handlers ──────────────────────────────────────────
+  // ── PDF Print / Preview Handlers ─────────────────────────────────────────
   const handlePrintNotice = async (panchOrder) => {
     const targetId = panchanamaId || panchanamaRecord?.id;
     const token = localStorage.getItem('kavach_token');
-    const effP1 = noticeP1Name || dynamicP1Name || p1?.full_name;
-    const effP2 = noticeP2Name || dynamicP2Name || p2?.full_name;
-    const updatedPanchas = [
-      { ...(p1 || {}), full_name: effP1, name: effP1 },
-      { ...(p2 || {}), full_name: effP2, name: effP2 }
-    ];
+    const targetPanch = panchas[panchOrder - 1] || {};
+    const noticeText = panchOrder === 2 ? companionDocs.notice_text_p2 : companionDocs.notice_text_p1;
 
     if (onSaveDraft) {
       await onSaveDraft({
+        police_station_name: docket.police_station_name,
+        crime_number: docket.crime_number,
+        crime_year: docket.crime_year,
+        sections_of_law: docket.sections_of_law,
+        complainant_name: docket.complainant_name,
+        io_name: ioDetails.name,
+        io_designation: ioDetails.designation,
         supporting_documents: uploadedFiles,
         files: uploadedFiles,
         companion_docs: companionDocs,
-        panchas: updatedPanchas
+        panchas: panchas
       }, true);
     }
 
@@ -465,23 +496,22 @@ export const Step5_EvidenceAndPanchDocs = ({
       window.open(pdfUrl, '_blank');
     } else {
       // Direct live preview
-      const targetPanch = panchOrder === 2 ? p2 : p1;
-      const noticeText = panchOrder === 2 ? companionDocs.notice_text_p2 : companionDocs.notice_text_p1;
-      const dynName = panchOrder === 2 ? effP2 : effP1;
       previewPdfDirect('notice', {
-        police_station: draftData?.police_station_name,
-        station_area: draftData?.police_station_name,
-        crime_number: draftData?.crime_number,
-        crime_year: draftData?.crime_year,
-        sections_of_law: draftData?.sections_of_law,
-        complainant_name: draftData?.complainant_name || '—',
+        police_station: docket.police_station_name,
+        station_area: docket.place || docket.police_station_name,
+        crime_number: docket.crime_number,
+        crime_year: docket.crime_year,
+        sections_of_law: docket.sections_of_law,
+        complainant_name: docket.complainant_name || '—',
         notice_date: companionDocs.notice_date,
         target_panch: panchOrder,
-        dynamic_panch_name: dynName,
-        panch_name: dynName,
-        panch_1: { ...p1, full_name: effP1, name: effP1 },
-        panch_2: { ...p2, full_name: effP2, name: effP2 },
-        notice_text: noticeText
+        dynamic_panch_name: targetPanch.full_name,
+        panch_name: targetPanch.full_name,
+        panch_1: panchas[0],
+        panch_2: panchas[1],
+        notice_text: noticeText,
+        io_name: ioDetails.name,
+        io_designation: ioDetails.designation
       });
     }
   };
@@ -489,19 +519,22 @@ export const Step5_EvidenceAndPanchDocs = ({
   const handlePrintConsent = async (panchOrder) => {
     const targetId = panchanamaId || panchanamaRecord?.id;
     const token = localStorage.getItem('kavach_token');
-    const effP1 = consentP1Name || dynamicP1Name || p1?.full_name;
-    const effP2 = consentP2Name || dynamicP2Name || p2?.full_name;
-    const updatedPanchas = [
-      { ...(p1 || {}), full_name: effP1, name: effP1 },
-      { ...(p2 || {}), full_name: effP2, name: effP2 }
-    ];
+    const targetPanch = panchas[panchOrder - 1] || {};
+    const consentText = panchOrder === 2 ? companionDocs.consent_text_p2 : companionDocs.consent_text_p1;
 
     if (onSaveDraft) {
       await onSaveDraft({
+        police_station_name: docket.police_station_name,
+        crime_number: docket.crime_number,
+        crime_year: docket.crime_year,
+        sections_of_law: docket.sections_of_law,
+        complainant_name: docket.complainant_name,
+        io_name: ioDetails.name,
+        io_designation: ioDetails.designation,
         supporting_documents: uploadedFiles,
         files: uploadedFiles,
         companion_docs: companionDocs,
-        panchas: updatedPanchas
+        panchas: panchas
       }, true);
     }
 
@@ -509,23 +542,22 @@ export const Step5_EvidenceAndPanchDocs = ({
       const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}?token=${encodeURIComponent(token || '')}&_t=${Date.now()}`;
       window.open(pdfUrl, '_blank');
     } else {
-      const targetPanch = panchOrder === 2 ? p2 : p1;
-      const consentText = panchOrder === 2 ? companionDocs.consent_text_p2 : companionDocs.consent_text_p1;
-      const dynName = panchOrder === 2 ? effP2 : effP1;
       previewPdfDirect('consent', {
-        police_station: draftData?.police_station_name,
-        consent_place: draftData?.police_station_name,
-        crime_number: draftData?.crime_number,
-        crime_year: draftData?.crime_year,
-        sections_of_law: draftData?.sections_of_law,
-        complainant_name: draftData?.complainant_name || '—',
+        police_station: docket.police_station_name,
+        consent_place: docket.place || docket.police_station_name,
+        crime_number: docket.crime_number,
+        crime_year: docket.crime_year,
+        sections_of_law: docket.sections_of_law,
+        complainant_name: docket.complainant_name || '—',
         consent_date: companionDocs.consent_date,
         target_panch: panchOrder,
-        dynamic_panch_name: dynName,
-        panch_name: dynName,
-        panch_1: { ...p1, full_name: effP1, name: effP1 },
-        panch_2: { ...p2, full_name: effP2, name: effP2 },
-        consent_text: consentText
+        dynamic_panch_name: targetPanch.full_name,
+        panch_name: targetPanch.full_name,
+        panch_1: panchas[0],
+        panch_2: panchas[1],
+        consent_text: consentText,
+        io_name: ioDetails.name,
+        io_designation: ioDetails.designation
       });
     }
   };
@@ -546,12 +578,36 @@ export const Step5_EvidenceAndPanchDocs = ({
     }
   };
 
+  const handleCopyDocumentText = () => {
+    let fullText = '';
+    const p = currentPanch;
+    if (activeDocTab === 'notice') {
+      const noticeBody = activePanchOrder === 2 ? companionDocs.notice_text_p2 : companionDocs.notice_text_p1;
+      fullText = `${docket.police_station_name}\nದಿನಾಂಕ: ${companionDocs.notice_date}\nಸ್ಥಳ: ${docket.place}\n\n-: ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟೀಸ್ :-\n(ಕಲಂ ೧೭೯ ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೦೦(೪) ಸಿಆರ್‌ಪಿಸಿ)\n\nಇವರಿಗೆ,\nಶ್ರೀ/ಶ್ರೀಮತಿ ${p.full_name || '—'}, ತಂದೆ/ಗಂಡ: ${p.father_name || '—'}, ವಯಸ್ಸು: ${p.age || '—'} ವರ್ಷ, ಜಾತಿ: ${p.caste || '—'}, ಕಸುಬು: ${p.occupation || '—'}, ವಾಸ: ${p.address || '—'}, ಮೊಬೈಲ್: ${p.mobile_number || '—'}.\n\nವಿಷಯ: ${docket.police_station_name} ಠಾಣಾ ಗುನ್ನೆ ಸಂಖ್ಯೆ: ${docket.crime_number}/${docket.crime_year} ಕಲಂ: ${docket.sections_of_law} ಪ್ರಕರಣದಲ್ಲಿ ಪಂಚರಾಗಿ ಹಾಜರಿರಲು ನೋಟೀಸ್.\nಉಲ್ಲೇಖ: ಫಿರ್ಯಾದುದಾರರಾದ ${docket.complainant_name} ರವರ ದೂರು.\n\n${noticeBody}\n\nತಮ್ಮ ನಂಬಿಕೆಯ,\nತನಿಖಾಧಿಕಾರಿಗಳು / ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು,\n${ioDetails.name} (${ioDetails.designation}),\n${ioDetails.station_name}`;
+    } else {
+      const consentBody = activePanchOrder === 2 ? companionDocs.consent_text_p2 : companionDocs.consent_text_p1;
+      fullText = `ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್\nನಮೂನೆ ಸಂಖ್ಯೆ: ೨೯ (KSP FORM 29)\n-: ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ :-\n[ಕಲಂ ೧೯೦(೨) ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೭೦(೨) ಸಿಆರ್‌ಪಿಸಿ]\n\nಗೆ,\nಮಾನ್ಯ ತನಿಖಾಧಿಕಾರಿಗಳಿಗೆ / ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು,\n${docket.police_station_name}.\n\nಪಂಚರಾದ ನಾನು: ಶ್ರೀ/ಶ್ರೀಮತಿ ${p.full_name || '—'}, ತಂದೆ/ಗಂಡ: ${p.father_name || '—'}, ವಯಸ್ಸು: ${p.age || '—'} ವರ್ಷ, ಜಾತಿ: ${p.caste || '—'}, ಕಸುಬು: ${p.occupation || '—'}, ವಾಸ: ${p.address || '—'}, ಮೊಬೈಲ್: ${p.mobile_number || '—'}.\n\nವಿಷಯ: ${docket.police_station_name} ಗುನ್ನೆ ಸಂಖ್ಯೆ: ${docket.crime_number}/${docket.crime_year} ಕಲಂ: ${docket.sections_of_law} ಪ್ರಕರಣದಲ್ಲಿ ಪಂಚರಾಗಿ ಹಾಜರಿರಲು ಒಪ್ಪಿಗೆ ನೀಡುವ ಬಗ್ಗೆ.\n\n${consentBody}\n\nಸ್ಥಳ: ${docket.place}\nದಿನಾಂಕ: ${companionDocs.consent_date}\n\nತಮ್ಮ ವಿಶ್ವಾಸಿ,\nಪಂಚರ ಸಹಿ: (${p.full_name || '...................'})\n\nನನ್ನ ಸಮಕ್ಷಮ ಸಹಿ ಮಾಡಲಾಯಿತು:\nತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ: (${ioDetails.name}, ${ioDetails.designation})`;
+    }
+
+    navigator.clipboard.writeText(fullText);
+    setCopyToast(language === 'kn' ? '✓ ಪಠ್ಯವನ್ನು ನಕಲಿಸಲಾಗಿದೆ (Copied)!' : '✓ Document text copied!');
+    setTimeout(() => setCopyToast(''), 3000);
+  };
+
   const handleManualSave = async () => {
     if (onSaveDraft) {
       await onSaveDraft({
+        police_station_name: docket.police_station_name,
+        crime_number: docket.crime_number,
+        crime_year: docket.crime_year,
+        sections_of_law: docket.sections_of_law,
+        complainant_name: docket.complainant_name,
+        io_name: ioDetails.name,
+        io_designation: ioDetails.designation,
         supporting_documents: uploadedFiles,
         files: uploadedFiles,
         companion_docs: companionDocs,
+        panchas: panchas,
         draftStep: 5
       }, false);
     }
@@ -560,19 +616,146 @@ export const Step5_EvidenceAndPanchDocs = ({
   const handleProceedToFinalize = async () => {
     if (onSaveDraft) {
       await onSaveDraft({
+        police_station_name: docket.police_station_name,
+        crime_number: docket.crime_number,
+        crime_year: docket.crime_year,
+        sections_of_law: docket.sections_of_law,
+        complainant_name: docket.complainant_name,
+        io_name: ioDetails.name,
+        io_designation: ioDetails.designation,
         supporting_documents: uploadedFiles,
         files: uploadedFiles,
         companion_docs: companionDocs,
+        panchas: panchas,
         draftStep: 6
       }, true);
     }
     if (onNext) onNext();
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', width: '100%' }}>
+  // Active Prose Text getter and setter
+  const currentProseText = activeDocTab === 'notice'
+    ? (activePanchOrder === 1 ? companionDocs.notice_text_p1 : companionDocs.notice_text_p2)
+    : (activePanchOrder === 1 ? companionDocs.consent_text_p1 : companionDocs.consent_text_p2);
 
-      {/* ── Section Title Banner ────────────────────────────────────────────── */}
+  const handleCurrentProseChange = (val) => {
+    if (activeDocTab === 'notice') {
+      setCompanionDocs(prev => ({
+        ...prev,
+        [activePanchOrder === 1 ? 'notice_text_p1' : 'notice_text_p2']: val
+      }));
+    } else {
+      setCompanionDocs(prev => ({
+        ...prev,
+        [activePanchOrder === 1 ? 'consent_text_p1' : 'consent_text_p2']: val
+      }));
+    }
+  };
+
+  return (
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <style>{`
+        .step5-grid-container {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+          gap: 1.5rem;
+          align-items: start;
+        }
+
+        .step5-editor-panel {
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+          max-height: 82vh;
+          overflow-y: auto;
+          padding-right: 6px;
+        }
+
+        .step5-section-card {
+          background: #ffffff;
+          border: 1px solid var(--color-border);
+          border-radius: 12px;
+          padding: 1.25rem;
+          box-shadow: var(--box-shadow-subtle);
+          transition: all 0.2s ease;
+        }
+
+        .step5-preview-panel {
+          background-color: #1e293b !important;
+          border: 1px solid #334155 !important;
+          border-radius: 12px !important;
+          padding: 1.5rem !important;
+          box-shadow: var(--box-shadow-subtle) !important;
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: center !important;
+          max-height: 82vh !important;
+          overflow-y: auto !important;
+          width: 100% !important;
+        }
+
+        .step5-paper-document {
+          background-color: #ffffff !important;
+          color: #0f172a !important;
+          padding: 3rem 2.5rem !important;
+          width: 100% !important;
+          max-width: 210mm !important;
+          min-height: 297mm !important;
+          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35) !important;
+          font-family: 'Noto Sans Kannada', 'Noto Serif Kannada', 'Times New Roman', Times, serif !important;
+          font-size: 13.5px !important;
+          line-height: 1.8 !important;
+          text-align: left !important;
+          box-sizing: border-box !important;
+          border-radius: 4px;
+        }
+
+        .step5-input-field {
+          width: 100%;
+          padding: 0.55rem 0.75rem;
+          font-size: 13px;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          background: #ffffff;
+          color: #0f172a;
+          outline: none;
+          box-sizing: border-box;
+          transition: border-color 0.2s;
+        }
+
+        .step5-input-field:focus {
+          border-color: var(--color-navy);
+          box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+        }
+
+        .step5-textarea-field {
+          width: 100%;
+          padding: 0.75rem;
+          font-size: 13.5px;
+          line-height: 1.75;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          background: #ffffff;
+          color: #0f172a;
+          outline: none;
+          box-sizing: border-box;
+          resize: vertical;
+          font-family: inherit;
+        }
+
+        .step5-textarea-field:focus {
+          border-color: var(--color-navy);
+          box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+        }
+
+        @media (max-width: 1100px) {
+          .step5-grid-container {
+            grid-template-columns: 1fr;
+          }
+        }
+      `}</style>
+
+      {/* ── Top Header Banner ────────────────────────────────────────────────── */}
       <div style={{
         background: '#ffffff',
         border: '1px solid var(--color-border)',
@@ -602,12 +785,12 @@ export const Step5_EvidenceAndPanchDocs = ({
           </div>
           <div>
             <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-              {language === 'kn' ? 'ಹಂತ ೫: ಸಾಕ್ಷ್ಯಗಳು ಮತ್ತು ಪಂಚರ ಶಾಸನಬದ್ಧ ದಾಖಲೆಗಳು' : 'Step 5: Evidence Media & Panch Statutory Documents'}
+              {language === 'kn' ? 'ಹಂತ ೫: ಪಂಚರ ಶಾಸನಬದ್ಧ ನೋಟಿಸ್ & ಒಪ್ಪಿಗೆ ಪತ್ರಗಳ ಕಾರ್ಯಸ್ಥಳ' : 'Step 5: Panch Statutory Notices & Consent Forms Workstation'}
             </h2>
             <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
               {language === 'kn'
-                ? 'ಘಟನಾ ಸ್ಥಳದ ಫೋಟೋ, ಸಿಸಿಟಿವಿ ವಿಡಿಯೋ, ಪೂರಕ ಸಾಕ್ಷ್ಯಗಳು ಹಾಗೂ ಪಂಚರಿಗೆ ನೀಡುವ ನೋಟಿಸ್ ಮತ್ತು ಒಪ್ಪಿಗೆ ಪತ್ರಗಳ ನಿರ್ವಹಣೆ.'
-                : 'Upload supporting scene evidence and review AI-formed Section 179 BNSS Notices and Form 29 Panch Consent letters.'}
+                ? 'ಕಲಂ ೧೭೯ BNSS ಪಂಚರ ನೋಟಿಸ್ ಹಾಗೂ KSP ನಮೂನೆ ೨೯ ಒಪ್ಪಿಗೆ ಪತ್ರಗಳನ್ನು ಎಡಭಾಗದಲ್ಲಿ ತಿದ್ದಿ, ಬಲಭಾಗದಲ್ಲಿ ಅಧಿಕೃತ ಪೊಲೀಸ್ ಮುದ್ರಣ ಹಾಳೆಯನ್ನು ನೈಜ ಸಮಯದಲ್ಲಿ ವೀಕ್ಷಿಸಿ.'
+                : 'Edit statutory Panch notices (Sec 179 BNSS) and consent forms (Form 29) on the left, previewing the live authentic docket on the right.'}
             </p>
           </div>
         </div>
@@ -657,546 +840,956 @@ export const Step5_EvidenceAndPanchDocs = ({
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════════════
-          SECTION A: SUPPORTING EVIDENCE & ATTACHMENTS (1:1 with Complaint Module)
-          ════════════════════════════════════════════════════════════════════════ */}
-      <div style={{
-        background: '#ffffff',
-        border: '1px solid var(--color-border)',
-        borderRadius: '12px',
-        padding: '1.5rem',
-        boxShadow: 'var(--box-shadow-subtle)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justify: 'space-between', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileCheck size={18} style={{ color: 'var(--color-navy)' }} />
-            <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-              {language === 'kn' ? 'ಭಾಗ ಎ: ಪೂರಕ ಸಾಕ್ಷ್ಯಗಳು ಮತ್ತು ಮಾಧ್ಯಮಗಳು' : 'Section A: Supporting Evidence & Media Attachments'}
-            </h3>
-          </div>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            {uploadedFiles.length} {language === 'kn' ? 'ಸಾಕ್ಷ್ಯಗಳು ಲಗತ್ತಿಸಲಾಗಿದೆ' : 'files attached'}
-          </span>
-        </div>
-
-        <input
-          type="file"
-          ref={fileInputRef}
-          onChange={handleAddEvidenceFiles}
-          accept={getAcceptTypes()}
-          multiple
-          style={{ display: 'none' }}
-        />
-
-        {/* 4 Category Upload Buttons matching Complaint Module */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-          <button
-            type="button"
-            onClick={() => handleCategoryUploadClick('documents')}
-            className="btn btn-outline"
-            style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-          >
-            <FileText size={15} style={{ color: '#0284c7' }} />
-            <span>{language === 'kn' ? '+ ದಾಖಲೆ / PDF ಸೇರಿಸಿ' : '+ Add Document / PDF'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleCategoryUploadClick('images')}
-            className="btn btn-outline"
-            style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-          >
-            <Camera size={15} style={{ color: '#16a34a' }} />
-            <span>{language === 'kn' ? '+ ಫೋಟೋ ಸೇರಿಸಿ' : '+ Add Photo'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleCategoryUploadClick('videos')}
-            className="btn btn-outline"
-            style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-          >
-            <Video size={15} style={{ color: '#dc2626' }} />
-            <span>{language === 'kn' ? '+ CCTV ವೀಡಿಯೊ ಸೇರಿಸಿ' : '+ Add CCTV Video'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleCategoryUploadClick('audio')}
-            className="btn btn-outline"
-            style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-          >
-            <Mic size={15} style={{ color: '#9333ea' }} />
-            <span>{language === 'kn' ? '+ ಆಡಿಯೋ ಕ್ಲಿಪ್ ಸೇರಿಸಿ' : '+ Add Audio Clip'}</span>
-          </button>
-        </div>
-
-        {/* Evidence List */}
-        {uploadedFiles.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.5rem' }}>
-            {uploadedFiles.map((f, i) => {
-              const cat = f.category || f.type || 'documents';
-              let badgeBg = '#e0f2fe';
-              let badgeText = '#0369a1';
-              let IconComp = FileText;
-              if (cat === 'images' || cat === 'image') { badgeBg = '#dcfce7'; badgeText = '#15803d'; IconComp = Camera; }
-              else if (cat === 'videos' || cat === 'video') { badgeBg = '#fee2e2'; badgeText = '#b91c1c'; IconComp = Video; }
-              else if (cat === 'audio') { badgeBg = '#f3e8ff'; badgeText = '#7e22ce'; IconComp = Mic; }
-
-              const fileUrl = f.uri || f.url || '';
-              const resolvedUrl = fileUrl.startsWith('http') ? fileUrl : `${API_BASE_URL}${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`;
-              const shaShort = f.sha256_hash ? `${f.sha256_hash.slice(0, 10)}...${f.sha256_hash.slice(-8)}` : null;
-
-              return (
-                <div
-                  key={i}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    backgroundColor: 'var(--color-off-white)',
-                    border: '1px solid var(--color-border)',
-                    padding: '0.75rem 1rem',
-                    borderRadius: '8px',
-                    fontSize: '12.5px',
-                    flexWrap: 'wrap',
-                    gap: '0.5rem'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '220px' }}>
-                    <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.25rem 0.5rem', borderRadius: '4px', fontSize: '10.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <IconComp size={13} />
-                      {String(cat).toUpperCase()}
-                    </span>
-                    <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>{f.name || f.filename}</span>
-                    <span style={{ color: '#64748b', fontSize: '11px' }}>
-                      ({f.size ? (f.size > 1024 * 1024 ? `${(f.size / (1024 * 1024)).toFixed(2)} MB` : `${(f.size / 1024).toFixed(1)} KB`) : 'File'})
-                    </span>
-                    {shaShort && (
-                      <span style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '0.15rem 0.4rem', borderRadius: '4px', fontSize: '10px', fontFamily: 'monospace', color: '#475569' }} title={`SHA-256: ${f.sha256_hash}`}>
-                        SHA-256: {shaShort}
-                      </span>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    {fileUrl && (
-                      <a
-                        href={resolvedUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ color: '#0284c7', fontSize: '11.5px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', textDecoration: 'none' }}
-                      >
-                        <ExternalLink size={13} />
-                        <span>{language === 'kn' ? 'ಪರಿಶೀಲಿಸಿ' : 'View'}</span>
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveEvidenceFile(i)}
-                      style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '11.5px', fontWeight: '600' }}
-                    >
-                      <Trash2 size={14} />
-                      <span>{language === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove'}</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div style={{ padding: '1.25rem', border: '1px dashed var(--color-border)', borderRadius: '8px', fontSize: '12.5px', color: '#64748b', textAlign: 'center', background: '#fafafa' }}>
-            {language === 'kn'
-              ? 'ಯಾವುದೇ ಪೂರಕ ದಾಖಲೆಗಳು / ಫೋಟೋಗಳನ್ನು ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ (ಐಚ್ಛಿಕ). ಮೇಲಿನ ಬಟನ್‌ಗಳನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.'
-              : 'No supporting evidence attached yet (Optional). Click the buttons above to upload.'}
-          </div>
-        )}
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════════════
-          SECTION B: POLICE NOTICE TO PANCHAS (SECTION 179 BNSS / 100(4) CrPC)
-          ════════════════════════════════════════════════════════════════════════ */}
-      <div style={{
-        background: '#ffffff',
-        border: '1px solid var(--color-border)',
-        borderRadius: '12px',
-        padding: '1.5rem',
-        boxShadow: 'var(--box-shadow-subtle)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileBadge size={18} style={{ color: 'var(--color-navy)' }} />
-            <div>
-              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? 'ಭಾಗ ಬಿ: ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟಿಸ್' : 'Section B: Police Notice to Panch Witnesses'}
-              </h3>
-              <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                {language === 'kn' ? 'ಕಲಂ ೧೭೯ ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ (ಹಿಂದಿನ ಕಲಂ ೧೦೦(೪) ಸಿಆರ್‌ಪಿಸಿ)' : 'Under Section 179 BNSS, 2023 (formerly Sec 100(4) CrPC)'}
-              </span>
-            </div>
-          </div>
-
-          {/* Panch 1 / Panch 2 Tabs */}
-          <div style={{ display: 'flex', gap: '6px', background: '#f1f5f9', padding: '3px', borderRadius: '8px' }}>
-            <button
-              type="button"
-              onClick={() => setActiveNoticePanch(1)}
-              style={{
-                border: 'none',
-                background: activeNoticePanch === 1 ? '#ffffff' : 'transparent',
-                color: activeNoticePanch === 1 ? 'var(--color-navy)' : '#64748b',
-                fontWeight: '700',
-                fontSize: '12px',
-                padding: '0.4rem 0.85rem',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                boxShadow: activeNoticePanch === 1 ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-              }}
-            >
-              {language === 'kn' ? 'ಮೊದಲನೇ ಪಂಚರು (Panch #1)' : 'Panch #1 Notice'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveNoticePanch(2)}
-              style={{
-                border: 'none',
-                background: activeNoticePanch === 2 ? '#ffffff' : 'transparent',
-                color: activeNoticePanch === 2 ? 'var(--color-navy)' : '#64748b',
-                fontWeight: '700',
-                fontSize: '12px',
-                padding: '0.4rem 0.85rem',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                boxShadow: activeNoticePanch === 2 ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-              }}
-            >
-              {language === 'kn' ? 'ಎರಡನೇ ಪಂಚರು (Panch #2)' : 'Panch #2 Notice'}
-            </button>
-          </div>
-        </div>
-
-        {/* Selected Panch Details Summary Card */}
-        {/* Selected Panch Details Summary Card */}
-        {(() => {
-          const currentPanch = activeNoticePanch === 2 ? p2 : p1;
-          const currentDynName = activeNoticePanch === 2 ? dynamicP2Name : dynamicP1Name;
-          return (
-            <div style={{
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              padding: '0.85rem 1.15rem',
-              marginBottom: '1rem',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: '0.75rem',
-              fontSize: '12px'
-            }}>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ಪಂಚರ ಹೆಸರು:' : 'Panch Name:'}</strong>{' '}
-                <span style={{ fontWeight: '700', color: 'var(--color-navy)' }}>{currentDynName || currentPanch.full_name || '—'}</span>
-              </div>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ವಯಸ್ಸು & ಉದ್ಯೋಗ:' : 'Age & Occupation:'}</strong>{' '}
-                <span>{currentPanch.age ? `${currentPanch.age} ವರ್ಷ` : '—'} / {currentPanch.occupation || '—'}</span>
-              </div>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ವಾಸಸ್ಥಳ ವಿಳಾಸ:' : 'Address:'}</strong>{' '}
-                <span>{currentPanch.address || '—'}</span>
-              </div>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ:' : 'Mobile:'}</strong>{' '}
-                <span>{currentPanch.mobile_number || '—'}</span>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* Requisition Prose Textarea (Kannada) */}
-        <div style={{ marginBottom: '1rem' }}>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '6px' }}>
-            {language === 'kn'
-              ? `ಪಂಚ #${activeNoticePanch} ರವರಿಗೆ ಪೊಲೀಸ್ ನೋಟೀಸ್ ವಾಕ್ಯಗಳು (ಕನ್ನಡದಲ್ಲಿ):`
-              : `Police Notice Requisition Text for Panch #${activeNoticePanch} (Kannada):`}
-          </label>
-          <textarea
-            rows={5}
-            value={activeNoticePanch === 1 ? companionDocs.notice_text_p1 : companionDocs.notice_text_p2}
-            onChange={(e) => {
-              const val = e.target.value;
-              setCompanionDocs(prev => ({
-                ...prev,
-                [activeNoticePanch === 1 ? 'notice_text_p1' : 'notice_text_p2']: val
-              }));
-            }}
-            placeholder="ಪಂಚರಿಗೆ ನೀಡುವ ಅಧಿಕೃತ ನೋಟಿಸ್ ಒಕ್ಕಣೆ..."
-            style={{
-              width: '100%',
-              padding: '0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--color-border)',
-              fontSize: '13.5px',
-              lineHeight: '1.7',
-              fontFamily: 'inherit',
-              resize: 'vertical',
-              backgroundColor: '#ffffff'
-            }}
-          />
-        </div>
-
-        {/* Dynamic Addressee & Issuing Officer Preview for Section B Notice */}
+      {copyToast && (
         <div style={{
-          marginBottom: '1rem',
+          background: '#eff6ff',
+          border: '1px solid #bfdbfe',
+          color: '#1e40af',
           padding: '0.75rem 1.25rem',
-          background: '#f8fafc',
-          border: '1px dashed #cbd5e1',
           borderRadius: '8px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem'
-        }}>
-          <div>
-            <span style={{ fontSize: '11.5px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
-              <CheckCircle size={14} style={{ color: '#16a34a' }} />
-              <span>{language === 'kn' ? 'ನೋಟಿಸ್ ಸ್ವೀಕರಿಸುವವರ ವಿವರ (Addressee):' : 'Notice Addressee Name (Dynamic):'}</span>
-            </span>
-            <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-              ಇವರಿಗೆ, {noticeActiveName}
-            </div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
-              {language === 'kn' ? 'ನೋಟಿಸ್ ಜಾರಿಗೊಳಿಸುವವರು (I.O. Signature):' : 'Issuing Authority Signature:'}
-            </div>
-            <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-              ತನಿಖಾಧಿಕಾರಿಗಳು {draftData?.io_name ? `(${draftData.io_name})` : ''}
-            </div>
-          </div>
-        </div>
-
-        {/* Action Buttons: Preview & Print Notice PDF */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button
-            type="button"
-            onClick={() => handlePrintNotice(activeNoticePanch)}
-            className="btn btn-outline"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '0.45rem 1rem',
-              fontSize: '12.5px',
-              fontWeight: '700'
-            }}
-          >
-            <Printer size={15} style={{ color: 'var(--color-navy)' }} />
-            <span>{language === 'kn' ? `ಪಂಚ #${activeNoticePanch} ನೋಟಿಸ್ PDF ಮುದ್ರಿಸಿ / ಪರಿಶೀಲಿಸಿ` : `View / Print Panch #${activeNoticePanch} Notice PDF`}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════════════
-          SECTION C: PANCH CONSENT LETTER / OPPIGE PATRA (KSP FORM 29 / SEC 190(2) BNSS)
-          ════════════════════════════════════════════════════════════════════════ */}
-      <div style={{
-        background: '#ffffff',
-        border: '1px solid var(--color-border)',
-        borderRadius: '12px',
-        padding: '1.5rem',
-        boxShadow: 'var(--box-shadow-subtle)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileText size={18} style={{ color: 'var(--color-navy)' }} />
-            <div>
-              <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? 'ಭಾಗ ಸಿ: ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ' : 'Section C: Panch Consent Letter'}
-              </h3>
-              <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                {language === 'kn' ? 'ನಮೂನೆ ಸಂಖ್ಯೆ: ೨೯ (KSP FORM 29) - ಕಲಂ ೧೯೦(೨) ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩' : 'KSP Form 29 / Section 190(2) BNSS, 2023 (formerly Sec 175 CrPC)'}
-              </span>
-            </div>
-          </div>
-
-          {/* Panch 1 / Panch 2 Tabs */}
-          <div style={{ display: 'flex', gap: '6px', background: '#f1f5f9', padding: '3px', borderRadius: '8px' }}>
-            <button
-              type="button"
-              onClick={() => setActiveConsentPanch(1)}
-              style={{
-                border: 'none',
-                background: activeConsentPanch === 1 ? '#ffffff' : 'transparent',
-                color: activeConsentPanch === 1 ? 'var(--color-navy)' : '#64748b',
-                fontWeight: '700',
-                fontSize: '12px',
-                padding: '0.4rem 0.85rem',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                boxShadow: activeConsentPanch === 1 ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-              }}
-            >
-              {language === 'kn' ? 'ಮೊದಲನೇ ಪಂಚರು (Panch #1)' : 'Panch #1 Consent'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveConsentPanch(2)}
-              style={{
-                border: 'none',
-                background: activeConsentPanch === 2 ? '#ffffff' : 'transparent',
-                color: activeConsentPanch === 2 ? 'var(--color-navy)' : '#64748b',
-                fontWeight: '700',
-                fontSize: '12px',
-                padding: '0.4rem 0.85rem',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                boxShadow: activeConsentPanch === 2 ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-              }}
-            >
-              {language === 'kn' ? 'ಎರಡನೇ ಪಂಚರು (Panch #2)' : 'Panch #2 Consent'}
-            </button>
-          </div>
-        </div>
-
-        {/* Form 29 Official Precedent Banner */}
-        <div style={{
-          background: 'rgba(240, 140, 50, 0.08)',
-          border: '1px solid rgba(240, 140, 50, 0.3)',
-          borderRadius: '8px',
-          padding: '0.75rem 1rem',
-          marginBottom: '1rem',
-          fontSize: '12px',
-          color: '#854d0e',
+          fontSize: '13px',
+          fontWeight: '700',
           display: 'flex',
           alignItems: 'center',
           gap: '8px'
         }}>
-          <Info size={16} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
-          <span>
-            {language === 'kn'
-              ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಕೈಪಿಡಿ (KPM) ನಮೂನೆ ೨೯ ರ ಪ್ರಕಾರ, ಪಂಚರು ತನಿಖೆಯಲ್ಲಿ ಭಾಗವಹಿಸಲು ಹಾಗೂ ನ್ಯಾಯಾಲಯದಲ್ಲಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಸ್ವಯಂಪ್ರೇರಿತರಾಗಿ ಒಪ್ಪಿಗೆ ಪತ್ರ ನೀಡಬೇಕಾಗುತ್ತದೆ.'
-              : 'Pursuant to Karnataka Police Manual Form 29, the panch witness declares willing consent to inspect the spot and binds themselves to testify before court.'}
-          </span>
+          <CheckCircle size={16} />
+          <span>{copyToast}</span>
         </div>
+      )}
 
-        {/* Selected Panch Details Summary Card */}
-        {(() => {
-          const currentPanch = activeConsentPanch === 2 ? p2 : p1;
-          const currentDynName = activeConsentPanch === 2 ? dynamicP2Name : dynamicP1Name;
-          return (
-            <div style={{
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              padding: '0.85rem 1.15rem',
-              marginBottom: '1rem',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: '0.75rem',
-              fontSize: '12px'
+      {/* ── Collapsible Section A: Supporting Evidence & Media Attachments ────── */}
+      <div style={{
+        background: '#ffffff',
+        border: '1px solid var(--color-border)',
+        borderRadius: '12px',
+        overflow: 'hidden',
+        boxShadow: 'var(--box-shadow-subtle)'
+      }}>
+        <div
+          onClick={() => setIsEvidenceCollapsed(!isEvidenceCollapsed)}
+          style={{
+            padding: '1rem 1.5rem',
+            background: '#f8fafc',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            borderBottom: isEvidenceCollapsed ? 'none' : '1px solid var(--color-border)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <FileCheck size={18} style={{ color: 'var(--color-navy)' }} />
+            <h3 style={{ fontSize: '14.5px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
+              {language === 'kn' ? 'ಭಾಗ ಎ: ಪೂರಕ ಸಾಕ್ಷ್ಯಗಳು ಮತ್ತು ಮಾಧ್ಯಮಗಳು (ಫೋಟೋ, CCTV, ಆಡಿಯೋ, ದಾಖಲೆಗಳು)' : 'Section A: Supporting Evidence & Media Attachments'}
+            </h3>
+            <span style={{
+              background: uploadedFiles.length > 0 ? '#dbeafe' : '#f1f5f9',
+              color: uploadedFiles.length > 0 ? '#1e40af' : '#64748b',
+              padding: '0.2rem 0.6rem',
+              borderRadius: '12px',
+              fontSize: '11px',
+              fontWeight: '700'
             }}>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ಪಂಚರ ಹೆಸರು:' : 'Panch Name:'}</strong>{' '}
-                <span style={{ fontWeight: '700', color: 'var(--color-navy)' }}>{currentDynName || currentPanch.full_name || '—'}</span>
-              </div>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ವಯಸ್ಸು & ಉದ್ಯೋಗ:' : 'Age & Occupation:'}</strong>{' '}
-                <span>{currentPanch.age ? `${currentPanch.age} ವರ್ಷ` : '—'} / {currentPanch.occupation || '—'}</span>
-              </div>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ವಾಸಸ್ಥಳ ವಿಳಾಸ:' : 'Address:'}</strong>{' '}
-                <span>{currentPanch.address || '—'}</span>
-              </div>
-              <div>
-                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ:' : 'Mobile:'}</strong>{' '}
-                <span>{currentPanch.mobile_number || '—'}</span>
-              </div>
-            </div>
-          );
-        })()}
+              {uploadedFiles.length} {language === 'kn' ? 'ಸಾಕ್ಷ್ಯಗಳು' : 'files'}
+            </span>
+          </div>
 
-        {/* Consent Prose Textarea (Kannada) */}
-        <div style={{ marginBottom: '1rem' }}>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '6px' }}>
-            {language === 'kn'
-              ? `ಪಂಚ #${activeConsentPanch} ರವರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಹೇಳಿಕೆ (ಕನ್ನಡದಲ್ಲಿ):`
-              : `Consent Declaration Text for Panch #${activeConsentPanch} (Kannada):`}
-          </label>
-          <textarea
-            rows={5}
-            value={activeConsentPanch === 1 ? companionDocs.consent_text_p1 : companionDocs.consent_text_p2}
-            onChange={(e) => {
-              const val = e.target.value;
-              setCompanionDocs(prev => ({
-                ...prev,
-                [activeConsentPanch === 1 ? 'consent_text_p1' : 'consent_text_p2']: val
-              }));
-            }}
-            placeholder="ನಾನು ಪಂಚರಾದ ... ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ..."
-            style={{
-              width: '100%',
-              padding: '0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--color-border)',
-              fontSize: '13.5px',
-              lineHeight: '1.7',
-              fontFamily: 'inherit',
-              resize: 'vertical',
-              backgroundColor: '#ffffff'
-            }}
-          />
-        </div>
-
-        {/* Dynamic Signature Block Preview for Section C Consent */}
-        <div style={{
-          marginBottom: '1rem',
-          padding: '0.75rem 1.25rem',
-          background: '#f8fafc',
-          border: '1px dashed #cbd5e1',
-          borderRadius: '8px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.5rem'
-        }}>
-          <span style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <CheckCircle size={15} style={{ color: '#16a34a' }} />
-            <span>{language === 'kn' ? 'ಮುದ್ರಣ ಸಹಿ ಬ್ಲಾಕ್ ಮುನ್ನೋಟ (Live Signature Block):' : 'Live Signature Block Preview:'}</span>
-          </span>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>
-              ತಮ್ಮ ವಿಶ್ವಾಸಿ,
-            </div>
-            <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-              ({consentActiveName !== '—' ? consentActiveName.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)\s+/g, '') : '......................'})
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b', fontSize: '12px', fontWeight: '600' }}>
+            <span>{isEvidenceCollapsed ? (language === 'kn' ? 'ವಿಸ್ತರಿಸಿ ನೋಡಿ' : 'Expand') : (language === 'kn' ? 'ಮರೆಮಾಡಿ' : 'Collapse')}</span>
+            {isEvidenceCollapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
           </div>
         </div>
 
-        {/* Action Buttons: Preview & Print Consent PDF */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-          <button
-            type="button"
-            onClick={() => handlePrintConsent(activeConsentPanch)}
-            className="btn btn-outline"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '0.45rem 1rem',
-              fontSize: '12.5px',
-              fontWeight: '700'
-            }}
-          >
-            <Printer size={15} style={{ color: 'var(--color-navy)' }} />
-            <span>{language === 'kn' ? `ಪಂಚ #${activeConsentPanch} ಒಪ್ಪಿಗೆ ಪತ್ರ PDF ಮುದ್ರಿಸಿ / ಪರಿಶೀಲಿಸಿ` : `View / Print Panch #${activeConsentPanch} Consent PDF`}</span>
-          </button>
-        </div>
+        {!isEvidenceCollapsed && (
+          <div style={{ padding: '1.25rem 1.5rem' }}>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleAddEvidenceFiles}
+              accept={getAcceptTypes()}
+              multiple
+              style={{ display: 'none' }}
+            />
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+              <button
+                type="button"
+                onClick={() => handleCategoryUploadClick('documents')}
+                className="btn btn-outline"
+                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+              >
+                <FileText size={15} style={{ color: '#0284c7' }} />
+                <span>{language === 'kn' ? '+ ದಾಖಲೆ / PDF ಸೇರಿಸಿ' : '+ Add Document / PDF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleCategoryUploadClick('images')}
+                className="btn btn-outline"
+                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+              >
+                <Camera size={15} style={{ color: '#16a34a' }} />
+                <span>{language === 'kn' ? '+ ಫೋಟೋ ಸೇರಿಸಿ' : '+ Add Photo'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleCategoryUploadClick('videos')}
+                className="btn btn-outline"
+                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+              >
+                <Video size={15} style={{ color: '#dc2626' }} />
+                <span>{language === 'kn' ? '+ CCTV ವೀಡಿಯೊ ಸೇರಿಸಿ' : '+ Add CCTV Video'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleCategoryUploadClick('audio')}
+                className="btn btn-outline"
+                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+              >
+                <Mic size={15} style={{ color: '#9333ea' }} />
+                <span>{language === 'kn' ? '+ ಆಡಿಯೋ ಕ್ಲಿಪ್ ಸೇರಿಸಿ' : '+ Add Audio Clip'}</span>
+              </button>
+            </div>
+
+            {uploadedFiles.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                {uploadedFiles.map((f, i) => {
+                  const cat = f.category || f.type || 'documents';
+                  let badgeBg = '#e0f2fe';
+                  let badgeText = '#0369a1';
+                  let IconComp = FileText;
+                  if (cat === 'images' || cat === 'image') { badgeBg = '#dcfce7'; badgeText = '#15803d'; IconComp = Camera; }
+                  else if (cat === 'videos' || cat === 'video') { badgeBg = '#fee2e2'; badgeText = '#b91c1c'; IconComp = Video; }
+                  else if (cat === 'audio') { badgeBg = '#f3e8ff'; badgeText = '#7e22ce'; IconComp = Mic; }
+
+                  const fileUrl = f.uri || f.url || '';
+                  const resolvedUrl = fileUrl.startsWith('http') ? fileUrl : `${API_BASE_URL}${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`;
+                  const shaShort = f.sha256_hash ? `${f.sha256_hash.slice(0, 10)}...${f.sha256_hash.slice(-8)}` : null;
+
+                  return (
+                    <div
+                      key={i}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        backgroundColor: 'var(--color-off-white)',
+                        border: '1px solid var(--color-border)',
+                        padding: '0.65rem 0.95rem',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '220px' }}>
+                        <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.2rem 0.45rem', borderRadius: '4px', fontSize: '10px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <IconComp size={12} />
+                          {String(cat).toUpperCase()}
+                        </span>
+                        <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>{f.name || f.filename}</span>
+                        <span style={{ color: '#64748b', fontSize: '11px' }}>
+                          ({f.size ? (f.size > 1024 * 1024 ? `${(f.size / (1024 * 1024)).toFixed(2)} MB` : `${(f.size / 1024).toFixed(1)} KB`) : 'File'})
+                        </span>
+                        {shaShort && (
+                          <span style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '0.15rem 0.35rem', borderRadius: '4px', fontSize: '9.5px', fontFamily: 'monospace', color: '#475569' }}>
+                            SHA-256: {shaShort}
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                        {fileUrl && (
+                          <a
+                            href={resolvedUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: '#0284c7', fontSize: '11.5px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', textDecoration: 'none' }}
+                          >
+                            <ExternalLink size={13} />
+                            <span>{language === 'kn' ? 'ಪರಿಶೀಲಿಸಿ' : 'View'}</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveEvidenceFile(i)}
+                          style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '11.5px', fontWeight: '600' }}
+                        >
+                          <Trash2 size={13} />
+                          <span>{language === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ padding: '1rem', border: '1px dashed var(--color-border)', borderRadius: '8px', fontSize: '12px', color: '#64748b', textAlign: 'center', background: '#fafafa' }}>
+                {language === 'kn'
+                  ? 'ಯಾವುದೇ ಪೂರಕ ದಾಖಲೆಗಳು / ಫೋಟೋಗಳನ್ನು ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ (ಐಚ್ಛಿಕ).'
+                  : 'No supporting evidence attached yet (Optional).'}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* ── Bottom Action Dock Bar ────────────────────────────────────────── */}
+      {/* ── Main Split-Screen Workstation Layout (Matching Step 4) ──────────── */}
+      <div className="step5-grid-container">
+
+        {/* ── Left Editor Column: Section-by-Section Cards ──────────────────── */}
+        <div className="step5-editor-panel">
+
+          {/* Mode Switcher: Notice vs Consent Tabs */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '8px',
+            background: '#e2e8f0',
+            padding: '4px',
+            borderRadius: '10px'
+          }}>
+            <button
+              type="button"
+              onClick={() => setActiveDocTab('notice')}
+              style={{
+                border: 'none',
+                background: activeDocTab === 'notice' ? '#ffffff' : 'transparent',
+                color: activeDocTab === 'notice' ? 'var(--color-navy)' : '#475569',
+                fontWeight: '800',
+                fontSize: '13px',
+                padding: '0.65rem 0.5rem',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                boxShadow: activeDocTab === 'notice' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <FileBadge size={16} style={{ color: activeDocTab === 'notice' ? 'var(--color-saffron)' : '#64748b' }} />
+              <span>{language === 'kn' ? 'ಪಂಚರಿಗೆ ನೋಟೀಸ್ (Sec 179 BNSS)' : 'Panch Notice (Sec 179)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveDocTab('consent')}
+              style={{
+                border: 'none',
+                background: activeDocTab === 'consent' ? '#ffffff' : 'transparent',
+                color: activeDocTab === 'consent' ? 'var(--color-navy)' : '#475569',
+                fontWeight: '800',
+                fontSize: '13px',
+                padding: '0.65rem 0.5rem',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                boxShadow: activeDocTab === 'consent' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <FileText size={16} style={{ color: activeDocTab === 'consent' ? '#16a34a' : '#64748b' }} />
+              <span>{language === 'kn' ? 'ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ (KSP Form 29)' : 'Panch Consent (Form 29)'}</span>
+            </button>
+          </div>
+
+          {/* Panch Witness Sub-Selector (Panch 1 vs Panch 2) */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            background: '#ffffff',
+            border: '1px solid var(--color-border)',
+            borderRadius: '10px',
+            padding: '0.75rem 1rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Users size={16} style={{ color: 'var(--color-navy)' }} />
+              <span style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--color-navy)' }}>
+                {language === 'kn' ? 'ಪಂಚರ ಆಯ್ಕೆ:' : 'Active Witness:'}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setActivePanchOrder(1)}
+                style={{
+                  border: 'none',
+                  background: activePanchOrder === 1 ? 'var(--color-navy)' : '#f1f5f9',
+                  color: activePanchOrder === 1 ? '#ffffff' : '#334155',
+                  fontWeight: '700',
+                  fontSize: '12px',
+                  padding: '0.45rem 1rem',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <UserCheck size={14} />
+                <span>{language === 'kn' ? 'ಪಂಚರು #೧ (Panch 1)' : 'Panch #1'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActivePanchOrder(2)}
+                style={{
+                  border: 'none',
+                  background: activePanchOrder === 2 ? 'var(--color-navy)' : '#f1f5f9',
+                  color: activePanchOrder === 2 ? '#ffffff' : '#334155',
+                  fontWeight: '700',
+                  fontSize: '12px',
+                  padding: '0.45rem 1rem',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <UserCheck size={14} />
+                <span>{language === 'kn' ? 'ಪಂಚರು #೨ (Panch 2)' : 'Panch #2'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* ── CARD 1: Police Station, Place & Issue Date ──────────────────── */}
+          <div className="step5-section-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+              <Building size={16} style={{ color: 'var(--color-navy)' }} />
+              <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                {language === 'kn' ? '೧. ಠಾಣೆ, ಸ್ಥಳ & ದಿನಾಂಕ (Station, Place & Date)' : '1. Police Station, Place & Date'}
+              </h4>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆಯ ಹೆಸರು:' : 'Police Station Name:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={docket.police_station_name}
+                  onChange={(e) => handleDocketFieldChange('police_station_name', e.target.value)}
+                  placeholder="ಉದಾ: ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಸ್ಥಳ (Issue Place):' : 'Place:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={docket.place}
+                  onChange={(e) => handleDocketFieldChange('place', e.target.value)}
+                  placeholder="ಉದಾ: ಬೆಳಗಾವಿ"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ನೋಟಿಸ್ / ಒಪ್ಪಿಗೆ ದಿನಾಂಕ:' : 'Date (DD-MM-YYYY):'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={activeDocTab === 'notice' ? companionDocs.notice_date : companionDocs.consent_date}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCompanionDocs(prev => ({
+                      ...prev,
+                      [activeDocTab === 'notice' ? 'notice_date' : 'consent_date']: val
+                    }));
+                  }}
+                  placeholder="DD-MM-YYYY"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ── CARD 2: Panch Witness Demographics (Syncs Live with Right Preview) ─ */}
+          <div className="step5-section-card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Users size={16} style={{ color: 'var(--color-navy)' }} />
+                <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                  {language === 'kn' ? `೨. ಪಂಚರು #${activePanchOrder} ರವರ ವೈಯಕ್ತಿಕ ವಿವರ` : `2. Panch #${activePanchOrder} Full Demographics`}
+                </h4>
+              </div>
+              <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
+                {language === 'kn' ? '● ಲೈವ್ ಸಿಂಕ್ ಸಕ್ರಿಯವಾಗಿದೆ' : '● Live-syncs to preview'}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಪಂಚರ ಪೂರ್ಣ ಹೆಸರು (Full Name):' : 'Panch Full Name:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={currentPanch.full_name || ''}
+                  onChange={(e) => handlePanchFieldChange('full_name', e.target.value)}
+                  placeholder="ಶ್ರೀ/ಶ್ರೀಮತಿ ಹೆಸರು"
+                  style={{ fontWeight: '700' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ತಂದೆ / ಗಂಡನ ಹೆಸರು:' : 'Father / Husband Name:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={currentPanch.father_name || ''}
+                  onChange={(e) => handlePanchFieldChange('father_name', e.target.value)}
+                  placeholder="ತಂದೆಯ ಹೆಸರು"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ವಯಸ್ಸು (Age):' : 'Age:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={currentPanch.age || ''}
+                  onChange={(e) => handlePanchFieldChange('age', e.target.value)}
+                  placeholder="ಉದಾ: 35"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಜಾತಿ (Caste):' : 'Caste:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={currentPanch.caste || ''}
+                  onChange={(e) => handlePanchFieldChange('caste', e.target.value)}
+                  placeholder="ಉದಾ: ಹಿಂದೂ ಲಿಂಗಾಯತ"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಕಸುಬು / ಉದ್ಯೋಗ (Occupation):' : 'Occupation:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={currentPanch.occupation || ''}
+                  onChange={(e) => handlePanchFieldChange('occupation', e.target.value)}
+                  placeholder="ಉದಾ: ವ್ಯಾಪಾರ / ಕೂಲಿ"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (Mobile No):' : 'Mobile Number:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={currentPanch.mobile_number || ''}
+                  onChange={(e) => handlePanchFieldChange('mobile_number', e.target.value)}
+                  placeholder="10-digit mobile"
+                />
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ವಾಸಸ್ಥಳ ವಿಳಾಸ (Residential Address):' : 'Full Residential Address:'}
+                </label>
+                <textarea
+                  rows={2}
+                  className="step5-input-field"
+                  value={currentPanch.address || ''}
+                  onChange={(e) => handlePanchFieldChange('address', e.target.value)}
+                  placeholder="ಮನೆ ಸಂಖ್ಯೆ, ಓಣಿ, ಗ್ರಾಮ/ನಗರ, ತಾಲೂಕು, ಜಿಲ್ಲೆ"
+                  style={{ resize: 'vertical' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ── CARD 3: Case Information ────────────────────────────────────── */}
+          <div className="step5-section-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+              <Shield size={16} style={{ color: 'var(--color-navy)' }} />
+              <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                {language === 'kn' ? '೩. ಪ್ರಕರಣದ ವಿವರ (Case Meta)' : '3. Case & Crime Details'}
+              </h4>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಅಪರಾಧ ಸಂಖ್ಯೆ (Crime No):' : 'Crime Number:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={docket.crime_number}
+                  onChange={(e) => handleDocketFieldChange('crime_number', e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಅಪರಾಧ ವರ್ಷ (Year):' : 'Crime Year:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={docket.crime_year}
+                  onChange={(e) => handleDocketFieldChange('crime_year', e.target.value)}
+                />
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಕಾನೂನು ಕಲಂಗಳು (Sections of Law):' : 'Sections of Law:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={docket.sections_of_law}
+                  onChange={(e) => handleDocketFieldChange('sections_of_law', e.target.value)}
+                />
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಫಿರ್ಯಾದುದಾರರ ಹೆಸರು (Complainant Name):' : 'Complainant Name:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={docket.complainant_name}
+                  onChange={(e) => handleDocketFieldChange('complainant_name', e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ── CARD 4: Substantive Requisition / Consent Prose ─────────────── */}
+          <div className="step5-section-card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Edit3 size={16} style={{ color: 'var(--color-navy)' }} />
+                <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                  {activeDocTab === 'notice'
+                    ? (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರಿಗೆ ನೋಟೀಸ್ ಆದೇಶ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Notice Requisition Prose`)
+                    : (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರ ಒಪ್ಪಿಗೆ ಮುಚ್ಚಳಿಕೆ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Consent Undertaking Prose`)}
+                </h4>
+              </div>
+              <span style={{ fontSize: '11px', color: '#64748b' }}>
+                {currentProseText.length} {language === 'kn' ? 'ಅಕ್ಷರಗಳು' : 'characters'}
+              </span>
+            </div>
+
+            <textarea
+              rows={8}
+              className="step5-textarea-field"
+              value={currentProseText}
+              onChange={(e) => handleCurrentProseChange(e.target.value)}
+              placeholder={activeDocTab === 'notice' ? 'ಪಂಚರಿಗೆ ನೀಡುವ ಆದೇಶ ಹಾಗೂ ಹಾಜರಾತಿ ಒಕ್ಕಣೆ...' : 'ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಮುಚ್ಚಳಿಕೆ...'}
+            />
+            <p style={{ margin: '6px 0 0 0', fontSize: '11px', color: '#64748b' }}>
+              {activeDocTab === 'notice'
+                ? 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ ಅಧಿಕೃತ ನೋಟೀಸ್ ಹಾಳೆಯ ಕೇಂದ್ರ ಭಾಗದಲ್ಲಿ ನೈಜ ಸಮಯದಲ್ಲಿ ಮೂಡುತ್ತದೆ.'
+                : 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ KSP ನಮೂನೆ ೨೯ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಮುಖ್ಯ ಒಕ್ಕಣೆಯಾಗಿ ಮೂಡುತ್ತದೆ.'}
+            </p>
+          </div>
+
+          {/* ── CARD 5: Investigating Officer & Signature Authority ─────────── */}
+          <div className="step5-section-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+              <UserCheck size={16} style={{ color: 'var(--color-navy)' }} />
+              <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                {language === 'kn' ? '೫. ತನಿಖಾಧಿಕಾರಿಗಳು / ಸಹಿ ಪ್ರಾಧಿಕಾರದ ವಿವರ' : '5. Investigating Officer Authority'}
+              </h4>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಅಧಿಕಾರಿಯ ಹೆಸರು (I.O. Name):' : 'Officer Name:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={ioDetails.name}
+                  onChange={(e) => handleIoFieldChange('name', e.target.value)}
+                  placeholder="ಎಸ್. ಬಿ. ಪಾಟೀಲ"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಪದನಾಮ (Designation):' : 'Designation:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={ioDetails.designation}
+                  onChange={(e) => handleIoFieldChange('designation', e.target.value)}
+                  placeholder="ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)"
+                />
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  {language === 'kn' ? 'ಠಾಣೆಯ ವಿವರ (Station):' : 'Station:'}
+                </label>
+                <input
+                  type="text"
+                  className="step5-input-field"
+                  value={ioDetails.station_name}
+                  onChange={(e) => handleIoFieldChange('station_name', e.target.value)}
+                  placeholder="ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ ನಗರ"
+                />
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        {/* ── Right Preview Column: Authentic White Paper Sheet ────────────── */}
+        <div className="step5-preview-panel">
+
+          {/* Quick Action Toolbar */}
+          <div style={{
+            width: '100%',
+            maxWidth: '210mm',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '1rem',
+            flexWrap: 'wrap',
+            gap: '0.75rem'
+          }}>
+            <div style={{
+              background: activeDocTab === 'notice' ? 'rgba(240, 140, 50, 0.15)' : 'rgba(34, 197, 94, 0.15)',
+              border: activeDocTab === 'notice' ? '1px solid var(--color-saffron)' : '1px solid #22c55e',
+              color: '#ffffff',
+              padding: '0.35rem 0.85rem',
+              borderRadius: '20px',
+              fontSize: '12px',
+              fontWeight: '700',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}>
+              {activeDocTab === 'notice' ? <FileBadge size={14} color="var(--color-saffron)" /> : <FileText size={14} color="#22c55e" />}
+              <span>
+                {activeDocTab === 'notice'
+                  ? (language === 'kn' ? `ಅಧಿಕೃತ ನೋಟೀಸ್ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Official Notice Preview • Panch #${activePanchOrder}`)
+                  : (language === 'kn' ? `ನಮೂನೆ ೨೯ ಒಪ್ಪಿಗೆ ಪತ್ರ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Form 29 Consent Preview • Panch #${activePanchOrder}`)}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                type="button"
+                onClick={handleCopyDocumentText}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  color: '#ffffff',
+                  padding: '0.4rem 0.85rem',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Copy size={13} />
+                <span>{language === 'kn' ? 'ಪಠ್ಯ ನಕಲಿಸಿ' : 'Copy'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => activeDocTab === 'notice' ? handlePrintNotice(activePanchOrder) : handlePrintConsent(activePanchOrder)}
+                style={{
+                  background: 'var(--color-saffron)',
+                  border: 'none',
+                  color: 'var(--color-navy)',
+                  padding: '0.4rem 1rem',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 2px 6px rgba(240, 140, 50, 0.4)'
+                }}
+              >
+                <Printer size={14} />
+                <span>
+                  {activeDocTab === 'notice'
+                    ? (language === 'kn' ? `ನೋಟೀಸ್ PDF ಮುದ್ರಿಸಿ` : `Print Notice PDF`)
+                    : (language === 'kn' ? `ಒಪ್ಪಿಗೆ ಪತ್ರ PDF ಮುದ್ರಿಸಿ` : `Print Consent PDF`)}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* ── THE PAPER DOCKET (100% PURE KANNADA OFFICIAL LEGAL LAYOUT) ───── */}
+          <div className="step5-paper-document">
+            {activeDocTab === 'notice' ? (
+              /* ── NOTICE DOCKET (VTU PAGE 2 AUTHENTIC STANDARD) ── */
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
+                <div>
+                  {/* Top Right: Station & Date */}
+                  <div style={{ textAlign: 'right', marginBottom: '2rem', lineHeight: '1.6' }}>
+                    <div style={{ fontWeight: '700', fontSize: '13.5px' }}>{docket.police_station_name || docket.place}</div>
+                    <div style={{ fontSize: '13px' }}>ದಿನಾಂಕ: <strong>{companionDocs.notice_date}</strong></div>
+                    <div style={{ fontSize: '12.5px', color: '#475569' }}>ಸ್ಥಳ: {docket.place}</div>
+                  </div>
+
+                  {/* Top Center Title */}
+                  <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+                    <h3 style={{
+                      margin: '0 0 4px 0',
+                      fontSize: '17px',
+                      fontWeight: '800',
+                      letterSpacing: '0.04em',
+                      textDecoration: 'underline'
+                    }}>
+                      -: ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟೀಸ್ :-
+                    </h3>
+                    <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155' }}>
+                      (ಕಲಂ ೧೭೯ ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೦೦(೪) ಸಿಆರ್‌ಪಿಸಿ)
+                    </div>
+                  </div>
+
+                  {/* Case Reference Line */}
+                  <div style={{
+                    background: '#f8fafc',
+                    borderLeft: '3px solid var(--color-navy)',
+                    padding: '0.6rem 0.85rem',
+                    marginBottom: '1.5rem',
+                    fontSize: '12.5px',
+                    lineHeight: '1.6'
+                  }}>
+                    <div><strong>ವಿಷಯ:</strong> {docket.police_station_name} ಅಪರಾಧ ಸಂಖ್ಯೆ: <strong>{docket.crime_number}/{docket.crime_year}</strong> ಕಲಂ: <strong>{docket.sections_of_law}</strong> ನೇದ್ದರಲ್ಲಿ ಪಂಚರಾಗಿ ಹಾಜರಿರುವ ಬಗ್ಗೆ.</div>
+                    <div><strong>ಉಲ್ಲೇಖ:</strong> ಫಿರ್ಯಾದುದಾರರಾದ <strong>{docket.complainant_name}</strong> ರವರ ದೂರು.</div>
+                  </div>
+
+                  {/* Substantive Requisition Paragraph */}
+                  <div style={{
+                    margin: '1.5rem 0 2.5rem 0',
+                    lineHeight: '2.1',
+                    textAlign: 'justify',
+                    fontSize: '14px',
+                    color: '#0f172a'
+                  }}>
+                    {currentProseText || (
+                      <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
+                        (ಪಂಚರಿಗೆ ನೀಡುವ ಆದೇಶ ಹಾಗೂ ಹಾಜರಾತಿ ವಿವರಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Sign-off & Addressee */}
+                <div>
+                  {/* Top of bottom: Right side IO signature */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '3rem' }}>
+                    <div style={{ textAlign: 'center', minWidth: '220px' }}>
+                      <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '35px' }}>ತಮ್ಮ ನಂಬಿಕೆಯ,</div>
+                      <div style={{ fontWeight: '800', fontSize: '14.5px', color: 'var(--color-navy)' }}>ತನಿಖಾಧಿಕಾರಿಗಳು</div>
+                      <div style={{ fontSize: '13px', fontWeight: '700' }}>({ioDetails.name})</div>
+                      <div style={{ fontSize: '12px', color: '#334155' }}>{ioDetails.designation}</div>
+                      <div style={{ fontSize: '11.5px', color: '#475569' }}>{ioDetails.station_name}</div>
+                    </div>
+                  </div>
+
+                  {/* Bottom Left Addressee Block (VTU Standard) */}
+                  <div style={{ borderTop: '1px dashed #cbd5e1', paddingTop: '1.25rem', fontSize: '12.5px', lineHeight: '1.7' }}>
+                    <div style={{ fontWeight: '800', fontSize: '13.5px', color: 'var(--color-navy)', marginBottom: '4px' }}>
+                      ಇವರಿಗೆ:
+                    </div>
+                    <div style={{ fontWeight: '700', fontSize: '13.5px' }}>
+                      {currentPanch.full_name || '...................................................'}
+                    </div>
+                    {currentPanch.father_name && <div>ತಂದೆ / ಗಂಡ: {currentPanch.father_name}</div>}
+                    <div>
+                      {currentPanch.age ? `ವಯಸ್ಸು: ${currentPanch.age} ವರ್ಷ` : 'ವಯಸ್ಸು: ........ ವರ್ಷ'},{' '}
+                      {currentPanch.caste ? `ಜಾತಿ: ${currentPanch.caste}` : 'ಜಾತಿ: ........'},{' '}
+                      {currentPanch.occupation ? `ಕಸುಬು: ${currentPanch.occupation}` : 'ಕಸುಬು: ........'}
+                    </div>
+                    <div>ವಾಸ: {currentPanch.address || '...............................................................................................'}</div>
+                    {currentPanch.mobile_number && <div>ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: {currentPanch.mobile_number}</div>}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* ── CONSENT DOCKET (VTU PAGE 3 AUTHENTIC KSP FORM 29) ── */
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
+                <div>
+                  {/* Top Center Title */}
+                  <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '700', letterSpacing: '0.08em', color: '#475569' }}>
+                      ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್
+                    </div>
+                    <div style={{ fontSize: '12.5px', fontWeight: '800', color: 'var(--color-navy)', marginTop: '2px' }}>
+                      ನಮೂನೆ ಸಂಖ್ಯೆ: ೨೯ (KSP FORM 29)
+                    </div>
+                    <h3 style={{
+                      margin: '6px 0 4px 0',
+                      fontSize: '17px',
+                      fontWeight: '800',
+                      letterSpacing: '0.04em',
+                      textDecoration: 'underline'
+                    }}>
+                      -: ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ :-
+                    </h3>
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
+                      [ಕಲಂ ೧೯೦(೨) ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೭೦(೨) ಸಿಆರ್‌ಪಿಸಿ]
+                    </div>
+                  </div>
+
+                  {/* To Addressee Block */}
+                  <div style={{ marginBottom: '1.25rem', fontSize: '13px', lineHeight: '1.6' }}>
+                    <div style={{ fontWeight: '800' }}>ಗೆ,</div>
+                    <div style={{ fontWeight: '700' }}>ಮಾನ್ಯ ತನಿಖಾಧಿಕಾರಿಗಳು / ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು,</div>
+                    <div>{docket.police_station_name}.</div>
+                  </div>
+
+                  {/* Declarant Preamble */}
+                  <div style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '6px',
+                    padding: '0.75rem 1rem',
+                    marginBottom: '1.25rem',
+                    fontSize: '13px',
+                    lineHeight: '1.7'
+                  }}>
+                    <div>
+                      <strong>ಪಂಚರಾದ ನಾನು:</strong>{' '}
+                      <span style={{ fontWeight: '800', color: 'var(--color-navy)' }}>
+                        {currentPanch.full_name || '...................................................'}
+                      </span>
+                      {currentPanch.father_name ? `, ತಂದೆ: ${currentPanch.father_name}` : ''}, ವಯಸ್ಸು:{' '}
+                      {currentPanch.age ? `${currentPanch.age} ವರ್ಷ` : '........'}, ಜಾತಿ:{' '}
+                      {currentPanch.caste || '........'}, ಕಸುಬು:{' '}
+                      {currentPanch.occupation || '........'}, ಸಾಕಿನ್:{' '}
+                      {currentPanch.address || '....................................................................'}
+                      {currentPanch.mobile_number ? `, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: ${currentPanch.mobile_number}` : ''}.
+                    </div>
+                  </div>
+
+                  {/* Case Reference Subject */}
+                  <div style={{
+                    borderLeft: '3px solid #16a34a',
+                    padding: '0.45rem 0.75rem',
+                    marginBottom: '1.5rem',
+                    fontSize: '12.5px',
+                    lineHeight: '1.6',
+                    background: '#f0fdf4'
+                  }}>
+                    <div>
+                      <strong>ವಿಷಯ:</strong> {docket.police_station_name} ಅಪರಾಧ ಸಂಖ್ಯೆ:{' '}
+                      <strong>{docket.crime_number}/{docket.crime_year}</strong> ಕಲಂ:{' '}
+                      <strong>{docket.sections_of_law}</strong> ನೇದ್ದರ ತನಿಖೆಯಲ್ಲಿ ಪಂಚರಾಗಿ ಸ್ವಯಂಪ್ರೇರಿತನಾಗಿ ಹಾಜರಿದ್ದು ಸಾಕ್ಷ್ಯ ನುಡಿಯಲು ಒಪ್ಪಿಗೆ ನೀಡುವ ಬಗ್ಗೆ.
+                    </div>
+                  </div>
+
+                  {/* Substantive Undertaking Prose */}
+                  <div style={{
+                    margin: '1.5rem 0 2.5rem 0',
+                    lineHeight: '2.1',
+                    textAlign: 'justify',
+                    fontSize: '14px',
+                    color: '#0f172a'
+                  }}>
+                    {currentProseText || (
+                      <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
+                        (ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಮುಚ್ಚಳಿಕೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Attestation and Signatures */}
+                <div>
+                  {/* Attestation Note */}
+                  <div style={{
+                    background: '#fafaf9',
+                    border: '1px solid #e7e5e4',
+                    padding: '0.65rem 0.95rem',
+                    borderRadius: '4px',
+                    fontSize: '11.5px',
+                    lineHeight: '1.6',
+                    textAlign: 'center',
+                    marginBottom: '2rem',
+                    color: '#44403c',
+                    fontStyle: 'italic'
+                  }}>
+                    "ಈ ಮೇಲ್ಕಂಡ ಒಪ್ಪಿಗೆ ಪತ್ರವನ್ನು ನಾನು ಖುದ್ದಾಗಿ ಓದಿ / ನನಗೆ ಕನ್ನಡದಲ್ಲಿ ಓದಿ ಹೇಳಿ ತಿಳಿಸಲಾಗಿದ್ದು, ಎಲ್ಲ ವಿವರಗಳು ಸತ್ಯವೆಂದು ಒಪ್ಪಿ ನನ್ನ ಸ್ವಂತ ಸಹಿ ಮಾಡಿರುತ್ತೇನೆ."
+                  </div>
+
+                  {/* Bottom Dual Signatures & Location */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem' }}>
+                    <div style={{ fontSize: '13px', lineHeight: '1.7' }}>
+                      <div>ಸ್ಥಳ: <strong>{docket.place}</strong></div>
+                      <div>ದಿನಾಂಕ: <strong>{companionDocs.consent_date}</strong></div>
+                    </div>
+
+                    <div style={{ textAlign: 'center', minWidth: '200px' }}>
+                      <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '35px' }}>ತಮ್ಮ ವಿಶ್ವಾಸಿ,</div>
+                      <div style={{ fontWeight: '800', fontSize: '13.5px', color: 'var(--color-navy)' }}>ಪಂಚರ ಸಹಿ</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: '700' }}>
+                        ({currentPanch.full_name ? currentPanch.full_name.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+/g, '') : '......................'})
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* IO Verification / Receipt */}
+                  <div style={{ marginTop: '2rem', paddingTop: '1rem', borderTop: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'flex-end' }}>
+                    <div style={{ textAlign: 'center', minWidth: '220px' }}>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', marginBottom: '25px' }}>ನನ್ನ ಸಮಕ್ಷಮ ಸ್ವೀಕರಿಸಲಾಯಿತು:</div>
+                      <div style={{ fontWeight: '800', fontSize: '13px', color: 'var(--color-navy)' }}>ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ</div>
+                      <div style={{ fontSize: '12px', fontWeight: '700' }}>({ioDetails.name}, {ioDetails.designation})</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+        </div>
+
+      </div>
+
+      {/* ── Bottom Action Dock Bar ──────────────────────────────────────────── */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -1256,7 +1849,7 @@ export const Step5_EvidenceAndPanchDocs = ({
         </div>
       </div>
 
-      {/* ── File Type Error Modal (Exact Match to Complaint Module) ───────── */}
+      {/* ── File Type Error Modal (Exact Match to Complaint Module) ─────────── */}
       {fileErrorModal.show && (
         <div style={{
           position: 'fixed',

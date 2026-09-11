@@ -331,7 +331,7 @@ def generate_fallback_companion_docs(
 ) -> dict:
     """
     Generates authentic VTU-compliant Kannada sentences for Police Notice (Sec 179 BNSS)
-    and Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS).
+    and Panch Consent Letter (KSP Form 29 / Sec 190(2) BNSS).
     Serves as an instant reliable fallback if AI is offline or returns incomplete companion keys.
     """
     fir = fir_metadata or {}
@@ -364,20 +364,29 @@ def generate_fallback_companion_docs(
     p2_addr = p2.get("address") or "ಬೆಳಗಾವಿ"
     p2_mob = p2.get("mobile_number") or ""
 
-    # Case-specific action phrase
+    # Type-specific action and consent phrasing for ALL Panchanama types
     ptype = (panchanama_type or "spot_panchanama").lower()
     if "vehicle" in ptype or "seizure" in ptype:
-        act_phrase = f"ಪ್ರಕರಣದಲ್ಲಿ ಭಾಗಿಯಾದ ವಾಹನವನ್ನು ಪರಿಶೀಲಿಸಿ, ಅದರ ನಂಬರ್ ಹಾಗೂ ಬಿಡಿಭಾಗಗಳ ಸ್ಥಿತಿಗತಿ ದಾಖಲಿಸಿ ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
-        consent_act = f"ಭಾಗಿಯಾದ ವಾಹನವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
-    elif "search" in ptype or "raid" in ptype:
-        act_phrase = f"ಅಪರಾಧ ಕೃತ್ಯ ನಡೆದ ಸ್ಥಳದ ಶೋಧನಾ ಕಾರ್ಯ ನಡೆಸಿ ಸಂಶಯಾಸ್ಪದ ಮುದ್ದೇಮಾಲು ಜಪ್ತಿ ಪಂಚನಾಮೆ ಮಾಡಲು"
-        consent_act = f"ಶೋಧನಾ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ ಮುದ್ದೇಮಾಲು ವಶಪಡಿಸಿಕೊಳ್ಳುವ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
-    elif "digital" in ptype:
-        act_phrase = f"ವಶಪಡಿಸಿಕೊಂಡ ಡಿಜಿಟಲ್ ಸಾಕ್ಷ್ಯ ಹಾಗೂ ಮೊಬೈಲ್ ಸಾಧನದ ಹ್ಯಾಶ್ ಮೌಲ್ಯ ದಾಖಲಿಸಿ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಮಾಡಲು"
-        consent_act = f"ಡಿಜಿಟಲ್ ಸಾಧನವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+        act_phrase = f"ಪ್ರಕರಣದಲ್ಲಿ ಅಪರಾಧ ಕೃತ್ಯಕ್ಕೆ ಬಳಸಲಾದ / ಕಳ್ಳತನವಾದ ವಾಹನವನ್ನು (ನೋಂದಣಿ ಸಂಖ್ಯೆ, ಎಂಜಿನ್ ನಂ, ಚಾಸಿಸ್ ನಂ, ಬಣ್ಣ, ಮಾದರಿ) ಸ್ಥಳದಲ್ಲಿ ತಪಾಸಣೆ ನಡೆಸಿ, ವಾಹನದ ಬಿಡಿಭಾಗಗಳ ಸ್ಥಿತಿಗತಿ ಹಾಗೂ ಮೌಲ್ಯವನ್ನು ದಾಖಲಿಸಿ ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
+        consent_act = f"ಭಾಗಿಯಾದ ವಾಹನವನ್ನು ಖುದ್ದಾಗಿ ಪರಿಶೀಲಿಸಿ, ತಪಾಸಣೆ ನಡೆಸಿ ಸವಿಸ್ತಾರ ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+    elif "weapon" in ptype or "recovery" in ptype:
+        act_phrase = f"ಆರೋಪಿತನು ನೀಡಿದ ಸ್ವಯಂಪ್ರೇರಿತ ಹೇಳಿಕೆಯಂತೆ (Sec 23 BSA / Sec 27 Evidence Act) ಅಪರಾಧ ಕೃತ್ಯಕ್ಕೆ ಬಳಸಿದ ಮಾರಕಾಸ್ತ್ರ / ಕಳ್ಳತನವಾದ ಮುದ್ದೇಮಾಲನ್ನು ಬಚ್ಚಿಟ್ಟ ಸ್ಥಳದಿಂದ ಹಾಜರುಪಡಿಸುವ ಜಪ್ತಿ ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
+        consent_act = f"ಆರೋಪಿತನು ತೋರಿಸಿದ ಸ್ಥಳಕ್ಕೆ ತೆರಳಿ ಮುದ್ದೇಮಾಲು / ಆಯುಧ ವಶಪಡಿಸಿಕೊಳ್ಳುವ ಜಪ್ತಿ ಪಂಚನಾಮೆಯನ್ನು ಬರೆಸಿಕೊಡಲು"
+    elif "search" in ptype or "raid" in ptype or "gambling" in ptype or "liquor" in ptype:
+        act_phrase = f"ಅಕ್ರಮ ಚಟುವಟಿಕೆ / ಜೂಜಾಟ / ಅಕ್ರಮ ಮದ್ಯ ಮಾರಾಟದ ಸ್ಥಳದ ಮೇಲೆ ದಿಢೀರ್ ಶೋಧನಾ ಹಾಗೂ ದಾಳಿ ನಡೆಸಿ, ನಗದು ಹಣ ಹಾಗೂ ಸಾಮಗ್ರಿಗಳನ್ನು ವಶಪಡಿಸಿಕೊಳ್ಳುವ ರೇಡ್ ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು (Sec 103/185 BNSS)"
+        consent_act = f"ಪೊಲೀಸರು ನಡೆಸಿದ ದಿಢೀರ್ ದಾಳಿ, ಸ್ಥಳದಲ್ಲಿದ್ದ ವ್ಯಕ್ತಿಗಳ ಶೋಧನೆ ಹಾಗೂ ಸಾಮಗ್ರಿಗಳ ಜಪ್ತಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಖುದ್ದಾಗಿ ವೀಕ್ಷಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+    elif "ndps" in ptype or "narcotic" in ptype or "ganja" in ptype:
+        act_phrase = f"ಎನ್‌ಡಿಪಿಎಸ್ ಕಾಯ್ದೆಯನ್ವಯ (Sec 50 NDPS Act) ಅನುಮಾನಾಸ್ಪದ ವ್ಯಕ್ತಿಯ ಶೋಧನೆ ನಡೆಸಿ, ವಶಪಡಿಸಿಕೊಂಡ ಮಾದಕ ವಸ್ತು (ಗಾಂಜಾ), ತೂಕ ತಪಾಸಣೆ, ಪರೀಕ್ಷಾ ಕಿಟ್ ಬಳಕೆ, ಮಾದರಿ ಪ್ಯಾಕೆಟ್‌ಗಳ ಬೇರ್ಪಡಿಸುವಿಕೆ ಹಾಗೂ ಸೀಲಿಂಗ್ ಪ್ರಕ್ರಿಯೆಯ ಜಪ್ತಿ ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
+        consent_act = f"ಎನ್‌ಡಿಪಿಎಸ್ ಕಾಯ್ದೆಯ ಅನ್ವಯ ನಡೆದ ಶೋಧನೆ, ಗಾಂಜಾ ತೂಕ ಮತ್ತು ಸೀಲಿಂಗ್ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪ್ರತ್ಯಕ್ಷವಾಗಿ ವೀಕ್ಷಿಸಿ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+    elif "digital" in ptype or "mobile" in ptype or "cyber" in ptype:
+        act_phrase = f"ಅಪರಾಧ ಕೃತ್ಯಕ್ಕೆ ಬಳಸಲಾದ ಮೊಬೈಲ್ ಹ್ಯಾಂಡ್‌ಸೆಟ್, ಸಿಮ್ ಕಾರ್ಡ್ (IMEI ಸಂಖ್ಯೆ, ಮಾದರಿ) ತಪಾಸಿಸಿ, ಫ್ಯಾರಡೆ ಬ್ಯಾಗ್‌ನಲ್ಲಿ ಸೀಲ್ ಮಾಡಿ ಹ್ಯಾಷ್ ವ್ಯಾಲ್ಯೂ (Hash Value) ಪಡೆಯುವ ಡಿಜಿಟಲ್ ಜಪ್ತಿ ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು (Sec 94 BNSS)"
+        consent_act = f"ಡಿಜಿಟಲ್ ಸಾಧನ ಹಾಗೂ ಮೊಬೈಲ್ ಫೋನ್ ಪರಿಶೀಲಿಸಿ, ಹ್ಯಾಷ್ ವ್ಯಾಲ್ಯೂ ದಾಖಲಿಸಿ ಸವಿಸ್ತಾರ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+    elif "release" in ptype or "supurdnama" in ptype:
+        act_phrase = f"ಘನ ನ್ಯಾಯಾಲಯದ ಆದೇಶದಂತೆ ಜಪ್ತು ಮಾಡಿದ ಸ್ವತ್ತನ್ನು ಮೂಲ ಮಾಲೀಕರಿಗೆ ಷರತ್ತುಬದ್ಧ ಸುಪರ್ದಿಗೆ ಒಪ್ಪಿಸುವ ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಮಹಜರು ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು (Sec 497/503 BNSS)"
+        consent_act = f"ನ್ಯಾಯಾಲಯದ ಆದೇಶದಂತೆ ಮಾಲೀಕರಿಗೆ ಸ್ವತ್ತು ಹಸ್ತಾಂತರಿಸಿದ ಪ್ರಕ್ರಿಯೆಗೆ ಪಂಚ ಸಾಕ್ಷಿಯಾಗಿ ದೃಢೀಕರಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
     else:
-        act_phrase = f"ಫಿರ್ಯಾದಿದಾರರಾದ {comp_name} ರವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳದ ಸ್ಥಳ ಮಹಜರು ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
-        consent_act = f"ಫಿರ್ಯಾದಿದಾರರಾದ {comp_name} ರವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳವನ್ನು ನೋಡಿ, ಆ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಸ್ಥಳ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
+        act_phrase = f"ಫಿರ್ಯಾದಿದಾರರಾದ {comp_name} ರವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳದ (ಮನೆ/ಅಂಗಡಿ/ರಸ್ತೆ) ನಾಲ್ಕೂ ದಿಕ್ಕುಗಳ ಚಕ್‌ಬಂದಿ ಹಾಗೂ ಭೌತಿಕ ಲಕ್ಷಣಗಳನ್ನು ಕೂಲಂಕಷವಾಗಿ ಪರಿಶೀಲಿಸಿ ಸ್ಥಳ ಮಹಜರು ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು"
+        consent_act = f"ಫಿರ್ಯಾದಿದಾರರಾದ {comp_name} ರವರು ತೋರಿಸುವ ಅಪರಾಧ ಸ್ಥಳವನ್ನು ಖುದ್ದಾಗಿ ನೋಡಿ, ಸ್ಥಳದ ಸ್ಥಿತಿಗತಿಯ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಸ್ಥಳ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು"
 
     notice_p1 = (
         f"ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: {insp_date} ರಂದು {comp_name} {comp_age_str}{comp_addr} "
@@ -396,7 +405,7 @@ def generate_fallback_companion_docs(
         f"ನಾನು {p1_name}, ವಯಸ್ಸು: {p1_age} ವರ್ಷ, ಜಾತಿ: {p1_caste}, ಉದ್ಯೋಗ: {p1_occ}, ಸಾಕಿನ್: {p1_addr}{mob_str_1} ಆದ ನಾನು "
         f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
         f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
-        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
     )
 
     mob_str_2 = f", ಮೊಬೈಲ್: {p2_mob}" if p2_mob else ""
@@ -404,7 +413,7 @@ def generate_fallback_companion_docs(
         f"ನಾನು {p2_name}, ವಯಸ್ಸು: {p2_age} ವರ್ಷ, ಜಾತಿ: {p2_caste}, ಉದ್ಯೋಗ: {p2_occ}, ಸಾಕಿನ್: {p2_addr}{mob_str_2} ಆದ ನಾನು "
         f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
         f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
-        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
     )
 
     return {
@@ -426,8 +435,9 @@ def get_companion_docs_prompt(
     officer_details: dict = None
 ) -> str:
     """
-    Constructs a targeted prompt for Gemini 3.5 Flash to synthesize or re-synthesize
-    the authentic Kannada legal prose for Section 179 BNSS Notice and KSP Form 29 Oppige Patra.
+    Constructs a comprehensive, case-specific prompt for AI to synthesize authentic
+    Karnataka Police legal Kannada prose for Section 179 BNSS Notice and KSP Form 29 Oppige Patra,
+    specifically customized for ANY Panchanama type (Spot, Vehicle Seizure, Weapon Recovery, Raid, NDPS, Digital, Release).
     """
     fir = fir_metadata or {}
     ps = fir.get("police_station") or fir.get("police_station_name") or fir.get("station") or "ಪೊಲೀಸ್ ಠಾಣೆ"
@@ -440,11 +450,11 @@ def get_companion_docs_prompt(
     p1 = p_list[0] if len(p_list) > 0 and isinstance(p_list[0], dict) else {}
     p2 = p_list[1] if len(p_list) > 1 and isinstance(p_list[1], dict) else {}
 
-    return f"""TASK: Synthesize the authentic Karnataka Police legal Kannada sentences for:
-1. Police Notice to Panchas (ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟಿಸ್) under Section 179 BNSS, 2023 (formerly 100(4) CrPC) for Panch 1 and Panch 2.
-2. Panch Consent Letter (ಒಪ್ಪಿಗೆ ಪತ್ರ / ಮುಚ್ಚಳಿಕೆ ಪತ್ರ) under KSP Form 29 / Section 190(2) BNSS, 2023 (formerly 175 CrPC) for Panch 1 and Panch 2.
+    return f"""TASK: Synthesize comprehensive, authentic Karnataka Police legal prose in pure Kannada for:
+1. Police Notice to Panchas (ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟಿಸ್) under Section 179 BNSS, 2023 (formerly Sec 100(4) CrPC) for Panch 1 and Panch 2.
+2. Panch Consent Letter (ಒಪ್ಪಿಗೆ ಪತ್ರ / ಮುಚ್ಚಳಿಕೆ ಪತ್ರ) under KSP Form 29 / Section 190(2) BNSS, 2023 (formerly Sec 170 CrPC) for Panch 1 and Panch 2.
 
-CASE DETAILS:
+CASE PARTICULARS:
 - Police Station: {ps}
 - Crime Number: {c_no} / {c_yr}
 - Sections of Law: {sec}
@@ -458,26 +468,40 @@ PANCH WITNESS #1:
 PANCH WITNESS #2:
 {json.dumps(p2, ensure_ascii=False, indent=2)}
 
-CONTEXT SUMMARY:
-Complaint: {str(complaint_letter)[:400]}
-Transcript: {str(transcript_text)[:400]}
+FULL CITIZEN COMPLAINT PETITION (ದೂರು ಪತ್ರ):
+\"\"\"{complaint_letter or "ದೂರು ಪತ್ರ ಲಭ್ಯವಿಲ್ಲ"}\"\"\"
 
-CRITICAL REQUIREMENT (STRICTLY PURE BODY PARAGRAPH ONLY):
-The system already has a predefined official template layout in the PDF and UI (which automatically renders station name, date, title headings, addressee 'ಇವರಿಗೆ,' details, and signatures).
-Therefore, you must generate STRICTLY ONLY the substantive continuous body paragraph:
+FIELD INVESTIGATION AUDIO TRANSCRIPT (ಘಟನಾ ಸ್ಥಳದ ಲಿಪ್ಯಂತರ):
+\"\"\"{transcript_text or "ಲಿಪ್ಯಂತರ ಲಭ್ಯವಿಲ್ಲ"}\"\"\"
+
+PANCHANAMA TYPE INSTRUCTION:
+- If 'spot_panchanama': Focus on visiting and inspecting the exact crime scene (house, shop, road), recording the four boundaries (ಚತುಸ್ಸೀಮೆ), and verifying the damage or disturbance.
+- If 'seizure_panchanama' (Vehicle Seizure): Focus on inspecting the exact vehicle involved (Make, Model, Registration Number, Chassis/Engine Number, Colour, Value, Condition) and recording seizure.
+- If 'weapon' or 'recovery': Focus on the voluntary disclosure statement of the accused (Sec 23 BSA / Sec 27 Evidence Act) leading to recovery of the weapon (knife, rod) or stolen articles.
+- If 'search_raid_panchanama': Focus on surprise raid on the illegal spot (gambling den, illegal liquor, matka), personal search, and seizing cash and gaming instruments (Sec 103/185 BNSS).
+- If 'ndps': Focus on searching suspect under Sec 50 NDPS Act, weighing contraband (ganja/drugs), using drug detection kit, drawing samples, and sealing with brass seal.
+- If 'digital_panchanama': Focus on inspecting smartphone/device, recording IMEI, SIM details, placing in Faraday pouch, and securing digital hash value (Sec 94 BNSS).
+- If 'property_release_panchanama': Focus on interim handover of seized property to rightful claimant under court order and surety bond (Sec 497/503 BNSS).
+
+CRITICAL FORMAT RULES (STRICTLY PURE SUBSTANTIVE PARAGRAPHS ONLY):
+The system already has predefined official headers, dates, addressee 'ಇವರಿಗೆ,' and signature blocks in the PDF and UI.
+Therefore, output STRICTLY ONLY the substantive continuous body paragraph:
 1. NOTICE TEXT (notice_text_p1, notice_text_p2):
-   - CRITICAL: DO NOT include any station name, date header, document title ('ಪಂಚರ ನೋಟಿಸ್' etc.), 'ಗೆ,' or 'ಇವರಿಗೆ,' addressee block, or 'ವಿಷಯ:' subject line.
-   - Output STRICTLY ONLY the continuous police requisition paragraph starting directly with:
-     "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: [ದಿನಾಂಕ] ರಂದು [ದೂರುದಾರರ ವಿವರ] ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. ಈ ಪ್ರಕರಣದ [ಸ್ಥಳ ಮಹಜರು / ವಾಹನ ಜಪ್ತಿ / ಶೋಧನೆ] ಕಾರ್ಯಕ್ಕೆ ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
+   - MUST start directly with: "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ..."
+   - Deeply weave the actual complaint facts, specific date, exact place, crime number, sections, and the specific statutory action required from the Panch.
+   - DO NOT include station headers, dates, titles, addressee blocks, or subject lines.
 2. CONSENT LETTER (consent_text_p1, consent_text_p2):
-   - CRITICAL: DO NOT include any document title ('ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form 29'), to-address ('ಗೆ, ಮಾನ್ಯ ಪೊಲೀಸ್...'), place, date, or closing signature ('ತಮ್ಮ ವಿಶ್ವಾಸಿ').
-   - Output STRICTLY ONLY the continuous consent undertaking paragraph starting directly with:
-     "ನಾನು [ಪಂಚರ ಹೆಸರು], ತಂದೆ [ತಂದೆಯ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ಸಾಕಿನ್: [ವಿಳಾಸ] ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ [ಕಾರ್ಯದ ವಿವರ] ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+   - MUST start directly with: "ನಾನು [ಪಂಚರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ..."
+   - Express voluntary willingness to participate in the specific panchanama process, and explicit undertaking to testify before court when summoned, binding oneself to court penalties upon default.
+   - DO NOT include titles, to-address, date, or closing signature blocks.
 
 OUTPUT STRICT JSON ONLY:
 {{
-  "notice_text_p1": "...",
-  "notice_text_p2": "...",
+  "notice_text_p1": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ...",
+  "notice_text_p2": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ...",
+  "consent_text_p1": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ...",
+  "consent_text_p2": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ..."
+}}
   "consent_text_p1": "...",
   "consent_text_p2": "...",
   "notice_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}",
