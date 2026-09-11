@@ -1003,7 +1003,7 @@ export const Step4_PanchanamaDraftEditor = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
               <Users size={16} style={{ color: 'var(--color-saffron)' }} />
               <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                ೨. {language === 'kn' ? 'ಹಾಜರಿದ್ದ ಪಂಚರ ವಿವರ (Panch Witnesses)' : 'Panch Witnesses'}
+                ೨. {language === 'kn' ? 'ಹಾಜರಿದ್ದ ಪಂಚರ ವಿವರ' : 'Panch Witnesses'}
               </h4>
             </div>
 
@@ -1116,16 +1116,15 @@ export const Step4_PanchanamaDraftEditor = ({
             </div>
           </div>
 
-          {/* Card 3: Body Paragraph 1 (Statutory Invocation & Notice) */}
+          {/* Card 3: Statutory Invocation & Notice */}
           <div className={`section-card ${isApproved ? 'disabled-section' : ''}`}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <FileText size={16} style={{ color: 'var(--color-saffron)' }} />
                 <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                  ೩. {language === 'kn' ? 'ಪ್ರಾರಂಭಿಕ ನಿವೇದನೆ (Body Paragraph 1)' : 'Statutory Invocation & Notice'}
+                  ೩. {language === 'kn' ? 'ಪ್ರಾರಂಭಿಕ ನಿವೇದನೆ' : 'Statutory Invocation & Notice'}
                 </h4>
               </div>
-              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>VTU ಅಧಿಕೃತ ಶೈಲಿ</span>
             </div>
 
             <p style={{ fontSize: '11.5px', color: '#475569', margin: '0 0 8px 0', lineHeight: '1.5' }}>
@@ -1151,20 +1150,19 @@ export const Step4_PanchanamaDraftEditor = ({
             />
           </div>
 
-          {/* Card 4: Body Paragraph 2 (Scene Forensics & Bold Bullet Boundaries) */}
+          {/* Card 4: Scene Forensics & Boundaries */}
           <div className={`section-card ${isApproved ? 'disabled-section' : ''}`}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <MapPin size={16} style={{ color: 'var(--color-saffron)' }} />
                 <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                  ೪. {language === 'kn' ? 'ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಭೌತಿಕ ಲಕ್ಷಣಗಳು & ಚತುಸ್ಸೀಮೆಗಳು (Body Paragraph 2)' : 'Scene Forensics & Boundaries'}
+                  ೪. {language === 'kn' ? 'ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಭೌತಿಕ ಲಕ್ಷಣಗಳು & ಚತುಸ್ಸೀಮೆಗಳು' : 'Scene Forensics & Boundaries'}
                 </h4>
               </div>
-              <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>Bold Bullet Points</span>
             </div>
 
             <p style={{ fontSize: '11.5px', color: '#475569', margin: '0 0 8px 0', lineHeight: '1.5' }}>
-              ಸ್ಥಳದ ಭೌತಿಕ ಲಕ್ಷಣಗಳು, ದಿಕ್ಕುಗಳು ಹಾಗೂ ಚತುಸ್ಸೀಮೆಗಳನ್ನು ಬೋಲ್ಡ್ ಬುಲೆಟ್ ಪಾಯಿಂಟ್‌ಗಳಾಗಿ (<code style={{ background: '#f1f5f9', padding: '1px 4px', borderRadius: '3px' }}>• ಪೂರ್ವಕ್ಕೆ: ವಿವರ</code>) ದಾಖಲಿಸಿ.
+              ಸ್ಥಳದ ಭೌತಿಕ ಲಕ್ಷಣಗಳು, ದಿಕ್ಕುಗಳು ಹಾಗೂ ಚತುಸ್ಸೀಮೆಗಳ ವಿವರಗಳನ್ನು (<code style={{ background: '#f1f5f9', padding: '1px 4px', borderRadius: '3px' }}>• ಪೂರ್ವಕ್ಕೆ: ವಿವರ</code>) ದಾಖಲಿಸಿ.
             </p>
 
             {/* Quick Bullet Insert Toolbar */}
@@ -1223,7 +1221,7 @@ export const Step4_PanchanamaDraftEditor = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
               <Shield size={16} style={{ color: 'var(--color-saffron)' }} />
               <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                ೫. {language === 'kn' ? 'ಮುಕ್ತಾಯ ಹಾಗೂ ಓದಿ ಹೇಳಿದ ಹೇಳಿಕೆ (Concluding Statement)' : 'Concluding Statement'}
+                ೫. {language === 'kn' ? 'ಮುಕ್ತಾಯ ಹಾಗೂ ಓದಿ ಹೇಳಿದ ಹೇಳಿಕೆ' : 'Concluding Statement'}
               </h4>
             </div>
 
