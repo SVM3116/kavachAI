@@ -583,10 +583,17 @@ export const Step5_EvidenceAndPanchDocs = ({
     const p = currentPanch;
     if (activeDocTab === 'notice') {
       const noticeBody = activePanchOrder === 2 ? companionDocs.notice_text_p2 : companionDocs.notice_text_p1;
-      fullText = `${docket.police_station_name}\nದಿನಾಂಕ: ${companionDocs.notice_date}\nಸ್ಥಳ: ${docket.place}\n\n-: ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟೀಸ್ :-\n(ಕಲಂ ೧೭೯ ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೦೦(೪) ಸಿಆರ್‌ಪಿಸಿ)\n\nಇವರಿಗೆ,\nಶ್ರೀ/ಶ್ರೀಮತಿ ${p.full_name || '—'}, ತಂದೆ/ಗಂಡ: ${p.father_name || '—'}, ವಯಸ್ಸು: ${p.age || '—'} ವರ್ಷ, ಜಾತಿ: ${p.caste || '—'}, ಕಸುಬು: ${p.occupation || '—'}, ವಾಸ: ${p.address || '—'}, ಮೊಬೈಲ್: ${p.mobile_number || '—'}.\n\nವಿಷಯ: ${docket.police_station_name} ಠಾಣಾ ಗುನ್ನೆ ಸಂಖ್ಯೆ: ${docket.crime_number}/${docket.crime_year} ಕಲಂ: ${docket.sections_of_law} ಪ್ರಕರಣದಲ್ಲಿ ಪಂಚರಾಗಿ ಹಾಜರಿರಲು ನೋಟೀಸ್.\nಉಲ್ಲೇಖ: ಫಿರ್ಯಾದುದಾರರಾದ ${docket.complainant_name} ರವರ ದೂರು.\n\n${noticeBody}\n\nತಮ್ಮ ನಂಬಿಕೆಯ,\nತನಿಖಾಧಿಕಾರಿಗಳು / ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು,\n${ioDetails.name} (${ioDetails.designation}),\n${ioDetails.station_name}`;
+      const ioLine = ioDetails.name ? `\n(${ioDetails.name}) ${ioDetails.designation || ''}` : '';
+      fullText = `${docket.police_station_name || docket.place}\nದಿನಾಂಕ: ${companionDocs.notice_date}\n\n-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-\n\n${noticeBody}\n\n                                  ತನಿಖಾಧಿಕಾರಿಗಳು${ioLine}\n\nಇವರಿಗೆ,\n${p.full_name || ''}\n${p.address || ''}`;
     } else {
       const consentBody = activePanchOrder === 2 ? companionDocs.consent_text_p2 : companionDocs.consent_text_p1;
-      fullText = `ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್\nನಮೂನೆ ಸಂಖ್ಯೆ: ೨೯ (KSP FORM 29)\n-: ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ :-\n[ಕಲಂ ೧೯೦(೨) ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೭೦(೨) ಸಿಆರ್‌ಪಿಸಿ]\n\nಗೆ,\nಮಾನ್ಯ ತನಿಖಾಧಿಕಾರಿಗಳಿಗೆ / ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು,\n${docket.police_station_name}.\n\nಪಂಚರಾದ ನಾನು: ಶ್ರೀ/ಶ್ರೀಮತಿ ${p.full_name || '—'}, ತಂದೆ/ಗಂಡ: ${p.father_name || '—'}, ವಯಸ್ಸು: ${p.age || '—'} ವರ್ಷ, ಜಾತಿ: ${p.caste || '—'}, ಕಸುಬು: ${p.occupation || '—'}, ವಾಸ: ${p.address || '—'}, ಮೊಬೈಲ್: ${p.mobile_number || '—'}.\n\nವಿಷಯ: ${docket.police_station_name} ಗುನ್ನೆ ಸಂಖ್ಯೆ: ${docket.crime_number}/${docket.crime_year} ಕಲಂ: ${docket.sections_of_law} ಪ್ರಕರಣದಲ್ಲಿ ಪಂಚರಾಗಿ ಹಾಜರಿರಲು ಒಪ್ಪಿಗೆ ನೀಡುವ ಬಗ್ಗೆ.\n\n${consentBody}\n\nಸ್ಥಳ: ${docket.place}\nದಿನಾಂಕ: ${companionDocs.consent_date}\n\nತಮ್ಮ ವಿಶ್ವಾಸಿ,\nಪಂಚರ ಸಹಿ: (${p.full_name || '...................'})\n\nನನ್ನ ಸಮಕ್ಷಮ ಸಹಿ ಮಾಡಲಾಯಿತು:\nತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ: (${ioDetails.name}, ${ioDetails.designation})`;
+      const cleanStation = (docket.police_station_name || '').trim();
+      const formattedStation = cleanStation.includes('ಠಾಣೆ') || cleanStation.toLowerCase().includes('police')
+        ? cleanStation
+        : `${cleanStation} ಪೊಲೀಸ್ ಠಾಣೆ`;
+      const cleanSignName = p.full_name ? p.full_name.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+/g, '').trim() : '';
+
+      fullText = `ಒಪ್ಪಿಗೆ ಪತ್ರ\n\nಗೆ,\nಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್\n${formattedStation}\n\n${consentBody}\n\n                                  ತಮ್ಮ ವಿಶ್ವಾಸಿ.\n                                  (${cleanSignName || '............................................'})\n\nಸ್ಥಳ: ${docket.place || docket.police_station_name}\nದಿನಾಂಕ: ${companionDocs.consent_date}`;
     }
 
     navigator.clipboard.writeText(fullText);
@@ -1073,7 +1080,7 @@ export const Step5_EvidenceAndPanchDocs = ({
               }}
             >
               <FileBadge size={16} style={{ color: activeDocTab === 'notice' ? 'var(--color-saffron)' : '#64748b' }} />
-              <span>{language === 'kn' ? 'ಪಂಚರಿಗೆ ನೋಟೀಸ್ (Sec 179 BNSS)' : 'Panch Notice (Sec 179)'}</span>
+              <span>{language === 'kn' ? 'ಪೊಲೀಸ್ ನೋಟೀಸ್' : 'Police Notice'}</span>
             </button>
 
             <button
@@ -1097,7 +1104,7 @@ export const Step5_EvidenceAndPanchDocs = ({
               }}
             >
               <FileText size={16} style={{ color: activeDocTab === 'consent' ? '#16a34a' : '#64748b' }} />
-              <span>{language === 'kn' ? 'ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ (KSP Form 29)' : 'Panch Consent (Form 29)'}</span>
+              <span>{language === 'kn' ? 'ಒಪ್ಪಿಗೆ ಪತ್ರ' : 'Consent Letter'}</span>
             </button>
           </div>
 
@@ -1399,8 +1406,8 @@ export const Step5_EvidenceAndPanchDocs = ({
                 <Edit3 size={16} style={{ color: 'var(--color-navy)' }} />
                 <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
                   {activeDocTab === 'notice'
-                    ? (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರಿಗೆ ನೋಟೀಸ್ ಆದೇಶ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Notice Requisition Prose`)
-                    : (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರ ಒಪ್ಪಿಗೆ ಮುಚ್ಚಳಿಕೆ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Consent Undertaking Prose`)}
+                    ? (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರಿಗೆ ಪೊಲೀಸ್ ನೋಟೀಸ್ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Police Notice Text`)
+                    : (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Consent Letter Text`)}
                 </h4>
               </div>
               <span style={{ fontSize: '11px', color: '#64748b' }}>
@@ -1413,12 +1420,12 @@ export const Step5_EvidenceAndPanchDocs = ({
               className="step5-textarea-field"
               value={currentProseText}
               onChange={(e) => handleCurrentProseChange(e.target.value)}
-              placeholder={activeDocTab === 'notice' ? 'ಪಂಚರಿಗೆ ನೀಡುವ ಆದೇಶ ಹಾಗೂ ಹಾಜರಾತಿ ಒಕ್ಕಣೆ...' : 'ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಮುಚ್ಚಳಿಕೆ...'}
+              placeholder={activeDocTab === 'notice' ? 'ಪೊಲೀಸ್ ನೋಟೀಸ್ ಆದೇಶ ಹಾಗೂ ಹಾಜರಾತಿ ಒಕ್ಕಣೆ...' : 'ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಮುಚ್ಚಳಿಕೆ...'}
             />
             <p style={{ margin: '6px 0 0 0', fontSize: '11px', color: '#64748b' }}>
               {activeDocTab === 'notice'
-                ? 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ ಅಧಿಕೃತ ನೋಟೀಸ್ ಹಾಳೆಯ ಕೇಂದ್ರ ಭಾಗದಲ್ಲಿ ನೈಜ ಸಮಯದಲ್ಲಿ ಮೂಡುತ್ತದೆ.'
-                : 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ KSP ನಮೂನೆ ೨೯ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಮುಖ್ಯ ಒಕ್ಕಣೆಯಾಗಿ ಮೂಡುತ್ತದೆ.'}
+                ? 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ ಅಧಿಕೃತ ಪೊಲೀಸ್ ನೋಟೀಸ್ ಹಾಳೆಯ ಮುಖ್ಯ ಒಕ್ಕಣೆಯಾಗಿ ನೈಜ ಸಮಯದಲ್ಲಿ ಮೂಡುತ್ತದೆ.'
+                : 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ ಅಧಿಕೃತ ಒಪ್ಪಿಗೆ ಪತ್ರ ಹಾಳೆಯ ಮುಖ್ಯ ಒಕ್ಕಣೆಯಾಗಿ ಮೂಡುತ್ತದೆ.'}
             </p>
           </div>
 
@@ -1504,8 +1511,8 @@ export const Step5_EvidenceAndPanchDocs = ({
               {activeDocTab === 'notice' ? <FileBadge size={14} color="var(--color-saffron)" /> : <FileText size={14} color="#22c55e" />}
               <span>
                 {activeDocTab === 'notice'
-                  ? (language === 'kn' ? `ಅಧಿಕೃತ ನೋಟೀಸ್ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Official Notice Preview • Panch #${activePanchOrder}`)
-                  : (language === 'kn' ? `ನಮೂನೆ ೨೯ ಒಪ್ಪಿಗೆ ಪತ್ರ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Form 29 Consent Preview • Panch #${activePanchOrder}`)}
+                  ? (language === 'kn' ? `ಅಧಿಕೃತ ಪೊಲೀಸ್ ನೋಟೀಸ್ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Official Police Notice Preview • Panch #${activePanchOrder}`)
+                  : (language === 'kn' ? `ಅಧಿಕೃತ ಒಪ್ಪಿಗೆ ಪತ್ರ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Official Consent Letter Preview • Panch #${activePanchOrder}`)}
               </span>
             </div>
 
@@ -1552,7 +1559,7 @@ export const Step5_EvidenceAndPanchDocs = ({
                 <Printer size={14} />
                 <span>
                   {activeDocTab === 'notice'
-                    ? (language === 'kn' ? `ನೋಟೀಸ್ PDF ಮುದ್ರಿಸಿ` : `Print Notice PDF`)
+                    ? (language === 'kn' ? `ಪೊಲೀಸ್ ನೋಟೀಸ್ PDF ಮುದ್ರಿಸಿ` : `Print Police Notice PDF`)
                     : (language === 'kn' ? `ಒಪ್ಪಿಗೆ ಪತ್ರ PDF ಮುದ್ರಿಸಿ` : `Print Consent PDF`)}
                 </span>
               </button>
@@ -1562,56 +1569,41 @@ export const Step5_EvidenceAndPanchDocs = ({
           {/* ── THE PAPER DOCKET (100% PURE KANNADA OFFICIAL LEGAL LAYOUT) ───── */}
           <div className="step5-paper-document">
             {activeDocTab === 'notice' ? (
-              /* ── NOTICE DOCKET (VTU PAGE 2 AUTHENTIC STANDARD) ── */
+              /* ── POLICE NOTICE DOCKET (EXACT 1:1 WITH PRINTED PDF) ── */
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
                 <div>
                   {/* Top Right: Station & Date */}
-                  <div style={{ textAlign: 'right', marginBottom: '2rem', lineHeight: '1.6' }}>
+                  <div style={{ textAlign: 'right', marginBottom: '2.5rem', lineHeight: '1.6' }}>
                     <div style={{ fontWeight: '700', fontSize: '13.5px' }}>{docket.police_station_name || docket.place}</div>
                     <div style={{ fontSize: '13px' }}>ದಿನಾಂಕ: <strong>{companionDocs.notice_date}</strong></div>
-                    <div style={{ fontSize: '12.5px', color: '#475569' }}>ಸ್ಥಳ: {docket.place}</div>
                   </div>
 
                   {/* Top Center Title */}
                   <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
                     <h3 style={{
-                      margin: '0 0 4px 0',
+                      margin: 0,
                       fontSize: '17px',
                       fontWeight: '800',
                       letterSpacing: '0.04em',
-                      textDecoration: 'underline'
+                      textDecoration: 'underline',
+                      display: 'inline-block'
                     }}>
-                      -: ಪಂಚರಿಗೆ ನೀಡಿದ ನೋಟೀಸ್ :-
+                      -: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-
                     </h3>
-                    <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155' }}>
-                      (ಕಲಂ ೧೭೯ ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೦೦(೪) ಸಿಆರ್‌ಪಿಸಿ)
-                    </div>
-                  </div>
-
-                  {/* Case Reference Line */}
-                  <div style={{
-                    background: '#f8fafc',
-                    borderLeft: '3px solid var(--color-navy)',
-                    padding: '0.6rem 0.85rem',
-                    marginBottom: '1.5rem',
-                    fontSize: '12.5px',
-                    lineHeight: '1.6'
-                  }}>
-                    <div><strong>ವಿಷಯ:</strong> {docket.police_station_name} ಅಪರಾಧ ಸಂಖ್ಯೆ: <strong>{docket.crime_number}/{docket.crime_year}</strong> ಕಲಂ: <strong>{docket.sections_of_law}</strong> ನೇದ್ದರಲ್ಲಿ ಪಂಚರಾಗಿ ಹಾಜರಿರುವ ಬಗ್ಗೆ.</div>
-                    <div><strong>ಉಲ್ಲೇಖ:</strong> ಫಿರ್ಯಾದುದಾರರಾದ <strong>{docket.complainant_name}</strong> ರವರ ದೂರು.</div>
                   </div>
 
                   {/* Substantive Requisition Paragraph */}
                   <div style={{
-                    margin: '1.5rem 0 2.5rem 0',
-                    lineHeight: '2.1',
+                    margin: '2rem 0 3.5rem 0',
+                    lineHeight: '2.2',
                     textAlign: 'justify',
                     fontSize: '14px',
-                    color: '#0f172a'
+                    color: '#0f172a',
+                    textIndent: '2.5rem'
                   }}>
                     {currentProseText || (
                       <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
-                        (ಪಂಚರಿಗೆ ನೀಡುವ ಆದೇಶ ಹಾಗೂ ಹಾಜರಾತಿ ವಿವರಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                        (ಪೊಲೀಸ್ ನೋಟೀಸ್ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
                       </span>
                     )}
                   </div>
@@ -1619,166 +1611,92 @@ export const Step5_EvidenceAndPanchDocs = ({
 
                 {/* Bottom Sign-off & Addressee */}
                 <div>
-                  {/* Top of bottom: Right side IO signature */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '3rem' }}>
-                    <div style={{ textAlign: 'center', minWidth: '220px' }}>
-                      <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '35px' }}>ತಮ್ಮ ನಂಬಿಕೆಯ,</div>
-                      <div style={{ fontWeight: '800', fontSize: '14.5px', color: 'var(--color-navy)' }}>ತನಿಖಾಧಿಕಾರಿಗಳು</div>
-                      <div style={{ fontSize: '13px', fontWeight: '700' }}>({ioDetails.name})</div>
-                      <div style={{ fontSize: '12px', color: '#334155' }}>{ioDetails.designation}</div>
-                      <div style={{ fontSize: '11.5px', color: '#475569' }}>{ioDetails.station_name}</div>
+                  {/* Bottom Right IO Signature */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '3rem', marginBottom: '2.5rem' }}>
+                    <div style={{ textAlign: 'center', minWidth: '180px' }}>
+                      <div style={{ fontWeight: '800', fontSize: '14.5px', color: '#0f172a' }}>
+                        ತನಿಖಾಧಿಕಾರಿಗಳು
+                      </div>
+                      {ioDetails.name && (
+                        <div style={{ fontSize: '12.5px', fontWeight: '700', marginTop: '4px' }}>
+                          ({ioDetails.name}) {ioDetails.designation ? `${ioDetails.designation}` : ''}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Bottom Left Addressee Block (VTU Standard) */}
-                  <div style={{ borderTop: '1px dashed #cbd5e1', paddingTop: '1.25rem', fontSize: '12.5px', lineHeight: '1.7' }}>
-                    <div style={{ fontWeight: '800', fontSize: '13.5px', color: 'var(--color-navy)', marginBottom: '4px' }}>
-                      ಇವರಿಗೆ:
-                    </div>
-                    <div style={{ fontWeight: '700', fontSize: '13.5px' }}>
+                  {/* Bottom Left Addressee Block (Matching PDF Exactly) */}
+                  <div style={{ marginTop: '2rem', fontSize: '13.5px', lineHeight: '1.7' }}>
+                    <div style={{ fontWeight: '800', fontSize: '14.5px' }}>ಇವರಿಗೆ,</div>
+                    <div style={{ fontWeight: '800', fontSize: '13.5px', marginTop: '3px' }}>
                       {currentPanch.full_name || '...................................................'}
                     </div>
-                    {currentPanch.father_name && <div>ತಂದೆ / ಗಂಡ: {currentPanch.father_name}</div>}
-                    <div>
-                      {currentPanch.age ? `ವಯಸ್ಸು: ${currentPanch.age} ವರ್ಷ` : 'ವಯಸ್ಸು: ........ ವರ್ಷ'},{' '}
-                      {currentPanch.caste ? `ಜಾತಿ: ${currentPanch.caste}` : 'ಜಾತಿ: ........'},{' '}
-                      {currentPanch.occupation ? `ಕಸುಬು: ${currentPanch.occupation}` : 'ಕಸುಬು: ........'}
-                    </div>
-                    <div>ವಾಸ: {currentPanch.address || '...............................................................................................'}</div>
-                    {currentPanch.mobile_number && <div>ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: {currentPanch.mobile_number}</div>}
+                    {currentPanch.address && (
+                      <div style={{ color: '#1e293b', whiteSpace: 'pre-line' }}>
+                        {currentPanch.address}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             ) : (
-              /* ── CONSENT DOCKET (VTU PAGE 3 AUTHENTIC KSP FORM 29) ── */
+              /* ── CONSENT DOCKET: ಒಪ್ಪಿಗೆ ಪತ್ರ (EXACT 1:1 WITH PRINTED PDF) ── */
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
                 <div>
                   {/* Top Center Title */}
-                  <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '700', letterSpacing: '0.08em', color: '#475569' }}>
-                      ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್
-                    </div>
-                    <div style={{ fontSize: '12.5px', fontWeight: '800', color: 'var(--color-navy)', marginTop: '2px' }}>
-                      ನಮೂನೆ ಸಂಖ್ಯೆ: ೨೯ (KSP FORM 29)
-                    </div>
+                  <div style={{ textAlign: 'center', margin: '1rem 0 2.5rem 0' }}>
                     <h3 style={{
-                      margin: '6px 0 4px 0',
+                      margin: 0,
                       fontSize: '17px',
                       fontWeight: '800',
-                      letterSpacing: '0.04em',
-                      textDecoration: 'underline'
+                      letterSpacing: '0.04em'
                     }}>
-                      -: ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ :-
+                      ಒಪ್ಪಿಗೆ ಪತ್ರ
                     </h3>
-                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
-                      [ಕಲಂ ೧೯೦(೨) ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩ / ಕಲಂ ೧೭೦(೨) ಸಿಆರ್‌ಪಿಸಿ]
-                    </div>
                   </div>
 
-                  {/* To Addressee Block */}
-                  <div style={{ marginBottom: '1.25rem', fontSize: '13px', lineHeight: '1.6' }}>
+                  {/* Top Left To-Address Block */}
+                  <div style={{ marginBottom: '1.75rem', fontSize: '13.5px', lineHeight: '1.6' }}>
                     <div style={{ fontWeight: '800' }}>ಗೆ,</div>
-                    <div style={{ fontWeight: '700' }}>ಮಾನ್ಯ ತನಿಖಾಧಿಕಾರಿಗಳು / ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು,</div>
-                    <div>{docket.police_station_name}.</div>
-                  </div>
-
-                  {/* Declarant Preamble */}
-                  <div style={{
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '6px',
-                    padding: '0.75rem 1rem',
-                    marginBottom: '1.25rem',
-                    fontSize: '13px',
-                    lineHeight: '1.7'
-                  }}>
-                    <div>
-                      <strong>ಪಂಚರಾದ ನಾನು:</strong>{' '}
-                      <span style={{ fontWeight: '800', color: 'var(--color-navy)' }}>
-                        {currentPanch.full_name || '...................................................'}
-                      </span>
-                      {currentPanch.father_name ? `, ತಂದೆ: ${currentPanch.father_name}` : ''}, ವಯಸ್ಸು:{' '}
-                      {currentPanch.age ? `${currentPanch.age} ವರ್ಷ` : '........'}, ಜಾತಿ:{' '}
-                      {currentPanch.caste || '........'}, ಕಸುಬು:{' '}
-                      {currentPanch.occupation || '........'}, ಸಾಕಿನ್:{' '}
-                      {currentPanch.address || '....................................................................'}
-                      {currentPanch.mobile_number ? `, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: ${currentPanch.mobile_number}` : ''}.
-                    </div>
-                  </div>
-
-                  {/* Case Reference Subject */}
-                  <div style={{
-                    borderLeft: '3px solid #16a34a',
-                    padding: '0.45rem 0.75rem',
-                    marginBottom: '1.5rem',
-                    fontSize: '12.5px',
-                    lineHeight: '1.6',
-                    background: '#f0fdf4'
-                  }}>
-                    <div>
-                      <strong>ವಿಷಯ:</strong> {docket.police_station_name} ಅಪರಾಧ ಸಂಖ್ಯೆ:{' '}
-                      <strong>{docket.crime_number}/{docket.crime_year}</strong> ಕಲಂ:{' '}
-                      <strong>{docket.sections_of_law}</strong> ನೇದ್ದರ ತನಿಖೆಯಲ್ಲಿ ಪಂಚರಾಗಿ ಸ್ವಯಂಪ್ರೇರಿತನಾಗಿ ಹಾಜರಿದ್ದು ಸಾಕ್ಷ್ಯ ನುಡಿಯಲು ಒಪ್ಪಿಗೆ ನೀಡುವ ಬಗ್ಗೆ.
+                    <div style={{ fontWeight: '700' }}>ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್</div>
+                    <div style={{ fontWeight: '700' }}>
+                      {docket.police_station_name.includes('ಠಾಣೆ') || docket.police_station_name.toLowerCase().includes('police')
+                        ? docket.police_station_name
+                        : `${docket.police_station_name} ಪೊಲೀಸ್ ಠಾಣೆ`}
                     </div>
                   </div>
 
                   {/* Substantive Undertaking Prose */}
                   <div style={{
-                    margin: '1.5rem 0 2.5rem 0',
-                    lineHeight: '2.1',
+                    margin: '1.75rem 0 3.5rem 0',
+                    lineHeight: '2.2',
                     textAlign: 'justify',
                     fontSize: '14px',
-                    color: '#0f172a'
+                    color: '#0f172a',
+                    textIndent: '3rem'
                   }}>
                     {currentProseText || (
                       <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
-                        (ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಮುಚ್ಚಳಿಕೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                        (ಒಪ್ಪಿಗೆ ಪತ್ರದ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Bottom Attestation and Signatures */}
+                {/* Bottom Right Signature & Bottom Left Date/Place */}
                 <div>
-                  {/* Attestation Note */}
-                  <div style={{
-                    background: '#fafaf9',
-                    border: '1px solid #e7e5e4',
-                    padding: '0.65rem 0.95rem',
-                    borderRadius: '4px',
-                    fontSize: '11.5px',
-                    lineHeight: '1.6',
-                    textAlign: 'center',
-                    marginBottom: '2rem',
-                    color: '#44403c',
-                    fontStyle: 'italic'
-                  }}>
-                    "ಈ ಮೇಲ್ಕಂಡ ಒಪ್ಪಿಗೆ ಪತ್ರವನ್ನು ನಾನು ಖುದ್ದಾಗಿ ಓದಿ / ನನಗೆ ಕನ್ನಡದಲ್ಲಿ ಓದಿ ಹೇಳಿ ತಿಳಿಸಲಾಗಿದ್ದು, ಎಲ್ಲ ವಿವರಗಳು ಸತ್ಯವೆಂದು ಒಪ್ಪಿ ನನ್ನ ಸ್ವಂತ ಸಹಿ ಮಾಡಿರುತ್ತೇನೆ."
-                  </div>
-
-                  {/* Bottom Dual Signatures & Location */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem' }}>
-                    <div style={{ fontSize: '13px', lineHeight: '1.7' }}>
-                      <div>ಸ್ಥಳ: <strong>{docket.place}</strong></div>
-                      <div>ದಿನಾಂಕ: <strong>{companionDocs.consent_date}</strong></div>
-                    </div>
-
-                    <div style={{ textAlign: 'center', minWidth: '200px' }}>
-                      <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '35px' }}>ತಮ್ಮ ವಿಶ್ವಾಸಿ,</div>
-                      <div style={{ fontWeight: '800', fontSize: '13.5px', color: 'var(--color-navy)' }}>ಪಂಚರ ಸಹಿ</div>
-                      <div style={{ fontSize: '12.5px', fontWeight: '700' }}>
-                        ({currentPanch.full_name ? currentPanch.full_name.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+/g, '') : '......................'})
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2.5rem' }}>
+                    <div style={{ textAlign: 'center', minWidth: '180px' }}>
+                      <div style={{ fontWeight: '800', fontSize: '13.5px', color: '#0f172a' }}>ತಮ್ಮ ವಿಶ್ವಾಸಿ.</div>
+                      <div style={{ fontWeight: '800', fontSize: '13.5px', marginTop: '35px' }}>
+                        ({currentPanch.full_name ? currentPanch.full_name.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+/g, '') : '............................................'})
                       </div>
                     </div>
                   </div>
 
-                  {/* IO Verification / Receipt */}
-                  <div style={{ marginTop: '2rem', paddingTop: '1rem', borderTop: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'flex-end' }}>
-                    <div style={{ textAlign: 'center', minWidth: '220px' }}>
-                      <div style={{ fontSize: '11.5px', color: '#64748b', marginBottom: '25px' }}>ನನ್ನ ಸಮಕ್ಷಮ ಸ್ವೀಕರಿಸಲಾಯಿತು:</div>
-                      <div style={{ fontWeight: '800', fontSize: '13px', color: 'var(--color-navy)' }}>ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ</div>
-                      <div style={{ fontSize: '12px', fontWeight: '700' }}>({ioDetails.name}, {ioDetails.designation})</div>
-                    </div>
+                  <div style={{ fontSize: '13px', lineHeight: '1.7', fontWeight: '700' }}>
+                    <div>ಸ್ಥಳ: {docket.place || docket.police_station_name}</div>
+                    <div>ದಿನಾಂಕ: {companionDocs.consent_date}</div>
                   </div>
                 </div>
               </div>

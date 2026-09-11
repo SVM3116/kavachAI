@@ -500,10 +500,7 @@ OUTPUT STRICT JSON ONLY:
   "notice_text_p1": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ...",
   "notice_text_p2": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ...",
   "consent_text_p1": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ...",
-  "consent_text_p2": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ..."
-}}
-  "consent_text_p1": "...",
-  "consent_text_p2": "...",
+  "consent_text_p2": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ...",
   "notice_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}",
   "consent_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}"
 }}
