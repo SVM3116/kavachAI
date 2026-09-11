@@ -768,8 +768,8 @@ export const Step4_PanchanamaDraftEditor = ({
           <span style={{ fontSize: '13px', fontWeight: '600', color: isApproved ? '#15803d' : 'var(--color-navy)', textAlign: 'left' }}>
             {isApproved ? (
               language === 'kn' 
-                ? `✓ ${currentTypeInfo.kn} ಕರಡನ್ನು ಅನುಮೋದಿಸಲಾಗಿದೆ. ಎಡಭಾಗದ ವಿವರಗಳನ್ನು ಮುಚ್ಚಲಾಗಿದೆ. ಮುಂದುವರಿಯಲು "ಮುಂದೆ: ಅಂತಿಮಗೊಳಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.`
-                : `✓ ${currentTypeInfo.en} draft approved. Input fields are locked. Click "Next: Finalize" to proceed.`
+                ? `✓ ${currentTypeInfo.kn} ಕರಡನ್ನು ಅನುಮೋದಿಸಲಾಗಿದೆ. ಎಡಭಾಗದ ವಿವರಗಳನ್ನು ಮುಚ್ಚಲಾಗಿದೆ. ಮುಂದುವರಿಯಲು "ಮುಂದೆ: ಪಂಚರ ಶಾಸನಬದ್ಧ ದಾಖಲೆಗಳು" ಕ್ಲಿಕ್ ಮಾಡಿ.`
+                : `✓ ${currentTypeInfo.en} draft approved. Input fields are locked. Click "Next: Panch Statutory Documents" to proceed.`
             ) : (
               language === 'kn' 
                 ? `ಅಧಿಕೃತ ಕರ್ನಾಟಕ ಪೊಲೀಸ್: ${currentTypeInfo.kn} (${currentTypeInfo.section}). ಎಡಭಾಗದಲ್ಲಿ ತಿದ್ದುಪಡಿಗಳನ್ನು ಮಾಡಿ, ನಂತರ "ಪಂಚನಾಮೆ ಅನುಮೋದಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.` 
@@ -1567,7 +1567,7 @@ export const Step4_PanchanamaDraftEditor = ({
               opacity: isApproved ? 1 : 0.6
             }}
           >
-            <span>{language === 'kn' ? 'ಮುಂದೆ: ಸಾಕ್ಷ್ಯಗಳು & ಪಂಚರ ದಾಖಲೆಗಳು (ಹಂತ ೫)' : 'Next: Evidence & Panch Documents (Step 5)'}</span>
+            <span>{language === 'kn' ? 'ಮುಂದೆ: ಪಂಚರ ಶಾಸನಬದ್ಧ ದಾಖಲೆಗಳು' : 'Next: Panch Statutory Documents'}</span>
             <ArrowRight size={16} />
           </button>
         </div>

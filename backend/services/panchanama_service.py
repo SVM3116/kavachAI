@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import time
+from datetime import datetime
 from typing import Dict, Any, Optional
 
 from config.panchanama_prompts import (
@@ -351,8 +352,24 @@ def generate_authentic_panchanama_draft(
                 if not c_docs.get(k):
                     c_docs[k] = v
 
-        # Strictly sanitize companion docs so they contain ONLY substantive body paragraphs without headers/titles/dates/signatures
+        # Ensure all companion fields are fully hydrated and sanitized
         if isinstance(c_docs, dict):
+            insp_date = parsed.get("inspection_date") or (fir_metadata or {}).get("inspection_date") or datetime.now().strftime("%d-%m-%Y")
+            ps = parsed.get("police_station_name") or (fir_metadata or {}).get("police_station") or "ಪೊಲೀಸ್ ಠಾಣೆ"
+            if not c_docs.get("notice_date"):
+                c_docs["notice_date"] = insp_date
+            if not c_docs.get("consent_date"):
+                c_docs["consent_date"] = insp_date
+            if not c_docs.get("place"):
+                c_docs["place"] = ps
+            if not c_docs.get("notice_title"):
+                c_docs["notice_title"] = "-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-"
+            if not c_docs.get("consent_title"):
+                c_docs["consent_title"] = "ಒಪ್ಪಿಗೆ ಪತ್ರ"
+            if not c_docs.get("to_designation"):
+                c_docs["to_designation"] = parsed.get("io_designation") or "ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್"
+
+            # Strictly sanitize companion docs so they contain ONLY substantive body paragraphs without headers/titles/dates/signatures
             if c_docs.get("notice_text_p1"):
                 c_docs["notice_text_p1"] = clean_companion_notice_text(c_docs["notice_text_p1"])
             if c_docs.get("notice_text_p2"):

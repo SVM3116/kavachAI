@@ -9,7 +9,8 @@ const {
   wrapTextByWidth,
   drawCenteredMixedText,
   splitTextIntoRuns,
-  getShapedKannadaWidth
+  getShapedKannadaWidth,
+  drawJustifiedMixedText
 } = require('../../pdf/kannadaPdfEngine');
 
 // ─── String Safety ───────────────────────────────────────────────────────────
@@ -169,14 +170,22 @@ async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont
     const val = cleanVal(text, '');
     if (!val) return 0;
     const sz = size || FS.v;
-    const lines = wrapTextByWidth(val, width || (CW - (x - ML)), sz, kannadaFont, englishFont);
+    const availW = width || (CW - (x - ML));
+    const rawText = String(val).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    const paragraphs = rawText.split('\n');
     let totalH = 0;
-    for (const line of lines) {
-      need(LINE_H);
-      // After need(), y may have reset to top of a new page - always use y for current position
-      drawMixedText(page, line, { x, y, size: sz, kannadaFont, latinFont: englishFont, color: txt });
-      y -= LINE_H;
-      totalH += LINE_H;
+    for (const para of paragraphs) {
+      if (!para.trim()) continue;
+      const lines = wrapTextByWidth(para.trim(), availW, sz, kannadaFont, englishFont);
+      for (let i = 0; i < lines.length; i++) {
+        need(LINE_H);
+        const isLast = (i === lines.length - 1);
+        drawJustifiedMixedText(page, lines[i], isLast, x, y, availW, sz, kannadaFont, englishFont, txt);
+        y -= LINE_H;
+        totalH += LINE_H;
+      }
+      y -= 4;
+      totalH += 4;
     }
     return totalH;
   }

@@ -5,7 +5,8 @@ const {
   getTextWidth,
   wrapTextByWidth,
   splitTextIntoRuns,
-  getShapedKannadaWidth
+  getShapedKannadaWidth,
+  drawJustifiedMixedText
 } = require('../../pdf/kannadaPdfEngine');
 
 // ─── Helper for Safe Value Extraction (NO HARDCODED FALLBACKS) ─────────────────
@@ -72,6 +73,11 @@ class CleanPanchanamaBuilder {
     drawMixedText(this.currentPage, String(text || ''), {
       x, y: yPos, size: s, kannadaFont: this.kannadaFont, latinFont: this.englishFont, color: color || this.black
     });
+  }
+
+  drawJustified(lineText, isLast, x, yPos, maxWidth, size, color) {
+    const s = size || this.FONT_SIZE;
+    drawJustifiedMixedText(this.currentPage, lineText, isLast, x, yPos, maxWidth, s, this.kannadaFont, this.englishFont, color || this.black);
   }
 
   drawCenteredBold(text, centerX, yPos, size, color) {
@@ -179,27 +185,30 @@ class CleanPanchanamaBuilder {
             color: this.black
           });
           const textX = this.ML + indent + 18;
-          const lines = wrapTextByWidth(content, this.CW - indent - 18, this.FONT_SIZE, this.kannadaFont, this.englishFont);
+          const bulletAvail = this.CW - indent - 18;
+          const lines = wrapTextByWidth(content, bulletAvail, this.FONT_SIZE, this.kannadaFont, this.englishFont);
           for (let i = 0; i < lines.length; i++) {
             if (i > 0) {
               this.y -= this.LINE_H;
               if (this.y < 55) this.addNewPage();
             }
-            this.drawText(lines[i], textX, this.y);
+            const isLast = (i === lines.length - 1);
+            this.drawJustified(lines[i], isLast, textX, this.y, bulletAvail, this.FONT_SIZE);
           }
           this.y -= this.LINE_H + 2;
           continue;
         }
       }
 
-      // Regular prose line
+      // Regular prose line (Justified: evenly distributed between margins)
       const avail = this.CW - indent;
       const lines = wrapTextByWidth(trimmed, avail, this.FONT_SIZE, this.kannadaFont, this.englishFont);
       for (let i = 0; i < lines.length; i++) {
         if (this.y < 55) {
           this.addNewPage();
         }
-        this.drawText(lines[i], this.ML + indent, this.y);
+        const isLast = (i === lines.length - 1);
+        this.drawJustified(lines[i], isLast, this.ML + indent, this.y, avail, this.FONT_SIZE);
         this.y -= this.LINE_H;
       }
       this.y -= 4;
@@ -224,15 +233,17 @@ class CleanPanchanamaBuilder {
 
     const p1Desc = formatPanch(p1 || {}, '೧');
     const p1Lines = wrapTextByWidth(p1Desc, this.CW, this.FONT_SIZE, this.kannadaFont, this.englishFont);
-    for (const line of p1Lines) {
-      this.drawText(line, this.ML, this.y);
+    for (let i = 0; i < p1Lines.length; i++) {
+      const isLast = (i === p1Lines.length - 1);
+      this.drawJustified(p1Lines[i], isLast, this.ML, this.y, this.CW, this.FONT_SIZE);
       this.y -= this.LINE_H;
     }
 
     const p2Desc = formatPanch(p2 || {}, '೨');
     const p2Lines = wrapTextByWidth(p2Desc, this.CW, this.FONT_SIZE, this.kannadaFont, this.englishFont);
-    for (const line of p2Lines) {
-      this.drawText(line, this.ML, this.y);
+    for (let i = 0; i < p2Lines.length; i++) {
+      const isLast = (i === p2Lines.length - 1);
+      this.drawJustified(p2Lines[i], isLast, this.ML, this.y, this.CW, this.FONT_SIZE);
       this.y -= this.LINE_H;
     }
     this.y -= 2;

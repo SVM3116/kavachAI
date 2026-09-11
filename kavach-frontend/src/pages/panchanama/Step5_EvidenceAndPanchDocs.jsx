@@ -11,7 +11,7 @@ import {
   Trash2,
   AlertTriangle,
   X,
-  Sparkles,
+  RotateCcw,
   Printer,
   ArrowLeft,
   ArrowRight,
@@ -30,7 +30,9 @@ import {
   Building,
   UserCheck,
   Clock,
-  Edit3
+  Edit3,
+  Paperclip,
+  FolderOpen
 } from 'lucide-react';
 
 export const Step5_EvidenceAndPanchDocs = ({
@@ -48,25 +50,8 @@ export const Step5_EvidenceAndPanchDocs = ({
   // ── Document and Panch Mode Switchers ─────────────────────────────────────
   const [activeDocTab, setActiveDocTab] = useState('notice'); // 'notice' | 'consent'
   const [activePanchOrder, setActivePanchOrder] = useState(1); // 1 | 2
-  const [isEvidenceCollapsed, setIsEvidenceCollapsed] = useState(true);
   const [copyToast, setCopyToast] = useState('');
   const [companionNoticeToast, setCompanionNoticeToast] = useState('');
-
-  // ── Section A: Media & Evidence States ────────────────────────────────────
-  const initialFiles = draftData?.supporting_documents || draftData?.files || panchanamaRecord?.supporting_documents || [];
-  const [uploadedFiles, setUploadedFiles] = useState(initialFiles);
-  const [activeCategory, setActiveCategory] = useState('documents');
-  const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef(null);
-
-  const [fileErrorModal, setFileErrorModal] = useState({
-    show: false,
-    fileName: '',
-    categoryName: '',
-    allowedTypes: '',
-    messageEn: '',
-    messageKn: ''
-  });
 
   // ── Substantive Body Paragraph Cleaners ───────────────────────────────────
   const cleanNoticeText = (text) => {
@@ -271,9 +256,7 @@ export const Step5_EvidenceAndPanchDocs = ({
           io_name: ioDetails.name,
           io_designation: ioDetails.designation,
           panchas: panchas,
-          companion_docs: companionDocs,
-          supporting_documents: uploadedFiles,
-          files: uploadedFiles
+          companion_docs: companionDocs
         }));
       }
       if (onSaveDraft) {
@@ -287,139 +270,15 @@ export const Step5_EvidenceAndPanchDocs = ({
           io_designation: ioDetails.designation,
           panchas: panchas,
           companion_docs: companionDocs,
-          supporting_documents: uploadedFiles,
-          files: uploadedFiles,
+          supporting_documents: draftData?.supporting_documents || [],
+          files: draftData?.files || draftData?.supporting_documents || [],
           draftStep: 5
         }, true);
       }
     }, 1200);
 
     return () => clearTimeout(timer);
-  }, [panchas, companionDocs, docket, ioDetails, uploadedFiles]);
-
-  // ── File Upload Handlers (1:1 with Complaint Module) ──────────────────────
-  const handleCategoryUploadClick = (category) => {
-    setActiveCategory(category);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-      fileInputRef.current.click();
-    }
-  };
-
-  const getAcceptTypes = () => {
-    switch (activeCategory) {
-      case 'documents':
-        return 'application/pdf,.pdf';
-      case 'images':
-        return 'image/jpeg,image/png,image/jpg,image/webp,.jpg,.jpeg,.png,.webp';
-      case 'videos':
-        return 'video/mp4,video/webm,video/mkv,video/avi,video/quicktime,.mp4,.webm,.mkv,.avi,.mov';
-      case 'audio':
-        return 'audio/mp3,audio/wav,audio/mpeg,audio/ogg,audio/m4a,video/mp4,.mp3,.wav,.m4a,.ogg,.mp4';
-      default:
-        return 'application/pdf,.pdf';
-    }
-  };
-
-  const handleAddEvidenceFiles = async (e) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const newRawFiles = Array.from(e.target.files);
-      const docExts = ['pdf'];
-      const imgExts = ['jpg', 'jpeg', 'png', 'webp'];
-      const vidExts = ['mp4', 'webm', 'mkv', 'avi', 'mov'];
-      const audExts = ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac', 'mp4'];
-      const validRawFiles = [];
-
-      for (const f of newRawFiles) {
-        const ext = f.name.split('.').pop().toLowerCase();
-        if (activeCategory === 'documents' && !docExts.includes(ext)) {
-          setFileErrorModal({
-            show: true,
-            fileName: f.name,
-            categoryName: 'Documents / PDF',
-            allowedTypes: 'PDF (.pdf)',
-            messageEn: `Only PDF documents (.pdf) can be uploaded under Documents.`,
-            messageKn: `ದಾಖಲೆಗಳ ವಿಭಾಗದಲ್ಲಿ ಪಿಡಿಎಫ್ (.pdf) ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-          });
-          continue;
-        }
-        if (activeCategory === 'images' && !imgExts.includes(ext)) {
-          setFileErrorModal({
-            show: true,
-            fileName: f.name,
-            categoryName: 'Photos',
-            allowedTypes: 'JPG, PNG, WEBP',
-            messageEn: `Only Image files (.jpg, .jpeg, .png, .webp) can be uploaded under Photos.`,
-            messageKn: `ಫೋಟೋಗಳ ವಿಭಾಗದಲ್ಲಿ ಚಿತ್ರ ಫೈಲ್‌ಗಳನ್ನು (.jpg, .png, .webp) ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-          });
-          continue;
-        }
-        if (activeCategory === 'videos' && !vidExts.includes(ext)) {
-          setFileErrorModal({
-            show: true,
-            fileName: f.name,
-            categoryName: 'CCTV Videos',
-            allowedTypes: 'MP4, WEBM, MKV, AVI, MOV',
-            messageEn: `Only Video files (.mp4, .webm, .mkv, .avi, .mov) can be uploaded under CCTV Videos.`,
-            messageKn: `ವೀಡಿಯೊ ವಿಭಾಗದಲ್ಲಿ ಮಾನ್ಯ ವೀಡಿಯೊ ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-          });
-          continue;
-        }
-        if (activeCategory === 'audio' && !audExts.includes(ext)) {
-          setFileErrorModal({
-            show: true,
-            fileName: f.name,
-            categoryName: 'Audio Recordings',
-            allowedTypes: 'MP3, WAV, M4A, OGG',
-            messageEn: `Only Audio files (.mp3, .wav, .m4a, .ogg) can be uploaded under Audio.`,
-            messageKn: `ಆಡಿಯೋ ವಿಭಾಗದಲ್ಲಿ ಮಾನ್ಯ ಧ್ವನಿಮುದ್ರಣ ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.`
-          });
-          continue;
-        }
-        validRawFiles.push(f);
-      }
-
-      if (validRawFiles.length === 0) return;
-      setIsUploading(true);
-      try {
-        const token = localStorage.getItem('kavach_token');
-        const formData = new FormData();
-        validRawFiles.forEach(f => formData.append('files', f));
-        formData.append('category', activeCategory);
-
-        const res = await axios.post(`${API_BASE_URL}/api/v1/panchanama/upload-evidence`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-          }
-        });
-
-        if (res.data && res.data.uploaded_files) {
-          const formatted = res.data.uploaded_files.map(uf => ({
-            name: uf.filename,
-            filename: uf.filename,
-            category: uf.category || activeCategory,
-            type: uf.category || activeCategory,
-            size: uf.size,
-            uri: uf.url,
-            url: uf.url,
-            sha256_hash: uf.sha256_hash
-          }));
-          const updated = [...uploadedFiles, ...formatted];
-          setUploadedFiles(updated);
-        }
-      } catch (err) {
-        console.error('Evidence upload failed:', err);
-      } finally {
-        setIsUploading(false);
-      }
-    }
-  };
-
-  const handleRemoveEvidenceFile = (indexToRemove) => {
-    const updated = uploadedFiles.filter((_, idx) => idx !== indexToRemove);
-    setUploadedFiles(updated);
-  };
+  }, [panchas, companionDocs, docket, ioDetails]);
 
   // ── AI Companion Sentence Synthesis ───────────────────────────────────────
   const handleSynthesizeCompanionDocs = async (isSilent = false) => {
@@ -466,7 +325,7 @@ export const Step5_EvidenceAndPanchDocs = ({
         }));
 
         if (!isSilent) {
-          setCompanionNoticeToast(language === 'kn' ? '✓ AI ಕಾನೂನು ವಾಕ್ಯಗಳನ್ನು ಯಶಸ್ವಿಯಾಗಿ ರಚಿಸಿದೆ!' : '✓ AI successfully formed legal sentences!');
+          setCompanionNoticeToast(language === 'kn' ? '✓ ಕಾನೂನು ವಾಕ್ಯಗಳನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಮರು-ರಚಿಸಲಾಗಿದೆ!' : '✓ Legal sentences successfully re-formed!');
           setTimeout(() => setCompanionNoticeToast(''), 3000);
         }
       }
@@ -493,8 +352,8 @@ export const Step5_EvidenceAndPanchDocs = ({
         complainant_name: docket.complainant_name,
         io_name: ioDetails.name,
         io_designation: ioDetails.designation,
-        supporting_documents: uploadedFiles,
-        files: uploadedFiles,
+        supporting_documents: draftData?.supporting_documents || [],
+        files: draftData?.files || draftData?.supporting_documents || [],
         companion_docs: companionDocs,
         panchas: panchas
       }, true);
@@ -541,8 +400,8 @@ export const Step5_EvidenceAndPanchDocs = ({
         complainant_name: docket.complainant_name,
         io_name: ioDetails.name,
         io_designation: ioDetails.designation,
-        supporting_documents: uploadedFiles,
-        files: uploadedFiles,
+        supporting_documents: draftData?.supporting_documents || [],
+        files: draftData?.files || draftData?.supporting_documents || [],
         companion_docs: companionDocs,
         panchas: panchas
       }, true);
@@ -623,8 +482,8 @@ export const Step5_EvidenceAndPanchDocs = ({
         complainant_name: docket.complainant_name,
         io_name: ioDetails.name,
         io_designation: ioDetails.designation,
-        supporting_documents: uploadedFiles,
-        files: uploadedFiles,
+        supporting_documents: draftData?.supporting_documents || [],
+        files: draftData?.files || draftData?.supporting_documents || [],
         companion_docs: companionDocs,
         panchas: panchas,
         draftStep: 5
@@ -632,7 +491,7 @@ export const Step5_EvidenceAndPanchDocs = ({
     }
   };
 
-  const handleProceedToFinalize = async () => {
+  const handleProceedToEvidence = async () => {
     if (onSaveDraft) {
       await onSaveDraft({
         police_station_name: docket.police_station_name,
@@ -642,8 +501,8 @@ export const Step5_EvidenceAndPanchDocs = ({
         complainant_name: docket.complainant_name,
         io_name: ioDetails.name,
         io_designation: ioDetails.designation,
-        supporting_documents: uploadedFiles,
-        files: uploadedFiles,
+        supporting_documents: draftData?.supporting_documents || [],
+        files: draftData?.files || draftData?.supporting_documents || [],
         companion_docs: companionDocs,
         panchas: panchas,
         draftStep: 6
@@ -699,21 +558,21 @@ export const Step5_EvidenceAndPanchDocs = ({
           transition: all 0.2s ease;
         }
 
-        .step5-preview-panel {
+        .draft-preview-panel {
           background-color: #1e293b !important;
           border: 1px solid #334155 !important;
           border-radius: 12px !important;
           padding: 1.5rem !important;
           box-shadow: var(--box-shadow-subtle) !important;
           display: flex !important;
-          flex-direction: column !important;
-          align-items: center !important;
-          max-height: 82vh !important;
+          justify-content: center !important;
+          align-items: flex-start !important;
+          max-height: 80vh !important;
           overflow-y: auto !important;
           width: 100% !important;
         }
 
-        .step5-paper-document {
+        .paper-document {
           background-color: #ffffff !important;
           color: #0f172a !important;
           padding: 3rem 2.5rem !important;
@@ -722,7 +581,7 @@ export const Step5_EvidenceAndPanchDocs = ({
           min-height: 297mm !important;
           box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35) !important;
           font-family: 'Noto Sans Kannada', 'Noto Serif Kannada', 'Times New Roman', Times, serif !important;
-          font-size: 13.5px !important;
+          font-size: 13px !important;
           line-height: 1.8 !important;
           text-align: left !important;
           box-sizing: border-box !important;
@@ -774,73 +633,6 @@ export const Step5_EvidenceAndPanchDocs = ({
         }
       `}</style>
 
-      {/* ── Top Header Banner ────────────────────────────────────────────────── */}
-      <div style={{
-        background: '#ffffff',
-        border: '1px solid var(--color-border)',
-        borderRadius: '12px',
-        padding: '1.25rem 1.5rem',
-        boxShadow: 'var(--box-shadow-subtle)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '10px',
-            background: 'var(--color-navy)',
-            color: 'var(--color-saffron)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '18px',
-            fontWeight: '800'
-          }}>
-            5
-          </div>
-          <div>
-            <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-              {language === 'kn' ? 'ಹಂತ ೫: ಪಂಚರ ಶಾಸನಬದ್ಧ ನೋಟಿಸ್ & ಒಪ್ಪಿಗೆ ಪತ್ರಗಳ ಕಾರ್ಯಸ್ಥಳ' : 'Step 5: Panch Statutory Notices & Consent Forms Workstation'}
-            </h2>
-            <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
-              {language === 'kn'
-                ? 'ಕಲಂ ೧೭೯ BNSS ಪಂಚರ ನೋಟಿಸ್ ಹಾಗೂ KSP ನಮೂನೆ ೨೯ ಒಪ್ಪಿಗೆ ಪತ್ರಗಳನ್ನು ಎಡಭಾಗದಲ್ಲಿ ತಿದ್ದಿ, ಬಲಭಾಗದಲ್ಲಿ ಅಧಿಕೃತ ಪೊಲೀಸ್ ಮುದ್ರಣ ಹಾಳೆಯನ್ನು ನೈಜ ಸಮಯದಲ್ಲಿ ವೀಕ್ಷಿಸಿ.'
-                : 'Edit statutory Panch notices (Sec 179 BNSS) and consent forms (Form 29) on the left, previewing the live authentic docket on the right.'}
-            </p>
-          </div>
-        </div>
-
-        {/* Global AI Re-synthesize Sentences Button */}
-        <button
-          type="button"
-          onClick={() => handleSynthesizeCompanionDocs(false)}
-          disabled={isGeneratingCompanion}
-          className="btn btn-outline"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '0.6rem 1.1rem',
-            fontSize: '13px',
-            borderColor: 'var(--color-saffron)',
-            color: 'var(--color-navy)',
-            fontWeight: '700',
-            background: isGeneratingCompanion ? '#fef3c7' : '#ffffff'
-          }}
-        >
-          <Sparkles size={16} style={{ color: 'var(--color-saffron)' }} className={isGeneratingCompanion ? 'spin' : ''} />
-          <span>
-            {isGeneratingCompanion
-              ? (language === 'kn' ? 'AI ವಾಕ್ಯ ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Forming Sentences...')
-              : (language === 'kn' ? 'AI ಮೂಲಕ ಪಂಚರ ದಾಖಲೆಗಳನ್ನು ಮರು-ರಚಿಸಿ' : 'Re-form Panch Documents with AI')}
-          </span>
-        </button>
-      </div>
-
       {companionNoticeToast && (
         <div style={{
           background: '#ecfdf5',
@@ -877,248 +669,107 @@ export const Step5_EvidenceAndPanchDocs = ({
         </div>
       )}
 
-      {/* ── Collapsible Section A: Supporting Evidence & Media Attachments ────── */}
+      {/* ── Document Selector: 2 Clean Master Tabs (Notice & Consent) + Re-form Action ──────── */}
       <div style={{
-        background: '#ffffff',
-        border: '1px solid var(--color-border)',
-        borderRadius: '12px',
-        overflow: 'hidden',
-        boxShadow: 'var(--box-shadow-subtle)'
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '12px',
+        flexWrap: 'wrap'
       }}>
-        <div
-          onClick={() => setIsEvidenceCollapsed(!isEvidenceCollapsed)}
-          style={{
-            padding: '1rem 1.5rem',
-            background: '#f8fafc',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            borderBottom: isEvidenceCollapsed ? 'none' : '1px solid var(--color-border)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <FileCheck size={18} style={{ color: 'var(--color-navy)' }} />
-            <h3 style={{ fontSize: '14.5px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-              {language === 'kn' ? 'ಭಾಗ ಎ: ಪೂರಕ ಸಾಕ್ಷ್ಯಗಳು ಮತ್ತು ಮಾಧ್ಯಮಗಳು (ಫೋಟೋ, CCTV, ಆಡಿಯೋ, ದಾಖಲೆಗಳು)' : 'Section A: Supporting Evidence & Media Attachments'}
-            </h3>
-            <span style={{
-              background: uploadedFiles.length > 0 ? '#dbeafe' : '#f1f5f9',
-              color: uploadedFiles.length > 0 ? '#1e40af' : '#64748b',
-              padding: '0.2rem 0.6rem',
-              borderRadius: '12px',
-              fontSize: '11px',
-              fontWeight: '700'
-            }}>
-              {uploadedFiles.length} {language === 'kn' ? 'ಸಾಕ್ಷ್ಯಗಳು' : 'files'}
-            </span>
-          </div>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(200px, 1fr))',
+          gap: '12px',
+          background: '#ffffff',
+          border: '1px solid var(--color-border)',
+          padding: '6px',
+          borderRadius: '12px',
+          boxShadow: 'var(--box-shadow-subtle)',
+          flex: '1 1 500px'
+        }}>
+          <button
+            type="button"
+            onClick={() => setActiveDocTab('notice')}
+            style={{
+              border: activeDocTab === 'notice' ? '1.5px solid var(--color-saffron)' : '1px solid transparent',
+              background: activeDocTab === 'notice' ? '#fffbeb' : '#ffffff',
+              color: activeDocTab === 'notice' ? 'var(--color-navy)' : '#64748b',
+              fontWeight: '800',
+              fontSize: '13.5px',
+              padding: '0.85rem 1rem',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              boxShadow: activeDocTab === 'notice' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <FileBadge size={17} style={{ color: activeDocTab === 'notice' ? 'var(--color-saffron)' : '#94a3b8' }} />
+            <span>{language === 'kn' ? '೧. ಪೊಲೀಸ್ ನೋಟೀಸ್ (Sec 179 BNSS)' : '1. Police Notice (Sec 179 BNSS)'}</span>
+          </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b', fontSize: '12px', fontWeight: '600' }}>
-            <span>{isEvidenceCollapsed ? (language === 'kn' ? 'ವಿಸ್ತರಿಸಿ ನೋಡಿ' : 'Expand') : (language === 'kn' ? 'ಮರೆಮಾಡಿ' : 'Collapse')}</span>
-            {isEvidenceCollapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveDocTab('consent')}
+            style={{
+              border: activeDocTab === 'consent' ? '1.5px solid #16a34a' : '1px solid transparent',
+              background: activeDocTab === 'consent' ? '#f0fdf4' : '#ffffff',
+              color: activeDocTab === 'consent' ? 'var(--color-navy)' : '#64748b',
+              fontWeight: '800',
+              fontSize: '13.5px',
+              padding: '0.85rem 1rem',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              boxShadow: activeDocTab === 'consent' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <FileText size={17} style={{ color: activeDocTab === 'consent' ? '#16a34a' : '#94a3b8' }} />
+            <span>{language === 'kn' ? '೨. ಒಪ್ಪಿಗೆ ಪತ್ರ (KSP Form 29)' : '2. Consent Letter (Form 29)'}</span>
+          </button>
         </div>
 
-        {!isEvidenceCollapsed && (
-          <div style={{ padding: '1.25rem 1.5rem' }}>
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleAddEvidenceFiles}
-              accept={getAcceptTypes()}
-              multiple
-              style={{ display: 'none' }}
-            />
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('documents')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-              >
-                <FileText size={15} style={{ color: '#0284c7' }} />
-                <span>{language === 'kn' ? '+ ದಾಖಲೆ / PDF ಸೇರಿಸಿ' : '+ Add Document / PDF'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('images')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-              >
-                <Camera size={15} style={{ color: '#16a34a' }} />
-                <span>{language === 'kn' ? '+ ಫೋಟೋ ಸೇರಿಸಿ' : '+ Add Photo'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('videos')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-              >
-                <Video size={15} style={{ color: '#dc2626' }} />
-                <span>{language === 'kn' ? '+ CCTV ವೀಡಿಯೊ ಸೇರಿಸಿ' : '+ Add CCTV Video'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleCategoryUploadClick('audio')}
-                className="btn btn-outline"
-                style={{ fontSize: '12px', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
-              >
-                <Mic size={15} style={{ color: '#9333ea' }} />
-                <span>{language === 'kn' ? '+ ಆಡಿಯೋ ಕ್ಲಿಪ್ ಸೇರಿಸಿ' : '+ Add Audio Clip'}</span>
-              </button>
-            </div>
-
-            {uploadedFiles.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                {uploadedFiles.map((f, i) => {
-                  const cat = f.category || f.type || 'documents';
-                  let badgeBg = '#e0f2fe';
-                  let badgeText = '#0369a1';
-                  let IconComp = FileText;
-                  if (cat === 'images' || cat === 'image') { badgeBg = '#dcfce7'; badgeText = '#15803d'; IconComp = Camera; }
-                  else if (cat === 'videos' || cat === 'video') { badgeBg = '#fee2e2'; badgeText = '#b91c1c'; IconComp = Video; }
-                  else if (cat === 'audio') { badgeBg = '#f3e8ff'; badgeText = '#7e22ce'; IconComp = Mic; }
-
-                  const fileUrl = f.uri || f.url || '';
-                  const resolvedUrl = fileUrl.startsWith('http') ? fileUrl : `${API_BASE_URL}${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`;
-                  const shaShort = f.sha256_hash ? `${f.sha256_hash.slice(0, 10)}...${f.sha256_hash.slice(-8)}` : null;
-
-                  return (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        backgroundColor: 'var(--color-off-white)',
-                        border: '1px solid var(--color-border)',
-                        padding: '0.65rem 0.95rem',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                        flexWrap: 'wrap',
-                        gap: '0.5rem'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '220px' }}>
-                        <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.2rem 0.45rem', borderRadius: '4px', fontSize: '10px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <IconComp size={12} />
-                          {String(cat).toUpperCase()}
-                        </span>
-                        <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>{f.name || f.filename}</span>
-                        <span style={{ color: '#64748b', fontSize: '11px' }}>
-                          ({f.size ? (f.size > 1024 * 1024 ? `${(f.size / (1024 * 1024)).toFixed(2)} MB` : `${(f.size / 1024).toFixed(1)} KB`) : 'File'})
-                        </span>
-                        {shaShort && (
-                          <span style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '0.15rem 0.35rem', borderRadius: '4px', fontSize: '9.5px', fontFamily: 'monospace', color: '#475569' }}>
-                            SHA-256: {shaShort}
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                        {fileUrl && (
-                          <a
-                            href={resolvedUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ color: '#0284c7', fontSize: '11.5px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', textDecoration: 'none' }}
-                          >
-                            <ExternalLink size={13} />
-                            <span>{language === 'kn' ? 'ಪರಿಶೀಲಿಸಿ' : 'View'}</span>
-                          </a>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveEvidenceFile(i)}
-                          style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '11.5px', fontWeight: '600' }}
-                        >
-                          <Trash2 size={13} />
-                          <span>{language === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div style={{ padding: '1rem', border: '1px dashed var(--color-border)', borderRadius: '8px', fontSize: '12px', color: '#64748b', textAlign: 'center', background: '#fafafa' }}>
-                {language === 'kn'
-                  ? 'ಯಾವುದೇ ಪೂರಕ ದಾಖಲೆಗಳು / ಫೋಟೋಗಳನ್ನು ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ (ಐಚ್ಛಿಕ).'
-                  : 'No supporting evidence attached yet (Optional).'}
-              </div>
-            )}
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => handleSynthesizeCompanionDocs(false)}
+          disabled={isGeneratingCompanion}
+          className="btn btn-outline"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '0.75rem 1.25rem',
+            fontSize: '13px',
+            borderColor: 'var(--color-saffron)',
+            color: 'var(--color-navy)',
+            fontWeight: '700',
+            background: isGeneratingCompanion ? '#fef3c7' : '#ffffff',
+            boxShadow: 'var(--box-shadow-subtle)',
+            borderRadius: '10px'
+          }}
+        >
+          <RotateCcw size={15} style={{ color: 'var(--color-navy)' }} className={isGeneratingCompanion ? 'spin' : ''} />
+          <span>
+            {isGeneratingCompanion
+              ? (language === 'kn' ? 'ವಾಕ್ಯ ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Forming Sentences...')
+              : (language === 'kn' ? 'ಪಂಚರ ದಾಖಲೆಗಳನ್ನು ಮರು-ರಚಿಸಿ' : 'Re-form Panch Documents')}
+          </span>
+        </button>
       </div>
 
-      {/* ── Main Split-Screen Workstation Layout (Matching Step 4) ──────────── */}
+      {/* ── Main Split-Screen Workstation Layout ──────────────────────────── */}
       <div className="step5-grid-container">
 
         {/* ── Left Editor Column: Section-by-Section Cards ──────────────────── */}
         <div className="step5-editor-panel">
-
-          {/* Mode Switcher: Notice vs Consent Tabs */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '8px',
-            background: '#e2e8f0',
-            padding: '4px',
-            borderRadius: '10px'
-          }}>
-            <button
-              type="button"
-              onClick={() => setActiveDocTab('notice')}
-              style={{
-                border: 'none',
-                background: activeDocTab === 'notice' ? '#ffffff' : 'transparent',
-                color: activeDocTab === 'notice' ? 'var(--color-navy)' : '#475569',
-                fontWeight: '800',
-                fontSize: '13px',
-                padding: '0.65rem 0.5rem',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                boxShadow: activeDocTab === 'notice' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <FileBadge size={16} style={{ color: activeDocTab === 'notice' ? 'var(--color-saffron)' : '#64748b' }} />
-              <span>{language === 'kn' ? 'ಪೊಲೀಸ್ ನೋಟೀಸ್' : 'Police Notice'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveDocTab('consent')}
-              style={{
-                border: 'none',
-                background: activeDocTab === 'consent' ? '#ffffff' : 'transparent',
-                color: activeDocTab === 'consent' ? 'var(--color-navy)' : '#475569',
-                fontWeight: '800',
-                fontSize: '13px',
-                padding: '0.65rem 0.5rem',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                boxShadow: activeDocTab === 'consent' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <FileText size={16} style={{ color: activeDocTab === 'consent' ? '#16a34a' : '#64748b' }} />
-              <span>{language === 'kn' ? 'ಒಪ್ಪಿಗೆ ಪತ್ರ' : 'Consent Letter'}</span>
-            </button>
-          </div>
 
           {/* Panch Witness Sub-Selector (Panch 1 vs Panch 2) */}
           <div style={{
@@ -1186,16 +837,16 @@ export const Step5_EvidenceAndPanchDocs = ({
 
           {/* ── DYNAMIC 1:1 PREVIEW-MATCHING LEFT EDITOR ──────────────────── */}
           {activeDocTab === 'notice' ? (
-            /* ══════════════════════════════════════════════════════════════════
-               POLICE NOTICE EDITOR: 1:1 EXACT MATCH WITH NOTICE PREVIEW
-               1. Station & Date (Top Right in Preview)
-               2. Notice Title Header (Top Center in Preview)
-               3. Requisition Body Prose (Center Body in Preview)
-               4. I.O. Authority Signature (Bottom Right in Preview)
-               5. To / Panch Addressee Details (Bottom Left in Preview)
-               ══════════════════════════════════════════════════════════════════ */
-            <>
-              {/* ── NOTICE CARD 1: Station & Date (Top Right in Preview) ──────── */}
+                /* ══════════════════════════════════════════════════════════════════
+                   POLICE NOTICE EDITOR: 1:1 EXACT MATCH WITH NOTICE PREVIEW
+                   1. Station & Date (Top Right in Preview)
+                   2. Notice Title Header (Top Center in Preview)
+                   3. Requisition Body Prose (Center Body in Preview)
+                   4. I.O. Authority Signature (Bottom Right in Preview)
+                   5. To / Panch Addressee Details (Bottom Left in Preview)
+                   ══════════════════════════════════════════════════════════════════ */
+                <>
+                  {/* ── NOTICE CARD 1: Station & Date (Top Right in Preview) ──────── */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1523,92 +1174,11 @@ export const Step5_EvidenceAndPanchDocs = ({
 
         </div>
 
-        {/* ── Right Preview Column: Authentic White Paper Sheet ────────────── */}
-        <div className="step5-preview-panel">
-
-          {/* Quick Action Toolbar */}
-          <div style={{
-            width: '100%',
-            maxWidth: '210mm',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '1rem',
-            flexWrap: 'wrap',
-            gap: '0.75rem'
-          }}>
-            <div style={{
-              background: activeDocTab === 'notice' ? 'rgba(240, 140, 50, 0.15)' : 'rgba(34, 197, 94, 0.15)',
-              border: activeDocTab === 'notice' ? '1px solid var(--color-saffron)' : '1px solid #22c55e',
-              color: '#ffffff',
-              padding: '0.35rem 0.85rem',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: '700',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}>
-              {activeDocTab === 'notice' ? <FileBadge size={14} color="var(--color-saffron)" /> : <FileText size={14} color="#22c55e" />}
-              <span>
-                {activeDocTab === 'notice'
-                  ? (language === 'kn' ? `ಅಧಿಕೃತ ಪೊಲೀಸ್ ನೋಟೀಸ್ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Official Police Notice Preview • Panch #${activePanchOrder}`)
-                  : (language === 'kn' ? `ಅಧಿಕೃತ ಒಪ್ಪಿಗೆ ಪತ್ರ ಮುನ್ನೋಟ • ಪಂಚರು #${activePanchOrder}` : `Official Consent Letter Preview • Panch #${activePanchOrder}`)}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.65rem' }}>
-              <button
-                type="button"
-                onClick={handleCopyDocumentText}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  border: '1px solid rgba(255, 255, 255, 0.25)',
-                  color: '#ffffff',
-                  padding: '0.4rem 0.85rem',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Copy size={13} />
-                <span>{language === 'kn' ? 'ಪಠ್ಯ ನಕಲಿಸಿ' : 'Copy'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => activeDocTab === 'notice' ? handlePrintNotice(activePanchOrder) : handlePrintConsent(activePanchOrder)}
-                style={{
-                  background: 'var(--color-saffron)',
-                  border: 'none',
-                  color: 'var(--color-navy)',
-                  padding: '0.4rem 1rem',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '800',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: '0 2px 6px rgba(240, 140, 50, 0.4)'
-                }}
-              >
-                <Printer size={14} />
-                <span>
-                  {activeDocTab === 'notice'
-                    ? (language === 'kn' ? `ಪೊಲೀಸ್ ನೋಟೀಸ್ PDF ಮುದ್ರಿಸಿ` : `Print Police Notice PDF`)
-                    : (language === 'kn' ? `ಒಪ್ಪಿಗೆ ಪತ್ರ PDF ಮುದ್ರಿಸಿ` : `Print Consent PDF`)}
-                </span>
-              </button>
-            </div>
-          </div>
+        {/* ── Right Preview Column: Authentic White Paper Sheet (Exact Match to Step 4) ── */}
+        <div className="draft-preview-panel">
 
           {/* ── THE PAPER DOCKET (100% PURE KANNADA OFFICIAL LEGAL LAYOUT) ───── */}
-          <div className="step5-paper-document">
+          <div className="paper-document">
             {activeDocTab === 'notice' ? (
               /* ── POLICE NOTICE DOCKET (EXACT 1:1 WITH PRINTED PDF) ── */
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
@@ -1768,10 +1338,35 @@ export const Step5_EvidenceAndPanchDocs = ({
           style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
         >
           <ArrowLeft size={16} />
-          <span>{language === 'kn' ? 'ಹಂತ ೪: ಪಂಚನಾಮೆ ಕರಡು ಕಡೆಗೆ' : 'Back to Step 4: Draft Editor'}</span>
+          <span>{language === 'kn' ? 'ಪಂಚನಾಮೆ ಕರಡು ಕಡೆಗೆ' : 'Back to Draft Editor'}</span>
         </button>
 
         <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleCopyDocumentText}
+            className="btn btn-outline"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0.75rem 1rem' }}
+            title={language === 'kn' ? 'ಮುನ್ನೋಟದ ಪಠ್ಯವನ್ನು ನಕಲಿಸಿ' : 'Copy Preview Text'}
+          >
+            <Copy size={15} />
+            <span>{language === 'kn' ? 'ಪಠ್ಯ ನಕಲಿಸಿ' : 'Copy'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => activeDocTab === 'notice' ? handlePrintNotice(activePanchOrder) : handlePrintConsent(activePanchOrder)}
+            className="btn btn-outline"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0.75rem 1rem', fontWeight: '700' }}
+          >
+            <Printer size={15} />
+            <span>
+              {activeDocTab === 'notice'
+                ? (language === 'kn' ? 'ನೋಟೀಸ್ PDF' : 'Print Notice PDF')
+                : (language === 'kn' ? 'ಒಪ್ಪಿಗೆ ಪತ್ರ PDF' : 'Print Consent PDF')}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={handleManualSave}
@@ -1785,7 +1380,7 @@ export const Step5_EvidenceAndPanchDocs = ({
 
           <button
             type="button"
-            onClick={handleProceedToFinalize}
+            onClick={handleProceedToEvidence}
             className="btn btn-primary"
             style={{
               backgroundColor: 'var(--color-saffron)',
@@ -1802,125 +1397,11 @@ export const Step5_EvidenceAndPanchDocs = ({
               cursor: 'pointer'
             }}
           >
-            <span>{language === 'kn' ? 'ಮುಂದೆ: ಅಂತಿಮಗೊಳಿಸಿ ಮತ್ತು ಮುದ್ರಿಸಿ (ಹಂತ ೬) ->' : 'Next: Finalize & Print Case Docket (Step 6) ->'}</span>
+            <span>{language === 'kn' ? 'ಮುಂದೆ: ಘಟನಾ ಸ್ಥಳದ ಸಾಕ್ಷ್ಯಗಳು' : 'Next: Crime Scene Evidence'}</span>
             <ArrowRight size={18} />
           </button>
         </div>
       </div>
-
-      {/* ── File Type Error Modal (Exact Match to Complaint Module) ─────────── */}
-      {fileErrorModal.show && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '480px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1)',
-            overflow: 'hidden',
-            animation: 'fadeInScale 0.2s ease-out'
-          }}>
-            <div style={{
-              background: 'linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)',
-              padding: '1.25rem 1.5rem',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{
-                  background: 'rgba(255, 255, 255, 0.2)',
-                  borderRadius: '8px',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <AlertTriangle size={18} color="#ffffff" />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#ffffff' }}>
-                    {language === 'kn' ? 'ಅಮಾನ್ಯ ಫೈಲ್ ಮಾದರಿ' : 'Invalid File Type'}
-                  </h3>
-                  <span style={{ fontSize: '11px', color: '#fca5a5' }}>
-                    {language === 'kn' ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ತಂತ್ರಾಂಶ ನಿರ್ಬಂಧ' : 'Karnataka Police System Rule'}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFileErrorModal(prev => ({ ...prev, show: false }))}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.15)',
-                  border: 'none',
-                  borderRadius: '6px',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  padding: '4px',
-                  display: 'flex'
-                }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ background: '#fef2f2', border: '1px solid #fee2e2', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-                <div style={{ fontSize: '11px', fontWeight: '700', color: '#991b1b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಆಯ್ಕೆ ಮಾಡಿದ ಫೈಲ್' : 'Selected File'}
-                </div>
-                <div style={{ fontSize: '13px', fontWeight: '600', color: '#7f1d1d', wordBreak: 'break-all' }}>
-                  {fileErrorModal.fileName}
-                </div>
-              </div>
-
-              <div style={{ fontSize: '13px', color: '#334155', lineHeight: '1.5' }}>
-                <p style={{ margin: '0 0 0.5rem 0', fontWeight: '500' }}>
-                  {language === 'kn' ? fileErrorModal.messageKn : fileErrorModal.messageEn}
-                </p>
-                <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-                  {language === 'kn'
-                    ? `ದಯವಿಟ್ಟು ${fileErrorModal.allowedTypes} ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.`
-                    : `Please upload only ${fileErrorModal.allowedTypes} files.`}
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setFileErrorModal(prev => ({ ...prev, show: false }))}
-                  className="btn btn-primary"
-                  style={{
-                    backgroundColor: 'var(--color-navy)',
-                    color: '#ffffff',
-                    padding: '0.6rem 1.5rem',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    borderRadius: '8px'
-                  }}
-                >
-                  {language === 'kn' ? 'ಸರಿ, ಅರ್ಥವಾಯಿತು' : 'Understood'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );

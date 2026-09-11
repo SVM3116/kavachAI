@@ -10,7 +10,7 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form, Depends
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, desc, or_, func
+from sqlalchemy import select, desc, or_, and_, func
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,7 @@ from audio.processor import clean_audio_file, get_audio_duration_minutes
 from app.core.config import settings
 from app.core.storage import StorageManager
 from app.core.database import AsyncSessionLocal
+from app.core.timezone import now_ist_naive
 from app.models.models import User, Complaint, PoliceStation
 from app.models.panchanama_models import Panchanama, PanchanamaPanch
 from app.api.v1.auth_cases import resolve_receiving_officer_id
@@ -732,7 +733,10 @@ async def api_generate_companion_docs(request: Request, payload: Dict[str, Any])
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # 5.8 SEQUENTIAL REFERENCE NUMBER GENERATION PER CRIME/COMPLAINT
-# Format: PNCH/{crime_number}/{crime_year}/{seq:02d} (e.g. PNCH/5/2026/01)
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5.8 SEQUENTIAL REFERENCE NUMBER GENERATION PER CRIME/COMPLAINT
+# Format: PNCH/{CRIME_NO}/{YEAR}/{SEQUENTIAL NUMBER STARTING FROM 1}
+# e.g. PNCH/6/2026/1 or PNCH/5/2026/1
 # ═══════════════════════════════════════════════════════════════════════════════
 async def generate_panchanama_ref_no(
     session: AsyncSession,
@@ -740,18 +744,35 @@ async def generate_panchanama_ref_no(
     crime_year: int,
     current_record_id: Optional[uuid.UUID] = None
 ) -> str:
-    clean_c_no = str(crime_number).strip() if crime_number else "0"
-    clean_c_yr = int(crime_year) if crime_year else datetime.now().year
+    raw_c_no = str(crime_number).strip() if crime_number else "0"
+    if "/" in raw_c_no:
+        parts = raw_c_no.split("/")
+        clean_c_no = parts[0].strip()
+        if not crime_year and len(parts) > 1 and parts[1].strip().isdigit():
+            clean_c_yr = int(parts[1].strip())
+        else:
+            clean_c_yr = int(crime_year) if crime_year else datetime.now().year
+    else:
+        clean_c_no = raw_c_no
+        clean_c_yr = int(crime_year) if crime_year else datetime.now().year
+
     prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
 
+    # Query all finalized panchanama records for this crime or matching this prefix
     stmt = select(Panchanama.id, Panchanama.panchanama_ref_no).where(
-        Panchanama.crime_number == clean_c_no,
-        Panchanama.crime_year == clean_c_yr
+        Panchanama.status == "finalized",
+        or_(
+            Panchanama.panchanama_ref_no.like(f"{prefix}%"),
+            and_(
+                Panchanama.crime_number.in_([clean_c_no, f"{clean_c_no}/{clean_c_yr}"]),
+                Panchanama.crime_year == clean_c_yr
+            )
+        )
     )
     res = await session.execute(stmt)
     records = res.all()
 
-    # If this record already has an assigned sequence PNCH/{c_no}/{c_yr}/XX, preserve it
+    # If current record already has an assigned reference matching prefix, preserve it
     if current_record_id:
         for rec_id, r_ref in records:
             if rec_id == current_record_id and r_ref and r_ref.startswith(prefix):
@@ -759,15 +780,17 @@ async def generate_panchanama_ref_no(
                 if tail.isdigit():
                     return r_ref
 
+    # Find maximum sequential number starting from 0 (so the first panchanama for this crime is 1)
+    other_records = [r for r in records if (not current_record_id or r[0] != current_record_id)]
     max_seq = 0
-    for rec_id, r_ref in records:
+    for rec_id, r_ref in other_records:
         if r_ref and r_ref.startswith(prefix):
             tail = r_ref[len(prefix):].split("/")[0]
             if tail.isdigit():
                 max_seq = max(max_seq, int(tail))
 
     next_seq = max_seq + 1
-    return f"{prefix}{next_seq:02d}"
+    return f"{prefix}{next_seq}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -996,14 +1019,9 @@ async def save_panchanama_draft(request: Request):
                 c_docs.update(inc_cdocs)
             panchanama.companion_docs = c_docs
 
-        # Allocate sequential reference number strictly per Crime/Complaint: PNCH/{crime_number}/{crime_year}/{seq:02d}
-        clean_c_no = str(panchanama.crime_number).strip() if panchanama.crime_number else "0"
-        clean_c_yr = int(panchanama.crime_year) if panchanama.crime_year else datetime.now().year
-        expected_prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
-        if not panchanama.panchanama_ref_no or not panchanama.panchanama_ref_no.startswith(expected_prefix):
-            panchanama.panchanama_ref_no = await generate_panchanama_ref_no(
-                session, clean_c_no, clean_c_yr, current_record_id=panchanama.id
-            )
+        # Official sequential reference number is allocated ONLY upon final registration in Step 6
+        if panchanama.status != "finalized":
+            panchanama.panchanama_ref_no = None
 
         if not panchanama.station_id and user.get("stationCode"):
             st_res = await session.execute(
@@ -1245,26 +1263,52 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
         if not p:
             raise HTTPException(status_code=404, detail="Panchanama record not found")
 
-        # Allocate sequential reference number strictly per Crime/Complaint: PNCH/{crime_number}/{crime_year}/{seq:02d}
-        clean_c_no = str(p.crime_number).strip() if p.crime_number else "0"
+        # Resolve station code
+        st_code = None
+        if p.station_id:
+            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == p.station_id))
+            st_obj = st_res.scalar_one_or_none()
+            if st_obj and st_obj.station_code:
+                st_code = st_obj.station_code
+        if not st_code and user:
+            st_code = user.get("stationCode") or user.get("station_code")
+
+        raw_c_no = str(p.crime_number).strip() if p.crime_number else "0"
+        clean_c_no = raw_c_no.split("/")[0].strip() if "/" in raw_c_no else raw_c_no
         clean_c_yr = int(p.crime_year) if p.crime_year else datetime.now().year
+
+        # Allocate official sequential reference number: PNCH/{CRIME_NO}/{YEAR}/{SEQUENTIAL NUMBER STARTING FROM 1}
         expected_prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
         if not p.panchanama_ref_no or not p.panchanama_ref_no.startswith(expected_prefix):
             p.panchanama_ref_no = await generate_panchanama_ref_no(
-                session, clean_c_no, clean_c_yr, current_record_id=p.id
+                session,
+                clean_c_no,
+                clean_c_yr,
+                current_record_id=p.id
             )
 
         p.status = "finalized"
-        p.draft_step = 5
+        p.draft_step = 7
         p.updated_at = now_ist_naive()
         await session.commit()
         await session.refresh(p)
+
+        # Retrieve rich summary information
+        officer_name = p.io_name or user.get("fullName") or user.get("name") or "NIRANJAN"
+        officer_desig = p.io_designation or user.get("designation") or "Sub-Inspector"
+        officer_kgid = user.get("kgidNumber") or user.get("kgid") or "KGID-1000002"
+        station_name = p.police_station_name or user.get("station") or "APMC"
 
         return {
             "status": "success",
             "message": "Panchanama officially registered and finalized",
             "panchanama_ref_no": p.panchanama_ref_no,
-            "id": str(p.id)
+            "id": str(p.id),
+            "station_name": station_name,
+            "officer_name": officer_name,
+            "officer_designation": officer_desig,
+            "officer_kgid": officer_kgid,
+            "registered_at": p.updated_at.isoformat() if p.updated_at else now_ist_naive().isoformat()
         }
 
 
@@ -1280,7 +1324,9 @@ def extract_panch_name_from_consent(text: str) -> Optional[str]:
         re.IGNORECASE
     )
     if m_kn and m_kn.group(1).strip():
-        return m_kn.group(1).strip()
+        val = m_kn.group(1).strip()
+        if not any(kw in val for kw in ["ಪಂಚರಾದ", "ಮೇಲೆ ತಿಳಿಸಿದ", "ಪಂಚಾಯ್ತುದಾರ", "ಫಿರ್ಯಾದಿ", "ದೂರುದಾರ"]):
+            return val
     m_en = re.match(
         r"^I,?\s+(?:Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+age|\s+residing|\s+s/o|\s+d/o|\s+w/o|\.|$|\n)",
         clean,
@@ -1297,13 +1343,9 @@ def extract_panch_name_from_notice(text: str) -> Optional[str]:
     clean = str(text).strip()
     m_addr = re.search(r"(?:ಇವರಿಗೆ|ರಿಗೆ)[,:]?\s*\n+([^\n,]+)", clean)
     if m_addr and m_addr.group(1).strip():
-        return m_addr.group(1).strip()
-    m = re.search(
-        r"(?:ಪಂಚರಾದ|ಪಂಚರು\s+|ಇವರಿಗೆ[,:]?\s*|ರಿಗೆ[,:]?\s*|ಶ್ರೀ|ಶ್ರೀಮತಿ)\s*([^\n,:]+?)(?:,\s*|ರವರಿಗೆ|ಅವರಿಗೆ|\s+ವಾಸ|\s+ಇವರಿಗೆ|\s+ಆದ|\s+ತಮಗೆ|$|\n)",
-        clean
-    )
-    if m and m.group(1).strip():
-        return m.group(1).strip()
+        val = m_addr.group(1).strip()
+        if not any(kw in val for kw in ["ಶ್ರೀ", "ಫಿರ್ಯಾದುದಾರ", "ಫಿರ್ಯಾದಿ", "ಈ ಮೂಲಕ", "ದೂರುದಾರ"]):
+            return val
     return None
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1339,22 +1381,15 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
         c_docs = p.companion_docs or {}
         n_text = c_docs.get(f"notice_text_p{panch_order}") or c_docs.get("notice_text_p1") or ""
 
-        # Dynamic Panch name resolution: Notice text takes primary precedence for notice PDF
+        # Panch full name resolution: DB record (p1/p2) is the canonical ground truth
         p1_consent = c_docs.get("consent_text_p1", "")
         p2_consent = c_docs.get("consent_text_p2", "")
-        p1_notice = c_docs.get("notice_text_p1", "")
-        p2_notice = c_docs.get("notice_text_p2", "")
 
-        dynamic_p1_name = (
-            extract_panch_name_from_notice(p1_notice) or
-            extract_panch_name_from_consent(p1_consent) or
-            (p1.full_name if p1 else "—")
-        )
-        dynamic_p2_name = (
-            extract_panch_name_from_notice(p2_notice) or
-            extract_panch_name_from_consent(p2_consent) or
-            (p2.full_name if p2 else "—")
-        )
+        p1_name = (p1.full_name.strip() if p1 and p1.full_name and p1.full_name.strip() and p1.full_name.strip() != "—" else None)
+        p2_name = (p2.full_name.strip() if p2 and p2.full_name and p2.full_name.strip() and p2.full_name.strip() != "—" else None)
+
+        dynamic_p1_name = p1_name or extract_panch_name_from_consent(p1_consent) or "ಪಂಚರು #೧"
+        dynamic_p2_name = p2_name or extract_panch_name_from_consent(p2_consent) or "ಪಂಚರು #೨"
         target_dynamic_name = dynamic_p2_name if int(panch_order) == 2 else dynamic_p1_name
 
         pdf_payload = {
@@ -1488,22 +1523,15 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
         if station_city and station_city.strip().lower() == p.police_station_name.strip().lower():
             station_city = ""
 
-        # Dynamic Panch name resolution from consent and notice text
+        # Dynamic Panch name resolution from consent and database record
         p1_consent = c_docs.get("consent_text_p1", "")
         p2_consent = c_docs.get("consent_text_p2", "")
-        p1_notice = c_docs.get("notice_text_p1", "")
-        p2_notice = c_docs.get("notice_text_p2", "")
 
-        dynamic_p1_name = (
-            extract_panch_name_from_consent(p1_consent) or
-            extract_panch_name_from_notice(p1_notice) or
-            (p1.full_name if p1 else "—")
-        )
-        dynamic_p2_name = (
-            extract_panch_name_from_consent(p2_consent) or
-            extract_panch_name_from_notice(p2_notice) or
-            (p2.full_name if p2 else "—")
-        )
+        p1_name = (p1.full_name.strip() if p1 and p1.full_name and p1.full_name.strip() and p1.full_name.strip() != "—" else None)
+        p2_name = (p2.full_name.strip() if p2 and p2.full_name and p2.full_name.strip() and p2.full_name.strip() != "—" else None)
+
+        dynamic_p1_name = extract_panch_name_from_consent(p1_consent) or p1_name or "ಪಂಚರು #೧"
+        dynamic_p2_name = extract_panch_name_from_consent(p2_consent) or p2_name or "ಪಂಚರು #೨"
         target_dynamic_name = dynamic_p2_name if int(panch_order) == 2 else dynamic_p1_name
 
         pdf_payload = {
@@ -1783,7 +1811,8 @@ async def get_panchanama_record(request: Request, id: str):
             "draft_step": p.draft_step,
             "letter_language": p.letter_language,
             "status": p.status,
-            "created_at": p.created_at.isoformat() if p.created_at else None
+            "created_at": p.created_at.isoformat() if p.created_at else None,
+            "updated_at": p.updated_at.isoformat() if p.updated_at else None
         }
 
 

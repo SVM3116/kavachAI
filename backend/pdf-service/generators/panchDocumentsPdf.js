@@ -5,7 +5,8 @@ const {
   getTextWidth,
   wrapTextByWidth,
   splitTextIntoRuns,
-  getShapedKannadaWidth
+  getShapedKannadaWidth,
+  drawJustifiedMixedText
 } = require('../../pdf/kannadaPdfEngine');
 
 // ─── Helper Functions for Exact Alignment ─────────────────────────────────────
@@ -44,9 +45,10 @@ function drawWrappedBlock(page, text, startX, startY, maxWidth, kf, ef, size = 1
       y -= lineH * 0.6;
       continue;
     }
-    const lines = wrapTextByWidth(para, maxWidth, size, kf, ef);
-    for (const line of lines) {
-      drawText(page, line, startX, y, kf, ef, size);
+    const lines = wrapTextByWidth(para.trim(), maxWidth, size, kf, ef);
+    for (let i = 0; i < lines.length; i++) {
+      const isLast = (i === lines.length - 1);
+      drawJustifiedMixedText(page, lines[i], isLast, startX, y, maxWidth, size, kf, ef);
       y -= lineH;
     }
     y -= 4;
@@ -59,7 +61,12 @@ function extractPanchNameFromConsent(text) {
   if (!text) return null;
   const clean = String(text).trim();
   const mKn = clean.match(/^(?:ನಾನು|ನನ್ನ ಹೆಸರು)\s+(?:ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+ವಯಸ್ಸು|\s+ಆದ|\s+ಜಾತಿ|\s+ಉದ್ಯೋಗ|\s+ಸಾಕಿನ್|\s+ತಮಗೆ|\s+ಎಂಬ|\.|$|\n)/i);
-  if (mKn && mKn[1]?.trim()) return mKn[1].trim();
+  if (mKn && mKn[1]?.trim()) {
+    const val = mKn[1].trim();
+    if (!['ಪಂಚರಾದ', 'ಮೇಲೆ ತಿಳಿಸಿದ', 'ಪಂಚಾಯ್ತುದಾರ', 'ಫಿರ್ಯಾದಿ', 'ದೂರುದಾರ'].some(kw => val.includes(kw))) {
+      return val;
+    }
+  }
   const mEn = clean.match(/^I,?\s+(?:Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+age|\s+residing|\s+s\/o|\s+d\/o|\s+w\/o|\.|$|\n)/i);
   if (mEn && mEn[1]?.trim()) return mEn[1].trim();
   return null;
@@ -69,9 +76,12 @@ function extractPanchNameFromNotice(text) {
   if (!text) return null;
   const clean = String(text).trim();
   const mAddressee = clean.match(/(?:ಇವರಿಗೆ|ರಿಗೆ)[,:]?\s*\n+([^\n,]+)/);
-  if (mAddressee && mAddressee[1]?.trim()) return mAddressee[1].trim();
-  const m = clean.match(/(?:ಪಂಚರಾದ|ಪಂಚರು\s+|ಇವರಿಗೆ[,:]?\s*|ರಿಗೆ[,:]?\s*|ಶ್ರೀ|ಶ್ರೀಮತಿ)\s*([^\n,:]+?)(?:,\s*|ರವರಿಗೆ|ಅವರಿಗೆ|\s+ವಾಸ|\s+ಇವರಿಗೆ|\s+ಆದ|\s+ತಮಗೆ|$|\n)/);
-  if (m && m[1]?.trim()) return m[1].trim();
+  if (mAddressee && mAddressee[1]?.trim()) {
+    const val = mAddressee[1].trim();
+    if (!['ಶ್ರೀ', 'ಫಿರ್ಯಾದುದಾರ', 'ಫಿರ್ಯಾದಿ', 'ಈ ಮೂಲಕ', 'ದೂರುದಾರ'].some(kw => val.includes(kw))) {
+      return val;
+    }
+  }
   return null;
 }
 
@@ -154,9 +164,9 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
   const compAge = data.complainant_age || data.complainantAge || '—';
   const compAddr = data.complainant_address || data.complainantAddress || '—';
 
-  // Panch details (Panch 1 or Panch 2 based on panch_target)
+  // Panch details (Panch 1 or Panch 2 based on target_panch)
   const targetPanch = data.target_panch === 2 ? (data.panch_2 || data.panch2) : (data.panch_1 || data.panch1);
-  let pName = data.panch_name || data.dynamic_panch_name || targetPanch?.name || targetPanch?.full_name || '—';
+  let pName = targetPanch?.full_name || targetPanch?.name || data.panch_name || data.dynamic_panch_name || '—';
   const pAddr = targetPanch?.address || '—';
 
   let y = PH - 65;
@@ -189,10 +199,12 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
   const defaultNotice = `    ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ${stationName} ಅಪರಾಧ ಸಂಖ್ಯೆ ${crimeStr} ${sections} ನೇದ್ದರಲ್ಲಿ ಫಿರ್ಯಾದುದಾರರಾದ ${compName} ವಯಸ್ಸು- ${compAge} ವರ್ಷ, ${compAddr} ಇವರು ತೋರಿಸುವ ಘಟನಾ ಸ್ಥಳವನ್ನು ನೋಡಿ ಆ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಪಂಚನಾಮಾ ಬರೆಯಿಸಿಕೊಡಲು ಕೋರಲಾಗಿದೆ.`;
   const rawNotice = (data.notice_text || data.noticeText || defaultNotice).trim();
 
-  // Dynamic Panch Name Extraction from raw notice text if edited by officer:
-  const extractedNoticeName = extractPanchNameFromNotice(rawNotice);
-  if (extractedNoticeName) {
-    pName = extractedNoticeName;
+  // Dynamic Panch Name Extraction only if pName is missing
+  if (!pName || pName === '—') {
+    const extractedNoticeName = extractPanchNameFromNotice(rawNotice);
+    if (extractedNoticeName) {
+      pName = extractedNoticeName;
+    }
   }
 
   const bodyText = cleanNoticeBodyText(rawNotice);

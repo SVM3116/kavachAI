@@ -422,7 +422,7 @@ export const PanchanamaRegistryPage = () => {
 
   const handleResumeDraft = (r) => {
     const step = Number(r.draft_step) || 1;
-    const stepSlug = step === 2 ? 'audio' : (step === 3 ? 'transcription' : (step === 4 ? 'draft' : (step === 5 ? 'evidence' : (step === 6 ? 'final' : 'new'))));
+    const stepSlug = step === 2 ? 'audio' : (step === 3 ? 'transcription' : (step === 4 ? 'draft' : (step === 5 ? 'panch-docs' : (step === 6 ? 'evidence' : (step === 7 ? 'final' : 'new')))));
     navigate(`/panchanama/${stepSlug}/${encodeURIComponent(r.id)}`);
   };
 

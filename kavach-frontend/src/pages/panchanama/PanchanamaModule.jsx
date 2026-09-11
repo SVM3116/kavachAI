@@ -12,7 +12,8 @@ import { Step2_AudioCapture } from './Step2_AudioCapture';
 import { Step3_TranscriptEditor } from './Step3_TranscriptEditor';
 import { Step4_PanchanamaDraftEditor } from './Step4_PanchanamaDraftEditor';
 import { Step5_EvidenceAndPanchDocs } from './Step5_EvidenceAndPanchDocs';
-import { Step6_FinalizeAndPrintView } from './Step6_FinalizeAndPrintView';
+import { Step6_CrimeSceneEvidence } from './Step6_CrimeSceneEvidence';
+import { Step7_FinalizeAndPrintView } from './Step7_FinalizeAndPrintView';
 
 export const PanchanamaModule = () => {
   const { language, t } = useLanguage();
@@ -25,29 +26,30 @@ export const PanchanamaModule = () => {
   const searchParams = new URLSearchParams(location.search);
   const queryId = searchParams.get('id');
   const pathParts = location.pathname.split('/');
-  const nonStepSlug = (pathParts.length >= 4 && pathParts[3] && !['new', 'audio', 'transcription', 'draft', 'evidence', 'final'].includes(pathParts[3])) ? pathParts[3] : null;
+  const nonStepSlug = (pathParts.length >= 4 && pathParts[3] && !['new', 'audio', 'transcription', 'draft', 'panch-docs', 'notice', 'evidence', 'final'].includes(pathParts[3])) ? pathParts[3] : null;
   const pathId = nonStepSlug || pathParts.find(part => isUuid(part)) || null;
   const localDraftId = localStorage.getItem('kavach_active_panchanama_id');
   const isGenericRoute = location.pathname === '/panchanama' || location.pathname === '/panchanama/' || location.pathname === '/panchanama/new';
   const effectiveId = queryId || pathId || (!isGenericRoute ? localDraftId : null);
 
-  // Helper to resolve active step from URL query param or path slug (1 to 6)
+  // Helper to resolve active step from URL query param or path slug (1 to 7)
   const getStepFromUrl = useCallback(() => {
     const params = new URLSearchParams(location.search);
     const qStep = parseInt(params.get('step'), 10);
-    if (qStep && qStep >= 1 && qStep <= 6) {
+    if (qStep && qStep >= 1 && qStep <= 7) {
       return qStep;
     }
     const path = location.pathname;
     if (path.includes('/panchanama/audio')) return 2;
     if (path.includes('/panchanama/transcription')) return 3;
     if (path.includes('/panchanama/draft')) return 4;
-    if (path.includes('/panchanama/evidence')) return 5;
-    if (path.includes('/panchanama/final')) return 6;
+    if (path.includes('/panchanama/panch-docs') || path.includes('/panchanama/notice')) return 5;
+    if (path.includes('/panchanama/evidence')) return 6;
+    if (path.includes('/panchanama/final')) return 7;
     return null;
   }, [location.pathname, location.search]);
 
-  // Active step: 1 to 6
+  // Active step: 1 to 7
   const [step, setStep] = useState(() => getStepFromUrl() || 1);
 
   // Global loading states — starts as true if an existing draft UUID or ID is being hydrated on refresh/navigation
@@ -262,7 +264,7 @@ export const PanchanamaModule = () => {
       setStep(targetStep);
 
       // Normalize URL if opened with query params or generic /panchanama
-      const stepSlug = targetStep === 2 ? 'audio' : (targetStep === 3 ? 'transcription' : (targetStep === 4 ? 'draft' : (targetStep === 5 ? 'evidence' : (targetStep === 6 ? 'final' : 'new'))));
+      const stepSlug = targetStep === 2 ? 'audio' : (targetStep === 3 ? 'transcription' : (targetStep === 4 ? 'draft' : (targetStep === 5 ? 'panch-docs' : (targetStep === 6 ? 'evidence' : (targetStep === 7 ? 'final' : 'new')))));
       if (!location.pathname.includes(rec.id)) {
         navigate(`/panchanama/${stepSlug}/${rec.id}`, { replace: true });
       }
@@ -444,6 +446,8 @@ export const PanchanamaModule = () => {
             navigate(`/panchanama/transcription/${savedId}`, { replace: true });
           } else if (currentPath.includes('/panchanama/draft')) {
             navigate(`/panchanama/draft/${savedId}`, { replace: true });
+          } else if (currentPath.includes('/panchanama/panch-docs') || currentPath.includes('/panchanama/notice')) {
+            navigate(`/panchanama/panch-docs/${savedId}`, { replace: true });
           } else if (currentPath.includes('/panchanama/evidence')) {
             navigate(`/panchanama/evidence/${savedId}`, { replace: true });
           } else if (currentPath.includes('/panchanama/final')) {
@@ -648,7 +652,7 @@ export const PanchanamaModule = () => {
     }, true);
     const targetId = draftRes?.id || draftRefLock.current || panchanamaId || localStorage.getItem('kavach_active_panchanama_id');
     setStep(5);
-    const targetUrl = targetId ? `/panchanama/evidence/${targetId}` : '/panchanama/evidence';
+    const targetUrl = targetId ? `/panchanama/panch-docs/${targetId}` : '/panchanama/panch-docs';
     navigate(targetUrl, { replace: true });
   };
 
@@ -658,15 +662,44 @@ export const PanchanamaModule = () => {
     }, true);
     const targetId = draftRes?.id || draftRefLock.current || panchanamaId || localStorage.getItem('kavach_active_panchanama_id');
     setStep(6);
+    const targetUrl = targetId ? `/panchanama/evidence/${targetId}` : '/panchanama/evidence';
+    navigate(targetUrl, { replace: true });
+  };
+
+  const handleNextFromStep6 = async (finalizeData = null) => {
+    if (finalizeData) {
+      setPanchanamaRecord(prev => ({
+        ...prev,
+        ...finalizeData,
+        status: 'finalized',
+        panchanama_ref_no: finalizeData.panchanama_ref_no || prev?.panchanama_ref_no
+      }));
+      setDraftData(prev => ({
+        ...prev,
+        ...finalizeData,
+        status: 'finalized',
+        panchanama_ref_no: finalizeData.panchanama_ref_no || prev?.panchanama_ref_no
+      }));
+    } else {
+      await handleSaveDraft({
+        draftStep: 7
+      }, true);
+    }
+    const targetId = finalizeData?.id || draftRefLock.current || panchanamaId || localStorage.getItem('kavach_active_panchanama_id');
+    setStep(7);
     const targetUrl = targetId ? `/panchanama/final/${targetId}` : '/panchanama/final';
     navigate(targetUrl, { replace: true });
   };
 
   const handleStepClick = (targetNum) => {
+    // Once finally registered, previous steps cannot be edited
+    if (panchanamaRecord?.status === 'finalized' || draftData?.status === 'finalized') {
+      return;
+    }
     const maxAllowed = Math.max(step, panchanamaRecord?.draft_step || 1);
     if (targetNum <= maxAllowed) {
       setStep(targetNum);
-      const stepSlug = targetNum === 2 ? 'audio' : (targetNum === 3 ? 'transcription' : (targetNum === 4 ? 'draft' : (targetNum === 5 ? 'evidence' : (targetNum === 6 ? 'final' : 'new'))));
+      const stepSlug = targetNum === 2 ? 'audio' : (targetNum === 3 ? 'transcription' : (targetNum === 4 ? 'draft' : (targetNum === 5 ? 'panch-docs' : (targetNum === 6 ? 'evidence' : (targetNum === 7 ? 'final' : 'new')))));
       const targetId = panchanamaId || effectiveId || localStorage.getItem('kavach_active_panchanama_id');
       const targetUrl = targetId ? `/panchanama/${stepSlug}/${targetId}` : `/panchanama/${stepSlug}`;
       navigate(targetUrl, { replace: true });
@@ -690,8 +723,8 @@ export const PanchanamaModule = () => {
           </h1>
           <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px' }}>
             {language === 'kn'
-              ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಅಧಿಕೃತ ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಚಕ್‌ಬಂದಿ ಹಾಗೂ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಸಿದ್ಧಪಡಿಸುವ ಸ್ವಯಂಚಾಲಿತ AI ವ್ಯವಸ್ಥೆ.'
-              : 'AI-assisted pipeline to record spot observations, draft authentic panchanamas, and finalize statutory mahazars.'}
+              ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಅಧಿಕೃತ ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಚಕ್‌ಬಂದಿ ಹಾಗೂ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಸಿದ್ಧಪಡಿಸುವ ಶಾಸನಬದ್ಧ ಕಾರ್ಯವ್ಯವಸ್ಥೆ.'
+              : 'Official Karnataka Police pipeline to record spot observations, draft authentic panchanamas, and finalize statutory mahazars.'}
           </p>
         </div>
       </div>
@@ -704,12 +737,14 @@ export const PanchanamaModule = () => {
           { num: 2, labelKn: 'ಆಡಿಯೋ ಹೇಳಿಕೆ', labelEn: 'Audio Statement' },
           { num: 3, labelKn: 'ಲಿಪ್ಯಂತರ ಪರಿಶೀಲನೆ', labelEn: 'Transcript Review' },
           { num: 4, labelKn: 'ಪಂಚನಾಮೆ ಕರಡು', labelEn: 'Panchanama Draft' },
-          { num: 5, labelKn: 'ಸಾಕ್ಷ್ಯ & ಪಂಚರ ದಾಖಲೆ', labelEn: 'Evidence & Panch Docs' },
-          { num: 6, labelKn: 'ಅಂತಿಮ ನೋಂದಣಿ', labelEn: 'Finalize & Print' }
+          { num: 5, labelKn: 'ಪಂಚರ ನೋಟಿಸ್', labelEn: 'Panch Notices' },
+          { num: 6, labelKn: 'ಘಟನಾ ಸಾಕ್ಷ್ಯ', labelEn: 'Scene Evidence' },
+          { num: 7, labelKn: 'ಅಂತಿಮ ನೋಂದಣಿ', labelEn: 'Finalize & Print' }
         ].map(s => {
+          const isFinalized = panchanamaRecord?.status === 'finalized' || draftData?.status === 'finalized';
           const isActive = step === s.num;
-          const isDone = step > s.num;
-          const isNavigable = s.num <= Math.max(step, panchanamaRecord?.draft_step || 1);
+          const isDone = isFinalized ? true : step > s.num;
+          const isNavigable = !isFinalized && s.num <= Math.max(step, panchanamaRecord?.draft_step || 1);
           return (
             <div
               key={s.num}
@@ -717,7 +752,7 @@ export const PanchanamaModule = () => {
               onClick={() => handleStepClick(s.num)}
               style={{ cursor: isNavigable ? 'pointer' : 'default' }}
             >
-              <div className="step-number">{isDone ? '✓' : s.num}</div>
+              <div className="step-number">{isDone && !isActive ? '✓' : s.num}</div>
               <span className="step-label">{language === 'kn' ? s.labelKn : s.labelEn}</span>
             </div>
           );
@@ -818,12 +853,29 @@ export const PanchanamaModule = () => {
       )}
 
       {!globalLoading && step === 6 && (
-        <Step6_FinalizeAndPrintView
+        <Step6_CrimeSceneEvidence
+          panchanamaId={panchanamaId || effectiveId || localStorage.getItem('kavach_active_panchanama_id')}
+          panchanamaRecord={panchanamaRecord}
+          draftData={draftData}
+          setDraftData={setDraftData}
+          onBack={() => {
+            setStep(5);
+            const activeId = panchanamaId || effectiveId || localStorage.getItem('kavach_active_panchanama_id');
+            navigate(activeId ? `/panchanama/panch-docs/${activeId}` : '/panchanama/panch-docs');
+          }}
+          onNext={handleNextFromStep6}
+          onSaveDraft={handleSaveDraft}
+          isSavingDraft={isSavingDraft}
+        />
+      )}
+
+      {!globalLoading && step === 7 && (
+        <Step7_FinalizeAndPrintView
           panchanamaId={panchanamaId || effectiveId || localStorage.getItem('kavach_active_panchanama_id')}
           panchanamaRecord={panchanamaRecord}
           draftData={draftData}
           onBack={() => {
-            setStep(5);
+            setStep(6);
             const activeId = panchanamaId || effectiveId || localStorage.getItem('kavach_active_panchanama_id');
             navigate(activeId ? `/panchanama/evidence/${activeId}` : '/panchanama/evidence');
           }}

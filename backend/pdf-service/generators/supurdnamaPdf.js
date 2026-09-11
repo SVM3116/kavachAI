@@ -5,7 +5,8 @@ const {
   getTextWidth,
   wrapTextByWidth,
   splitTextIntoRuns,
-  getShapedKannadaWidth
+  getShapedKannadaWidth,
+  drawJustifiedMixedText
 } = require('../../pdf/kannadaPdfEngine');
 
 function drawBold(page, text, x, y, kf, ebf, size = 13.5, color = rgb(0, 0, 0)) {
@@ -35,11 +36,21 @@ function drawCenteredBold(page, text, centerX, y, kf, ebf, size = 14, color = rg
 }
 
 function drawWrappedBlock(page, text, startX, startY, maxWidth, kf, ef, size = 13.5, lineH = 22) {
-  const lines = wrapTextByWidth(String(text || ''), maxWidth, size, kf, ef);
+  const rawText = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const paragraphs = rawText.split('\n');
   let y = startY;
-  for (const line of lines) {
-    drawText(page, line, startX, y, kf, ef, size);
-    y -= lineH;
+  for (const para of paragraphs) {
+    if (!para.trim()) {
+      y -= lineH * 0.6;
+      continue;
+    }
+    const lines = wrapTextByWidth(para.trim(), maxWidth, size, kf, ef);
+    for (let i = 0; i < lines.length; i++) {
+      const isLast = (i === lines.length - 1);
+      drawJustifiedMixedText(page, lines[i], isLast, startX, y, maxWidth, size, kf, ef);
+      y -= lineH;
+    }
+    y -= 4;
   }
   return y;
 }

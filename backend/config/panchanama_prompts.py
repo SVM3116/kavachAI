@@ -256,17 +256,23 @@ CRITICAL RULE FOR INVESTIGATING OFFICER (IO) DETAILS IN KANNADA:
 2. You MUST translate the officer's designation ("{off_desig}") into formal police Kannada in "io_designation" (e.g., "Police Sub-Inspector" / "PSI" -> "ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)", "Police Inspector" -> "ಪೊಲೀಸ್ ನಿರೀಕ್ಷಕರು (PI)").
 3. Incorporate the Kannada officer name and designation directly into the scribe opening of "body_paragraph_1": "... [ಠಾಣೆಯ ಹೆಸರು] ಪೊಲೀಸ್ ಠಾಣೆಯ [io_name] [io_designation] ರವರು...".
 
-CRITICAL RULE FOR COMPANION PANCH DOCUMENTS (NOTICE & CONSENT - STRICTLY PURE PARAGRAPH ONLY):
-The system already has a predefined official template layout in the PDF and UI (which automatically renders station name, date, title headings, addressee 'ಇವರಿಗೆ,' details, and signatures).
-Therefore, in "companion_docs", you must generate STRICTLY ONLY the single continuous substantive body paragraph.
-1. "notice_text_p1" and "notice_text_p2" (Police Notice to Panch under Sec 179 BNSS):
-   - CRITICAL NEGATIVE CONSTRAINT: DO NOT include any police station header, date line, title ('ಪಂಚರ ನೋಟಿಸ್' or similar), addressee ('ಗೆ,', 'ಇವರಿಗೆ,'), addressee address details, or subject line ('ವಿಷಯ:').
-   - Output STRICTLY ONLY the single substantive requisition body paragraph starting directly with:
-     "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ..."
-2. "consent_text_p1" and "consent_text_p2" (Panch Consent Letter under KSP Form 29 / Sec 190(2) BNSS):
-   - CRITICAL NEGATIVE CONSTRAINT: DO NOT include any document title ('ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form 29', 'ಕಲಂ 190(2)'), to-address ('ಗೆ, ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್...'), place, date, or closing signature ('ತಮ್ಮ ವಿಶ್ವಾಸಿ').
-   - Output STRICTLY ONLY the single continuous declaration paragraph starting directly with:
-     "ನಾನು [ಪಂಚರ ಹೆಸರು], ..."
+CRITICAL RULE FOR COMPANION PANCH DOCUMENTS (NOTICE & CONSENT - GENERATE COMPLETE AUTHENTIC LEGAL PROSE):
+To ensure complete legal authenticity and prevent duplicate AI generation calls, you MUST generate rich, comprehensive, full-length Karnataka Police legal prose in pure Kannada directly in "companion_docs" for both Panch 1 and Panch 2:
+1. "notice_text_p1" and "notice_text_p2" (Police Notice to Panch under Section 179 BNSS, 2023 - formerly Sec 100(4) CrPC):
+   - MUST start directly with: "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ..."
+   - Seamlessly weave the complete case facts in formal police Kannada: police station name, crime number, sections of law (BNS / BNSS), complainant's full name, father's name (if available), and crime scene location.
+   - Specifically describe the forensic inspection duties required from the Panch: e.g. for spot panchanama, inspecting the crime scene, door lock breaking/tampering, recording 4 quadrant boundaries (ಚತುಸ್ಸೀಮೆ), preparing panchanama report, or vehicle inspection, or weapon recovery.
+   - Explicitly cite the statutory authority: "ಆದ್ದರಿಂದ, ಭಾರತೀಯ ನಾಗರಿಕ ಸುರಕ್ಷಾ ಸಂಹಿತೆ (BNSS), 2023 ರ ಕಲಂ 179 ರ ಅಡಿಯಲ್ಲಿ ನಿಮಗೆ ಈ ನೋಟಿಸ್ ನೀಡಲಾಗುತ್ತಿದ್ದು, ..."
+   - Specify the exact date, time, and location where the panch witness must attend.
+   - NEGATIVE CONSTRAINT: Predefined template layouts in the PDF and UI already render station name, date, title headings, addressee 'ಇವರಿಗೆ,' details, and signatures. Therefore, DO NOT include station headers, date lines, title headers ('-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-'), addressee blocks ('ಇವರಿಗೆ,'), or signature footers. Output STRICTLY ONLY the substantive continuous requisition paragraph.
+
+2. "consent_text_p1" and "consent_text_p2" (Panch Consent Letter / Oppige Patra under KSP Form 29 / Section 190(2) BNSS, 2023):
+   - MUST start directly with: "        ನಾನು [ಪಂಚರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ವಾಸ: [ವಿಳಾಸ] ಆದ ನಾನು ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ..."
+   - Weave Panch 1's full demographics into consent_text_p1, and Panch 2's full demographics into consent_text_p2.
+   - Weave the investigating officer's rank and name in Kannada: e.g., "[ಠಾಣೆಯ ಹೆಸರು] ಪೊಲೀಸ್ ಠಾಣೆಯ [io_designation] ಶ್ರೀ [io_name] ರವರು ನನಗೆ ನೀಡಿದ ನೋಟಿಸ್ ಸಂಖ್ಯೆ: ಕ್ರೈಂ ನಂ. ...".
+   - Express complete voluntary consent to attend the spot investigation, observe scene inspection, quadrant boundary marking, and lawfully sign the panchanama without fear or coercion.
+   - MANDATORY COURT UNDERTAKING CLAUSE: MUST conclude with: "ಮುಂದಿನ ದಿನಗಳಲ್ಲಿ ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ ಮಾನ್ಯ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಸಾಕ್ಷ್ಯ ನುಡಿಯಲು ಕರೆಯಿಸಿದಲ್ಲಿ ಹಾಜರಾಗಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ ಎಂದು ಬರೆದುಕೊಟ್ಟ ಒಪ್ಪಿಗೆ ಪತ್ರ."
+   - NEGATIVE CONSTRAINT: Predefined template layouts already render title ('ಒಪ್ಪಿಗೆ ಪತ್ರ'), to-address ('ಗೆ, ಮಾನ್ಯ...'), date, and closing signature ('ತಮ್ಮ ವಿಶ್ವಾಸಿ'). DO NOT include titles, to-address, date, or closing signature blocks. Output STRICTLY ONLY the substantive declaration paragraph.
 
 
 GENERAL OUTPUT JSON SPECIFICATION:
@@ -307,10 +313,16 @@ GENERAL OUTPUT JSON SPECIFICATION:
   "body_paragraph_2": "ಸದರಿ ಅಪರಾಧ ಸ್ಥಳ ಇದು ... ಪೊಲೀಸ್ ಠಾಣಾ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಠಾಣೆಯಿಂದ ...ಕ್ಕೆ ಸುಮಾರು ... ಕಿ.ಮೀ ಅಂತರದಲ್ಲಿದ್ದು ... ರಸ್ತೆಯಲ್ಲಿದೆ. ಸದರಿ ರಸ್ತೆಯು ಸುಮಾರು ... ಅಡಿ ಅಗಲದ ಡಾಂಬರು ರಸ್ತೆಯಾಗಿದೆ. ದೂರುದಾರರು ಘಟನೆ ನಡೆದ ನಿಖರ ಸ್ಥಳವನ್ನು ಬೆರಳು ಮಾಡಿ ತೋರಿಸಿದ್ದು, ಸದರಿ ಜಾಗೆಯಲ್ಲಿ ಆರೋಪಿಗಳು ಕೃತ್ಯವೆಸಗಿದ ಸ್ಥಳವಾಗಿರುತ್ತದೆ.\\n\\nಸದರಿ ಅಪರಾಧ ಸ್ಥಳದ ಚತುಸ್ಸೀಮೆಗಳು ಈ ಕೆಳಗಿನಂತಿರುತ್ತವೆ:\\n• ಪೂರ್ವಕ್ಕೆ: ...\\n• ಪಶ್ಚಿಮಕ್ಕೆ: ...\\n• ಉತ್ತರಕ್ಕೆ: ...\\n• ದಕ್ಷಿಣಕ್ಕೆ: ...\\n\\n• ರಸ್ತೆ ಹಾಗೂ ಭೌತಿಕ ಲಕ್ಷಣಗಳು: ...\\n• ಜಿಪಿಎಸ್ ಅಕ್ಷಾಂಶ / ರೇಖಾಂಶ: ...\\n• ಮುದ್ದೇಮಾಲು ಜಪ್ತಿ: ಸದರಿ ಸ್ಥಳದಿಂದ ಯಾವುದೇ ವಸ್ತುಗಳನ್ನು ಜಪ್ತು ಮಾಡಿರುವುದಿಲ್ಲ (Nil Seizure).",
   "concluding_paragraph": "ಸದರಿ ಪಂಚನಾಮೆಯನ್ನು ಸದರಿ ಸ್ಥಳದಲ್ಲೇ ಕುಳಿತು ದಿನಾಂಕ: ... ರಂದು ... ಗಂಟೆಯಿಂದ ... ಗಂಟೆಯವರೆಗೆ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಮುಗಿಸಿ, ಪ್ರಿಂಟ್ ತೆಗೆದು ನಮಗೆ ಓದಿ ಹೇಳಿ ತಿಳಿಸಲಾಯಿತು. ಇದರಲ್ಲಿ ಬರೆದ ವಿವರಗಳು ನಾವು ನೋಡಿದಂತೆ ಮತ್ತು ನಮಗೆ ತಿಳಿದಂತೆ ಸತ್ಯ ಹಾಗೂ ಸರಿಯಾಗಿರುತ್ತವೆ ಎಂದು ದೃಢಪಡಿಸಿ ನಮ್ಮ ಸಹಿಗಳನ್ನು ಹಾಕಿರುತ್ತೇವೆ.",
   "companion_docs": {{
-    "notice_text_p1": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ...",
-    "notice_text_p2": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ...",
-    "consent_text_p1": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ...",
-    "consent_text_p2": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ..."
+    "notice_title": "-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-",
+    "notice_text_p1": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, {station} ಪೊಲೀಸ್ ಠಾಣೆಯಲ್ಲಿ ದಾಖಲಾಗಿರುವ ಮೊಕದ್ದಮೆ ಸಂಖ್ಯೆ: {crime_no}/{crime_yr}, ಕಲಂ: {sections} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಫಿರ್ಯಾದಿದಾರರಾದ ಶ್ರೀ/ಶ್ರೀಮತಿ {complainant} ರವರ ಮನೆಯಲ್ಲಿ ನಡೆದ ಘಟನೆಯ ಸ್ಥಳ ತನಿಖೆ ಹಾಗೂ ಸ್ಥಳ ಮಹಜರು (Spot Panchanama) ಕಾರ್ಯವನ್ನು ಕೈಗೊಳ್ಳಬೇಕಾಗಿರುತ್ತದೆ. ಸದರಿ ಘಟನಾ ಸ್ಥಳದ ಪರಿಶೀಲನೆ ನಡೆಸಿ, ಚತುಸ್ಸೀಮೆಯನ್ನು ಗುರುತಿಸಿ ಮಹಜರು ವರದಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಲು ಸ್ಥಳೀಯ ಹಾಗೂ ಗಣ್ಯ ವ್ಯಕ್ತಿಗಳಾದ ನಿಮ್ಮ ಉಪಸ್ಥಿತಿಯು ಅತ್ಯಗತ್ಯವಾಗಿರುತ್ತದೆ. ಆದ್ದರಿಂದ, ಭಾರತೀಯ ನಾಗರಿಕ ಸುರಕ್ಷಾ ಸಂಹಿತೆ (BNSS), 2023 ರ ಕಲಂ 179 ರ ಅಡಿಯಲ್ಲಿ ನಿಮಗೆ ಈ ನೋಟಿಸ್ ನೀಡಲಾಗುತ್ತಿದ್ದು, ನೀವು ನಿಗದಿತ ದಿನಾಂಕದಂದು ಘಟನಾ ಸ್ಥಳದಲ್ಲಿ ಹಾಜರಿದ್ದು ಪಂಚರಾಗಿ ಸಹಕರಿಸಬೇಕಾಗಿ ಕೋರಲಾಗಿದೆ.",
+    "notice_text_p2": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, {station} ಪೊಲೀಸ್ ಠಾಣೆಯಲ್ಲಿ ದಾಖಲಾಗಿರುವ ಮೊಕದ್ದಮೆ ಸಂಖ್ಯೆ: {crime_no}/{crime_yr}, ಕಲಂ: {sections} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ...",
+    "consent_title": "ಒಪ್ಪಿಗೆ ಪತ್ರ",
+    "to_designation": "ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್",
+    "consent_text_p1": "        ನಾನು [ಪಂಚ 1 ರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ವಾಸ: [ವಿಳಾಸ] ಆದ ನಾನು ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: {station} ಪೊಲೀಸ್ ಠಾಣೆಯ ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರಾದ (PSI) {off_name} ರವರು ನನಗೆ ನೀಡಿದ ನೋಟಿಸ್ ಸಂಖ್ಯೆ: ಕ್ರೈಂ ನಂ. {crime_no}/{crime_yr} ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಫಿರ್ಯಾದಿ {complainant} ರವರ ಪ್ರಕರಣದ ಸ್ಥಳ ಮಹಜರು ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿ ಪಂಚಾಯ್ತುದಾರನಾಗಿ ಭಾಗವಹಿಸಲು ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. ತನಿಖಾಧಿಕಾರಿಗಳು ನಡೆಸುವ ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಚತುಸ್ಸೀಮೆ ಗುರುತಿಸುವಿಕೆ ಹಾಗೂ ಮಹಜರು ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪ್ರತ್ಯಕ್ಷವಾಗಿ ವೀಕ್ಷಿಸಿ, ಕಾನೂನುಬದ್ಧವಾಗಿ ಪಂಚನಾಮೆಗೆ ಸಹಿ ಮಾಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ. ಮುಂದಿನ ದಿನಗಳಲ್ಲಿ ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ ಮಾನ್ಯ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಸಾಕ್ಷ್ಯ ನುಡಿಯಲು ಕರೆಯಿಸಿದಲ್ಲಿ ಹಾಜರಾಗಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ ಎಂದು ಬರೆದುಕೊಟ್ಟ ಒಪ್ಪಿಗೆ ಪತ್ರ.",
+    "consent_text_p2": "        ನಾನು [ಪಂಚ 2 ರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ವಾಸ: [ವಿಳಾಸ] ಆದ ನಾನು ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ... ಮುಂದಿನ ದಿನಗಳಲ್ಲಿ ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ ಮಾನ್ಯ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಸಾಕ್ಷ್ಯ ನುಡಿಯಲು ಕರೆಯಿಸಿದಲ್ಲಿ ಹಾಜರಾಗಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ ಎಂದು ಬರೆದುಕೊಟ್ಟ ಒಪ್ಪಿಗೆ ಪತ್ರ.",
+    "notice_date": "DD-MM-YYYY",
+    "consent_date": "DD-MM-YYYY",
+    "place": "{station}"
   }}
 }}
 Return ONLY valid JSON containing all the type-specific keys and general keys above."""
@@ -396,14 +408,18 @@ def generate_fallback_companion_docs(
 
     notice_p1 = (
         f"ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: {insp_date} ರಂದು {comp_name} {comp_age_str}{comp_addr} "
-        f"ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. "
-        f"ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {act_phrase} ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
+        f"ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str}, ಕಲಂ: {sec} ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. "
+        f"ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {act_phrase} ಸ್ಥಳೀಯ ಹಾಗೂ ಗಣ್ಯ ವ್ಯಕ್ತಿಗಳಾದ ನಿಮ್ಮ ಉಪಸ್ಥಿತಿಯು ಅತ್ಯಗತ್ಯವಾಗಿರುತ್ತದೆ. "
+        f"ಆದ್ದರಿಂದ, ಭಾರತೀಯ ನಾಗರಿಕ ಸುರಕ್ಷಾ ಸಂಹಿತೆ (BNSS), 2023 ರ ಕಲಂ 179 ರ ಅಡಿಯಲ್ಲಿ ನಿಮಗೆ ಈ ನೋಟಿಸ್ ನೀಡಲಾಗುತ್ತಿದ್ದು, "
+        f"ನೀವು ದಿನಾಂಕ: {insp_date} ರಂದು ಸದರಿ ಘಟನಾ ಸ್ಥಳದಲ್ಲಿ ಹಾಜರಿದ್ದು ಪಂಚರಾಗಿ ಪರಿಶೀಲಿಸಿ ಸಹಕರಿಸಬೇಕಾಗಿ ಕೋರಲಾಗಿದೆ."
     )
 
     notice_p2 = (
         f"ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: {insp_date} ರಂದು {comp_name} {comp_age_str}{comp_addr} "
-        f"ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. "
-        f"ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {act_phrase} ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
+        f"ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str}, ಕಲಂ: {sec} ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. "
+        f"ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {act_phrase} ಸ್ಥಳೀಯ ಹಾಗೂ ಗಣ್ಯ ವ್ಯಕ್ತಿಗಳಾದ ನಿಮ್ಮ ಉಪಸ್ಥಿತಿಯು ಅತ್ಯಗತ್ಯವಾಗಿರುತ್ತದೆ. "
+        f"ಆದ್ದರಿಂದ, ಭಾರತೀಯ ನಾಗರಿಕ ಸುರಕ್ಷಾ ಸಂಹಿತೆ (BNSS), 2023 ರ ಕಲಂ 179 ರ ಅಡಿಯಲ್ಲಿ ನಿಮಗೆ ಈ ನೋಟಿಸ್ ನೀಡಲಾಗುತ್ತಿದ್ದು, "
+        f"ನೀವು ದಿನಾಂಕ: {insp_date} ರಂದು ಸದರಿ ಘಟನಾ ಸ್ಥಳದಲ್ಲಿ ಹಾಜರಿದ್ದು ಪಂಚರಾಗಿ ಪರಿಶೀಲಿಸಿ ಸಹಕರಿಸಬೇಕಾಗಿ ಕೋರಲಾಗಿದೆ."
     )
 
     io_name = (officer_details or {}).get("name") or "ನಿರಂಜನ್"

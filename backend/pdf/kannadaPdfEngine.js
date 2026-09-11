@@ -284,6 +284,36 @@ function drawCenteredMixedText(page, text, options) {
   });
 }
 
+function drawJustifiedMixedText(page, lineText, isLastLineOfParagraph, x, y, maxWidth, size, kannadaFont, latinFont, color) {
+  if (!lineText) return;
+  const words = String(lineText).trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1 || isLastLineOfParagraph) {
+    drawMixedText(page, lineText, { x, y, size, kannadaFont, latinFont, color });
+    return;
+  }
+
+  let totalWordsWidth = 0;
+  for (const word of words) {
+    totalWordsWidth += getTextWidth(word, size, kannadaFont, latinFont);
+  }
+
+  const spaceGapCount = words.length - 1;
+  const extraSpaceTotal = maxWidth - totalWordsWidth;
+  const wordSpacing = spaceGapCount > 0 ? extraSpaceTotal / spaceGapCount : 0;
+
+  if (wordSpacing > 45 || wordSpacing < 0) {
+    drawMixedText(page, lineText, { x, y, size, kannadaFont, latinFont, color });
+    return;
+  }
+
+  let currentX = x;
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    drawMixedText(page, word, { x: currentX, y, size, kannadaFont, latinFont, color });
+    currentX += getTextWidth(word, size, kannadaFont, latinFont) + wordSpacing;
+  }
+}
+
 module.exports = {
   loadKannadaFont,
   splitTextIntoRuns,
@@ -292,5 +322,7 @@ module.exports = {
   wrapTextByWidth,
   drawShapedText,
   drawMixedText,
-  drawCenteredMixedText
+  drawCenteredMixedText,
+  drawJustifiedMixedText
 };
+
