@@ -108,13 +108,41 @@ export const Step5_EvidenceAndPanchDocs = ({
   // Consent-specific active names (Consent editor box has primary precedence)
   const consentActiveName = (activeConsentPanch === 2 ? (consentP2Name || noticeP2Name || p2.full_name) : (consentP1Name || noticeP1Name || p1.full_name)) || '—';
 
-  // ── Auto-Synthesize Companion Docs if initially empty ─────────────────────
+  // ── Sync Companion Docs from parent draftData if populated asynchronously ────
   useEffect(() => {
-    const needsSynthesis = !companionDocs.notice_text_p1 || !companionDocs.consent_text_p1;
-    if (needsSynthesis) {
-      handleSynthesizeCompanionDocs(true);
+    const parentDocs = draftData?.companion_docs || panchanamaRecord?.companion_docs;
+    if (parentDocs && (parentDocs.notice_text_p1 || parentDocs.consent_text_p1)) {
+      setCompanionDocs(prev => {
+        const updated = { ...prev };
+        let changed = false;
+        if (!prev.notice_text_p1 && parentDocs.notice_text_p1) {
+          updated.notice_text_p1 = parentDocs.notice_text_p1;
+          changed = true;
+        }
+        if (!prev.notice_text_p2 && parentDocs.notice_text_p2) {
+          updated.notice_text_p2 = parentDocs.notice_text_p2;
+          changed = true;
+        }
+        if (!prev.consent_text_p1 && parentDocs.consent_text_p1) {
+          updated.consent_text_p1 = parentDocs.consent_text_p1;
+          changed = true;
+        }
+        if (!prev.consent_text_p2 && parentDocs.consent_text_p2) {
+          updated.consent_text_p2 = parentDocs.consent_text_p2;
+          changed = true;
+        }
+        if (!prev.notice_date && parentDocs.notice_date) {
+          updated.notice_date = parentDocs.notice_date;
+          changed = true;
+        }
+        if (!prev.consent_date && parentDocs.consent_date) {
+          updated.consent_date = parentDocs.consent_date;
+          changed = true;
+        }
+        return changed ? updated : prev;
+      });
     }
-  }, []);
+  }, [draftData?.companion_docs, panchanamaRecord?.companion_docs]);
 
   // Keep parent draftData synchronized with media and companion docs
   useEffect(() => {

@@ -598,7 +598,8 @@ export const PanchanamaModule = () => {
           seized_articles: aiDraft.seized_articles || prev.seized_articles,
           digital_details: aiDraft.digital_details || prev.digital_details,
           release_details: aiDraft.release_details || prev.release_details,
-          type_specific_data: typeSpecificPayload
+          type_specific_data: typeSpecificPayload,
+          companion_docs: aiDraft.companion_docs || prev.companion_docs
         }));
 
         const draftRes = await handleSaveDraft({
@@ -620,6 +621,7 @@ export const PanchanamaModule = () => {
           panchanama_text: compositeText,
           boundaries_data: aiDraft.boundaries || draftData.boundaries,
           type_specific_data: typeSpecificPayload,
+          companion_docs: aiDraft.companion_docs || draftData.companion_docs,
           draftStep: 4
         }, true);
 
