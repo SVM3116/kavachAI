@@ -911,7 +911,7 @@ export const Step5_EvidenceAndPanchDocs = ({
             <FileText size={18} style={{ color: 'var(--color-navy)' }} />
             <div>
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? 'ಭಾಗ ಸಿ: ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ / ಮುಚ್ಚಳಿಕೆ ಪತ್ರ' : 'Section C: Panch Consent Letter / Oppige Patra'}
+                {language === 'kn' ? 'ಭಾಗ ಸಿ: ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ' : 'Section C: Panch Consent Letter'}
               </h3>
               <span style={{ fontSize: '11.5px', color: '#64748b' }}>
                 {language === 'kn' ? 'ನಮೂನೆ ಸಂಖ್ಯೆ: ೨೯ (KSP FORM 29) - ಕಲಂ ೧೯೦(೨) ಬಿಎನ್‌ಎಸ್‌ಎಸ್, ೨೦೨೩' : 'KSP Form 29 / Section 190(2) BNSS, 2023 (formerly Sec 175 CrPC)'}
