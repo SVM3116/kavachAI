@@ -511,8 +511,8 @@ export const PanchanamaModule = () => {
     setGlobalLoading(true);
     setGlobalLoadingMessage(
       language === 'kn'
-        ? 'ಎಫ್.ಐ.ಆರ್. ವಿವರ, ದೂರು ಪತ್ರ ಹಾಗೂ ಲಿಪ್ಯಂತರವನ್ನು ಆಧರಿಸಿ ಅಧಿಕೃತ ಪಂಚನಾಮೆ ರಚಿಸಲಾಗುತ್ತಿದೆ (Gemini 3.5 Flash)...'
-        : 'Synthesizing authentic 2-page Panchanama via Google Gemini 3.5 Flash...'
+        ? 'ಎಫ್.ಐ.ಆರ್. ವಿವರ, ದೂರು ಪತ್ರ ಹಾಗೂ ಲಿಪ್ಯಂತರವನ್ನು ಆಧರಿಸಿ ಅಧಿಕೃತ ಪಂಚನಾಮೆ ರಚಿಸಲಾಗುತ್ತಿದೆ...'
+        : 'Synthesizing authentic 2-page legal Panchanama record...'
     );
 
     const cleanTranscript = (transcriptText || '').replace(/\*\*/g, '').replace(/\*/g, '');

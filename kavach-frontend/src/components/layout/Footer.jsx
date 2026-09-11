@@ -32,7 +32,7 @@ export const Footer = () => {
               <Mic size={16} color="#d4860b" /> Tri-Lingual Audio ASR Engine
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              Transcribes oral complaints directly in Kannada, English, or Hindi via Gemini 2.5 ASR.
+              Transcribes oral complaints directly in Kannada, English, or Hindi via Police Station ASR Engine.
             </div>
           </div>
 

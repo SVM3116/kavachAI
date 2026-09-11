@@ -50,10 +50,10 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage, 
       subKn: "ದೂರಿನ ಮಾಹಿತಿಯನ್ನು ದತ್ತಸಂಚಯಕ್ಕೆ ಅಳವಡಿಸಲಾಗುತ್ತಿದೆ..."
     },
     panchanama: {
-      titleEn: "Drafting Panchanama",
-      titleKn: "ಪಂಚನಾಮೆ ರಚನೆ ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ",
-      subEn: "",
-      subKn: ""
+      titleEn: "Synthesizing Official Legal Panchanama",
+      titleKn: "ಅಧಿಕೃತ ಕಾನೂನುಬದ್ಧ ಪಂಚನಾಮೆ ರಚಿಸಲಾಗುತ್ತಿದೆ",
+      subEn: "Structuring case facts, scene observations, and statutory evidence records...",
+      subKn: "ಪ್ರಕರಣದ ವಾಸ್ತವಾಂಶಗಳು, ಸ್ಥಳ ಪರಿಶೀಲನೆ ಮತ್ತು ಶಾಸನಬದ್ಧ ಸಾಕ್ಷ್ಯಗಳನ್ನು ಜೋಡಿಸಲಾಗುತ್ತಿದೆ..."
     }
   };
 
