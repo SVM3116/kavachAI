@@ -78,6 +78,71 @@ def clean_panchanama_header(text: str) -> str:
     return cleaned.strip()
 
 
+def clean_companion_notice_text(text: str) -> str:
+    """
+    Strips boilerplate headers (Station name, date line, title 'ಪಂಚರ ನೋಟಿಸ್', addressee 'ಗೆ,', demographics, subject 'ವಿಷಯ:')
+    so that strictly only the single substantive requisition body paragraph starting with 'ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ...' is returned.
+    """
+    if not text:
+        return ""
+    t = str(text).strip()
+    idx = t.find("ಈ ಮೂಲಕ")
+    if idx != -1:
+        t = t[idx:]
+    else:
+        lines = t.split('\n')
+        cleaned_lines = []
+        skip = True
+        for line in lines:
+            l = line.strip()
+            if not l:
+                continue
+            if skip:
+                if any(kw in l for kw in ['ಪೊಲೀಸ್ ಠಾಣೆ', 'ದಿನಾಂಕ:', 'ಪಂಚರ ನೋಟಿಸ್', 'ನೋಟೀಸ್', 'Notice', 'BNSS', 'CrPC', 'ಗೆ,', 'ಇವರಿಗೆ,', 'ವಿಷಯ:']):
+                    continue
+                if re.match(r'^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+.*(?:ವಯಸ್ಸು|ವಾಸ:)', l):
+                    continue
+                skip = False
+            cleaned_lines.append(l)
+        t = ' '.join(cleaned_lines)
+
+    # Strip trailing officer sign blocks
+    t = re.sub(r'\n*(?:ತನಿಖಾಧಿಕಾರಿ|ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು|PSI|Police Sub-Inspector)[\s\S]*$', '', t, flags=re.IGNORECASE).strip()
+    return t
+
+
+def clean_companion_consent_text(text: str) -> str:
+    """
+    Strips form headers ('ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form 29', 'ಕಲಂ 190(2)', 'ಗೆ, ಮಾನ್ಯ ಪೊಲೀಸ್...')
+    so that strictly only the single continuous consent undertaking declaration starting with 'ನಾನು [ಹೆಸರು]...' is returned.
+    """
+    if not text:
+        return ""
+    t = str(text).strip()
+    m = re.search(r'(ನಾನು\s+[\s\S]+)', t)
+    if m:
+        t = m.group(1).strip()
+    else:
+        lines = t.split('\n')
+        cleaned_lines = []
+        skip = True
+        for line in lines:
+            l = line.strip()
+            if not l:
+                continue
+            if skip:
+                if any(kw in l for kw in ['ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form', 'ಫಾರ್ಮ್', 'BNSS', 'CrPC', 'ಕಲಂ 190', 'ಗೆ,', 'ಮಾನ್ಯ ಪೊಲೀಸ್']):
+                    continue
+                skip = False
+            cleaned_lines.append(l)
+        t = ' '.join(cleaned_lines)
+
+    # Strip trailing closing blocks
+    t = re.sub(r'\n*(?:ಸ್ಥಳ:|ದಿನಾಂಕ:|ತಮ್ಮ ವಿಶ್ವಾಸಿ)[\s\S]*$', '', t).strip()
+    return t
+
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # 2. OFFICER NAME & DESIGNATION TRANSLITERATION (KANNADA)
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -285,6 +350,18 @@ def generate_authentic_panchanama_draft(
             for k, v in fallback_docs.items():
                 if not c_docs.get(k):
                     c_docs[k] = v
+
+        # Strictly sanitize companion docs so they contain ONLY substantive body paragraphs without headers/titles/dates/signatures
+        if isinstance(c_docs, dict):
+            if c_docs.get("notice_text_p1"):
+                c_docs["notice_text_p1"] = clean_companion_notice_text(c_docs["notice_text_p1"])
+            if c_docs.get("notice_text_p2"):
+                c_docs["notice_text_p2"] = clean_companion_notice_text(c_docs["notice_text_p2"])
+            if c_docs.get("consent_text_p1"):
+                c_docs["consent_text_p1"] = clean_companion_consent_text(c_docs["consent_text_p1"])
+            if c_docs.get("consent_text_p2"):
+                c_docs["consent_text_p2"] = clean_companion_consent_text(c_docs["consent_text_p2"])
+
         parsed["companion_docs"] = c_docs
 
         return strip_stars(parsed)
@@ -318,18 +395,35 @@ def synthesize_companion_docs(
         raw_res = call_gemini_35_flash(prompt=prompt, json_mode=True)
         parsed = _parse_json_dict(raw_res)
         if parsed.get("notice_text_p1") and parsed.get("consent_text_p1"):
+            if parsed.get("notice_text_p1"):
+                parsed["notice_text_p1"] = clean_companion_notice_text(parsed["notice_text_p1"])
+            if parsed.get("notice_text_p2"):
+                parsed["notice_text_p2"] = clean_companion_notice_text(parsed["notice_text_p2"])
+            if parsed.get("consent_text_p1"):
+                parsed["consent_text_p1"] = clean_companion_consent_text(parsed["consent_text_p1"])
+            if parsed.get("consent_text_p2"):
+                parsed["consent_text_p2"] = clean_companion_consent_text(parsed["consent_text_p2"])
             return strip_stars(parsed)
     except Exception as e:
         logger.warning(f"AI companion docs synthesis failed ({e}), using authentic VTU fallback.")
 
     # High-fidelity VTU fallback
-    return generate_fallback_companion_docs(
+    fallback = generate_fallback_companion_docs(
         fir_metadata=fir_metadata or {},
         complaint_letter=complaint_letter or "",
         panchas=panchas or [],
         panchanama_type=panchanama_type or "spot_panchanama",
         officer_details=officer_details
     )
+    if fallback.get("notice_text_p1"):
+        fallback["notice_text_p1"] = clean_companion_notice_text(fallback["notice_text_p1"])
+    if fallback.get("notice_text_p2"):
+        fallback["notice_text_p2"] = clean_companion_notice_text(fallback["notice_text_p2"])
+    if fallback.get("consent_text_p1"):
+        fallback["consent_text_p1"] = clean_companion_consent_text(fallback["consent_text_p1"])
+    if fallback.get("consent_text_p2"):
+        fallback["consent_text_p2"] = clean_companion_consent_text(fallback["consent_text_p2"])
+    return fallback
 
 
 def extract_panchanama_data(

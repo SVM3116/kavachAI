@@ -256,12 +256,18 @@ CRITICAL RULE FOR INVESTIGATING OFFICER (IO) DETAILS IN KANNADA:
 2. You MUST translate the officer's designation ("{off_desig}") into formal police Kannada in "io_designation" (e.g., "Police Sub-Inspector" / "PSI" -> "ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)", "Police Inspector" -> "ಪೊಲೀಸ್ ನಿರೀಕ್ಷಕರು (PI)").
 3. Incorporate the Kannada officer name and designation directly into the scribe opening of "body_paragraph_1": "... [ಠಾಣೆಯ ಹೆಸರು] ಪೊಲೀಸ್ ಠಾಣೆಯ [io_name] [io_designation] ರವರು...".
 
-CRITICAL RULE FOR COMPANION PANCH DOCUMENTS (NOTICE & CONSENT SENTENCES):
-In "companion_docs", synthesize context-aware, authentic Kannada legal sentences matching the exact nature of this case:
-1. "notice_text_p1" and "notice_text_p2" (Requisition Notice under Section 179 BNSS, 2023):
-   Formulate formal police requisition prose citing date, complainant/staff, station name, crime number/year, penal sections, and the specific investigative action (e.g. ಸ್ಥಳ ಮಹಜರು, ವಾಹನ ಜಪ್ತಿ, ಶೋಧನೆ & ಮುದ್ದೇಮಾಲು ವಶ).
-2. "consent_text_p1" and "consent_text_p2" (Panch Consent Undertaking under KSP Form 29 / Section 190(2) BNSS, 2023):
-   Formulate the individual legal consent statement for Panch #1 and Panch #2 affirming willing participation in writing the panchanama and binding undertaking to testify before court as a prosecution witness.
+CRITICAL RULE FOR COMPANION PANCH DOCUMENTS (NOTICE & CONSENT - STRICTLY PURE PARAGRAPH ONLY):
+The system already has a predefined official template layout in the PDF and UI (which automatically renders station name, date, title headings, addressee 'ಇವರಿಗೆ,' details, and signatures).
+Therefore, in "companion_docs", you must generate STRICTLY ONLY the single continuous substantive body paragraph.
+1. "notice_text_p1" and "notice_text_p2" (Police Notice to Panch under Sec 179 BNSS):
+   - CRITICAL NEGATIVE CONSTRAINT: DO NOT include any police station header, date line, title ('ಪಂಚರ ನೋಟಿಸ್' or similar), addressee ('ಗೆ,', 'ಇವರಿಗೆ,'), addressee address details, or subject line ('ವಿಷಯ:').
+   - Output STRICTLY ONLY the single substantive requisition body paragraph starting directly with:
+     "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ..."
+2. "consent_text_p1" and "consent_text_p2" (Panch Consent Letter under KSP Form 29 / Sec 190(2) BNSS):
+   - CRITICAL NEGATIVE CONSTRAINT: DO NOT include any document title ('ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form 29', 'ಕಲಂ 190(2)'), to-address ('ಗೆ, ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್...'), place, date, or closing signature ('ತಮ್ಮ ವಿಶ್ವಾಸಿ').
+   - Output STRICTLY ONLY the single continuous declaration paragraph starting directly with:
+     "ನಾನು [ಪಂಚರ ಹೆಸರು], ..."
+
 
 GENERAL OUTPUT JSON SPECIFICATION:
 {{
@@ -388,7 +394,7 @@ def generate_fallback_companion_docs(
     mob_str_1 = f", ಮೊಬೈಲ್: {p1_mob}" if p1_mob else ""
     consent_p1 = (
         f"ನಾನು {p1_name}, ವಯಸ್ಸು: {p1_age} ವರ್ಷ, ಜಾತಿ: {p1_caste}, ಉದ್ಯೋಗ: {p1_occ}, ಸಾಕಿನ್: {p1_addr}{mob_str_1} ಆದ ನಾನು "
-        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ:\n\n"
+        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
         f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
         f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
     )
@@ -396,7 +402,7 @@ def generate_fallback_companion_docs(
     mob_str_2 = f", ಮೊಬೈಲ್: {p2_mob}" if p2_mob else ""
     consent_p2 = (
         f"ನಾನು {p2_name}, ವಯಸ್ಸು: {p2_age} ವರ್ಷ, ಜಾತಿ: {p2_caste}, ಉದ್ಯೋಗ: {p2_occ}, ಸಾಕಿನ್: {p2_addr}{mob_str_2} ಆದ ನಾನು "
-        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ:\n\n"
+        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
         f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
         f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
     )
@@ -456,11 +462,17 @@ CONTEXT SUMMARY:
 Complaint: {str(complaint_letter)[:400]}
 Transcript: {str(transcript_text)[:400]}
 
-LEGAL REQUIREMENTS:
+CRITICAL REQUIREMENT (STRICTLY PURE BODY PARAGRAPH ONLY):
+The system already has a predefined official template layout in the PDF and UI (which automatically renders station name, date, title headings, addressee 'ಇವರಿಗೆ,' details, and signatures).
+Therefore, you must generate STRICTLY ONLY the substantive continuous body paragraph:
 1. NOTICE TEXT (notice_text_p1, notice_text_p2):
-   - Formal police requisition in Kannada: "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: [ದಿನಾಂಕ] ರಂದು [ದೂರುದಾರರ ವಿವರ] ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. ಈ ಪ್ರಕರಣದ [ಸ್ಥಳ ಮಹಜರು / ವಾಹನ ಜಪ್ತಿ / ಶೋಧನೆ] ಪಂಚನಾಮೆಯನ್ನು ಮಾಡಲು ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
+   - CRITICAL: DO NOT include any station name, date header, document title ('ಪಂಚರ ನೋಟಿಸ್' etc.), 'ಗೆ,' or 'ಇವರಿಗೆ,' addressee block, or 'ವಿಷಯ:' subject line.
+   - Output STRICTLY ONLY the continuous police requisition paragraph starting directly with:
+     "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ದಿನಾಂಕ: [ದಿನಾಂಕ] ರಂದು [ದೂರುದಾರರ ವಿವರ] ಇವರು ಠಾಣೆಗೆ ಹಾಜರಾಗಿ ನೀಡಿದ ದೂರಿನ ಮೇರೆಗೆ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರಡಿಯಲ್ಲಿ ಪ್ರಕರಣ ದಾಖಲಾಗಿ ತನಿಖೆಯಲ್ಲಿದೆ. ಈ ಪ್ರಕರಣದ [ಸ್ಥಳ ಮಹಜರು / ವಾಹನ ಜಪ್ತಿ / ಶೋಧನೆ] ಕಾರ್ಯಕ್ಕೆ ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
 2. CONSENT LETTER (consent_text_p1, consent_text_p2):
-   - KSP Form 29 declaration: "ನಾನು [ಪಂಚರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ಸಾಕಿನ್: [ವಿಳಾಸ], ಮೊಬೈಲ್: [ಮೊಬೈಲ್] ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ [ಕಾರ್ಯದ ವಿವರ] ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+   - CRITICAL: DO NOT include any document title ('ಪಂಚರ ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form 29'), to-address ('ಗೆ, ಮಾನ್ಯ ಪೊಲೀಸ್...'), place, date, or closing signature ('ತಮ್ಮ ವಿಶ್ವಾಸಿ').
+   - Output STRICTLY ONLY the continuous consent undertaking paragraph starting directly with:
+     "ನಾನು [ಪಂಚರ ಹೆಸರು], ತಂದೆ [ತಂದೆಯ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ಸಾಕಿನ್: [ವಿಳಾಸ] ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ [ಠಾಣೆ] ಅಪರಾಧ ಸಂಖ್ಯೆ: [ಸಂಖ್ಯೆ/ವರ್ಷ] ಕಲಂ: [ಕಲಂ] ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ [ಕಾರ್ಯದ ವಿವರ] ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
 
 OUTPUT STRICT JSON ONLY:
 {{

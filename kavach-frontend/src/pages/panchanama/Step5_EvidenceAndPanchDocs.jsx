@@ -52,12 +52,73 @@ export const Step5_EvidenceAndPanchDocs = ({
     messageKn: ''
   });
 
+  // ── Substantive Body Paragraph Cleaners ──────────────────────────────────────
+  const cleanNoticeText = (text) => {
+    if (!text) return '';
+    let t = String(text).trim();
+    const idx = t.indexOf('ಈ ಮೂಲಕ');
+    if (idx !== -1) {
+      t = t.substring(idx);
+    } else {
+      const lines = t.split('\n');
+      const cleaned = [];
+      let skip = true;
+      for (const line of lines) {
+        const l = line.trim();
+        if (!l) continue;
+        if (skip) {
+          if (['ಪೊಲೀಸ್ ಠಾಣೆ', 'ದಿನಾಂಕ:', 'ಪಂಚರ ನೋಟಿಸ್', 'ನೋಟೀಸ್', 'Notice', 'BNSS', 'CrPC', 'ಗೆ,', 'ಇವರಿಗೆ,', 'ವಿಷಯ:'].some(kw => l.includes(kw))) {
+            continue;
+          }
+          if (/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+.*(?:ವಯಸ್ಸು|ವಾಸ:)/.test(l)) {
+            continue;
+          }
+          skip = false;
+        }
+        cleaned.push(l);
+      }
+      t = cleaned.join(' ');
+    }
+    return t.replace(/\n*(?:ತನಿಖಾಧಿಕಾರಿ|ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು|PSI|Police Sub-Inspector)[\s\S]*$/i, '').trim();
+  };
+
+  const cleanConsentText = (text) => {
+    if (!text) return '';
+    let t = String(text).trim();
+    const m = t.match(/(ನಾನು\s+[\s\S]+)/);
+    if (m) {
+      t = m[1].trim();
+    } else {
+      const lines = t.split('\n');
+      const cleaned = [];
+      let skip = true;
+      for (const line of lines) {
+        const l = line.trim();
+        if (!l) continue;
+        if (skip) {
+          if (['ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form', 'ಫಾರ್ಮ್', 'BNSS', 'CrPC', 'ಕಲಂ 190', 'ಗೆ,', 'ಮಾನ್ಯ ಪೊಲೀಸ್'].some(kw => l.includes(kw))) {
+            continue;
+          }
+          skip = false;
+        }
+        cleaned.push(l);
+      }
+      t = cleaned.join(' ');
+    }
+    return t.replace(/\n*(?:ಸ್ಥಳ:|ದಿನಾಂಕ:|ತಮ್ಮ ವಿಶ್ವಾಸಿ)[\s\S]*$/, '').trim();
+  };
+
   // ── Section B & C: Companion Panch Documents States ────────────────────────
+  const rawNoticeP1 = draftData?.companion_docs?.notice_text_p1 || panchanamaRecord?.companion_docs?.notice_text_p1 || '';
+  const rawNoticeP2 = draftData?.companion_docs?.notice_text_p2 || panchanamaRecord?.companion_docs?.notice_text_p2 || '';
+  const rawConsentP1 = draftData?.companion_docs?.consent_text_p1 || panchanamaRecord?.companion_docs?.consent_text_p1 || '';
+  const rawConsentP2 = draftData?.companion_docs?.consent_text_p2 || panchanamaRecord?.companion_docs?.consent_text_p2 || '';
+
   const initialCompanion = {
-    notice_text_p1: draftData?.companion_docs?.notice_text_p1 || panchanamaRecord?.companion_docs?.notice_text_p1 || '',
-    notice_text_p2: draftData?.companion_docs?.notice_text_p2 || panchanamaRecord?.companion_docs?.notice_text_p2 || '',
-    consent_text_p1: draftData?.companion_docs?.consent_text_p1 || panchanamaRecord?.companion_docs?.consent_text_p1 || '',
-    consent_text_p2: draftData?.companion_docs?.consent_text_p2 || panchanamaRecord?.companion_docs?.consent_text_p2 || '',
+    notice_text_p1: cleanNoticeText(rawNoticeP1),
+    notice_text_p2: cleanNoticeText(rawNoticeP2),
+    consent_text_p1: cleanConsentText(rawConsentP1),
+    consent_text_p2: cleanConsentText(rawConsentP2),
     notice_date: draftData?.companion_docs?.notice_date || draftData?.inspection_date || new Date().toLocaleDateString('en-GB').replace(/\//g, '-'),
     consent_date: draftData?.companion_docs?.consent_date || draftData?.inspection_date || new Date().toLocaleDateString('en-GB').replace(/\//g, '-')
   };
@@ -115,21 +176,33 @@ export const Step5_EvidenceAndPanchDocs = ({
       setCompanionDocs(prev => {
         const updated = { ...prev };
         let changed = false;
-        if (!prev.notice_text_p1 && parentDocs.notice_text_p1) {
-          updated.notice_text_p1 = parentDocs.notice_text_p1;
-          changed = true;
+        if (parentDocs.notice_text_p1) {
+          const cleaned = cleanNoticeText(parentDocs.notice_text_p1);
+          if (cleaned && cleaned !== prev.notice_text_p1) {
+            updated.notice_text_p1 = cleaned;
+            changed = true;
+          }
         }
-        if (!prev.notice_text_p2 && parentDocs.notice_text_p2) {
-          updated.notice_text_p2 = parentDocs.notice_text_p2;
-          changed = true;
+        if (parentDocs.notice_text_p2) {
+          const cleaned = cleanNoticeText(parentDocs.notice_text_p2);
+          if (cleaned && cleaned !== prev.notice_text_p2) {
+            updated.notice_text_p2 = cleaned;
+            changed = true;
+          }
         }
-        if (!prev.consent_text_p1 && parentDocs.consent_text_p1) {
-          updated.consent_text_p1 = parentDocs.consent_text_p1;
-          changed = true;
+        if (parentDocs.consent_text_p1) {
+          const cleaned = cleanConsentText(parentDocs.consent_text_p1);
+          if (cleaned && cleaned !== prev.consent_text_p1) {
+            updated.consent_text_p1 = cleaned;
+            changed = true;
+          }
         }
-        if (!prev.consent_text_p2 && parentDocs.consent_text_p2) {
-          updated.consent_text_p2 = parentDocs.consent_text_p2;
-          changed = true;
+        if (parentDocs.consent_text_p2) {
+          const cleaned = cleanConsentText(parentDocs.consent_text_p2);
+          if (cleaned && cleaned !== prev.consent_text_p2) {
+            updated.consent_text_p2 = cleaned;
+            changed = true;
+          }
         }
         if (!prev.notice_date && parentDocs.notice_date) {
           updated.notice_date = parentDocs.notice_date;
@@ -347,10 +420,10 @@ export const Step5_EvidenceAndPanchDocs = ({
         const syn = res.data.companion_docs;
         setCompanionDocs(prev => ({
           ...prev,
-          notice_text_p1: syn.notice_text_p1 || prev.notice_text_p1,
-          notice_text_p2: syn.notice_text_p2 || prev.notice_text_p2,
-          consent_text_p1: syn.consent_text_p1 || prev.consent_text_p1,
-          consent_text_p2: syn.consent_text_p2 || prev.consent_text_p2,
+          notice_text_p1: cleanNoticeText(syn.notice_text_p1) || prev.notice_text_p1,
+          notice_text_p2: cleanNoticeText(syn.notice_text_p2) || prev.notice_text_p2,
+          consent_text_p1: cleanConsentText(syn.consent_text_p1) || prev.consent_text_p1,
+          consent_text_p2: cleanConsentText(syn.consent_text_p2) || prev.consent_text_p2,
           notice_date: syn.notice_date || prev.notice_date,
           consent_date: syn.consent_date || prev.consent_date
         }));

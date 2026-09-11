@@ -75,6 +75,62 @@ function extractPanchNameFromNotice(text) {
   return null;
 }
 
+// ─── Substantive Body Paragraph Cleaners ──────────────────────────────────────
+function cleanNoticeBodyText(text) {
+  if (!text) return '';
+  let t = String(text).trim();
+  const idx = t.indexOf('ಈ ಮೂಲಕ');
+  if (idx !== -1) {
+    t = t.substring(idx);
+  } else {
+    const lines = t.split('\n');
+    const cleaned = [];
+    let skip = true;
+    for (const line of lines) {
+      const l = line.trim();
+      if (!l) continue;
+      if (skip) {
+        if (['ಪೊಲೀಸ್ ಠಾಣೆ', 'ದಿನಾಂಕ:', 'ಪಂಚರ ನೋಟಿಸ್', 'ನೋಟೀಸ್', 'Notice', 'BNSS', 'CrPC', 'ಗೆ,', 'ಇವರಿಗೆ,', 'ವಿಷಯ:'].some(kw => l.includes(kw))) {
+          continue;
+        }
+        if (/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+.*(?:ವಯಸ್ಸು|ವಾಸ:)/.test(l)) {
+          continue;
+        }
+        skip = false;
+      }
+      cleaned.push(l);
+    }
+    t = cleaned.join(' ');
+  }
+  return t.replace(/\n*(?:ತನಿಖಾಧಿಕಾರಿ|ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು|PSI|Police Sub-Inspector)[\s\S]*$/i, '').trim();
+}
+
+function cleanConsentBodyText(text) {
+  if (!text) return '';
+  let t = String(text).trim();
+  const m = t.match(/(ನಾನು\s+[\s\S]+)/);
+  if (m) {
+    t = m[1].trim();
+  } else {
+    const lines = t.split('\n');
+    const cleaned = [];
+    let skip = true;
+    for (const line of lines) {
+      const l = line.trim();
+      if (!l) continue;
+      if (skip) {
+        if (['ಒಪ್ಪಿಗೆ ಪತ್ರ', 'KSP Form', 'ಫಾರ್ಮ್', 'BNSS', 'CrPC', 'ಕಲಂ 190', 'ಗೆ,', 'ಮಾನ್ಯ ಪೊಲೀಸ್'].some(kw => l.includes(kw))) {
+          continue;
+        }
+        skip = false;
+      }
+      cleaned.push(l);
+    }
+    t = cleaned.join(' ');
+  }
+  return t.replace(/\n*(?:ಸ್ಥಳ:|ದಿನಾಂಕ:|ತಮ್ಮ ವಿಶ್ವಾಸಿ)[\s\S]*$/, '').trim();
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // 1. POLICE NOTICE TO PANCH (Sec 179 BNSS / 100(4) CrPC) — 1:1 Match to Official Format
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -128,16 +184,17 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
   });
   y -= 40;
 
-  // 3. Body Requisition Paragraph
+  // 3. Body Requisition Paragraph (Strictly pure substantive paragraph)
   const defaultNotice = `    ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ${stationName} ಅಪರಾಧ ಸಂಖ್ಯೆ ${crimeStr} ${sections} ನೇದ್ದರಲ್ಲಿ ಫಿರ್ಯಾದುದಾರರಾದ ${compName} ವಯಸ್ಸು- ${compAge} ವರ್ಷ, ${compAddr} ಇವರು ತೋರಿಸುವ ಘಟನಾ ಸ್ಥಳವನ್ನು ನೋಡಿ ಆ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಪಂಚನಾಮಾ ಬರೆಯಿಸಿಕೊಡಲು ಕೋರಲಾಗಿದೆ.`;
-  const bodyText = (data.notice_text || data.noticeText || defaultNotice).trim();
+  const rawNotice = (data.notice_text || data.noticeText || defaultNotice).trim();
 
-  // Dynamic Panch Name Extraction from notice text if edited by officer:
-  const extractedNoticeName = extractPanchNameFromNotice(bodyText);
+  // Dynamic Panch Name Extraction from raw notice text if edited by officer:
+  const extractedNoticeName = extractPanchNameFromNotice(rawNotice);
   if (extractedNoticeName) {
     pName = extractedNoticeName;
   }
 
+  const bodyText = cleanNoticeBodyText(rawNotice);
   y = drawWrappedBlock(page, bodyText, ML, y, CW, kannadaFont, englishFont, 13.5, 23);
   y -= 35;
 
@@ -237,18 +294,19 @@ async function generatePanchConsentPdf(pdfDoc, kannadaFont, englishFont, english
     y -= 20;
   }
 
-  // 3. Body Statement
+  // 3. Body Statement (Strictly pure declaration paragraph)
   const defaultConsent = `        ನಾನು ${pName} ವಯಸ್ಸು- ${pAge} ವರ್ಷ, ಜಾತಿ- ${pCaste}, ಉದ್ಯೋಗ- ${pOcc} ${pAddr} ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ ಮಾಡಿಸಿ ಕೊಡುವುದೇನೆಂದರೆ, ${stationName} ಅಪರಾಧ ಸಂಖ್ಯೆ: ${crimeStr} ${sections} ನೇದ್ದರಲ್ಲಿ ಫಿರ್ಯಾದುದಾರರಾದ ${compName} ವಯಸ್ಸು- ${compAge} ವರ್ಷ, ${compAddr} ಇವರು ತೋರಿಸುವ ಸ್ಥಳವನ್ನು ನೋಡಿ ಆ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಪಂಚನಾಮಾ ಬರೆಯಿಸಿಕೊಡಲು ನನ್ನದೂ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ.`;
-  const bodyText = (data.consent_text || data.consentText || defaultConsent).trim();
+  const rawConsent = (data.consent_text || data.consentText || defaultConsent).trim();
 
   // DYNAMIC NAME EXTRACTION:
   // If the officer edited the name in the editor box (e.g. "ನಾನು [New Name], ವಯಸ್ಸು..."),
   // automatically extract it from the prose so the signature block always matches!
-  const extractedConsentName = extractPanchNameFromConsent(bodyText);
+  const extractedConsentName = extractPanchNameFromConsent(rawConsent);
   if (extractedConsentName) {
     pName = extractedConsentName;
   }
 
+  const bodyText = cleanConsentBodyText(rawConsent);
   y = drawWrappedBlock(page, bodyText, ML, y, CW, kannadaFont, englishFont, 13.5, 23);
   y -= 35;
 
