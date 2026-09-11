@@ -4,7 +4,7 @@ import axios from 'axios';
 import {
   MapPin, Search, Plus, FileText, Printer, Eye, Trash2,
   Calendar, Clock, User, Shield, CheckCircle, AlertCircle,
-  Car, Package, Smartphone, Key, RefreshCw, X, Play,
+  Car, Package, Smartphone, Key, X, Play,
   FolderLock, ArrowLeft, ExternalLink, ShieldCheck,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
   ChevronDown, FolderCheck, Building, Users,
@@ -1291,30 +1291,8 @@ export const PanchanamaRegistryPage = () => {
           </p>
         </div>
 
-        {/* Right Buttons: Refresh + New Panchanama */}
+        {/* Right Action: New Panchanama */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button
-            onClick={() => fetchRegistry()}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '6px',
-              border: '1px solid var(--color-border)',
-              background: '#ffffff',
-              color: 'var(--color-navy)',
-              fontSize: '13px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-            }}
-            title="Refresh Registry"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>{language === 'kn' ? 'ನವೀಕರಿಸಿ' : 'Refresh'}</span>
-          </button>
-
           <button
             onClick={() => navigate('/panchanama')}
             style={{
