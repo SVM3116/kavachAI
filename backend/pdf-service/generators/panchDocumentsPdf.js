@@ -198,14 +198,23 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
   y = drawWrappedBlock(page, bodyText, ML, y, CW, kannadaFont, englishFont, 13.5, 23);
   y -= 35;
 
-  // 4. Right Side Signature: ತನಿಖಾಧಿಕಾರಿ
-  const sigText = 'ತನಿಖಾಧಿಕಾರಿ';
+  // 4. Right Side Signature: ತನಿಖಾಧಿಕಾರಿಗಳು (Official VTU Investigating Officer Signature)
+  const sigText = 'ತನಿಖಾಧಿಕಾರಿಗಳು';
   const sigW = getTextWidth(sigText, 14, kannadaFont, englishBoldFont);
   drawBold(page, sigText, PW - 55 - sigW - 30, y, kannadaFont, englishBoldFont, 14);
-  y -= 50;
 
-  // 5. Bottom Left Addressee: ಇವರಿಗೆ, ... (Updated from ರಿಗೆ, as strictly requested by user)
-  const addresseeStartY = y;
+  const ioName = data.io_name || data.investigating_officer || '';
+  const ioDesig = data.io_designation || data.officer_designation || '';
+  let officerY = y - 22;
+  if (ioName && ioName !== '—') {
+    const ioText = ioDesig ? `(${ioName}) ${ioDesig}` : `(${ioName})`;
+    const ioW = getTextWidth(ioText, 12, kannadaFont, englishBoldFont);
+    drawBold(page, ioText, PW - 55 - ioW - 30, officerY, kannadaFont, englishBoldFont, 12);
+    officerY -= 18;
+  }
+  y = Math.min(y - 50, officerY - 15);
+
+  // 5. Bottom Left Addressee: ಇವರಿಗೆ, ... (Official VTU Addressee Block)
   drawBold(page, 'ಇವರಿಗೆ,', ML, y, kannadaFont, englishBoldFont, 14);
   y -= 22;
   drawBold(page, `${pName}`, ML, y, kannadaFont, englishBoldFont, 13.5);
@@ -216,20 +225,6 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
     drawText(page, al.trim(), ML, y, kannadaFont, englishFont, 13);
     y -= 19;
   }
-
-  // 6. Panch Acknowledgment / Signature Block (Right side)
-  const cleanNoticeSignName = pName && pName !== '—'
-    ? pName.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)\s+/i, '').trim()
-    : '';
-  const pAckSignText = cleanNoticeSignName ? `(${cleanNoticeSignName})` : '(............................................)';
-  const ackLabel = 'ನೋಟಿಸ್ ಸ್ವೀಕರಿಸಿದ್ದೇನೆ (ಪಂಚರ ಸಹಿ):';
-  const ackLabelW = getTextWidth(ackLabel, 12, kannadaFont, englishBoldFont);
-  const pAckW = getTextWidth(pAckSignText, 13, kannadaFont, englishBoldFont);
-  const ackBlockW = Math.max(ackLabelW, pAckW);
-  const ackRightX = PW - 55 - ackBlockW - 20;
-
-  drawBold(page, ackLabel, ackRightX + (ackBlockW - ackLabelW) / 2, addresseeStartY - 22, kannadaFont, englishBoldFont, 12);
-  drawBold(page, pAckSignText, ackRightX + (ackBlockW - pAckW) / 2, addresseeStartY - 45, kannadaFont, englishBoldFont, 13);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

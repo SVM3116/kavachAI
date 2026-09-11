@@ -944,7 +944,7 @@ export const Step5_EvidenceAndPanchDocs = ({
           />
         </div>
 
-        {/* Dynamic Addressee & Signature Preview for Section B Notice */}
+        {/* Dynamic Addressee & Issuing Officer Preview for Section B Notice */}
         <div style={{
           marginBottom: '1rem',
           padding: '0.75rem 1.25rem',
@@ -968,10 +968,10 @@ export const Step5_EvidenceAndPanchDocs = ({
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
-              {language === 'kn' ? 'ಪಂಚರ ಸ್ವೀಕೃತಿ ಸಹಿ ಬ್ಲಾಕ್ (Live Signature):' : 'Panch Acknowledgment Signature:'}
+              {language === 'kn' ? 'ನೋಟಿಸ್ ಜಾರಿಗೊಳಿಸುವವರು (I.O. Signature):' : 'Issuing Authority Signature:'}
             </div>
             <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-              ({noticeActiveName !== '—' ? noticeActiveName.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)\s+/g, '') : '......................'})
+              ತನಿಖಾಧಿಕಾರಿಗಳು {draftData?.io_name ? `(${draftData.io_name})` : ''}
             </div>
           </div>
         </div>
