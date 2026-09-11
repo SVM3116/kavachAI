@@ -1241,40 +1241,13 @@ export const Step5_EvidenceAndPanchDocs = ({
                 </div>
               </div>
 
-              {/* ── NOTICE CARD 2: Notice Title Header (Top Center in Preview) ─── */}
-              <div className="step5-section-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
-                  <FileBadge size={16} style={{ color: 'var(--color-navy)' }} />
-                  <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                    {language === 'kn' ? '೨. ನೋಟೀಸ್ ಶೀರ್ಷಿಕೆ (ಮಧ್ಯಭಾಗದ ಹೆಡರ್)' : '2. Notice Title Header (Center)'}
-                  </h4>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                    {language === 'kn' ? 'ಶೀರ್ಷಿಕೆ ಪಠ್ಯ:' : 'Header Title Text:'}
-                  </label>
-                  <input
-                    type="text"
-                    className="step5-input-field"
-                    value={companionDocs.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-'}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCompanionDocs(prev => ({ ...prev, notice_title: val }));
-                    }}
-                    placeholder="-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-"
-                    style={{ fontWeight: '700', textAlign: 'center' }}
-                  />
-                </div>
-              </div>
-
-              {/* ── NOTICE CARD 3: Notice Requisition Prose (Center Body in Preview) ─ */}
+              {/* ── NOTICE CARD 2: Notice Requisition Prose (Center Body in Preview) ─ */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Edit3 size={16} style={{ color: 'var(--color-navy)' }} />
                     <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                      {language === 'kn' ? `೩. ಪಂಚ #${activePanchOrder} ರವರಿಗೆ ನೋಟೀಸ್ ಸವಿಸ್ತಾರ ಒಕ್ಕಣೆ` : `3. Panch #${activePanchOrder} Notice Requisition Body`}
+                      {language === 'kn' ? `೨. ಪಂಚ #${activePanchOrder} ರವರಿಗೆ ನೋಟೀಸ್ ಸವಿಸ್ತಾರ ಒಕ್ಕಣೆ` : `2. Panch #${activePanchOrder} Notice Requisition Body`}
                     </h4>
                   </div>
                   <span style={{ fontSize: '11px', color: '#64748b' }}>
@@ -1296,12 +1269,12 @@ export const Step5_EvidenceAndPanchDocs = ({
                 </p>
               </div>
 
-              {/* ── NOTICE CARD 4: Investigating Officer Authority (Bottom Right) ── */}
+              {/* ── NOTICE CARD 3: Investigating Officer Authority (Bottom Right) ── */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
                   <UserCheck size={16} style={{ color: 'var(--color-navy)' }} />
                   <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                    {language === 'kn' ? '೪. ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ ವಿವರ (ಕೆಳಭಾಗದ ಬಲ ಮೂಲೆ)' : '4. Investigating Officer Authority (Bottom Right)'}
+                    {language === 'kn' ? '೩. ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ ವಿವರ (ಕೆಳಭಾಗದ ಬಲ ಮೂಲೆ)' : '3. Investigating Officer Authority (Bottom Right)'}
                   </h4>
                 </div>
 
@@ -1347,13 +1320,13 @@ export const Step5_EvidenceAndPanchDocs = ({
                 </div>
               </div>
 
-              {/* ── NOTICE CARD 5: To / Panch Details (Bottom Left in Preview) ─── */}
+              {/* ── NOTICE CARD 4: To / Panch Details (Bottom Left in Preview) ─── */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Users size={16} style={{ color: 'var(--color-navy)' }} />
                     <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                      {language === 'kn' ? `೫. ಇವರಿಗೆ / ಪಂಚ #${activePanchOrder} ರವರ ವಿವರ (ಕೆಳಭಾಗದ ಎಡ ಮೂಲೆ)` : `5. To / Panch #${activePanchOrder} Details (Bottom Left)`}
+                      {language === 'kn' ? `೪. ಇವರಿಗೆ / ಪಂಚ #${activePanchOrder} ರವರ ವಿವರ (ಕೆಳಭಾಗದ ಎಡ ಮೂಲೆ)` : `4. To / Panch #${activePanchOrder} Details (Bottom Left)`}
                     </h4>
                   </div>
                   <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
@@ -1395,47 +1368,19 @@ export const Step5_EvidenceAndPanchDocs = ({
           ) : (
             /* ══════════════════════════════════════════════════════════════════
                CONSENT LETTER EDITOR: 1:1 EXACT MATCH WITH CONSENT PREVIEW
-               1. Consent Title Header (Top Center in Preview)
-               2. To Authority: Designation & Police Station (Top Left in Preview)
-               3. Consent Declaration Body Prose (Center Body in Preview)
-               4. Panch Sign-off / ತಮ್ಮ ವಿಶ್ವಾಸಿ (Bottom Right in Preview)
-               5. Place & Date (Bottom Left in Preview)
+               1. To Authority: Designation & Police Station (Top Left in Preview)
+               2. Consent Declaration Body Prose (Center Body in Preview)
+               3. Panch Sign-off / ತಮ್ಮ ವಿಶ್ವಾಸಿ (Bottom Right in Preview)
+               4. Place & Date (Bottom Left in Preview)
                ══════════════════════════════════════════════════════════════════ */
             <>
-              {/* ── CONSENT CARD 1: Consent Title Header (Top Center in Preview) ─ */}
-              <div className="step5-section-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
-                  <FileText size={16} style={{ color: 'var(--color-navy)' }} />
-                  <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                    {language === 'kn' ? '೧. ಒಪ್ಪಿಗೆ ಪತ್ರದ ಶೀರ್ಷಿಕೆ (ಮೇಲ್ಭಾಗದ ಹೆಡರ್)' : '1. Consent Letter Title Header (Center)'}
-                  </h4>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                    {language === 'kn' ? 'ಶೀರ್ಷಿಕೆ ಪಠ್ಯ:' : 'Header Title Text:'}
-                  </label>
-                  <input
-                    type="text"
-                    className="step5-input-field"
-                    value={companionDocs.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ'}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCompanionDocs(prev => ({ ...prev, consent_title: val }));
-                    }}
-                    placeholder="ಒಪ್ಪಿಗೆ ಪತ್ರ"
-                    style={{ fontWeight: '700', textAlign: 'center' }}
-                  />
-                </div>
-              </div>
-
-              {/* ── CONSENT CARD 2: To Authority / ಗೆ, (Top Left in Preview) ──── */}
+              {/* ── CONSENT CARD 1: To Authority / ಗೆ, (Top Left in Preview) ──── */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Building size={16} style={{ color: 'var(--color-navy)' }} />
                     <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                      {language === 'kn' ? '೨. ಸ್ವೀಕರಿಸುವ ಪ್ರಾಧಿಕಾರ / ಗೆ, (ಮೇಲ್ಭಾಗದ ಎಡ ಮೂಲೆ)' : '2. To Authority (Top Left)'}
+                      {language === 'kn' ? '೧. ಸ್ವೀಕರಿಸುವ ಪ್ರಾಧಿಕಾರ / ಗೆ, (ಮೇಲ್ಭಾಗದ ಎಡ ಮೂಲೆ)' : '1. To Authority (Top Left)'}
                     </h4>
                   </div>
                   <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
@@ -1476,13 +1421,13 @@ export const Step5_EvidenceAndPanchDocs = ({
                 </div>
               </div>
 
-              {/* ── CONSENT CARD 3: Consent Prose (Center Body in Preview) ────── */}
+              {/* ── CONSENT CARD 2: Consent Prose (Center Body in Preview) ────── */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Edit3 size={16} style={{ color: 'var(--color-navy)' }} />
                     <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                      {language === 'kn' ? `೩. ಪಂಚ #${activePanchOrder} ರವರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಒಕ್ಕಣೆ` : `3. Panch #${activePanchOrder} Consent Letter Text`}
+                      {language === 'kn' ? `೨. ಪಂಚ #${activePanchOrder} ರವರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಒಕ್ಕಣೆ` : `2. Panch #${activePanchOrder} Consent Letter Text`}
                     </h4>
                   </div>
                   <span style={{ fontSize: '11px', color: '#64748b' }}>
@@ -1504,13 +1449,13 @@ export const Step5_EvidenceAndPanchDocs = ({
                 </p>
               </div>
 
-              {/* ── CONSENT CARD 4: Panch Sign-off (Bottom Right in Preview) ──── */}
+              {/* ── CONSENT CARD 3: Panch Sign-off (Bottom Right in Preview) ──── */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <UserCheck size={16} style={{ color: 'var(--color-navy)' }} />
                     <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                      {language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರ ಸಹಿ ವಿವರ / ತಮ್ಮ ವಿಶ್ವಾಸಿ (ಕೆಳಭಾಗದ ಬಲ ಮೂಲೆ)` : `4. Panch #${activePanchOrder} Sign-off (Bottom Right)`}
+                      {language === 'kn' ? `೩. ಪಂಚ #${activePanchOrder} ರವರ ಸಹಿ ವಿವರ / ತಮ್ಮ ವಿಶ್ವಾಸಿ (ಕೆಳಭಾಗದ ಬಲ ಮೂಲೆ)` : `3. Panch #${activePanchOrder} Sign-off (Bottom Right)`}
                     </h4>
                   </div>
                   <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
@@ -1533,12 +1478,12 @@ export const Step5_EvidenceAndPanchDocs = ({
                 </div>
               </div>
 
-              {/* ── CONSENT CARD 5: Place & Date (Bottom Left in Preview) ─────── */}
+              {/* ── CONSENT CARD 4: Place & Date (Bottom Left in Preview) ─────── */}
               <div className="step5-section-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
                   <Shield size={16} style={{ color: 'var(--color-navy)' }} />
                   <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                    {language === 'kn' ? '೫. ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ (ಕೆಳಭಾಗದ ಎಡ ಮೂಲೆ)' : '5. Place & Date (Bottom Left)'}
+                    {language === 'kn' ? '೪. ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ (ಕೆಳಭಾಗದ ಎಡ ಮೂಲೆ)' : '4. Place & Date (Bottom Left)'}
                   </h4>
                 </div>
 
@@ -1699,7 +1644,7 @@ export const Step5_EvidenceAndPanchDocs = ({
                   }}>
                     {currentProseText || (
                       <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
-                        (ಪೊಲೀಸ್ ನೋಟೀಸ್ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೩ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                        (ಪೊಲೀಸ್ ನೋಟೀಸ್ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೨ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
                       </span>
                     )}
                   </div>
@@ -1773,7 +1718,7 @@ export const Step5_EvidenceAndPanchDocs = ({
                   }}>
                     {currentProseText || (
                       <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
-                        (ಒಪ್ಪಿಗೆ ಪತ್ರದ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೩ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                        (ಒಪ್ಪಿಗೆ ಪತ್ರದ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೨ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
                       </span>
                     )}
                   </div>
