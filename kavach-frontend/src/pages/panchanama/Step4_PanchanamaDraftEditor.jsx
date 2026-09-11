@@ -1296,14 +1296,7 @@ export const Step4_PanchanamaDraftEditor = ({
                 <strong>ಕಲಂಗಳು:</strong> {docket.sections_of_law}
               </div>
               <div>
-                <strong>ಸಮಯಾವಧಿ:</strong> {docket.start_time || '—'} ರಿಂದ {docket.end_time || '—'} ವರೆಗೆ
-              </div>
-
-              <div>
-                <strong>ಪ್ರಾರಂಭಿಸಿದ ಸಮಯ:</strong> {docket.start_time || '—'}
-              </div>
-              <div>
-                <strong>ಮುಕ್ತಾಯದ ಸಮಯ:</strong> {docket.end_time || '—'}
+                <strong>ಸಮಯಾವಧಿ:</strong> {docket.start_time && docket.end_time ? `${docket.start_time} ರಿಂದ ${docket.end_time} ವರೆಗೆ` : (docket.start_time ? `${docket.start_time} ಗಂಟೆಗೆ` : (docket.end_time ? `${docket.end_time} ಗಂಟೆಯವರೆಗೆ` : '—'))}
               </div>
 
               <div style={{ gridColumn: 'span 2' }}>

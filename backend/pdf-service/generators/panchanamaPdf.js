@@ -431,9 +431,10 @@ async function generatePanchanamaPdf(pdfDoc, kannadaFont, englishFont, englishBo
 
   const sTime = val(data.start_time, '—');
   const eTime = val(data.end_time, '—');
-  const timeRange = (data.start_time || data.end_time) ? `${sTime} ರಿಂದ ${eTime} ವರೆಗೆ` : '—';
+  const timeRange = (data.start_time && data.end_time) 
+    ? `${sTime} ರಿಂದ ${eTime} ವರೆಗೆ` 
+    : (data.start_time ? `${sTime} ಗಂಟೆಗೆ` : (data.end_time ? `${eTime} ಗಂಟೆಯವರೆಗೆ` : '—'));
   builder.drawDocketRow2Col('ತಪಾಸಣೆ ದಿನಾಂಕ: ', val(data.inspection_date || data.inspectionDate), 'ಸಮಯಾವಧಿ: ', timeRange);
-  builder.drawDocketRow2Col('ಪ್ರಾರಂಭಿಸಿದ ಸಮಯ: ', sTime, 'ಮುಕ್ತಾಯದ ಸಮಯ: ', eTime);
 
   if (pType === 'spot' && (data.complainant_info || data.complainant_name)) {
     builder.drawDocketRowFull('ಫಿರ್ಯಾದಿ / ಸ್ಥಳ ತೋರಿಸಿದವರು: ', val(data.complainant_info || data.complainant_name));
