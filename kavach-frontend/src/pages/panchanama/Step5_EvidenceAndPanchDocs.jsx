@@ -73,6 +73,41 @@ export const Step5_EvidenceAndPanchDocs = ({
   const p1 = panchasList[0] || {};
   const p2 = panchasList[1] || {};
 
+  // ── Dynamic Panch Name Extraction from Editor Textareas ───────────────────
+  const extractPanchNameFromConsent = (text) => {
+    if (!text) return null;
+    const clean = String(text).trim();
+    const mKn = clean.match(/^(?:ನಾನು|ನನ್ನ ಹೆಸರು)\s+(?:ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+ವಯಸ್ಸು|\s+ಆದ|\s+ಜಾತಿ|\s+ಉದ್ಯೋಗ|\s+ಸಾಕಿನ್|\s+ತಮಗೆ|\s+ಎಂಬ|\.|$|\n)/i);
+    if (mKn && mKn[1]?.trim()) return mKn[1].trim();
+    const mEn = clean.match(/^I,?\s+(?:Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+age|\s+residing|\s+s\/o|\s+d\/o|\s+w\/o|\.|$|\n)/i);
+    if (mEn && mEn[1]?.trim()) return mEn[1].trim();
+    return null;
+  };
+
+  const extractPanchNameFromNotice = (text) => {
+    if (!text) return null;
+    const clean = String(text).trim();
+    const mAddressee = clean.match(/(?:ಇವರಿಗೆ|ರಿಗೆ)[,:]?\s*\n+([^\n,]+)/);
+    if (mAddressee && mAddressee[1]?.trim()) return mAddressee[1].trim();
+    const m = clean.match(/(?:ಪಂಚರಾದ|ಪಂಚರು\s+|ಇವರಿಗೆ[,:]?\s*|ರಿಗೆ[,:]?\s*|ಶ್ರೀ|ಶ್ರೀಮತಿ)\s*([^\n,:]+?)(?:,\s*|ರವರಿಗೆ|ಅವರಿಗೆ|\s+ವಾಸ|\s+ಇವರಿಗೆ|\s+ಆದ|\s+ತಮಗೆ|$|\n)/);
+    if (m && m[1]?.trim()) return m[1].trim();
+    return null;
+  };
+
+  const consentP1Name = extractPanchNameFromConsent(companionDocs.consent_text_p1);
+  const noticeP1Name = extractPanchNameFromNotice(companionDocs.notice_text_p1);
+  const dynamicP1Name = consentP1Name || noticeP1Name || p1.full_name || '';
+
+  const consentP2Name = extractPanchNameFromConsent(companionDocs.consent_text_p2);
+  const noticeP2Name = extractPanchNameFromNotice(companionDocs.notice_text_p2);
+  const dynamicP2Name = consentP2Name || noticeP2Name || p2.full_name || '';
+
+  // Notice-specific active names (Notice editor box has primary precedence)
+  const noticeActiveName = (activeNoticePanch === 2 ? (noticeP2Name || consentP2Name || p2.full_name) : (noticeP1Name || consentP1Name || p1.full_name)) || '—';
+
+  // Consent-specific active names (Consent editor box has primary precedence)
+  const consentActiveName = (activeConsentPanch === 2 ? (consentP2Name || noticeP2Name || p2.full_name) : (consentP1Name || noticeP1Name || p1.full_name)) || '—';
+
   // ── Auto-Synthesize Companion Docs if initially empty ─────────────────────
   useEffect(() => {
     const needsSynthesis = !companionDocs.notice_text_p1 || !companionDocs.consent_text_p1;
@@ -83,13 +118,18 @@ export const Step5_EvidenceAndPanchDocs = ({
 
   // Keep parent draftData synchronized with media and companion docs
   useEffect(() => {
+    const updatedPanchas = [
+      { ...p1, full_name: dynamicP1Name || p1.full_name, name: dynamicP1Name || p1.full_name },
+      { ...p2, full_name: dynamicP2Name || p2.full_name, name: dynamicP2Name || p2.full_name }
+    ];
     setDraftData(prev => ({
       ...prev,
       supporting_documents: uploadedFiles,
       files: uploadedFiles,
-      companion_docs: companionDocs
+      companion_docs: companionDocs,
+      panchas: updatedPanchas
     }));
-  }, [uploadedFiles, companionDocs]);
+  }, [uploadedFiles, companionDocs, dynamicP1Name, dynamicP2Name]);
 
   // ── File Upload Handlers (1:1 with Complaint RegistrationForm) ────────────
   const handleCategoryUploadClick = (category) => {
@@ -300,16 +340,33 @@ export const Step5_EvidenceAndPanchDocs = ({
   };
 
   // ── PDF Print / Preview Handlers ──────────────────────────────────────────
-  const handlePrintNotice = (panchOrder) => {
+  const handlePrintNotice = async (panchOrder) => {
     const targetId = panchanamaId || panchanamaRecord?.id;
     const token = localStorage.getItem('kavach_token');
+    const effP1 = noticeP1Name || dynamicP1Name || p1?.full_name;
+    const effP2 = noticeP2Name || dynamicP2Name || p2?.full_name;
+    const updatedPanchas = [
+      { ...(p1 || {}), full_name: effP1, name: effP1 },
+      { ...(p2 || {}), full_name: effP2, name: effP2 }
+    ];
+
+    if (onSaveDraft) {
+      await onSaveDraft({
+        supporting_documents: uploadedFiles,
+        files: uploadedFiles,
+        companion_docs: companionDocs,
+        panchas: updatedPanchas
+      }, true);
+    }
+
     if (targetId) {
-      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}?token=${encodeURIComponent(token || '')}&_t=${Date.now()}`;
       window.open(pdfUrl, '_blank');
     } else {
       // Direct live preview
       const targetPanch = panchOrder === 2 ? p2 : p1;
       const noticeText = panchOrder === 2 ? companionDocs.notice_text_p2 : companionDocs.notice_text_p1;
+      const dynName = panchOrder === 2 ? effP2 : effP1;
       previewPdfDirect('notice', {
         police_station: draftData?.police_station_name,
         station_area: draftData?.police_station_name,
@@ -319,22 +376,41 @@ export const Step5_EvidenceAndPanchDocs = ({
         complainant_name: draftData?.complainant_name || '—',
         notice_date: companionDocs.notice_date,
         target_panch: panchOrder,
-        panch_1: p1,
-        panch_2: p2,
+        dynamic_panch_name: dynName,
+        panch_name: dynName,
+        panch_1: { ...p1, full_name: effP1, name: effP1 },
+        panch_2: { ...p2, full_name: effP2, name: effP2 },
         notice_text: noticeText
       });
     }
   };
 
-  const handlePrintConsent = (panchOrder) => {
+  const handlePrintConsent = async (panchOrder) => {
     const targetId = panchanamaId || panchanamaRecord?.id;
     const token = localStorage.getItem('kavach_token');
+    const effP1 = consentP1Name || dynamicP1Name || p1?.full_name;
+    const effP2 = consentP2Name || dynamicP2Name || p2?.full_name;
+    const updatedPanchas = [
+      { ...(p1 || {}), full_name: effP1, name: effP1 },
+      { ...(p2 || {}), full_name: effP2, name: effP2 }
+    ];
+
+    if (onSaveDraft) {
+      await onSaveDraft({
+        supporting_documents: uploadedFiles,
+        files: uploadedFiles,
+        companion_docs: companionDocs,
+        panchas: updatedPanchas
+      }, true);
+    }
+
     if (targetId) {
-      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}?token=${encodeURIComponent(token || '')}&_t=${Date.now()}`;
       window.open(pdfUrl, '_blank');
     } else {
       const targetPanch = panchOrder === 2 ? p2 : p1;
       const consentText = panchOrder === 2 ? companionDocs.consent_text_p2 : companionDocs.consent_text_p1;
+      const dynName = panchOrder === 2 ? effP2 : effP1;
       previewPdfDirect('consent', {
         police_station: draftData?.police_station_name,
         consent_place: draftData?.police_station_name,
@@ -344,8 +420,10 @@ export const Step5_EvidenceAndPanchDocs = ({
         complainant_name: draftData?.complainant_name || '—',
         consent_date: companionDocs.consent_date,
         target_panch: panchOrder,
-        panch_1: p1,
-        panch_2: p2,
+        dynamic_panch_name: dynName,
+        panch_name: dynName,
+        panch_1: { ...p1, full_name: effP1, name: effP1 },
+        panch_2: { ...p2, full_name: effP2, name: effP2 },
         consent_text: consentText
       });
     }
@@ -697,8 +775,10 @@ export const Step5_EvidenceAndPanchDocs = ({
         </div>
 
         {/* Selected Panch Details Summary Card */}
+        {/* Selected Panch Details Summary Card */}
         {(() => {
           const currentPanch = activeNoticePanch === 2 ? p2 : p1;
+          const currentDynName = activeNoticePanch === 2 ? dynamicP2Name : dynamicP1Name;
           return (
             <div style={{
               background: '#f8fafc',
@@ -713,7 +793,7 @@ export const Step5_EvidenceAndPanchDocs = ({
             }}>
               <div>
                 <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ಪಂಚರ ಹೆಸರು:' : 'Panch Name:'}</strong>{' '}
-                <span style={{ fontWeight: '700', color: 'var(--color-navy)' }}>{currentPanch.full_name || '—'}</span>
+                <span style={{ fontWeight: '700', color: 'var(--color-navy)' }}>{currentDynName || currentPanch.full_name || '—'}</span>
               </div>
               <div>
                 <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ವಯಸ್ಸು & ಉದ್ಯೋಗ:' : 'Age & Occupation:'}</strong>{' '}
@@ -761,6 +841,38 @@ export const Step5_EvidenceAndPanchDocs = ({
               backgroundColor: '#ffffff'
             }}
           />
+        </div>
+
+        {/* Dynamic Addressee & Signature Preview for Section B Notice */}
+        <div style={{
+          marginBottom: '1rem',
+          padding: '0.75rem 1.25rem',
+          background: '#f8fafc',
+          border: '1px dashed #cbd5e1',
+          borderRadius: '8px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem'
+        }}>
+          <div>
+            <span style={{ fontSize: '11.5px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+              <CheckCircle size={14} style={{ color: '#16a34a' }} />
+              <span>{language === 'kn' ? 'ನೋಟಿಸ್ ಸ್ವೀಕರಿಸುವವರ ವಿವರ (Addressee):' : 'Notice Addressee Name (Dynamic):'}</span>
+            </span>
+            <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+              ಇವರಿಗೆ, {noticeActiveName}
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
+              {language === 'kn' ? 'ಪಂಚರ ಸ್ವೀಕೃತಿ ಸಹಿ ಬ್ಲಾಕ್ (Live Signature):' : 'Panch Acknowledgment Signature:'}
+            </div>
+            <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+              ({noticeActiveName !== '—' ? noticeActiveName.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)\s+/g, '') : '......................'})
+            </div>
+          </div>
         </div>
 
         {/* Action Buttons: Preview & Print Notice PDF */}
@@ -867,6 +979,42 @@ export const Step5_EvidenceAndPanchDocs = ({
           </span>
         </div>
 
+        {/* Selected Panch Details Summary Card */}
+        {(() => {
+          const currentPanch = activeConsentPanch === 2 ? p2 : p1;
+          const currentDynName = activeConsentPanch === 2 ? dynamicP2Name : dynamicP1Name;
+          return (
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '8px',
+              padding: '0.85rem 1.15rem',
+              marginBottom: '1rem',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '0.75rem',
+              fontSize: '12px'
+            }}>
+              <div>
+                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ಪಂಚರ ಹೆಸರು:' : 'Panch Name:'}</strong>{' '}
+                <span style={{ fontWeight: '700', color: 'var(--color-navy)' }}>{currentDynName || currentPanch.full_name || '—'}</span>
+              </div>
+              <div>
+                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ವಯಸ್ಸು & ಉದ್ಯೋಗ:' : 'Age & Occupation:'}</strong>{' '}
+                <span>{currentPanch.age ? `${currentPanch.age} ವರ್ಷ` : '—'} / {currentPanch.occupation || '—'}</span>
+              </div>
+              <div>
+                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ವಾಸಸ್ಥಳ ವಿಳಾಸ:' : 'Address:'}</strong>{' '}
+                <span>{currentPanch.address || '—'}</span>
+              </div>
+              <div>
+                <strong style={{ color: '#475569' }}>{language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ:' : 'Mobile:'}</strong>{' '}
+                <span>{currentPanch.mobile_number || '—'}</span>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Consent Prose Textarea (Kannada) */}
         <div style={{ marginBottom: '1rem' }}>
           <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '6px' }}>
@@ -897,6 +1045,33 @@ export const Step5_EvidenceAndPanchDocs = ({
               backgroundColor: '#ffffff'
             }}
           />
+        </div>
+
+        {/* Dynamic Signature Block Preview for Section C Consent */}
+        <div style={{
+          marginBottom: '1rem',
+          padding: '0.75rem 1.25rem',
+          background: '#f8fafc',
+          border: '1px dashed #cbd5e1',
+          borderRadius: '8px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.5rem'
+        }}>
+          <span style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <CheckCircle size={15} style={{ color: '#16a34a' }} />
+            <span>{language === 'kn' ? 'ಮುದ್ರಣ ಸಹಿ ಬ್ಲಾಕ್ ಮುನ್ನೋಟ (Live Signature Block):' : 'Live Signature Block Preview:'}</span>
+          </span>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '12px', fontWeight: '700', color: '#475569' }}>
+              ತಮ್ಮ ವಿಶ್ವಾಸಿ,
+            </div>
+            <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+              ({consentActiveName !== '—' ? consentActiveName.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)\s+/g, '') : '......................'})
+            </div>
+          </div>
         </div>
 
         {/* Action Buttons: Preview & Print Consent PDF */}

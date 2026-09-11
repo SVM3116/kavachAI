@@ -1268,6 +1268,44 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
         }
 
 
+# ─── Dynamic Name Extraction Helpers ──────────────────────────────────────────
+def extract_panch_name_from_consent(text: str) -> Optional[str]:
+    if not text:
+        return None
+    import re
+    clean = str(text).strip()
+    m_kn = re.match(
+        r"^(?:ನಾನು|ನನ್ನ ಹೆಸರು)\s+(?:ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+ವಯಸ್ಸು|\s+ಆದ|\s+ಜಾತಿ|\s+ಉದ್ಯೋಗ|\s+ಸಾಕಿನ್|\s+ತಮಗೆ|\s+ಎಂಬ|\.|$|\n)",
+        clean,
+        re.IGNORECASE
+    )
+    if m_kn and m_kn.group(1).strip():
+        return m_kn.group(1).strip()
+    m_en = re.match(
+        r"^I,?\s+(?:Mr\.|Mrs\.|Ms\.)?\s*([^,:\n]+?)(?:,|\s+age|\s+residing|\s+s/o|\s+d/o|\s+w/o|\.|$|\n)",
+        clean,
+        re.IGNORECASE
+    )
+    if m_en and m_en.group(1).strip():
+        return m_en.group(1).strip()
+    return None
+
+def extract_panch_name_from_notice(text: str) -> Optional[str]:
+    if not text:
+        return None
+    import re
+    clean = str(text).strip()
+    m_addr = re.search(r"(?:ಇವರಿಗೆ|ರಿಗೆ)[,:]?\s*\n+([^\n,]+)", clean)
+    if m_addr and m_addr.group(1).strip():
+        return m_addr.group(1).strip()
+    m = re.search(
+        r"(?:ಪಂಚರಾದ|ಪಂಚರು\s+|ಇವರಿಗೆ[,:]?\s*|ರಿಗೆ[,:]?\s*|ಶ್ರೀ|ಶ್ರೀಮತಿ)\s*([^\n,:]+?)(?:,\s*|ರವರಿಗೆ|ಅವರಿಗೆ|\s+ವಾಸ|\s+ಇವರಿಗೆ|\s+ಆದ|\s+ತಮಗೆ|$|\n)",
+        clean
+    )
+    if m and m.group(1).strip():
+        return m.group(1).strip()
+    return None
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # 7.1 GET & POST /pdf/notice — Police Notice to Panch (Sec 179 BNSS) PDF Stream
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1301,6 +1339,24 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
         c_docs = p.companion_docs or {}
         n_text = c_docs.get(f"notice_text_p{panch_order}") or c_docs.get("notice_text_p1") or ""
 
+        # Dynamic Panch name resolution: Notice text takes primary precedence for notice PDF
+        p1_consent = c_docs.get("consent_text_p1", "")
+        p2_consent = c_docs.get("consent_text_p2", "")
+        p1_notice = c_docs.get("notice_text_p1", "")
+        p2_notice = c_docs.get("notice_text_p2", "")
+
+        dynamic_p1_name = (
+            extract_panch_name_from_notice(p1_notice) or
+            extract_panch_name_from_consent(p1_consent) or
+            (p1.full_name if p1 else "—")
+        )
+        dynamic_p2_name = (
+            extract_panch_name_from_notice(p2_notice) or
+            extract_panch_name_from_consent(p2_consent) or
+            (p2.full_name if p2 else "—")
+        )
+        target_dynamic_name = dynamic_p2_name if int(panch_order) == 2 else dynamic_p1_name
+
         pdf_payload = {
             "type": "panch_notice",
             "data": {
@@ -1314,17 +1370,19 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
                 "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
                 "notice_date": c_docs.get("notice_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
                 "target_panch": int(panch_order),
+                "dynamic_panch_name": target_dynamic_name,
+                "panch_name": target_dynamic_name,
                 "panch_1": {
-                    "name": p1.full_name if p1 else "—",
-                    "full_name": p1.full_name if p1 else "—",
+                    "name": dynamic_p1_name,
+                    "full_name": dynamic_p1_name,
                     "age": p1.age if p1 else "—",
                     "caste": p1.caste if p1 else "—",
                     "occupation": p1.occupation if p1 else "—",
                     "address": p1.address if p1 else "—"
                 } if p1 else None,
                 "panch_2": {
-                    "name": p2.full_name if p2 else "—",
-                    "full_name": p2.full_name if p2 else "—",
+                    "name": dynamic_p2_name,
+                    "full_name": dynamic_p2_name,
                     "age": p2.age if p2 else "—",
                     "caste": p2.caste if p2 else "—",
                     "occupation": p2.occupation if p2 else "—",
@@ -1410,12 +1468,47 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
         c_docs = p.companion_docs or {}
         c_text = c_docs.get(f"consent_text_p{panch_order}") or c_docs.get("consent_text_p1") or ""
 
+        # Avoid duplicate station name by resolving actual station_city / district
+        user = get_current_user(request)
+        type_spec = p.type_specific_data or {}
+        station_city = type_spec.get("station_city") or type_spec.get("district")
+        if not station_city and p.station_id:
+            try:
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == p.station_id))
+                ps_obj = st_res.scalar_one_or_none()
+                if ps_obj and ps_obj.district:
+                    station_city = ps_obj.district
+            except Exception:
+                pass
+        if not station_city and user:
+            station_city = user.get("districtKn") or user.get("district") or ""
+        if station_city and station_city.strip().lower() == p.police_station_name.strip().lower():
+            station_city = ""
+
+        # Dynamic Panch name resolution from consent and notice text
+        p1_consent = c_docs.get("consent_text_p1", "")
+        p2_consent = c_docs.get("consent_text_p2", "")
+        p1_notice = c_docs.get("notice_text_p1", "")
+        p2_notice = c_docs.get("notice_text_p2", "")
+
+        dynamic_p1_name = (
+            extract_panch_name_from_consent(p1_consent) or
+            extract_panch_name_from_notice(p1_notice) or
+            (p1.full_name if p1 else "—")
+        )
+        dynamic_p2_name = (
+            extract_panch_name_from_consent(p2_consent) or
+            extract_panch_name_from_notice(p2_notice) or
+            (p2.full_name if p2 else "—")
+        )
+        target_dynamic_name = dynamic_p2_name if int(panch_order) == 2 else dynamic_p1_name
+
         pdf_payload = {
             "type": "panch_consent",
             "data": {
                 "police_station": p.police_station_name,
-                "station_city": (p.type_specific_data or {}).get("station_city") or (p.police_station_name or ""),
-                "consent_place": p.police_station_name,
+                "station_city": station_city,
+                "consent_place": station_city or p.police_station_name,
                 "consent_date": c_docs.get("consent_date") or (p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else ""),
                 "crime_number": p.crime_number,
                 "crime_year": p.crime_year,
@@ -1424,17 +1517,19 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
                 "complainant_age": (p.type_specific_data or {}).get("complainant_age", "—"),
                 "complainant_address": (p.type_specific_data or {}).get("complainant_address", "—"),
                 "target_panch": int(panch_order),
+                "dynamic_panch_name": target_dynamic_name,
+                "panch_name": target_dynamic_name,
                 "panch_1": {
-                    "name": p1.full_name if p1 else "—",
-                    "full_name": p1.full_name if p1 else "—",
+                    "name": dynamic_p1_name,
+                    "full_name": dynamic_p1_name,
                     "age": p1.age if p1 else "—",
                     "caste": p1.caste if p1 else "—",
                     "occupation": p1.occupation if p1 else "—",
                     "address": p1.address if p1 else "—"
                 } if p1 else None,
                 "panch_2": {
-                    "name": p2.full_name if p2 else "—",
-                    "full_name": p2.full_name if p2 else "—",
+                    "name": dynamic_p2_name,
+                    "full_name": dynamic_p2_name,
                     "age": p2.age if p2 else "—",
                     "caste": p2.caste if p2 else "—",
                     "occupation": p2.occupation if p2 else "—",
