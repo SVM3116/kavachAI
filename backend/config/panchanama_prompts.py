@@ -347,8 +347,14 @@ def generate_fallback_companion_docs(
     insp_date = fir.get("inspection_date") or datetime.now().strftime("%d-%m-%Y")
 
     p_list = panchas or []
-    p1 = p_list[0] if len(p_list) > 0 and isinstance(p_list[0], dict) else {}
-    p2 = p_list[1] if len(p_list) > 1 and isinstance(p_list[1], dict) else {}
+    if isinstance(p_list, dict):
+        p1 = p_list.get("panch_1") or p_list.get("1") or p_list.get(0) or p_list.get("0") or {}
+        p2 = p_list.get("panch_2") or p_list.get("2") or p_list.get(1) or p_list.get("1") or {}
+    elif isinstance(p_list, list):
+        p1 = p_list[0] if len(p_list) > 0 and isinstance(p_list[0], dict) else {}
+        p2 = p_list[1] if len(p_list) > 1 and isinstance(p_list[1], dict) else {}
+    else:
+        p1, p2 = {}, {}
 
     p1_name = p1.get("full_name") or p1.get("name") or "ಮೊದಲನೇ ಪಂಚರು"
     p1_age = p1.get("age") or "35"
@@ -400,29 +406,39 @@ def generate_fallback_companion_docs(
         f"ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {act_phrase} ತಾವುಗಳು ಪಂಚರೆಂದು ಹಾಜರಿದ್ದು, ಸದರಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪಂಚನಾಮೆ ಬರೆಸಿಕೊಡಲು ಈ ನೋಟಿಸ್ ಮೂಲಕ ಕೋರಲಾಗಿದೆ."
     )
 
-    mob_str_1 = f", ಮೊಬೈಲ್: {p1_mob}" if p1_mob else ""
+    io_name = (officer_details or {}).get("name") or "ನಿರಂಜನ್"
+    io_desig = (officer_details or {}).get("designation") or "ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)"
+    io_full_str = f"ಶ್ರೀ {io_name}, {io_desig}" if io_desig else f"ಶ್ರೀ {io_name}"
+
+    mob_str_1 = f", ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: {p1_mob}" if p1_mob else ""
     consent_p1 = (
-        f"ನಾನು {p1_name}, ವಯಸ್ಸು: {p1_age} ವರ್ಷ, ಜಾತಿ: {p1_caste}, ಉದ್ಯೋಗ: {p1_occ}, ಸಾಕಿನ್: {p1_addr}{mob_str_1} ಆದ ನಾನು "
-        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
-        f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
-        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+        f"        ನಾನು {p1_name}, ವಯಸ್ಸು: {p1_age} ವರ್ಷ, ಜಾತಿ: {p1_caste}, ಉದ್ಯೋಗ: {p1_occ}, ವಾಸ: {p1_addr}{mob_str_1} ಆದ ನಾನು "
+        f"ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
+        f"{ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str}, ಕಲಂ: {sec} ಪ್ರಕರಣದ ತನಿಖಾಧಿಕಾರಿಗಳಾದ {io_full_str} ರವರು ನೀಡಿದ ನೋಟೀಸನ್ನು ಸ್ವೀಕರಿಸಿದ್ದು, "
+        f"ಅದರಂತೆ {consent_act} ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿ ಸ್ವಇಚ್ಛೆಯಿಂದ ಭಾಗವಹಿಸಲು ಒಪ್ಪಿರುತ್ತೇನೆ. ಘಟನಾ ಸ್ಥಳದ ಪರಿಶೀಲನೆ, ಜಪ್ತಿ ಮುದ್ದೇಮಾಲು ಗುರುತಿಸುವಿಕೆ ಹಾಗೂ ಮಹಜರು ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿ ಪಂಚನಾಗಿ ಭಾಗವಹಿಸಿ, ನನ್ನ ಸಮ್ಮುಖದಲ್ಲಿ ಜರುಗುವ ಎಲ್ಲಾ ನಡಾವಳಿಗಳಿಗೆ ಸಾಕ್ಷಿಯಾಗಲು ಸಮ್ಮತಿಸಿರುತ್ತೇನೆ. "
+        f"ಮುಂದಿನ ದಿನಗಳಲ್ಲಿ ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ ನ್ಯಾಯಾಲಯವು ನನಗೆ ಸಮನ್ಸ್ ಜಾರಿಗೊಳಿಸಿದಾಗ, ನ್ಯಾಯಾಲಯಕ್ಕೆ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ಒಂದು ವೇಳೆ ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ಕಾನೂನು ಕ್ರಮಗಳಿಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
     )
 
-    mob_str_2 = f", ಮೊಬೈಲ್: {p2_mob}" if p2_mob else ""
+    mob_str_2 = f", ಮೊಬೈಲ್ ಸಂಖ್ಯೆ: {p2_mob}" if p2_mob else ""
     consent_p2 = (
-        f"ನಾನು {p2_name}, ವಯಸ್ಸು: {p2_age} ವರ್ಷ, ಜಾತಿ: {p2_caste}, ಉದ್ಯೋಗ: {p2_occ}, ಸಾಕಿನ್: {p2_addr}{mob_str_2} ಆದ ನಾನು "
-        f"ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
-        f"ತಾವು ತನಿಖೆ ಕೈಗೊಂಡಿರುವ {ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str} ಕಲಂ: {sec} ರ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ {consent_act} ನನ್ನ ಸಂಪೂರ್ಣ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ. "
-        f"ಮತ್ತು ಸದರಿ ಪ್ರಕರಣದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಅಥವಾ ತನಿಖೆಗೆ ಅಗತ್ಯ ಬಿದ್ದಾಗ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ತಪ್ಪಿದ್ದಲ್ಲಿ ಘನ ನ್ಯಾಯಾಲಯದ ದಂಡ ಪ್ರಕ್ರಿಯೆಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
+        f"        ನಾನು {p2_name}, ವಯಸ್ಸು: {p2_age} ವರ್ಷ, ಜಾತಿ: {p2_caste}, ಉದ್ಯೋಗ: {p2_occ}, ವಾಸ: {p2_addr}{mob_str_2} ಆದ ನಾನು "
+        f"ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: "
+        f"{ps} ಅಪರಾಧ ಸಂಖ್ಯೆ: {crime_str}, ಕಲಂ: {sec} ಪ್ರಕರಣದ ತನಿಖಾಧಿಕಾರಿಗಳಾದ {io_full_str} ರವರು ನೀಡಿದ ನೋಟೀಸನ್ನು ಸ್ವೀಕರಿಸಿದ್ದು, "
+        f"ಅದರಂತೆ {consent_act} ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿ ಸ್ವಇಚ್ಛೆಯಿಂದ ಭಾಗವಹಿಸಲು ಒಪ್ಪಿರುತ್ತೇನೆ. ಘಟನಾ ಸ್ಥಳದ ಪರಿಶೀಲನೆ, ಜಪ್ತಿ ಮುದ್ದೇಮಾಲು ಗುರುತಿಸುವಿಕೆ ಹಾಗೂ ಮಹಜರು ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿ ಪಂಚನಾಗಿ ಭಾಗವಹಿಸಿ, ನನ್ನ ಸಮ್ಮುಖದಲ್ಲಿ ಜರುಗುವ ಎಲ್ಲಾ ನಡಾವಳಿಗಳಿಗೆ ಸಾಕ್ಷಿಯಾಗಲು ಸಮ್ಮತಿಸಿರುತ್ತೇನೆ. "
+        f"ಮುಂದಿನ ದಿನಗಳಲ್ಲಿ ಈ ಪ್ರಕರಣಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ ನ್ಯಾಯಾಲಯವು ನನಗೆ ಸಮನ್ಸ್ ಜಾರಿಗೊಳಿಸಿದಾಗ, ನ್ಯಾಯಾಲಯಕ್ಕೆ ಹಾಜರಾಗಿ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ. ಒಂದು ವೇಳೆ ತಪ್ಪಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯದ ಕಾನೂನು ಕ್ರಮಗಳಿಗೆ ಒಳಪಡಲು ಒಪ್ಪಿರುತ್ತೇನೆ."
     )
 
     return {
+        "notice_title": "-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-",
         "notice_text_p1": notice_p1,
         "notice_text_p2": notice_p2,
+        "consent_title": "ಒಪ್ಪಿಗೆ ಪತ್ರ",
+        "to_designation": "ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್",
         "consent_text_p1": consent_p1,
         "consent_text_p2": consent_p2,
         "notice_date": insp_date,
-        "consent_date": insp_date
+        "consent_date": insp_date,
+        "place": ps
     }
 
 
@@ -491,18 +507,22 @@ Therefore, output STRICTLY ONLY the substantive continuous body paragraph:
    - Deeply weave the actual complaint facts, specific date, exact place, crime number, sections, and the specific statutory action required from the Panch.
    - DO NOT include station headers, dates, titles, addressee blocks, or subject lines.
 2. CONSENT LETTER (consent_text_p1, consent_text_p2):
-   - MUST start directly with: "ನಾನು [ಪಂಚರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ..."
-   - Express voluntary willingness to participate in the specific panchanama process, and explicit undertaking to testify before court when summoned, binding oneself to court penalties upon default.
+   - MUST start directly with: "        ನಾನು [ಪಂಚರ ಹೆಸರು], ವಯಸ್ಸು: [ವಯಸ್ಸು] ವರ್ಷ, ಜಾತಿ: [ಜಾತಿ], ಉದ್ಯೋಗ: [ಉದ್ಯೋಗ], ವಾಸ: [ವಿಳಾಸ] ಆದ ನಾನು ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ..."
+   - Weave the officer name and designation who issued the notice, crime number, sections, specific consent to participate in the panchanama process, and undertaking to testify in court.
    - DO NOT include titles, to-address, date, or closing signature blocks.
 
 OUTPUT STRICT JSON ONLY:
 {{
+  "notice_title": "-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-",
   "notice_text_p1": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ...",
   "notice_text_p2": "ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ...",
-  "consent_text_p1": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ...",
-  "consent_text_p2": "ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ್ ಮಾಡಿಸಿ ಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ...",
+  "consent_title": "ಒಪ್ಪಿಗೆ ಪತ್ರ",
+  "to_designation": "ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್",
+  "consent_text_p1": "        ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ...",
+  "consent_text_p2": "        ನಾನು ... ಆದ ನಾನು ತಮಗೆ ಬರೆದುಕೊಡುವ ಒಪ್ಪಿಗೆ ಪತ್ರವೇನೆಂದರೆ: ...",
   "notice_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}",
-  "consent_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}"
+  "consent_date": "{fir.get('inspection_date') or datetime.now().strftime('%d-%m-%Y')}",
+  "place": "{ps}"
 }}
 """
 

@@ -173,9 +173,10 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
   y -= 45;
 
   // 2. Center Heading: -: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-
-  drawCenteredBold(page, '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-', CX, y, kannadaFont, englishBoldFont, 15);
+  const noticeTitle = data.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-';
+  drawCenteredBold(page, noticeTitle, CX, y, kannadaFont, englishBoldFont, 15);
   // Underline
-  const titleW = getTextWidth('-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-', 15, kannadaFont, englishBoldFont);
+  const titleW = getTextWidth(noticeTitle, 15, kannadaFont, englishBoldFont);
   page.drawLine({
     start: { x: CX - titleW / 2, y: y - 3 },
     end: { x: CX + titleW / 2, y: y - 3 },
@@ -262,13 +263,15 @@ async function generatePanchConsentPdf(pdfDoc, kannadaFont, englishFont, english
   let y = PH - 65;
 
   // 1. Center Heading: ಒಪ್ಪಿಗೆ ಪತ್ರ
-  drawCenteredBold(page, 'ಒಪ್ಪಿಗೆ ಪತ್ರ', CX, y, kannadaFont, englishBoldFont, 15);
+  const consentTitle = data.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ';
+  drawCenteredBold(page, consentTitle, CX, y, kannadaFont, englishBoldFont, 15);
   y -= 35;
 
   // 2. To Address:
   drawBold(page, 'ಗೆ,', ML, y, kannadaFont, englishBoldFont, 14);
   y -= 20;
-  drawBold(page, 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್', ML, y, kannadaFont, englishBoldFont, 13.5);
+  const toDesig = data.to_designation || 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್';
+  drawBold(page, toDesig, ML, y, kannadaFont, englishBoldFont, 13.5);
   y -= 20;
 
   // Format station display: e.g. "APMC ಪೊಲೀಸ್ ಠಾಣೆ" (prevents duplicate raw strings)

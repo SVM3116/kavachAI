@@ -1388,7 +1388,10 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
                     "occupation": p2.occupation if p2 else "—",
                     "address": p2.address if p2 else "—"
                 } if p2 else None,
-                "notice_text": n_text
+                "notice_text": n_text,
+                "notice_title": c_docs.get("notice_title") or "-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-",
+                "io_name": p.io_name or "",
+                "io_designation": p.io_designation or ""
             }
         }
 
@@ -1535,7 +1538,9 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
                     "occupation": p2.occupation if p2 else "—",
                     "address": p2.address if p2 else "—"
                 } if p2 else None,
-                "consent_text": c_text
+                "consent_text": c_text,
+                "consent_title": c_docs.get("consent_title") or "ಒಪ್ಪಿಗೆ ಪತ್ರ",
+                "to_designation": c_docs.get("to_designation") or "ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್"
             }
         }
 

@@ -157,6 +157,9 @@ export const Step5_EvidenceAndPanchDocs = ({
   const rawConsentP2 = draftData?.companion_docs?.consent_text_p2 || panchanamaRecord?.companion_docs?.consent_text_p2 || '';
 
   const initialCompanion = {
+    notice_title: draftData?.companion_docs?.notice_title || panchanamaRecord?.companion_docs?.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-',
+    consent_title: draftData?.companion_docs?.consent_title || panchanamaRecord?.companion_docs?.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ',
+    to_designation: draftData?.companion_docs?.to_designation || panchanamaRecord?.companion_docs?.to_designation || 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್',
     notice_text_p1: cleanNoticeText(rawNoticeP1) || `ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ಸದರಿ ಪ್ರಕರಣದ ತನಿಖೆಗಾಗಿ ಘಟನಾ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ಪಂಚನಾಮೆಯನ್ನು ಬರೆಯಲು ನಿಮ್ಮನ್ನು ಸ್ವತಂತ್ರ ಪಂಚರನ್ನಾಗಿ ನಿಯೋಜಿಸಲಾಗಿದ್ದು, ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಹಾಜರಿರಲು ಕೋರಲಾಗಿದೆ.`,
     notice_text_p2: cleanNoticeText(rawNoticeP2) || `ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ಸದರಿ ಪ್ರಕರಣದ ತನಿಖೆಗಾಗಿ ಘಟನಾ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ಪಂಚನಾಮೆಯನ್ನು ಬರೆಯಲು ನಿಮ್ಮನ್ನು ಸ್ವತಂತ್ರ ಪಂಚರನ್ನಾಗಿ ನಿಯೋಜಿಸಲಾಗಿದ್ದು, ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಹಾಜರಿರಲು ಕೋರಲಾಗಿದೆ.`,
     consent_text_p1: cleanConsentText(rawConsentP1) || `ನಾನು ಪಂಚರಾದ ಮೇಲೆ ತಿಳಿಸಿದ ವಿಳಾಸದವನಾಗಿದ್ದು, ಪೊಲೀಸರು ಕರೆದ ಮೇರೆಗೆ ಸದರಿ ಪ್ರಕರಣದ ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಸ್ವಯಂಪ್ರೇರಿತನಾಗಿ ಹಾಜರಿದ್ದು, ಪಂಚನಾಮೆಯಲ್ಲಿ ದಾಖಲಿಸಿದ ಸತ್ಯ ಸಂಗತಿಗಳನ್ನು ಕಣ್ಣಾರೆ ಕಂಡು ಒಪ್ಪಿಗೆ ನೀಡಿರುತ್ತೇನೆ.`,
@@ -211,6 +214,9 @@ export const Step5_EvidenceAndPanchDocs = ({
         const c = draftData.companion_docs;
         setCompanionDocs(prev => ({
           ...prev,
+          notice_title: c.notice_title || prev.notice_title,
+          consent_title: c.consent_title || prev.consent_title,
+          to_designation: c.to_designation || prev.to_designation,
           notice_text_p1: c.notice_text_p1 ? cleanNoticeText(c.notice_text_p1) : prev.notice_text_p1,
           notice_text_p2: c.notice_text_p2 ? cleanNoticeText(c.notice_text_p2) : prev.notice_text_p2,
           consent_text_p1: c.consent_text_p1 ? cleanConsentText(c.consent_text_p1) : prev.consent_text_p1,
@@ -448,6 +454,9 @@ export const Step5_EvidenceAndPanchDocs = ({
         const syn = res.data.companion_docs;
         setCompanionDocs(prev => ({
           ...prev,
+          notice_title: syn.notice_title || prev.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-',
+          consent_title: syn.consent_title || prev.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ',
+          to_designation: syn.to_designation || prev.to_designation || 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್',
           notice_text_p1: cleanNoticeText(syn.notice_text_p1) || prev.notice_text_p1,
           notice_text_p2: cleanNoticeText(syn.notice_text_p2) || prev.notice_text_p2,
           consent_text_p1: cleanConsentText(syn.consent_text_p1) || prev.consent_text_p1,
@@ -503,6 +512,7 @@ export const Step5_EvidenceAndPanchDocs = ({
         crime_year: docket.crime_year,
         sections_of_law: docket.sections_of_law,
         complainant_name: docket.complainant_name || '—',
+        notice_title: companionDocs.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-',
         notice_date: companionDocs.notice_date,
         target_panch: panchOrder,
         dynamic_panch_name: targetPanch.full_name,
@@ -549,6 +559,8 @@ export const Step5_EvidenceAndPanchDocs = ({
         crime_year: docket.crime_year,
         sections_of_law: docket.sections_of_law,
         complainant_name: docket.complainant_name || '—',
+        consent_title: companionDocs.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ',
+        to_designation: companionDocs.to_designation || 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್',
         consent_date: companionDocs.consent_date,
         target_panch: panchOrder,
         dynamic_panch_name: targetPanch.full_name,
@@ -584,7 +596,7 @@ export const Step5_EvidenceAndPanchDocs = ({
     if (activeDocTab === 'notice') {
       const noticeBody = activePanchOrder === 2 ? companionDocs.notice_text_p2 : companionDocs.notice_text_p1;
       const ioLine = ioDetails.name ? `\n(${ioDetails.name}) ${ioDetails.designation || ''}` : '';
-      fullText = `${docket.police_station_name || docket.place}\nದಿನಾಂಕ: ${companionDocs.notice_date}\n\n-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-\n\n${noticeBody}\n\n                                  ತನಿಖಾಧಿಕಾರಿಗಳು${ioLine}\n\nಇವರಿಗೆ,\n${p.full_name || ''}\n${p.address || ''}`;
+      fullText = `${docket.police_station_name || docket.place}\nದಿನಾಂಕ: ${companionDocs.notice_date}\n\n${companionDocs.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-'}\n\n${noticeBody}\n\n                                  ತನಿಖಾಧಿಕಾರಿಗಳು${ioLine}\n\nಇವರಿಗೆ,\n${p.full_name || ''}\n${p.address || ''}`;
     } else {
       const consentBody = activePanchOrder === 2 ? companionDocs.consent_text_p2 : companionDocs.consent_text_p1;
       const cleanStation = (docket.police_station_name || '').trim();
@@ -593,7 +605,7 @@ export const Step5_EvidenceAndPanchDocs = ({
         : `${cleanStation} ಪೊಲೀಸ್ ಠಾಣೆ`;
       const cleanSignName = p.full_name ? p.full_name.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ)\s+/g, '').trim() : '';
 
-      fullText = `ಒಪ್ಪಿಗೆ ಪತ್ರ\n\nಗೆ,\nಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್\n${formattedStation}\n\n${consentBody}\n\n                                  ತಮ್ಮ ವಿಶ್ವಾಸಿ.\n                                  (${cleanSignName || '............................................'})\n\nಸ್ಥಳ: ${docket.place || docket.police_station_name}\nದಿನಾಂಕ: ${companionDocs.consent_date}`;
+      fullText = `${companionDocs.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ'}\n\nಗೆ,\n${companionDocs.to_designation || 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್'}\n${formattedStation}\n\n${consentBody}\n\n                                  ತಮ್ಮ ವಿಶ್ವಾಸಿ.\n                                  (${cleanSignName || '............................................'})\n\nಸ್ಥಳ: ${docket.place || docket.police_station_name}\nದಿನಾಂಕ: ${companionDocs.consent_date}`;
     }
 
     navigator.clipboard.writeText(fullText);
@@ -1172,313 +1184,397 @@ export const Step5_EvidenceAndPanchDocs = ({
             </div>
           </div>
 
-          {/* ── CARD 1: Police Station, Place & Issue Date ──────────────────── */}
-          <div className="step5-section-card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
-              <Building size={16} style={{ color: 'var(--color-navy)' }} />
-              <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                {language === 'kn' ? '೧. ಠಾಣೆ, ಸ್ಥಳ & ದಿನಾಂಕ (Station, Place & Date)' : '1. Police Station, Place & Date'}
-              </h4>
-            </div>
+          {/* ── DYNAMIC 1:1 PREVIEW-MATCHING LEFT EDITOR ──────────────────── */}
+          {activeDocTab === 'notice' ? (
+            /* ══════════════════════════════════════════════════════════════════
+               POLICE NOTICE EDITOR: 1:1 EXACT MATCH WITH NOTICE PREVIEW
+               1. Station & Date (Top Right in Preview)
+               2. Notice Title Header (Top Center in Preview)
+               3. Requisition Body Prose (Center Body in Preview)
+               4. I.O. Authority Signature (Bottom Right in Preview)
+               5. To / Panch Addressee Details (Bottom Left in Preview)
+               ══════════════════════════════════════════════════════════════════ */
+            <>
+              {/* ── NOTICE CARD 1: Station & Date (Top Right in Preview) ──────── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Building size={16} style={{ color: 'var(--color-navy)' }} />
+                    <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                      {language === 'kn' ? '೧. ಠಾಣೆ & ದಿನಾಂಕ (ಮೇಲ್ಭಾಗದ ಬಲ ಮೂಲೆ)' : '1. Station & Date (Top Right)'}
+                    </h4>
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
+                    {language === 'kn' ? '● ಮುನ್ನೋಟಕ್ಕೆ ಲೈವ್ ಸಿಂಕ್' : '● Live Sync'}
+                  </span>
+                </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆಯ ಹೆಸರು:' : 'Police Station Name:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={docket.police_station_name}
-                  onChange={(e) => handleDocketFieldChange('police_station_name', e.target.value)}
-                  placeholder="ಉದಾ: ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ"
-                />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆಯ ಹೆಸರು:' : 'Police Station Name:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={docket.police_station_name}
+                      onChange={(e) => handleDocketFieldChange('police_station_name', e.target.value)}
+                      placeholder="ಉದಾ: ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ"
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ನೋಟೀಸ್ ದಿನಾಂಕ:' : 'Notice Date (DD-MM-YYYY):'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={companionDocs.notice_date}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCompanionDocs(prev => ({ ...prev, notice_date: val }));
+                      }}
+                      placeholder="DD-MM-YYYY"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಸ್ಥಳ (Issue Place):' : 'Place:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={docket.place}
-                  onChange={(e) => handleDocketFieldChange('place', e.target.value)}
-                  placeholder="ಉದಾ: ಬೆಳಗಾವಿ"
-                />
+              {/* ── NOTICE CARD 2: Notice Title Header (Top Center in Preview) ─── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+                  <FileBadge size={16} style={{ color: 'var(--color-navy)' }} />
+                  <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                    {language === 'kn' ? '೨. ನೋಟೀಸ್ ಶೀರ್ಷಿಕೆ (ಮಧ್ಯಭಾಗದ ಹೆಡರ್)' : '2. Notice Title Header (Center)'}
+                  </h4>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                    {language === 'kn' ? 'ಶೀರ್ಷಿಕೆ ಪಠ್ಯ:' : 'Header Title Text:'}
+                  </label>
+                  <input
+                    type="text"
+                    className="step5-input-field"
+                    value={companionDocs.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-'}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCompanionDocs(prev => ({ ...prev, notice_title: val }));
+                    }}
+                    placeholder="-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-"
+                    style={{ fontWeight: '700', textAlign: 'center' }}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ನೋಟಿಸ್ / ಒಪ್ಪಿಗೆ ದಿನಾಂಕ:' : 'Date (DD-MM-YYYY):'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={activeDocTab === 'notice' ? companionDocs.notice_date : companionDocs.consent_date}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setCompanionDocs(prev => ({
-                      ...prev,
-                      [activeDocTab === 'notice' ? 'notice_date' : 'consent_date']: val
-                    }));
-                  }}
-                  placeholder="DD-MM-YYYY"
-                />
-              </div>
-            </div>
-          </div>
+              {/* ── NOTICE CARD 3: Notice Requisition Prose (Center Body in Preview) ─ */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Edit3 size={16} style={{ color: 'var(--color-navy)' }} />
+                    <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                      {language === 'kn' ? `೩. ಪಂಚ #${activePanchOrder} ರವರಿಗೆ ನೋಟೀಸ್ ಸವಿಸ್ತಾರ ಒಕ್ಕಣೆ` : `3. Panch #${activePanchOrder} Notice Requisition Body`}
+                    </h4>
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#64748b' }}>
+                    {currentProseText.length} {language === 'kn' ? 'ಅಕ್ಷರಗಳು' : 'characters'}
+                  </span>
+                </div>
 
-          {/* ── CARD 2: Panch Witness Demographics (Syncs Live with Right Preview) ─ */}
-          <div className="step5-section-card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Users size={16} style={{ color: 'var(--color-navy)' }} />
-                <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                  {language === 'kn' ? `೨. ಪಂಚರು #${activePanchOrder} ರವರ ವೈಯಕ್ತಿಕ ವಿವರ` : `2. Panch #${activePanchOrder} Full Demographics`}
-                </h4>
-              </div>
-              <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
-                {language === 'kn' ? '● ಲೈವ್ ಸಿಂಕ್ ಸಕ್ರಿಯವಾಗಿದೆ' : '● Live-syncs to preview'}
-              </span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಪಂಚರ ಪೂರ್ಣ ಹೆಸರು (Full Name):' : 'Panch Full Name:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={currentPanch.full_name || ''}
-                  onChange={(e) => handlePanchFieldChange('full_name', e.target.value)}
-                  placeholder="ಶ್ರೀ/ಶ್ರೀಮತಿ ಹೆಸರು"
-                  style={{ fontWeight: '700' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ತಂದೆ / ಗಂಡನ ಹೆಸರು:' : 'Father / Husband Name:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={currentPanch.father_name || ''}
-                  onChange={(e) => handlePanchFieldChange('father_name', e.target.value)}
-                  placeholder="ತಂದೆಯ ಹೆಸರು"
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ವಯಸ್ಸು (Age):' : 'Age:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={currentPanch.age || ''}
-                  onChange={(e) => handlePanchFieldChange('age', e.target.value)}
-                  placeholder="ಉದಾ: 35"
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಜಾತಿ (Caste):' : 'Caste:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={currentPanch.caste || ''}
-                  onChange={(e) => handlePanchFieldChange('caste', e.target.value)}
-                  placeholder="ಉದಾ: ಹಿಂದೂ ಲಿಂಗಾಯತ"
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಕಸುಬು / ಉದ್ಯೋಗ (Occupation):' : 'Occupation:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={currentPanch.occupation || ''}
-                  onChange={(e) => handlePanchFieldChange('occupation', e.target.value)}
-                  placeholder="ಉದಾ: ವ್ಯಾಪಾರ / ಕೂಲಿ"
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (Mobile No):' : 'Mobile Number:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={currentPanch.mobile_number || ''}
-                  onChange={(e) => handlePanchFieldChange('mobile_number', e.target.value)}
-                  placeholder="10-digit mobile"
-                />
-              </div>
-
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ವಾಸಸ್ಥಳ ವಿಳಾಸ (Residential Address):' : 'Full Residential Address:'}
-                </label>
                 <textarea
-                  rows={2}
-                  className="step5-input-field"
-                  value={currentPanch.address || ''}
-                  onChange={(e) => handlePanchFieldChange('address', e.target.value)}
-                  placeholder="ಮನೆ ಸಂಖ್ಯೆ, ಓಣಿ, ಗ್ರಾಮ/ನಗರ, ತಾಲೂಕು, ಜಿಲ್ಲೆ"
-                  style={{ resize: 'vertical' }}
+                  rows={8}
+                  className="step5-textarea-field"
+                  value={currentProseText}
+                  onChange={(e) => handleCurrentProseChange(e.target.value)}
+                  placeholder="ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ಸದರಿ ಪ್ರಕರಣದ ತನಿಖೆಗಾಗಿ ಘಟನಾ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ ಸವಿಸ್ತಾರ ಪಂಚನಾಮೆಯನ್ನು ಬರೆಯಲು ನಿಮ್ಮನ್ನು ಸ್ವತಂತ್ರ ಪಂಚರನ್ನಾಗಿ ನಿಯೋಜಿಸಲಾಗಿದ್ದು, ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಹಾಜರಿರಲು ಕೋರಲಾಗಿದೆ..."
                 />
+                <p style={{ margin: '6px 0 0 0', fontSize: '11px', color: '#64748b' }}>
+                  {language === 'kn'
+                    ? 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಒಕ್ಕಣೆಯು ಬಲಭಾಗದ ಅಧಿಕೃತ ಪೊಲೀಸ್ ನೋಟೀಸ್ ಹಾಳೆಯ ಮುಖ್ಯ ಪ್ಯಾರಾಗ್ರಾಫ್ ಆಗಿ ಮೂಡುತ್ತದೆ.'
+                    : 'Note: This prose directly populates the main requisition paragraph in the live notice preview.'}
+                </p>
               </div>
-            </div>
-          </div>
 
-          {/* ── CARD 3: Case Information ────────────────────────────────────── */}
-          <div className="step5-section-card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
-              <Shield size={16} style={{ color: 'var(--color-navy)' }} />
-              <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                {language === 'kn' ? '೩. ಪ್ರಕರಣದ ವಿವರ (Case Meta)' : '3. Case & Crime Details'}
-              </h4>
-            </div>
+              {/* ── NOTICE CARD 4: Investigating Officer Authority (Bottom Right) ── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+                  <UserCheck size={16} style={{ color: 'var(--color-navy)' }} />
+                  <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                    {language === 'kn' ? '೪. ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ ವಿವರ (ಕೆಳಭಾಗದ ಬಲ ಮೂಲೆ)' : '4. Investigating Officer Authority (Bottom Right)'}
+                  </h4>
+                </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಅಪರಾಧ ಸಂಖ್ಯೆ (Crime No):' : 'Crime Number:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={docket.crime_number}
-                  onChange={(e) => handleDocketFieldChange('crime_number', e.target.value)}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಅಧಿಕಾರಿಯ ಹೆಸರು (I.O. Name):' : 'Officer Name:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={ioDetails.name}
+                      onChange={(e) => handleIoFieldChange('name', e.target.value)}
+                      placeholder="ಎಸ್. ಬಿ. ಪಾಟೀಲ"
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಪದನಾಮ (Designation):' : 'Designation:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={ioDetails.designation}
+                      onChange={(e) => handleIoFieldChange('designation', e.target.value)}
+                      placeholder="ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)"
+                    />
+                  </div>
+
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಠಾಣೆಯ ವಿವರ (Station):' : 'Station:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={ioDetails.station_name}
+                      onChange={(e) => handleIoFieldChange('station_name', e.target.value)}
+                      placeholder="ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ ನಗರ"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* ── NOTICE CARD 5: To / Panch Details (Bottom Left in Preview) ─── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Users size={16} style={{ color: 'var(--color-navy)' }} />
+                    <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                      {language === 'kn' ? `೫. ಇವರಿಗೆ / ಪಂಚ #${activePanchOrder} ರವರ ವಿವರ (ಕೆಳಭಾಗದ ಎಡ ಮೂಲೆ)` : `5. To / Panch #${activePanchOrder} Details (Bottom Left)`}
+                    </h4>
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
+                    {language === 'kn' ? '● ಮುನ್ನೋಟಕ್ಕೆ ಲೈವ್ ಸಿಂಕ್' : '● Live Sync'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಪಂಚರ ಪೂರ್ಣ ಹೆಸರು (Full Name):' : 'Panch Full Name:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={currentPanch.full_name || ''}
+                      onChange={(e) => handlePanchFieldChange('full_name', e.target.value)}
+                      placeholder="ಶ್ರೀ/ಶ್ರೀಮತಿ ಹೆಸರು"
+                      style={{ fontWeight: '700' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ವಾಸಸ್ಥಳ ವಿಳಾಸ (Residential Address):' : 'Full Residential Address:'}
+                    </label>
+                    <textarea
+                      rows={2}
+                      className="step5-input-field"
+                      value={currentPanch.address || ''}
+                      onChange={(e) => handlePanchFieldChange('address', e.target.value)}
+                      placeholder="ಮನೆ ಸಂಖ್ಯೆ, ಓಣಿ, ಗ್ರಾಮ/ನಗರ, ತಾಲೂಕು, ಜಿಲ್ಲೆ"
+                      style={{ resize: 'vertical' }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            /* ══════════════════════════════════════════════════════════════════
+               CONSENT LETTER EDITOR: 1:1 EXACT MATCH WITH CONSENT PREVIEW
+               1. Consent Title Header (Top Center in Preview)
+               2. To Authority: Designation & Police Station (Top Left in Preview)
+               3. Consent Declaration Body Prose (Center Body in Preview)
+               4. Panch Sign-off / ತಮ್ಮ ವಿಶ್ವಾಸಿ (Bottom Right in Preview)
+               5. Place & Date (Bottom Left in Preview)
+               ══════════════════════════════════════════════════════════════════ */
+            <>
+              {/* ── CONSENT CARD 1: Consent Title Header (Top Center in Preview) ─ */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+                  <FileText size={16} style={{ color: 'var(--color-navy)' }} />
+                  <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                    {language === 'kn' ? '೧. ಒಪ್ಪಿಗೆ ಪತ್ರದ ಶೀರ್ಷಿಕೆ (ಮೇಲ್ಭಾಗದ ಹೆಡರ್)' : '1. Consent Letter Title Header (Center)'}
+                  </h4>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                    {language === 'kn' ? 'ಶೀರ್ಷಿಕೆ ಪಠ್ಯ:' : 'Header Title Text:'}
+                  </label>
+                  <input
+                    type="text"
+                    className="step5-input-field"
+                    value={companionDocs.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ'}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCompanionDocs(prev => ({ ...prev, consent_title: val }));
+                    }}
+                    placeholder="ಒಪ್ಪಿಗೆ ಪತ್ರ"
+                    style={{ fontWeight: '700', textAlign: 'center' }}
+                  />
+                </div>
+              </div>
+
+              {/* ── CONSENT CARD 2: To Authority / ಗೆ, (Top Left in Preview) ──── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Building size={16} style={{ color: 'var(--color-navy)' }} />
+                    <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                      {language === 'kn' ? '೨. ಸ್ವೀಕರಿಸುವ ಪ್ರಾಧಿಕಾರ / ಗೆ, (ಮೇಲ್ಭಾಗದ ಎಡ ಮೂಲೆ)' : '2. To Authority (Top Left)'}
+                    </h4>
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
+                    {language === 'kn' ? '● ಮುನ್ನೋಟಕ್ಕೆ ಲೈವ್ ಸಿಂಕ್' : '● Live Sync'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಸ್ವೀಕರಿಸುವ ಅಧಿಕಾರಿ ಪದನಾಮ:' : 'Addressee Designation:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={companionDocs.to_designation || 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್'}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCompanionDocs(prev => ({ ...prev, to_designation: val }));
+                      }}
+                      placeholder="ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್"
+                      style={{ fontWeight: '700' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆಯ ಹೆಸರು:' : 'Police Station:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={docket.police_station_name}
+                      onChange={(e) => handleDocketFieldChange('police_station_name', e.target.value)}
+                      placeholder="ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* ── CONSENT CARD 3: Consent Prose (Center Body in Preview) ────── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Edit3 size={16} style={{ color: 'var(--color-navy)' }} />
+                    <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                      {language === 'kn' ? `೩. ಪಂಚ #${activePanchOrder} ರವರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಒಕ್ಕಣೆ` : `3. Panch #${activePanchOrder} Consent Letter Text`}
+                    </h4>
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#64748b' }}>
+                    {currentProseText.length} {language === 'kn' ? 'ಅಕ್ಷರಗಳು' : 'characters'}
+                  </span>
+                </div>
+
+                <textarea
+                  rows={9}
+                  className="step5-textarea-field"
+                  value={currentProseText}
+                  onChange={(e) => handleCurrentProseChange(e.target.value)}
+                  placeholder="ನಾನು ಪಂಚರಾದ ಮೇಲೆ ತಿಳಿಸಿದ ವಿಳಾಸದವನಾಗಿದ್ದು, ಪೊಲೀಸರು ಕರೆದ ಮೇರೆಗೆ ಸದರಿ ಪ್ರಕರಣದ ಸ್ಥಳ ತನಿಖೆಯಲ್ಲಿ ಸ್ವಯಂಪ್ರೇರಿತನಾಗಿ ಹಾಜರಿದ್ದು, ಪಂಚನಾಮೆಯಲ್ಲಿ ದಾಖಲಿಸಿದ ಸತ್ಯ ಸಂಗತಿಗಳನ್ನು ಕಣ್ಣಾರೆ ಕಂಡು ಒಪ್ಪಿಗೆ ನೀಡಿರುತ್ತೇನೆ ಮತ್ತು ಅಗತ್ಯಬಿದ್ದಲ್ಲಿ ನ್ಯಾಯಾಲಯಕ್ಕೆ ಸಾಕ್ಷಿ ನುಡಿಯಲು ಬದ್ಧನಾಗಿರುತ್ತೇನೆ."
                 />
+                <p style={{ margin: '6px 0 0 0', fontSize: '11px', color: '#64748b' }}>
+                  {language === 'kn'
+                    ? 'ಗಮನಿಸಿ: ಪಂಚರ ವಿವರಗಳು (ಹೆಸರು, ವಯಸ್ಸು, ಜಾತಿ, ಕಸುಬು, ವಿಳಾಸ) ಮತ್ತು ಪ್ರಕರಣದ ವಿವರಗಳು ಈ ಒಕ್ಕಣೆಯಲ್ಲಿಯೇ ಅಡಕವಾಗಿರುತ್ತವೆ.'
+                    : 'Note: Panch demographics and case details are woven directly into this substantive declaration.'}
+                </p>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಅಪರಾಧ ವರ್ಷ (Year):' : 'Crime Year:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={docket.crime_year}
-                  onChange={(e) => handleDocketFieldChange('crime_year', e.target.value)}
-                />
+              {/* ── CONSENT CARD 4: Panch Sign-off (Bottom Right in Preview) ──── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <UserCheck size={16} style={{ color: 'var(--color-navy)' }} />
+                    <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                      {language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರ ಸಹಿ ವಿವರ / ತಮ್ಮ ವಿಶ್ವಾಸಿ (ಕೆಳಭಾಗದ ಬಲ ಮೂಲೆ)` : `4. Panch #${activePanchOrder} Sign-off (Bottom Right)`}
+                    </h4>
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '700' }}>
+                    {language === 'kn' ? '● ಮುನ್ನೋಟಕ್ಕೆ ಲೈವ್ ಸಿಂಕ್' : '● Live Sync'}
+                  </span>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                    {language === 'kn' ? 'ಸಹಿದಾರ ಪಂಚರ ಹೆಸರು:' : 'Signatory Panch Name:'}
+                  </label>
+                  <input
+                    type="text"
+                    className="step5-input-field"
+                    value={currentPanch.full_name || ''}
+                    onChange={(e) => handlePanchFieldChange('full_name', e.target.value)}
+                    placeholder="ಪಂಚರ ಹೆಸರು (ಉದಾ: ಸುರೇಶ ಶೆಟ್ಟಿ)"
+                    style={{ fontWeight: '700' }}
+                  />
+                </div>
               </div>
 
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಕಾನೂನು ಕಲಂಗಳು (Sections of Law):' : 'Sections of Law:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={docket.sections_of_law}
-                  onChange={(e) => handleDocketFieldChange('sections_of_law', e.target.value)}
-                />
+              {/* ── CONSENT CARD 5: Place & Date (Bottom Left in Preview) ─────── */}
+              <div className="step5-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+                  <Shield size={16} style={{ color: 'var(--color-navy)' }} />
+                  <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                    {language === 'kn' ? '೫. ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ (ಕೆಳಭಾಗದ ಎಡ ಮೂಲೆ)' : '5. Place & Date (Bottom Left)'}
+                  </h4>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಸ್ಥಳ (Place):' : 'Place:'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={docket.place}
+                      onChange={(e) => handleDocketFieldChange('place', e.target.value)}
+                      placeholder="ಉದಾ: ಬೆಳಗಾವಿ"
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      {language === 'kn' ? 'ಒಪ್ಪಿಗೆ ದಿನಾಂಕ:' : 'Consent Date (DD-MM-YYYY):'}
+                    </label>
+                    <input
+                      type="text"
+                      className="step5-input-field"
+                      value={companionDocs.consent_date}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCompanionDocs(prev => ({ ...prev, consent_date: val }));
+                      }}
+                      placeholder="DD-MM-YYYY"
+                    />
+                  </div>
+                </div>
               </div>
-
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಫಿರ್ಯಾದುದಾರರ ಹೆಸರು (Complainant Name):' : 'Complainant Name:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={docket.complainant_name}
-                  onChange={(e) => handleDocketFieldChange('complainant_name', e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* ── CARD 4: Substantive Requisition / Consent Prose ─────────────── */}
-          <div className="step5-section-card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Edit3 size={16} style={{ color: 'var(--color-navy)' }} />
-                <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                  {activeDocTab === 'notice'
-                    ? (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರಿಗೆ ಪೊಲೀಸ್ ನೋಟೀಸ್ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Police Notice Text`)
-                    : (language === 'kn' ? `೪. ಪಂಚ #${activePanchOrder} ರವರ ಒಪ್ಪಿಗೆ ಪತ್ರದ ಒಕ್ಕಣೆ` : `4. Panch #${activePanchOrder} Consent Letter Text`)}
-                </h4>
-              </div>
-              <span style={{ fontSize: '11px', color: '#64748b' }}>
-                {currentProseText.length} {language === 'kn' ? 'ಅಕ್ಷರಗಳು' : 'characters'}
-              </span>
-            </div>
-
-            <textarea
-              rows={8}
-              className="step5-textarea-field"
-              value={currentProseText}
-              onChange={(e) => handleCurrentProseChange(e.target.value)}
-              placeholder={activeDocTab === 'notice' ? 'ಪೊಲೀಸ್ ನೋಟೀಸ್ ಆದೇಶ ಹಾಗೂ ಹಾಜರಾತಿ ಒಕ್ಕಣೆ...' : 'ಒಪ್ಪಿಗೆ ಪತ್ರದ ಸವಿಸ್ತಾರ ಮುಚ್ಚಳಿಕೆ...'}
-            />
-            <p style={{ margin: '6px 0 0 0', fontSize: '11px', color: '#64748b' }}>
-              {activeDocTab === 'notice'
-                ? 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ ಅಧಿಕೃತ ಪೊಲೀಸ್ ನೋಟೀಸ್ ಹಾಳೆಯ ಮುಖ್ಯ ಒಕ್ಕಣೆಯಾಗಿ ನೈಜ ಸಮಯದಲ್ಲಿ ಮೂಡುತ್ತದೆ.'
-                : 'ಗಮನಿಸಿ: ಇಲ್ಲಿ ಬರೆದ ಪಠ್ಯವು ಬಲಭಾಗದ ಅಧಿಕೃತ ಒಪ್ಪಿಗೆ ಪತ್ರ ಹಾಳೆಯ ಮುಖ್ಯ ಒಕ್ಕಣೆಯಾಗಿ ಮೂಡುತ್ತದೆ.'}
-            </p>
-          </div>
-
-          {/* ── CARD 5: Investigating Officer & Signature Authority ─────────── */}
-          <div className="step5-section-card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
-              <UserCheck size={16} style={{ color: 'var(--color-navy)' }} />
-              <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                {language === 'kn' ? '೫. ತನಿಖಾಧಿಕಾರಿಗಳು / ಸಹಿ ಪ್ರಾಧಿಕಾರದ ವಿವರ' : '5. Investigating Officer Authority'}
-              </h4>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಅಧಿಕಾರಿಯ ಹೆಸರು (I.O. Name):' : 'Officer Name:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={ioDetails.name}
-                  onChange={(e) => handleIoFieldChange('name', e.target.value)}
-                  placeholder="ಎಸ್. ಬಿ. ಪಾಟೀಲ"
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಪದನಾಮ (Designation):' : 'Designation:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={ioDetails.designation}
-                  onChange={(e) => handleIoFieldChange('designation', e.target.value)}
-                  placeholder="ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)"
-                />
-              </div>
-
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                  {language === 'kn' ? 'ಠಾಣೆಯ ವಿವರ (Station):' : 'Station:'}
-                </label>
-                <input
-                  type="text"
-                  className="step5-input-field"
-                  value={ioDetails.station_name}
-                  onChange={(e) => handleIoFieldChange('station_name', e.target.value)}
-                  placeholder="ದಕ್ಷಿಣ ಪೊಲೀಸ್ ಠಾಣೆ, ಬೆಳಗಾವಿ ನಗರ"
-                />
-              </div>
-            </div>
-          </div>
+            </>
+          )}
 
         </div>
 
@@ -1588,7 +1684,7 @@ export const Step5_EvidenceAndPanchDocs = ({
                       textDecoration: 'underline',
                       display: 'inline-block'
                     }}>
-                      -: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-
+                      {companionDocs.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-'}
                     </h3>
                   </div>
 
@@ -1603,7 +1699,7 @@ export const Step5_EvidenceAndPanchDocs = ({
                   }}>
                     {currentProseText || (
                       <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
-                        (ಪೊಲೀಸ್ ನೋಟೀಸ್ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                        (ಪೊಲೀಸ್ ನೋಟೀಸ್ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೩ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
                       </span>
                     )}
                   </div>
@@ -1651,14 +1747,14 @@ export const Step5_EvidenceAndPanchDocs = ({
                       fontWeight: '800',
                       letterSpacing: '0.04em'
                     }}>
-                      ಒಪ್ಪಿಗೆ ಪತ್ರ
+                      {companionDocs.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ'}
                     </h3>
                   </div>
 
                   {/* Top Left To-Address Block */}
                   <div style={{ marginBottom: '1.75rem', fontSize: '13.5px', lineHeight: '1.6' }}>
                     <div style={{ fontWeight: '800' }}>ಗೆ,</div>
-                    <div style={{ fontWeight: '700' }}>ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್</div>
+                    <div style={{ fontWeight: '700' }}>{companionDocs.to_designation || 'ಮಾನ್ಯ ಪೊಲೀಸ್ ಸಬ್ ಇನ್ಸ್‌ಪೆಕ್ಟರ್'}</div>
                     <div style={{ fontWeight: '700' }}>
                       {docket.police_station_name.includes('ಠಾಣೆ') || docket.police_station_name.toLowerCase().includes('police')
                         ? docket.police_station_name
@@ -1677,7 +1773,7 @@ export const Step5_EvidenceAndPanchDocs = ({
                   }}>
                     {currentProseText || (
                       <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>
-                        (ಒಪ್ಪಿಗೆ ಪತ್ರದ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೪ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
+                        (ಒಪ್ಪಿಗೆ ಪತ್ರದ ಒಕ್ಕಣೆಯನ್ನು ಎಡಭಾಗದ ಕಾರ್ಡ್ ೩ ರಲ್ಲಿ ಬರೆಯಿರಿ...)
                       </span>
                     )}
                   </div>
