@@ -221,8 +221,28 @@ def get_authentic_panchanama_draft_prompt(
     crime_no = fir_metadata.get("crime_number") or ""
     crime_yr = fir_metadata.get("crime_year") or datetime.now().year
     station = fir_metadata.get("police_station") or fir_metadata.get("police_station_name") or ""
+    district = fir_metadata.get("district") or ""
     sections = fir_metadata.get("sections_of_law") or ""
+
+    # Complainant Demographics
     complainant = fir_metadata.get("complainant_name") or ""
+    father_husband = fir_metadata.get("father_husband_name") or ""
+    comp_age = fir_metadata.get("complainant_age") or ""
+    comp_occ = fir_metadata.get("complainant_occupation") or ""
+    comp_addr = fir_metadata.get("complainant_address") or ""
+    comp_phone = fir_metadata.get("complainant_phone") or ""
+
+    # Crime Spot & Occurrence Particulars
+    place_of_occ = fir_metadata.get("place_of_occurrence") or ""
+    dist_dir = fir_metadata.get("distance_direction_from_ps") or ""
+    village_area = fir_metadata.get("village_area") or ""
+    beat_name = fir_metadata.get("beat_name") or ""
+    occ_date = fir_metadata.get("occurrence_from_date") or fir_metadata.get("occurrence_date") or ""
+    occ_time = fir_metadata.get("occurrence_from_time") or fir_metadata.get("occurrence_time") or ""
+
+    # Stolen / Involved Property Particulars
+    prop_stolen = fir_metadata.get("property_stolen_details") or ""
+    prop_val = fir_metadata.get("property_total_value") or ""
 
     off_name = (officer_details or {}).get("name") or (officer_details or {}).get("full_name") or ""
     off_desig = (officer_details or {}).get("designation") or (officer_details or {}).get("role") or ""
@@ -232,12 +252,18 @@ def get_authentic_panchanama_draft_prompt(
     prompt = f"""TASK: Synthesize an authentic Karnataka Police Panchanama document adhering strictly to the exact format for this specific Panchanama type from VTU case precedents.
 DO NOT use artificial tables in the narrative. Extract all details directly from the provided inputs.
 
-INPUT 1: FIR METADATA
+INPUT 1: FIR METADATA (CASE DOSSIER & CRIME SPOT PARTICULARS)
 - Crime Number: {crime_no} / {crime_yr}
-- Police Station: {station}
+- Police Station: {station}{f' ({district})' if district else ''}
 - Sections of Law: {sections}
-- Complainant: {complainant}
 - Panchanama Type: {canonical_type}
+- Complainant / Informant: {complainant}{f', S/o / W/o {father_husband}' if father_husband else ''}{f', Age: {comp_age}' if comp_age else ''}{f', Occupation: {comp_occ}' if comp_occ else ''}{f', Address: {comp_addr}' if comp_addr else ''}{f', Phone: {comp_phone}' if comp_phone else ''}
+- Registered Place of Occurrence (Crime Scene): {place_of_occ or "ಸ್ಥಳೀಯ ವ್ಯಾಪ್ತಿ"}
+- Distance & Direction from Police Station: {dist_dir or "ಠಾಣಾ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ"}
+{f"- Village / Area / Beat: {village_area} {beat_name}" if village_area or beat_name else ""}
+{f"- Date & Time of Offence: {occ_date} {occ_time}" if occ_date or occ_time else ""}
+{f"- Stolen Property / Involved Articles: {prop_stolen}" if prop_stolen else ""}
+{f"- Estimated Property Value: {prop_val}" if prop_val else ""}
 
 INPUT 2: CITIZEN COMPLAINT LETTER (ದೂರು ಪತ್ರ):
 \"\"\"{complaint_letter or "ದೂರು ಪತ್ರ ಲಭ್ಯವಿಲ್ಲ"}\"\"\"
@@ -477,6 +503,10 @@ def get_companion_docs_prompt(
     c_yr = fir.get("crime_year") or datetime.now().year
     sec = fir.get("sections_of_law") or fir.get("act_and_section") or "ವಿವಿಧ ಕಲಂಗಳು"
     comp_name = fir.get("complainant_name") or "ಫಿರ್ಯಾದಿದಾರರು"
+    father_husband = fir.get("father_husband_name") or ""
+    comp_addr = fir.get("complainant_address") or ""
+    place_of_occ = fir.get("place_of_occurrence") or ""
+    dist_dir = fir.get("distance_direction_from_ps") or ""
 
     p_list = panchas or []
     p1 = p_list[0] if len(p_list) > 0 and isinstance(p_list[0], dict) else {}
@@ -490,7 +520,10 @@ CASE PARTICULARS:
 - Police Station: {ps}
 - Crime Number: {c_no} / {c_yr}
 - Sections of Law: {sec}
-- Complainant Name: {comp_name}
+- Complainant Name: {comp_name}{f', S/o / W/o {father_husband}' if father_husband else ''}
+{f"- Complainant Address: {comp_addr}" if comp_addr else ""}
+{f"- Crime Scene / Place of Occurrence: {place_of_occ}" if place_of_occ else ""}
+{f"- Distance & Direction from PS: {dist_dir}" if dist_dir else ""}
 - Panchanama Type: {panchanama_type}
 - Officer Details: {json.dumps(officer_details, ensure_ascii=False) if officer_details else "Not Provided"}
 

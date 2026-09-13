@@ -113,7 +113,23 @@ export const Step1_CaseAndTypeSelector = ({
       crime_year: c.crime_year || new Date().getFullYear(),
       police_station_name: c.police_station || prev.police_station_name,
       sections_of_law: c.sections_of_law || '',
+      district: c.district || prev.district || '',
+      place_of_occurrence: c.place_of_occurrence || '',
+      distance_direction_from_ps: c.distance_direction_from_ps || '',
+      village_area: c.village_area || '',
+      beat_name: c.beat_name || '',
+      occurrence_from_date: c.occurrence_from_date || '',
+      occurrence_from_time: c.occurrence_from_time || '',
+      occurrence_to_date: c.occurrence_to_date || '',
+      occurrence_to_time: c.occurrence_to_time || '',
       complainant_name: c.complainant_name || '',
+      father_husband_name: c.father_husband_name || '',
+      complainant_age: c.complainant_age || '',
+      complainant_occupation: c.complainant_occupation || '',
+      complainant_address: c.complainant_address || '',
+      complainant_phone: c.complainant_phone || '',
+      property_stolen_details: c.property_stolen_details || '',
+      property_total_value: c.property_total_value || '',
       complaint_letter_text: c.complaint_letter || ''
     }));
   };
@@ -265,36 +281,120 @@ export const Step1_CaseAndTypeSelector = ({
             <div style={{
               background: '#f8fafc',
               border: '1px solid #cbd5e1',
-              borderRadius: '8px',
+              borderRadius: '10px',
               padding: '1.25rem',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '14px'
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
             }}>
-              <div>
-                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಗುನ್ನೆ ನಂ. / ವರ್ಷ</span>
-                <div style={{ fontSize: '14px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                  {selectedCase.crime_number} / {selectedCase.crime_year}
+              {/* Primary Header Row */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gap: '12px',
+                paddingBottom: '12px',
+                borderBottom: '1px solid #e2e8f0'
+              }}>
+                <div>
+                  <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>
+                    {language === 'kn' ? 'ಗುನ್ನೆ ನಂ. / ವರ್ಷ' : 'Crime No / Year'}
+                  </span>
+                  <div style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                    {selectedCase.crime_number} / {selectedCase.crime_year}
+                  </div>
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>
+                    {language === 'kn' ? 'ಪೊಲೀಸ್ ಠಾಣೆ' : 'Police Station'}
+                  </span>
+                  <div style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                    {selectedCase.police_station}
+                  </div>
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>
+                    {language === 'kn' ? 'ಕಲಂಗಳು' : 'Sections of Law'}
+                  </span>
+                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#b45309' }}>
+                    {selectedCase.sections_of_law || '—'}
+                  </div>
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>
+                    {language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರು' : 'Complainant'}
+                  </span>
+                  <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--color-navy)' }}>
+                    {selectedCase.complainant_name || '—'}
+                    {selectedCase.father_husband_name && selectedCase.father_husband_name !== 'Not Available' ? ` (ತಂದೆ: ${selectedCase.father_husband_name})` : ''}
+                  </div>
                 </div>
               </div>
-              <div>
-                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಪೊಲೀಸ್ ಠಾಣೆ</span>
-                <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)' }}>
-                  {selectedCase.police_station}
+
+              {/* Secondary Details Row (Crime Spot & Occurrence Time) */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                gap: '12px'
+              }}>
+                {/* Crime Scene / Place of Occurrence */}
+                <div>
+                  <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>
+                    {language === 'kn' ? 'ಘಟನಾ ಸ್ಥಳ (ಅಪರಾಧ ಸ್ಥಳ)' : 'Place of Occurrence (Crime Spot)'}
+                  </span>
+                  <div style={{ fontSize: '12.5px', fontWeight: '500', color: '#1e293b', lineHeight: '1.5', marginTop: '2px' }}>
+                    {selectedCase.place_of_occurrence || '—'}
+                    {selectedCase.distance_direction_from_ps ? ` • (${selectedCase.distance_direction_from_ps})` : ''}
+                  </div>
                 </div>
+
+                {/* Occurrence Date & Time */}
+                {(selectedCase.occurrence_from_date || selectedCase.occurrence_from_time) && (
+                  <div>
+                    <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>
+                      {language === 'kn' ? 'ಘಟನೆ ನಡೆದ ದಿನಾಂಕ & ಸಮಯ' : 'Date & Time of Occurrence'}
+                    </span>
+                    <div style={{ fontSize: '12.5px', fontWeight: '600', color: '#1e293b', marginTop: '2px' }}>
+                      {selectedCase.occurrence_from_date || ''} {selectedCase.occurrence_from_time ? `• ${selectedCase.occurrence_from_time}` : ''}
+                    </div>
+                  </div>
+                )}
+
+                {/* Complainant Contact & Residence */}
+                {(selectedCase.complainant_address || selectedCase.complainant_phone) && (
+                  <div>
+                    <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>
+                      {language === 'kn' ? 'ಫಿರ್ಯಾದಿದಾರರ ವಿಳಾಸ & ಸಂಪರ್ಕ' : 'Complainant Address & Contact'}
+                    </span>
+                    <div style={{ fontSize: '12.5px', fontWeight: '500', color: '#334155', lineHeight: '1.5', marginTop: '2px' }}>
+                      {selectedCase.complainant_address || '—'}
+                      {selectedCase.complainant_phone ? ` • ಮೊಬೈಲ್: ${selectedCase.complainant_phone}` : ''}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div>
-                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಕಲಂಗಳು</span>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#b45309' }}>
-                  {selectedCase.sections_of_law}
+
+              {/* Tertiary Row: Stolen / Involved Property (if present) */}
+              {(selectedCase.property_stolen_details || selectedCase.property_total_value) && (
+                <div style={{
+                  background: '#fef3c7',
+                  border: '1px solid #fde68a',
+                  borderRadius: '6px',
+                  padding: '8px 12px',
+                  fontSize: '12px',
+                  color: '#92400e',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '8px'
+                }}>
+                  <span style={{ fontWeight: '700', flexShrink: 0 }}>
+                    {language === 'kn' ? 'ಕಳುವಾದ / ಜಪ್ತು ಮುದ್ದೇಮಾಲು:' : 'Involved / Stolen Property:'}
+                  </span>
+                  <span style={{ flex: 1, lineHeight: '1.5' }}>
+                    {selectedCase.property_stolen_details || '—'}
+                    {selectedCase.property_total_value ? ` • ಅಂದಾಜು ಮೌಲ್ಯ: ${selectedCase.property_total_value}` : ''}
+                  </span>
                 </div>
-              </div>
-              <div>
-                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700' }}>ಫಿರ್ಯಾದಿದಾರರು</span>
-                <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-navy)' }}>
-                  {selectedCase.complainant_name}
-                </div>
-              </div>
+              )}
             </div>
           )}
         </div>

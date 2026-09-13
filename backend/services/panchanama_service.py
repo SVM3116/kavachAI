@@ -143,6 +143,25 @@ def clean_companion_consent_text(text: str) -> str:
     return t
 
 
+def parse_boundaries_from_kannada_text(text: str) -> Dict[str, str]:
+    """
+    Robustly extracts the 4 quadrant boundaries (East, West, North, South)
+    from Kannada panchanama narrative text / body_paragraph_2 bullet points.
+    """
+    if not text:
+        return {"east": "", "west": "", "north": "", "south": ""}
+    res = {}
+    m_e = re.search(r'(?:[•\*\-]?)\s*(?:ಪೂರ್ವಕ್ಕೆ|ಪೂರ್ವ|East)\s*[:\-\u2013]\s*([^\n•\*\r]+)', text, re.IGNORECASE)
+    res['east'] = m_e.group(1).strip() if m_e else ''
+    m_w = re.search(r'(?:[•\*\-]?)\s*(?:ಪಶ್ಚಿಮಕ್ಕೆ|ಪಶ್ಚಿಮ|West)\s*[:\-\u2013]\s*([^\n•\*\r]+)', text, re.IGNORECASE)
+    res['west'] = m_w.group(1).strip() if m_w else ''
+    m_n = re.search(r'(?:[•\*\-]?)\s*(?:ಉತ್ತರಕ್ಕೆ|ಉತ್ತರ|North)\s*[:\-\u2013]\s*([^\n•\*\r]+)', text, re.IGNORECASE)
+    res['north'] = m_n.group(1).strip() if m_n else ''
+    m_s = re.search(r'(?:[•\*\-]?)\s*(?:ದಕ್ಷಿಣಕ್ಕೆ|ದಕ್ಷಿಣ|South)\s*[:\-\u2013]\s*([^\n•\*\r]+)', text, re.IGNORECASE)
+    res['south'] = m_s.group(1).strip() if m_s else ''
+    return res
+
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # 2. OFFICER NAME & DESIGNATION TRANSLITERATION (KANNADA)
@@ -335,6 +354,18 @@ def generate_authentic_panchanama_draft(
         
         composite_doc = f"{b1}\n\n{b2}\n\n{conc}".strip()
         parsed["panchanama_text"] = composite_doc
+
+        # Ensure four quadrant boundaries are strictly populated for spot panchanama
+        boundaries = parsed.get("boundaries") or {}
+        if not isinstance(boundaries, dict):
+            boundaries = {}
+        if not boundaries.get("east") or not boundaries.get("west") or not boundaries.get("north") or not boundaries.get("south"):
+            ext_b = parse_boundaries_from_kannada_text(b2)
+            for k in ["east", "west", "north", "south"]:
+                if not boundaries.get(k) and ext_b.get(k):
+                    boundaries[k] = ext_b[k]
+        parsed["boundaries"] = boundaries
+        parsed["boundaries_data"] = boundaries
 
         # Ensure companion_docs is populated with authentic Kannada notice & consent text
         c_docs = parsed.get("companion_docs")

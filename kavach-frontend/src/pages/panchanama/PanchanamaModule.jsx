@@ -93,12 +93,28 @@ export const PanchanamaModule = () => {
     crime_number: '',
     crime_year: new Date().getFullYear(),
     police_station_name: user?.stationKn || user?.station || '',
+    district: '',
     sections_of_law: '',
+    place_of_occurrence: '',
+    distance_direction_from_ps: '',
+    village_area: '',
+    beat_name: '',
+    occurrence_from_date: '',
+    occurrence_from_time: '',
+    occurrence_to_date: '',
+    occurrence_to_time: '',
     inspection_date: new Date().toLocaleDateString('en-GB').replace(/\//g, '-'),
     start_time: '',
     end_time: '',
     complainant_info: '',
     complainant_name: '',
+    father_husband_name: '',
+    complainant_age: '',
+    complainant_occupation: '',
+    complainant_address: '',
+    complainant_phone: '',
+    property_stolen_details: '',
+    property_total_value: '',
     io_name: resolveOfficerNameKn(user),
     io_designation: resolveOfficerDesigKn(user),
     panchanama_type: 'spot_panchanama',
@@ -205,9 +221,9 @@ export const PanchanamaModule = () => {
       if (rec.letter_language) setPanchanamaLanguage(rec.letter_language);
 
       // Hydrate saved audio statement URL if available
-      const savedAudio = rec.type_specific_data?.audio_url;
-      if (savedAudio) {
-        const fullAudioUrl = savedAudio.startsWith('http') || savedAudio.startsWith('blob:')
+      const savedAudio = rec.audio_path || rec.type_specific_data?.audio_url;
+      if (savedAudio && !savedAudio.startsWith('blob:')) {
+        const fullAudioUrl = savedAudio.startsWith('http')
           ? savedAudio
           : `${API_BASE_URL}${savedAudio.startsWith('/') ? '' : '/'}${savedAudio}`;
         setAudioUrl(fullAudioUrl);
@@ -356,14 +372,34 @@ export const PanchanamaModule = () => {
           mobile_number: p.mobile_number || ''
         }));
 
+      // Extract clean server audio path (ignoring ephemeral client blob: URLs)
+      let cleanServerAudioPath = null;
+      const rawAudioCandidate = extraData?.cleanedAudioPath || extraData?.audio_path || draftData.audio_path || audioUrl || draftData.type_specific_data?.audio_url || panchanamaRecord?.audio_path || panchanamaRecord?.type_specific_data?.audio_url;
+      if (rawAudioCandidate && typeof rawAudioCandidate === 'string' && !rawAudioCandidate.startsWith('blob:')) {
+        if (rawAudioCandidate.includes('/api/v1/panchanama/audio/')) {
+          cleanServerAudioPath = rawAudioCandidate.substring(rawAudioCandidate.indexOf('/api/v1/panchanama/audio/'));
+        } else if (rawAudioCandidate.includes('/storage/')) {
+          cleanServerAudioPath = rawAudioCandidate.substring(rawAudioCandidate.indexOf('/storage/'));
+        } else if (rawAudioCandidate.startsWith('http')) {
+          cleanServerAudioPath = rawAudioCandidate;
+        } else {
+          cleanServerAudioPath = rawAudioCandidate;
+        }
+      }
+
+      const rawTypeSpec = { ...(extraData?.type_specific_data || draftData.type_specific_data || {}) };
+      if (rawTypeSpec.audio_url && String(rawTypeSpec.audio_url).startsWith('blob:')) {
+        delete rawTypeSpec.audio_url;
+      }
+
       const cleanTypeData = {
-        ...(extraData?.type_specific_data || draftData.type_specific_data || {}),
+        ...rawTypeSpec,
         ...(extraData?.boundaries || draftData.boundaries ? { boundaries: extraData?.boundaries || draftData.boundaries } : {}),
         ...(extraData?.seized_articles || draftData.seized_articles || draftData.seizure_items ? { seized_articles: extraData?.seized_articles || draftData.seized_articles || draftData.seizure_items } : {}),
         ...(extraData?.vehicle_details || draftData.vehicle_details ? { vehicle_details: extraData?.vehicle_details || draftData.vehicle_details } : {}),
         ...(extraData?.digital_details || draftData.digital_details ? { digital_details: extraData?.digital_details || draftData.digital_details } : {}),
         ...(extraData?.release_details || draftData.release_details ? { release_details: extraData?.release_details || draftData.release_details } : {}),
-        ...(extraData?.cleanedAudioPath || audioUrl ? { audio_url: extraData?.cleanedAudioPath || audioUrl } : {})
+        ...(cleanServerAudioPath ? { audio_url: cleanServerAudioPath } : {})
       };
 
       const existingRec = panchanamaRecord || {};
@@ -399,6 +435,7 @@ export const PanchanamaModule = () => {
         body_paragraph_2: (b2 && String(b2).trim()) ? b2 : (existingRec.body_paragraph_2 || undefined),
         concluding_paragraph: (conc && String(conc).trim()) ? conc : (existingRec.concluding_paragraph || undefined),
         type_specific_data: cleanTypeData,
+        audio_path: cleanServerAudioPath || undefined,
         panchas: (sanitizedPanchas && sanitizedPanchas.length > 0) ? sanitizedPanchas : (existingRec.panchas || []),
         supporting_documents: extraData?.supporting_documents !== undefined ? extraData.supporting_documents : (draftData.supporting_documents || []),
         files: extraData?.supporting_documents !== undefined ? extraData.supporting_documents : (draftData.supporting_documents || []),
@@ -489,17 +526,18 @@ export const PanchanamaModule = () => {
   const handleTranscribeComplete = async (transcript, serverAudioPath) => {
     const cleanText = (transcript || '').replace(/\*\*/g, '').replace(/\*/g, '');
     setTranscriptText(cleanText);
-    if (serverAudioPath) {
-      const fullAudioUrl = serverAudioPath.startsWith('http') || serverAudioPath.startsWith('blob:')
-        ? serverAudioPath
-        : `${API_BASE_URL}${serverAudioPath.startsWith('/') ? '' : '/'}${serverAudioPath}`;
+    const validServerAudio = (serverAudioPath && !serverAudioPath.startsWith('blob:')) ? serverAudioPath : null;
+    if (validServerAudio) {
+      const fullAudioUrl = validServerAudio.startsWith('http')
+        ? validServerAudio
+        : `${API_BASE_URL}${validServerAudio.startsWith('/') ? '' : '/'}${validServerAudio}`;
       setAudioUrl(fullAudioUrl);
     }
 
     // Auto-save transcription to PostgreSQL DB
     const draftRes = await handleSaveDraft({
       rawTranscriptText: cleanText,
-      cleanedAudioPath: serverAudioPath || audioUrl,
+      cleanedAudioPath: validServerAudio,
       draftStep: 3
     }, true);
 
@@ -528,8 +566,24 @@ export const PanchanamaModule = () => {
           crime_number: draftData.crime_number || selectedCase?.crime_number || '',
           crime_year: draftData.crime_year || selectedCase?.crime_year || new Date().getFullYear(),
           police_station: draftData.police_station_name || selectedCase?.police_station || user?.stationKn || user?.station || '',
+          district: draftData.district || selectedCase?.district || '',
           sections_of_law: draftData.sections_of_law || selectedCase?.sections_of_law || '',
-          complainant_name: draftData.complainant_name || selectedCase?.complainant_name || ''
+          place_of_occurrence: draftData.place_of_occurrence || selectedCase?.place_of_occurrence || '',
+          distance_direction_from_ps: draftData.distance_direction_from_ps || selectedCase?.distance_direction_from_ps || '',
+          village_area: draftData.village_area || selectedCase?.village_area || '',
+          beat_name: draftData.beat_name || selectedCase?.beat_name || '',
+          occurrence_from_date: draftData.occurrence_from_date || selectedCase?.occurrence_from_date || '',
+          occurrence_from_time: draftData.occurrence_from_time || selectedCase?.occurrence_from_time || '',
+          occurrence_to_date: draftData.occurrence_to_date || selectedCase?.occurrence_to_date || '',
+          occurrence_to_time: draftData.occurrence_to_time || selectedCase?.occurrence_to_time || '',
+          complainant_name: draftData.complainant_name || selectedCase?.complainant_name || '',
+          father_husband_name: draftData.father_husband_name || selectedCase?.father_husband_name || '',
+          complainant_age: draftData.complainant_age || selectedCase?.complainant_age || '',
+          complainant_occupation: draftData.complainant_occupation || selectedCase?.complainant_occupation || '',
+          complainant_address: draftData.complainant_address || selectedCase?.complainant_address || '',
+          complainant_phone: draftData.complainant_phone || selectedCase?.complainant_phone || '',
+          property_stolen_details: draftData.property_stolen_details || selectedCase?.property_stolen_details || '',
+          property_total_value: draftData.property_total_value || selectedCase?.property_total_value || ''
         },
         complaint_letter: selectedCase?.complaint_letter || draftData.complaint_letter_text || '',
         transcript_text: cleanTranscript,
@@ -559,6 +613,7 @@ export const PanchanamaModule = () => {
 
         const aiType = aiDraft.panchanama_type || selectedType || 'spot_panchanama';
         const typeSpecificPayload = {
+          boundaries: aiDraft.boundaries || draftData.boundaries || null,
           vehicle_details: aiDraft.vehicle_details || null,
           seized_articles: aiDraft.seized_articles || null,
           digital_details: aiDraft.digital_details || null,
@@ -623,6 +678,7 @@ export const PanchanamaModule = () => {
           body_paragraph_2: cleanB2,
           concluding_paragraph: cleanConc,
           panchanama_text: compositeText,
+          boundaries: aiDraft.boundaries || draftData.boundaries,
           boundaries_data: aiDraft.boundaries || draftData.boundaries,
           type_specific_data: typeSpecificPayload,
           companion_docs: aiDraft.companion_docs || draftData.companion_docs,

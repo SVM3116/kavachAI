@@ -375,9 +375,12 @@ export const Step2_AudioCapture = ({
         const data = response.data;
         const geminiText = data.transcript || data.results?.['google-gemini']?.transcript || '';
 
-        const permanentAudio = data.cleaned_audio_path || finalPreviewPath || finalCleanedPath;
+        const rawPermanent = data.cleaned_audio_path || finalPreviewPath || finalCleanedPath;
+        const permanentAudio = (rawPermanent && typeof rawPermanent === 'string' && !rawPermanent.startsWith('blob:'))
+          ? rawPermanent
+          : (data.cleaned_audio_path || '');
         if (permanentAudio) {
-          const fullUrl = `${API_BASE_URL}${permanentAudio}`;
+          const fullUrl = permanentAudio.startsWith('http') ? permanentAudio : `${API_BASE_URL}${permanentAudio.startsWith('/') ? '' : '/'}${permanentAudio}`;
           setAudioUrl(fullUrl);
         }
 

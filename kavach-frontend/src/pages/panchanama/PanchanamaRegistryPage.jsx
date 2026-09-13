@@ -98,6 +98,52 @@ const parseComplainant = (raw) => {
   return { name, sub, full: str };
 };
 
+// ─── Utility: Resilient Boundary Extractor (Structured Keys with Text Fallback) ──
+const parseBoundariesFromText = (text, existingBoundaries = {}) => {
+  const b = {
+    east: (existingBoundaries?.east || existingBoundaries?.East || '').trim(),
+    west: (existingBoundaries?.west || existingBoundaries?.West || '').trim(),
+    north: (existingBoundaries?.north || existingBoundaries?.North || '').trim(),
+    south: (existingBoundaries?.south || existingBoundaries?.South || '').trim()
+  };
+
+  if (!text || typeof text !== 'string') return b;
+
+  if (!b.east) {
+    const m = text.match(/(?:[•\*\-]?)\s*(?:ಪೂರ್ವಕ್ಕೆ|ಪೂರ್ವ|East)\s*[:\-\u2013]\s*([^\n•\*\r]+)/i);
+    if (m && m[1].trim()) b.east = m[1].trim();
+  }
+  if (!b.west) {
+    const m = text.match(/(?:[•\*\-]?)\s*(?:ಪಶ್ಚಿಮಕ್ಕೆ|ಪಶ್ಚಿಮ|West)\s*[:\-\u2013]\s*([^\n•\*\r]+)/i);
+    if (m && m[1].trim()) b.west = m[1].trim();
+  }
+  if (!b.north) {
+    const m = text.match(/(?:[•\*\-]?)\s*(?:ಉತ್ತರಕ್ಕೆ|ಉತ್ತರ|North)\s*[:\-\u2013]\s*([^\n•\*\r]+)/i);
+    if (m && m[1].trim()) b.north = m[1].trim();
+  }
+  if (!b.south) {
+    const m = text.match(/(?:[•\*\-]?)\s*(?:ದಕ್ಷಿಣಕ್ಕೆ|ದಕ್ಷಿಣ|South)\s*[:\-\u2013]\s*([^\n•\*\r]+)/i);
+    if (m && m[1].trim()) b.south = m[1].trim();
+  }
+  return b;
+};
+
+// ─── Utility: Scene Forensics, Road Features, GPS & Muddayemal Parser ──────────
+const parseSceneForensicsFromText = (text) => {
+  if (!text || typeof text !== 'string') return {};
+  const res = {};
+  const mRoad = text.match(/(?:[•\*\-]?)\s*(?:ರಸ್ತೆ\s*(?:ಮತ್ತು|ಹಾಗೂ)?\s*ಬೆಳಕಿನ\s*ವಿವರ|ರಸ್ತೆ\s*(?:ಮತ್ತು|ಹಾಗೂ)?\s*ಭೌತಿಕ\s*ಲಕ್ಷಣಗಳು?)\s*[:\-\u2013]\s*([^\n•\*\r]+)/i);
+  if (mRoad && mRoad[1].trim()) res.roadFeatures = mRoad[1].trim();
+
+  const mGps = text.match(/(?:[•\*\-]?)\s*(?:ಜಿಪಿಎಸ್\s*(?:ಅಕ್ಷಾಂಶ\s*\/\s*ರೇಖಾಂಶ|ನಿರ್ದೇಶಾಂಕ|ಸ್ಥಳ))\s*[:\-\u2013]\s*([^\n•\*\r]+)/i);
+  if (mGps && mGps[1].trim()) res.gpsCoordinates = mGps[1].trim();
+
+  const mSeizure = text.match(/(?:[•\*\-]?)\s*(?:ಮುದ್ದೇಮಾಲು\s*ಜಪ್ತಿ\s*ಸ್ಥಿತಿ|ಮುದ್ದೇಮಾಲು\s*ಜಪ್ತಿ|ಜಪ್ತಿ\s*ಸ್ಥಿತಿ)\s*[:\-\u2013]\s*([^\n•\*\r]+)/i);
+  if (mSeizure && mSeizure[1].trim()) res.seizureStatus = mSeizure[1].trim();
+
+  return res;
+};
+
 // ─── Government UI Building Blocks (Mirroring Complaint Registry) ─────────────
 
 // ─── Safe Date Formatter ──────────────────────────────────────────────────────
@@ -502,13 +548,32 @@ export const PanchanamaRegistryPage = () => {
     const TypeIcon = typeCfg.icon || MapPin;
     const typeSpec = p.type_specific_data || {};
     const panchas = Array.isArray(p.panchas) ? p.panchas : [];
-    const boundaries = p.boundaries_data || typeSpec.boundaries || {};
+    const rawBoundaries = p.boundaries_data || p.boundaries || typeSpec.boundaries || {};
+    const boundaries = parseBoundariesFromText(p.body_paragraph_2 || p.spot_observation || p.panchanama_text || '', rawBoundaries);
+    const sceneForensics = parseSceneForensicsFromText(p.body_paragraph_2 || p.spot_observation || p.panchanama_text || '');
     const vehicle = typeSpec.vehicle_details || {};
     const seizedArticles = typeSpec.seized_articles || p.seizure_items || [];
     const digital = typeSpec.digital_details || {};
     const release = typeSpec.release_details || {};
-    const rawAudio = typeSpec.audio_url || p.audio_url || p.audio_path || '';
-    const audioUrl = rawAudio ? (rawAudio.startsWith('http') ? rawAudio : `${API_BASE_URL}/${rawAudio.replace(/^\//, '')}`) : null;
+    const rawAudio = (p.audio_path && !p.audio_path.startsWith('blob:'))
+      ? p.audio_path
+      : ((typeSpec.audio_url && !typeSpec.audio_url.startsWith('blob:'))
+        ? typeSpec.audio_url
+        : ((p.audio_url && !p.audio_url.startsWith('blob:')) ? p.audio_url : ''));
+
+    let primaryAudioSrc = '';
+    if (rawAudio) {
+      if (rawAudio.startsWith('http')) {
+        primaryAudioSrc = rawAudio;
+      } else {
+        const cleanPath = rawAudio.replace(/^\/+/, '');
+        primaryAudioSrc = `${API_BASE_URL}/${cleanPath}`;
+      }
+    }
+
+    const fallbackAudioSrc = p.id ? `${API_BASE_URL}/api/v1/panchanama/${encodeURIComponent(p.id)}/audio` : '';
+    const audioUrl = primaryAudioSrc || fallbackAudioSrc;
+    const hasAudio = !!primaryAudioSrc || !!p.audio_path;
 
     // Supporting docs parsing (mirroring Complaint Registry)
     const rawDocs = Array.isArray(p.supporting_documents) ? p.supporting_documents
@@ -648,17 +713,6 @@ export const PanchanamaRegistryPage = () => {
               )}
             </div>
 
-            <button
-              onClick={() => handleResumeDraft(p)}
-              style={{
-                padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--color-border)',
-                background: '#ffffff', cursor: 'pointer', fontSize: '13px', fontWeight: '600',
-                color: 'var(--color-navy)', display: 'inline-flex', alignItems: 'center', gap: '6px'
-              }}
-            >
-              <Play size={14} style={{ color: 'var(--color-saffron)' }} />
-              {language === 'kn' ? 'ವರ್ಕ್‌ಸ್ಟೇಷನ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ' : 'Open In Workstation'}
-            </button>
 
             {isSenior(user) && (
               <button
@@ -794,9 +848,10 @@ export const PanchanamaRegistryPage = () => {
             </span>
           }
         >
-          {/* A. SPOT PANCHANAMA: Four Boundaries Side-by-Side Cards */}
+          {/* A. SPOT PANCHANAMA: Four Boundaries Side-by-Side Cards & Scene Particulars */}
           {p.panchanama_type === 'spot_panchanama' && (
             <div>
+              {/* Four Quadrant Boundaries */}
               <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '10px' }}>
                 {language === 'kn' ? 'ಸ್ಥಳದ ಚತುಸ್ಸೀಮೆಗಳು' : 'FOUR BOUNDARIES OF INSPECTION SPOT (CHATUSSEEME)'}
               </div>
@@ -814,8 +869,8 @@ export const PanchanamaRegistryPage = () => {
                     </span>
                     <span style={{ background: 'var(--color-navy)', color: '#ffffff', borderRadius: '4px', padding: '1px 6px', fontWeight: '800', fontSize: '10.5px' }}>E</span>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6' }}>
-                    {boundaries.east || boundaries.East || typeSpec.boundaries?.east || '-'}
+                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6', fontWeight: '500' }}>
+                    {boundaries.east || '-'}
                   </div>
                 </div>
 
@@ -827,8 +882,8 @@ export const PanchanamaRegistryPage = () => {
                     </span>
                     <span style={{ background: 'var(--color-navy)', color: '#ffffff', borderRadius: '4px', padding: '1px 6px', fontWeight: '800', fontSize: '10.5px' }}>W</span>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6' }}>
-                    {boundaries.west || boundaries.West || typeSpec.boundaries?.west || '-'}
+                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6', fontWeight: '500' }}>
+                    {boundaries.west || '-'}
                   </div>
                 </div>
 
@@ -840,8 +895,8 @@ export const PanchanamaRegistryPage = () => {
                     </span>
                     <span style={{ background: 'var(--color-navy)', color: '#ffffff', borderRadius: '4px', padding: '1px 6px', fontWeight: '800', fontSize: '10.5px' }}>N</span>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6' }}>
-                    {boundaries.north || boundaries.North || typeSpec.boundaries?.north || '-'}
+                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6', fontWeight: '500' }}>
+                    {boundaries.north || '-'}
                   </div>
                 </div>
 
@@ -853,10 +908,79 @@ export const PanchanamaRegistryPage = () => {
                     </span>
                     <span style={{ background: 'var(--color-navy)', color: '#ffffff', borderRadius: '4px', padding: '1px 6px', fontWeight: '800', fontSize: '10.5px' }}>S</span>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6' }}>
-                    {boundaries.south || boundaries.South || typeSpec.boundaries?.south || '-'}
+                  <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.6', fontWeight: '500' }}>
+                    {boundaries.south || '-'}
                   </div>
                 </div>
+              </div>
+
+              {/* Scene Physical Features & Road / Lighting / GPS */}
+              {(sceneForensics.roadFeatures || sceneForensics.gpsCoordinates) && (
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                  gap: '12px',
+                  marginBottom: '14px'
+                }}>
+                  {sceneForensics.roadFeatures && (
+                    <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '10px 14px' }}>
+                      <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase', marginBottom: '4px' }}>
+                        {language === 'kn' ? 'ರಸ್ತೆ ಮತ್ತು ಬೆಳಕಿನ ವಿವರ' : 'Road & Lighting Features'}
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.5' }}>
+                        {sceneForensics.roadFeatures}
+                      </div>
+                    </div>
+                  )}
+                  {sceneForensics.gpsCoordinates && (
+                    <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '10px 14px' }}>
+                      <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase', marginBottom: '4px' }}>
+                        {language === 'kn' ? 'ಜಿಪಿಎಸ್ ನಿರ್ದೇಶಾಂಕ' : 'GPS Coordinates'}
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: '#1e293b', lineHeight: '1.5' }}>
+                        {sceneForensics.gpsCoordinates}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Seizure & Muddayemal Particulars */}
+              <div style={{ marginBottom: '14px' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                  {language === 'kn' ? 'ಮುದ್ದೇಮಾಲು ಜಪ್ತಿ ಸ್ಥಿತಿ / ವಿವರ' : 'Seizure & Muddayemal Particulars'}
+                </div>
+                {seizedArticles && seizedArticles.length > 0 && seizedArticles.some(a => a && (a.item_name || a.name || a.description)) ? (
+                  <DataTable
+                    headers={[
+                      language === 'kn' ? 'ಕ್ರ.ಸಂ' : 'Sl No',
+                      language === 'kn' ? 'ವಸ್ತುವಿನ ಹೆಸರು' : 'Item Name',
+                      language === 'kn' ? 'ವಿವರಣೆ' : 'Description',
+                      language === 'kn' ? 'ಗುರುತು / ಸೀಲ್' : 'Seal Mark',
+                      language === 'kn' ? 'ಅಂದಾಜು ಮೌಲ್ಯ' : 'Estimated Value'
+                    ]}
+                    rows={seizedArticles.map((art, i) => [
+                      String(art.sl_no || (i + 1)),
+                      art.item_name || art.name || '-',
+                      art.description || '-',
+                      art.mark_seal || art.marks || '-',
+                      art.approx_value || art.value || '-'
+                    ])}
+                    emptyText={language === 'kn' ? 'ಯಾವುದೇ ಮುದ್ದೇಮಾಲು ವಿವರ ಲಭ್ಯವಿಲ್ಲ.' : 'No seized articles recorded.'}
+                  />
+                ) : (
+                  <div style={{
+                    background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px',
+                    padding: '10px 14px', fontSize: '12.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px'
+                  }}>
+                    <CheckCircle size={15} style={{ color: '#16a34a', flexShrink: 0 }} />
+                    <span>
+                      {sceneForensics.seizureStatus || (language === 'kn'
+                        ? 'ಸದರಿ ಸ್ಥಳದಲ್ಲಿ ಪರಿಶೀಲಿಸಲಾಗಿ ಯಾವುದೇ ಸಂಶಯಾಸ್ಪದ ಅಥವಾ ಆಕ್ಷೇಪಾರ್ಹ ವಸ್ತುಗಳು ಕಂಡುಬಂದಿರುವುದಿಲ್ಲ. ಸ್ಥಳದಿಂದ ಯಾವುದೇ ವಸ್ತುಗಳನ್ನು ಜಪ್ತು ಮಾಡಿರುವುದಿಲ್ಲ (Nil Seizure).'
+                        : 'No suspicious or incriminatory articles recovered from scene of crime (Nil Seizure).')}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Mutual Search Note Banner */}
@@ -1150,13 +1274,39 @@ export const PanchanamaRegistryPage = () => {
         </FirSectionCard>
 
         {/* ═══ Audio Statement Recording (Matching Complaint Registry) ═══ */}
-        {audioUrl && (
-          <SystemSectionCard icon={<Mic size={16} style={{ color: 'var(--color-navy)' }} />} title={language === 'kn' ? 'ಸ್ಥಳದಲ್ಲಿ ದಾಖಲಾದ ಅಧಿಕೃತ ಧ್ವನಿ ಮುದ್ರಣ' : 'Official On-Scene Audio Statement Recording'}>
-            <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
-              <audio controls preload="metadata" style={{ width: '100%', outline: 'none' }} src={audioUrl} />
-            </div>
-          </SystemSectionCard>
-        )}
+        <SystemSectionCard icon={<Mic size={16} style={{ color: 'var(--color-navy)' }} />} title={language === 'kn' ? 'ಸ್ಥಳದಲ್ಲಿ ದಾಖಲಾದ ಅಧಿಕೃತ ಧ್ವನಿ ಮುದ್ರಣ' : 'Official On-Scene Audio Statement Recording'}>
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
+            {hasAudio ? (
+              <>
+                <audio
+                  key={audioUrl}
+                  controls
+                  preload="metadata"
+                  style={{ width: '100%', outline: 'none' }}
+                  src={audioUrl}
+                  onError={(e) => {
+                    if (fallbackAudioSrc && e.target.src !== fallbackAudioSrc && !e.target.dataset.triedFallback) {
+                      e.target.dataset.triedFallback = "true";
+                      e.target.src = fallbackAudioSrc;
+                    } else {
+                      e.target.onerror = null;
+                    }
+                  }}
+                />
+                <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
+                  <a href={audioUrl} target="_blank" rel="noreferrer"
+                    style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--color-navy)', textDecoration: 'none' }}>
+                    🔊 {language === 'kn' ? 'ಧ್ವನಿ ಮುದ್ರಣವನ್ನು ತೆರೆಯಿರಿ / ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ ↗' : 'Open / Download Official Audio Statement ↗'}
+                  </a>
+                </div>
+              </>
+            ) : (
+              <div style={{ color: '#94a3b8', fontSize: '13px', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Mic size={15} /> {language === 'kn' ? 'ಯಾವುದೇ ಅಧಿಕೃತ ಧ್ವನಿ ಮುದ್ರಣ ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ.' : 'No official audio statement attached to this panchanama record.'}
+              </div>
+            )}
+          </div>
+        </SystemSectionCard>
 
         {/* ═══ Supporting Scene Evidence & Media Attachments ═══ */}
         <SystemSectionCard

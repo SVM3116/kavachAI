@@ -34,7 +34,8 @@ from services.panchanama_service import (
     generate_authentic_panchanama_draft,
     transliterate_officer_name_kn,
     transliterate_officer_designation_kn,
-    synthesize_companion_docs
+    synthesize_companion_docs,
+    parse_boundaries_from_kannada_text
 )
 
 TEMP_DIR = os.path.join(tempfile.gettempdir(), "kavach_audio")
@@ -295,9 +296,23 @@ async def get_cases_lookup(request: Request):
                 "crime_year": crime_yr,
                 "police_station": station_name,
                 "sections_of_law": c.act_and_section or "",
+                "district": c.district or "",
+                "place_of_occurrence": c.place_of_occurrence or "",
+                "distance_direction_from_ps": c.distance_direction_from_ps or "",
+                "village_area": c.village_area or "",
+                "beat_name": c.beat_name or "",
+                "occurrence_from_date": c.occurrence_from_date or "",
+                "occurrence_from_time": c.occurrence_from_time or "",
+                "occurrence_to_date": c.occurrence_to_date or "",
+                "occurrence_to_time": c.occurrence_to_time or "",
                 "complainant_name": c.complainant_name or "",
+                "father_husband_name": c.father_husband_name or "",
                 "complainant_age": c.complainant_age or "",
+                "complainant_occupation": c.complainant_occupation or "",
                 "complainant_address": c.complainant_address or "",
+                "complainant_phone": c.complainant_phone or "",
+                "property_stolen_details": c.property_stolen_details or "",
+                "property_total_value": c.property_total_value or "",
                 "complaint_letter": c.formal_complaint_letter or c.fir_contents or c.raw_transcript_text or "",
                 "created_at": c.created_at.isoformat() if c.created_at else None
             })
@@ -475,6 +490,54 @@ async def stream_panchanama_audio(filename: str):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# 2.9 GET /{id}/audio — Stream Panchanama Audio by Record ID or Reference No
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/{id}/audio")
+async def stream_panchanama_record_audio(id: str):
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Panchanama).where(Panchanama.id == rec_id))
+        else:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        audio_candidates = []
+        if p.audio_path and not str(p.audio_path).startswith("blob:"):
+            audio_candidates.append(p.audio_path)
+        t_url = (p.type_specific_data or {}).get("audio_url")
+        if t_url and not str(t_url).startswith("blob:"):
+            audio_candidates.append(t_url)
+
+        # Check candidate files
+        for cand in audio_candidates:
+            clean_name = os.path.basename(str(cand).split("?")[0])
+            for d in [STORAGE_PANCHANAMA_DIR, settings.AUDIO_UPLOAD_DIR, TEMP_DIR]:
+                full = os.path.join(d, clean_name)
+                if os.path.exists(full) and os.path.getsize(full) > 100:
+                    ext = os.path.splitext(clean_name)[1].lower()
+                    media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
+                    return FileResponse(
+                        full,
+                        media_type=media_type,
+                        headers={
+                            "Content-Disposition": f'inline; filename="{clean_name}"',
+                            "Accept-Ranges": "bytes",
+                            "Cache-Control": "public, max-age=3600"
+                        }
+                    )
+
+        raise HTTPException(status_code=404, detail="Audio file not found for this panchanama record")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # 3. POST /transcribe — Speech to Text via Gemini 3.5 Flash for Panchanama
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.post("/transcribe")
@@ -524,18 +587,20 @@ async def transcribe_panchanama_audio(
                 target_path = cp
                 break
 
-    # 3. Resolve from directly uploaded file
+    # 3. Resolve from directly uploaded file (persist permanently in STORAGE_PANCHANAMA_DIR)
     input_file = audio_file or file
     if not target_path and input_file:
         unique_id = uuid.uuid4().hex
         fname = input_file.filename or "statement.wav"
-        temp_path = os.path.join(TEMP_DIR, f"transcribe_panch_{unique_id}_{fname}")
+        safe_name = f"PANCHANAMA_DIRECT_{unique_id}_{fname}"
+        perm_path = os.path.join(STORAGE_PANCHANAMA_DIR, safe_name)
         contents = await input_file.read()
         if len(contents) > 0:
-            with open(temp_path, "wb") as f:
+            with open(perm_path, "wb") as f:
                 f.write(contents)
-            target_path = temp_path
-            should_cleanup = True
+            target_path = perm_path
+            cleaned_audio_path = f"/api/v1/panchanama/audio/{safe_name}"
+            should_cleanup = False
 
     if not target_path or not os.path.exists(target_path):
         raise HTTPException(
@@ -977,18 +1042,45 @@ async def save_panchanama_draft(request: Request):
             panchanama.concluding_paragraph = str(conc).replace("**", "").replace("*", "").strip()
 
         # Type-specific dictionary: Deep merge without losing existing keys
+        # Type-specific dictionary: Deep merge without losing existing keys
         t_data = dict(panchanama.type_specific_data or {})
         inc_t_data = payload.get("type_specific_data") or {}
         if isinstance(inc_t_data, dict):
             for k, v in inc_t_data.items():
                 if v is not None and v != "" and v != {} and v != []:
+                    # Never persist client ephemeral blob: URLs into type_specific_data
+                    if k == "audio_url" and isinstance(v, str) and v.startswith("blob:"):
+                        continue
                     t_data[k] = v
-        if payload.get("boundaries"):
-            t_data["boundaries"] = payload.get("boundaries")
+        # Boundaries extraction & persistence
+        raw_b = payload.get("boundaries") or payload.get("boundaries_data") or t_data.get("boundaries") or {}
+        if not isinstance(raw_b, dict):
+            raw_b = {}
+        if not raw_b.get("east") or not raw_b.get("west") or not raw_b.get("north") or not raw_b.get("south"):
+            b2_text = panchanama.body_paragraph_2 or payload.get("body_paragraph_2") or ""
+            ext_b = parse_boundaries_from_kannada_text(b2_text)
+            for k in ["east", "west", "north", "south"]:
+                if not raw_b.get(k) and ext_b.get(k):
+                    raw_b[k] = ext_b[k]
+        t_data["boundaries"] = raw_b
+
         if payload.get("seized_articles"):
             t_data["seized_articles"] = payload.get("seized_articles")
         if payload.get("end_time") and str(payload.get("end_time")).strip():
             t_data["end_time"] = str(payload.get("end_time")).strip()
+
+        # Audio persistence handling
+        clean_audio = payload.get("audio_path") or payload.get("cleaned_audio_path") or payload.get("audio_url")
+        if clean_audio and isinstance(clean_audio, str) and not clean_audio.startswith("blob:"):
+            panchanama.audio_path = clean_audio
+            t_data["audio_url"] = clean_audio
+        elif t_data.get("audio_url") and isinstance(t_data["audio_url"], str) and not t_data["audio_url"].startswith("blob:"):
+            panchanama.audio_path = t_data["audio_url"]
+        elif panchanama.audio_path and not str(panchanama.audio_path).startswith("blob:"):
+            t_data["audio_url"] = panchanama.audio_path
+        elif t_data.get("audio_url") and str(t_data["audio_url"]).startswith("blob:"):
+            t_data.pop("audio_url", None)
+
         panchanama.type_specific_data = t_data
 
         if payload.get("draft_step") or payload.get("draftStep"):
@@ -1009,7 +1101,9 @@ async def save_panchanama_draft(request: Request):
             panchanama.supporting_documents = payload.get("files")
 
         if payload.get("audio_path") is not None:
-            panchanama.audio_path = payload.get("audio_path")
+            raw_ap = payload.get("audio_path")
+            if raw_ap and not str(raw_ap).startswith("blob:"):
+                panchanama.audio_path = raw_ap
 
         # Companion Panch Documents (Notice Sec 179 BNSS & Oppige Patra Form 29)
         if payload.get("companion_docs") is not None:
@@ -1779,6 +1873,30 @@ async def get_panchanama_record(request: Request, id: str):
                 "mobile_number": pan.mobile_number
             })
 
+        clean_audio = p.audio_path
+        if not clean_audio or str(clean_audio).startswith("blob:"):
+            cand = (p.type_specific_data or {}).get("audio_url")
+            if cand and not str(cand).startswith("blob:"):
+                clean_audio = cand
+            else:
+                clean_audio = None
+
+        clean_type_spec = dict(p.type_specific_data or {})
+        if clean_audio:
+            clean_type_spec["audio_url"] = clean_audio
+        elif "audio_url" in clean_type_spec and str(clean_type_spec["audio_url"]).startswith("blob:"):
+            clean_type_spec.pop("audio_url", None)
+
+        b_data = clean_type_spec.get("boundaries") or {}
+        if not isinstance(b_data, dict):
+            b_data = {}
+        if not b_data.get("east") or not b_data.get("west") or not b_data.get("north") or not b_data.get("south"):
+            ext_b = parse_boundaries_from_kannada_text(p.body_paragraph_2 or "")
+            for k in ["east", "west", "north", "south"]:
+                if not b_data.get(k) and ext_b.get(k):
+                    b_data[k] = ext_b[k]
+        clean_type_spec["boundaries"] = b_data
+
         return {
             "id": str(p.id),
             "case_ref_no": p.case_ref_no,
@@ -1800,12 +1918,14 @@ async def get_panchanama_record(request: Request, id: str):
             "body_paragraph_2": p.body_paragraph_2,
             "concluding_paragraph": p.concluding_paragraph,
             "panchanama_text": f"{p.body_paragraph_1 or ''}\n\n{p.body_paragraph_2 or ''}\n\n{p.concluding_paragraph or ''}".strip(),
-            "boundaries_data": (p.type_specific_data or {}).get("boundaries", {}),
-            "seizure_items": (p.type_specific_data or {}).get("seized_articles", []),
-            "type_specific_data": p.type_specific_data or {},
+            "boundaries_data": b_data,
+            "boundaries": b_data,
+            "seizure_items": (clean_type_spec.get("seized_articles") or []),
+            "type_specific_data": clean_type_spec,
             "supporting_documents": p.supporting_documents or [],
             "files": p.supporting_documents or [],
-            "audio_path": p.audio_path,
+            "audio_path": clean_audio,
+            "audio_url": clean_audio,
             "companion_docs": p.companion_docs or {},
             "panchas": panchas_list,
             "draft_step": p.draft_step,
