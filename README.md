@@ -1,127 +1,362 @@
-# 🛡️ Kavach AI — Official Police Documentation Platform (v2.2.0)
-### *AI-Powered Police Station Governance, Tri-Lingual Speech-to-Text Complaint Registry & FIR Processing System*
+# 🛡️ Kavach AI — Sovereign Police Station Governance Platform
+### *AI-Powered Police Workstations: Bilingual FIR Registration (BNSS §173), Crime Scene Panchanama (BNSS §105/§185) & Form 145 Dead Body Inquest Report (BNSS §194)*
 
-[![Version: 2.2.0](https://img.shields.io/badge/Version-2.2.0_Production-blue.svg)](https://ksp.karnataka.gov.in)
-[![License: Proprietary](https://img.shields.io/badge/License-Government_Internal-blue.svg)](https://ksp.karnataka.gov.in)
+[![Platform Version](https://img.shields.io/badge/Platform_Version-3.0.0_Enterprise-003366.svg)](https://ksp.karnataka.gov.in)
+[![Statutory Compliance](https://img.shields.io/badge/Statutory_Compliance-BNSS_|_BNS_|_BSA_2023-FF6600.svg)](https://ksp.karnataka.gov.in)
 [![Python: 3.11+](https://img.shields.io/badge/Python-3.11%2B-green.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
 [![React: 18](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org/)
-[![AI Engine: Google Gemini 2.5 Flash](https://img.shields.io/badge/AI_Engine-Gemini_2.5_Flash-4285F4.svg)](https://deepmind.google/technologies/gemini/)
-[![GCP Region: asia-south1 Mumbai](https://img.shields.io/badge/GCP_Region-asia--south1_Mumbai-orange.svg)](https://cloud.google.com/run)
+[![AI Engine: Gemini](https://img.shields.io/badge/AI_Engine-Gemini_2.5_Flash-4285F4.svg)](https://deepmind.google/technologies/gemini/)
+[![Audio Denoising](https://img.shields.io/badge/Audio_Denoising-DeepFilterNet_v0.5.6-success.svg)](https://github.com/Rikorose/DeepFilterNet)
+[![GCP Region: asia-south1](https://img.shields.io/badge/GCP_Region-asia--south1_Mumbai-orange.svg)](https://cloud.google.com/run)
 
 ---
 
 ## 📌 Executive Summary
 
-**Kavach AI** is a state-of-the-art, AI-powered police station governance platform engineered specifically for the **Karnataka State Police (KSP)**. The platform modernizes citizen complaint intake at police stations by transforming verbal audio statements—spoken in **Kannada, English, or Hindi**—into structured, formal, and legally compliant police complaint petitions and registration documents.
+**Kavach AI** is a sovereign, secure, enterprise-grade police documentation and investigative workstation platform engineered specifically for the **Karnataka State Police (KSP)**. The platform modernizes core station-level criminal procedure by translating verbal statements, scene dictations, and witness testimonies into legally binding, statutory documentation under the **Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023**, **Bharatiya Nyaya Sanhita (BNS) 2023**, and the **Karnataka Police Manual (KPM)**.
 
-### 🌟 Key Problems Kavach AI Solves:
-1. **Verbal-to-Written Discrepancies**: Citizens often struggle to write formal legal complaints. Kavach AI captures verbal audio recordings in **Kannada, English, or Hindi** and synthesizes formal legal petitions automatically.
-2. **Mandatory Kannada Station Registry**: Regardless of the input transcript language, all extracted case metadata fields are compulsorily extracted and saved in **Kannada script ONLY** (`ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ`) for legal station registry compliance.
-3. **High Background Noise in Police Stations**: Ambient station noise, traffic, and crowd chatter degrade audio recordings. Kavach AI integrates **DeepFilterNet v0.5.6**, a neural network noise-suppression engine, to produce pristine audio.
-4. **Streamlined Direct Station Registration**: Citizen Mobile OTP gating has been removed for frictionless, instant case registration directly at workstation terminals.
+Kavach AI is architected around **Three Sovereign Investigative Pillars**:
+1. **Citizen Complaint & Bilingual FIR Workstation (BNSS §173)**: Transforms spoken complaints in Kannada, English, or Hindi into structured 14-section formal FIR records with mandatory Kannada registry extraction.
+2. **Crime Scene & Seizure Panchanama Workstation (BNSS §105 & §185)**: Digitizes spot inspections, physical seizures, search raids, and vehicle accident surveys into authentic VTU/KSP 3-paragraph legal Mahazars with 4 Chakbandi boundaries, companion Panch Notices (BNSS §179), and Form 29 Oppige Patra (Consent Letters).
+3. **Form 145 Dead Body Inquest Report Workstation (BNSS §194 & KPM Orders 1379/1396)**: Automates the 28-question statutory inquiry for unnatural deaths, suicides, homicides, accidents, and railway fatalities, synthesizing verbal officer observations into an official Form 145 report.
 
 ---
 
-## 🎯 System Architecture Overview
+## 🏛️ Tri-Pillar Investigative Architecture
 
 ```mermaid
 graph TD
-    Officer[KSP Station Officer] -->|React 18 SPA UI| Frontend[kavach-frontend]
-    
-    subgraph Frontend Architecture
-        Frontend -->|Axios REST API| FastApiGateway[FastAPI Engine - Port 8080]
-        Frontend -->|Web Audio Streams| AudioProc[Web Audio API Recorder]
+    Officer[KSP Duty Officer / Investigating Officer] -->|KGID Auth & Session| Shell[Kavach Workstation Shell]
+
+    subgraph "Three Sovereign Pillars"
+        Shell -->|Pillar 1: Citizen Intake| P1[Complaint & FIR Workstation<br/>BNSS §173]
+        Shell -->|Pillar 2: Crime Scene Forensics| P2[Panchanama & Mahazar Workstation<br/>BNSS §105 / §185]
+        Shell -->|Pillar 3: Unnatural Death Inquiry| P3[Form 145 Inquest Workstation<br/>BNSS §194]
     end
 
-    subgraph Backend Microservices
-        FastApiGateway -->|KGID Auth & Security| SecurityModule[PyJWT & Bcrypt Security]
-        FastApiGateway -->|Audio Noise Reduction| DeepFilter[DeepFilterNet v0.5.6 Engine]
-        FastApiGateway -->|Speech Recognition & Synthesis| GeminiAI[Google Gemini 2.5 ASR & Flash Engine]
-        FastApiGateway -->|PDF Generation Router| PDFService[Node.js PDF Microservice - Port 3001]
-        FastApiGateway -->|Async ORM Engine| CloudSQL[(PostgreSQL Database)]
+    subgraph "Speech & Neural Audio Layer"
+        P1 & P2 & P3 -->|Browser Audio Streams| DFN[DeepFilterNet v0.5.6 Neural Noise Suppression]
+        DFN -->|Pristine 16kHz WAV| GeminiASR[Google Gemini Speech-to-Text Engine]
     end
 
-    subgraph Storage & Cloud Layer
-        PDFService -->|Rendered Official PDFs| StorageBucket[Google Cloud Storage]
-        DeepFilter -->|Cleaned Audio WAV| StorageBucket
+    subgraph "AI Legal Intelligence Layer"
+        GeminiASR -->|Raw Kannada/English/Hindi Transcripts| GeminiLLM[Google Gemini 2.5 / 3.5 Flash Engine]
+        GeminiLLM -->|Extracts 24 FIR Fields| P1Data[Structured FIR Dossier]
+        GeminiLLM -->|Synthesizes 3-Paragraph VTU Narrative| P2Data[Structured Panchanama Dossier]
+        GeminiLLM -->|Fills 28 Statutory Questions A-J| P3Data[Structured Form 145 Inquest Dossier]
+    end
+
+    subgraph "Relational Persistence Layer (PostgreSQL)"
+        P1Data -->|Immutable Storage| DB1[(complaints & sequences)]
+        P2Data -->|Draft & Finalized State| DB2[(panchanamas & panchas)]
+        P3Data -->|Draft & Finalized State| DB3[(inquests & panchas)]
+    end
+
+    subgraph "Official Vector PDF Microservice (Port 3001)"
+        P1Data --> PDF1[complaintRegistrationPdf.js<br/>14-Section Statutory FIR]
+        P2Data --> PDF2[panchanamaPdf.js<br/>Official Spot Mahazar]
+        P2Data --> PDF3[panchDocumentsPdf.js<br/>BNSS §179 Notice & Form 29 Consent]
+        P2Data --> PDF4[supurdnamaPdf.js<br/>Custody Release Bond]
+        P3Data --> PDF5[inquestPdf.js<br/>Statutory 28-Question Form 145]
     end
 ```
 
 ---
 
-## ✨ Implemented Core Features
+## 🔍 Module Deep-Dive: Pillar 1 — Citizen Complaint & FIR Workstation (BNSS §173)
 
-### 🔑 1. Sovereign Police Authentication & RBAC
-- **KGID Number Primary Identity**: All police personnel log in using their official **Karnataka Government Insurance Department (KGID) Number** (`KGID-XXXXXXX`).
-- **Role-Based Access Control (RBAC)**:
-  - **`developer`**: System-wide configuration, police station provisioning, SI admin assignment, and environment diagnostics.
-  - **`system_admin` (Station Inspector / SI)**: Personnel account governance, station analytics dashboard, and case oversight.
-  - **`station_officer` (Constable / Head Constable / ASI)**: Complaint intake, audio recording, draft generation, and FIR complaint registration.
-- **JWT Session Security**: Stateless JSON Web Tokens with bcrypt password cryptography.
+### 1. Legal Mandate & Objectives
+Under **Section 173 of the Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023**, police officers are mandated to reduce every information relating to the commission of a cognizable offence into writing. Kavach AI eliminates verbal-to-written translation errors, protects vulnerable citizens from intimidation, and enforces strict statutory format compliance.
 
-### 🎙️ 2. Tri-Lingual Audio Processing & Speech Recognition
-- **Realtime Microphone Capture**: Record verbal statements directly in station environments via browser Web Audio API.
-- **Pre-recorded File Upload**: Supports `MP3`, `WAV`, `M4A`, `OGG`, and `FLAC` audio files (up to 100MB).
-- **DeepFilterNet v0.5.6 Noise Cancellation**: Neural network engine running with pre-warmed model weights to strip ambient noise.
-- **Tri-Lingual ASR Engine**: High-accuracy speech-to-text recognition in **Kannada, English, and Hindi**.
-
-### 🤖 3. AI Legal Petition Synthesizer & Mandatory Kannada Extraction
-- **Tri-Lingual Legal Petition Generator**: Converts raw conversational transcripts into formal complaint letters complete with legal headers, complainant details, incident facts, and legal petitions in **Kannada, English, or Hindi**.
-- **Mandatory Kannada Metadata Extraction (BNSS §173)**: All 24 FIR case metadata fields (`complainantName`, `fatherHusbandName`, `complainantAddress`, `placeOfOccurrence`, `firContents`, `accusedDetails`, `victimDetails`, etc.) are compulsorily extracted in **Kannada script ONLY** (`ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ`).
-- **Dynamic BNS 2023 Section Categorization**: Intelligent legal classification recommending applicable sections under the Bharatiya Nyaya Sanhita (BNS) 2023 based on incident facts.
-
-### 📄 4. Official Bilingual FIR PDF Generation
-- **Microservice PDF Engine**: Powered by Node.js, `pdf-lib`, `fontkit`, and custom Kannada/Hindi shaping layout engines on port 3001.
-- **14-Section Official FIR Copy (BNSS §173)**: Full statutory layout including Court header, Crime Number (`STATION/SEQ/YEAR`), acts & sections, occurrence details, dynamic multi-column Accused & Victim tables, FIR contents narrative, action taken, and SHO signature block.
-- **Dynamic Y-Coordinate Pagination**: Page-break-aware coordinate calculations preventing overlapping text and erratic section gaps across multi-page FIR documents.
-- **Dynamic "Read Over" Timestamp**: The date and time field under complainant confirmation is bound dynamically to the official registration timestamp (`registeredOn`), ensuring it is always accurately populated.
-- **Pure Black Typography & Full-Grid Tables**: High-contrast official styling (`rgb(0,0,0)`) with 0.5px black borders on all table cells, light gray headers, and zero legacy amendment sections or "AMENDED" watermarks to uphold immutable record integrity.
-- **Unicode Kannada Font Integration**: Embedded official **Nudi Unicode** (`NudiUni01e.ttf`) font delivering zero tofu glyph rendering and margin-to-margin paragraph alignment.
-
-### 📊 5. Station Control Room Dashboard & Immutable FIR Registry
-- **Draft Auto-Save & Resume Engine**: Seamless draft state persistence and automatic data hydration upon resuming pending complaint registration drafts.
-- **14-Section Card-Based Dashboard Viewer**: Full read-only complaint inspection matching the FIR form layout across all 14 statutory sections plus 4 system record cards (Original Immutable Officer Registration Details, Audio Statement Recording, Supporting Evidence & Documents, and Verbatim Transcript).
-- **Permanent Record Immutability**: All registered complaints are strictly immutable (all edit capabilities, routes, and amendment histories completely removed).
-- **Senior-Officer-Only Deletion Security**: Case deletion is restricted exclusively to senior supervisory officers (Sub-Inspector, Inspector, DSP, SP, SHO, admin) enforced via backend `_is_senior(actor)` authorization returning HTTP 403 and frontend `isSenior(user)` permission checks.
-- **Interactive Complaint Registry**: Filterable directory of all station cases with search by Case Reference Number, Complainant Name, or Receiving Officer.
-
-### 🌐 6. Native Multilingual UI & Public Legal Policies
-- **Dynamic Language Toggle**: Instant toggle between **English** and **Kannada (`ಕನ್ನಡ`)** across all screens, navigation bars, tables, and buttons.
-- **Public Legal Policy Pages**: Privacy Policy, Terms & Conditions, and Disclaimer pages accessible directly from the Landing Page without login requirements.
-- **Responsive TopNavbar & Sidebar**: 3-column flex navbar layout with zero overlap across screen widths, and collapsible sidebar with Lock 🔒 icons for upcoming modules (`Panchanama`, `Witness Statement`, `Inquest Report`).
+### 2. Operational 6-Step Workflow
+1. **Complainant & Officer Identification**: Duty officer captures complainant particulars or station referral details.
+2. **Tri-Lingual Speech Statement Capture**:
+   - Complainant or officer narrates incident facts verbally in **Kannada, English, or Hindi**.
+   - Recorded live via browser Web Audio API or uploaded via audio file (MP3, WAV, M4A, FLAC up to 100MB).
+   - **DeepFilterNet v0.5.6** strips background station commotion, sirens, and crowd chatter.
+3. **Verbatim Transcript Review**: High-fidelity speech-to-text transcription generated by Gemini with officer editing support.
+4. **AI Formal Petition Synthesizer**: Converts conversational facts into a structured, formal legal petition letter complete with legal headers, narrative facts, and formal prayer.
+5. **Mandatory Kannada Extraction (24 FIR Fields)**:
+   - Regardless of input language, all statutory fields are compulsorily extracted and persisted in **Kannada script ONLY** (`ಕನ್ನಡ ಲಿಪಿ ಮಾತ್ರ`): Complainant Name, Father/Husband's Name, Permanent Address, Place of Occurrence, Distance/Direction from Station, Acts & Sections, Accused & Victim details, and FIR contents narrative.
+   - Dynamic classification recommends applicable sections under the **Bharatiya Nyaya Sanhita (BNS) 2023**.
+6. **Statutory 14-Section Bilingual FIR Generation**:
+   - Assigns gapless, atomic Crime Reference Numbers (`STATION/SEQ/YEAR`).
+   - Renders official bilingual FIR PDF via Node.js microservice (`complaintRegistrationPdf.js`).
+   - Enforces permanent record immutability (amendment-proof; senior-officer-only deletion guard).
 
 ---
 
-## 💻 Technology Stack
+## 🔍 Module Deep-Dive: Pillar 2 — Crime Scene & Seizure Panchanama Workstation (BNSS §105)
 
-| Layer | Technology | Version / Specification |
-| :--- | :--- | :--- |
-| **Frontend Framework** | **React 18** | SPA built with `Vite 8.1`, React Router v6, Lucide React |
-| **Frontend Styling** | **Vanilla CSS3** | Custom HSL-tailored Navy/Saffron design system |
-| **Backend Engine** | **FastAPI** | Python 3.11, Uvicorn ASGI Server, Gunicorn Production Server |
-| **Database ORM** | **SQLAlchemy 2.0** | PostgreSQL 15+ Async Engine, AsyncPG driver (Streamlined 6-table schema) |
-| **Audio Processing** | **DeepFilterNet v0.5.6** | Neural network binary, PyDub, FFmpeg |
-| **AI / ASR Engine** | **Google Gemini 2.5 Flash** | Native REST client for speech-to-text and legal synthesis |
-| **PDF Microservice** | **Node.js + Express** | Port 3001, `pdf-lib`, `fontkit`, custom Kannada/Hindi shaping engines |
-| **Cloud Infrastructure** | **Google Cloud Platform** | Cloud Run, Cloud SQL PostgreSQL, Cloud Storage, Secret Manager |
+### 1. Legal Foundation & Standards
+- **BNSS Section 105**: Mandates audio-video electronic recording during searches and seizures to ensure evidentiary integrity and forensic admissibility under the **Bharatiya Sakshya Adhiniyam (BSA) 2023**.
+- **BNSS Section 185**: Governs search by police officers during investigations.
+- **BNSS Section 179**: Statutory notice to witness/panchas requiring their attendance.
+- **Karnataka Police Manual (KPM) Chapter 32 & Order 1384 / Form 29**: Governs execution of spot inspections, seizing property, and securing panch consent (Oppige Patra).
+
+### 2. Supported Panchanama Categories
+| Category Code | Panchanama Type (English) | Panchanama Type (ಕನ್ನಡ) | Operational Application |
+| :--- | :--- | :--- | :--- |
+| `spot_panchanama` | Crime Scene / Spot Inspection | ಘಟನಾ ಸ್ಥಳ ಮಹಜರು | Detailed physical examination of the scene of crime, access roads, structures, and surroundings. |
+| `seizure_panchanama` | Recovery / Seizure of Property | ಜಪ್ತಿ ಮಹಜರು | Seizure of weapons, stolen articles, illicit substances, or property recovered at the instance of accused. |
+| `inquest_spot_panchanama` | Dead Body Scene Inspection | ಶವ ಪಂಚನಾಮೆ ಸ್ಥಳ | Scene inspection where an unnatural demise, homicide, or suicide occurred. |
+| `vehicle_accident_panchanama`| Motor Vehicle Accident | ವಾಹನ ಅಪಘಾತ ಸ್ಥಳ | Road accident inspection: skid marks, impact point, vehicle positioning, damage notes, and road dimensions. |
+| `search_raid_panchanama` | Search & Raid | ಶೋಧನಾ ಮಹಜರು | Warrants or warrantless searches of premises, godowns, or hideouts under BNSS §185. |
+| `digital_panchanama` | Electronic Evidence Seizure | ಡಿಜಿಟಲ್ ಪುರಾವೆ ಮಹಜರು | Seizure of smartphones, laptops, hard drives, and CCTV DVRs with cryptographic hash tracking. |
+| `property_release_panchanama`| Property Release / Supurdnama | ಮುದ್ದೆಮಾಲು ಬಿಡುಗಡೆ / ಸುಪುರ್ದನಾಮೆ | Interim release of seized vehicles or valuables to rightful owners against a signed custody bond. |
+
+### 3. Step-by-Step Guided Workstation Workflow
+```mermaid
+graph LR
+    S1[Step 1: Case Dossier<br/>FIR Lookup & Type] --> S2[Step 2: Audio Capture<br/>DeepFilterNet 3 Denoising]
+    S2 --> S3[Step 3: Transcript Review<br/>Gemini Verbatim ASR]
+    S3 --> S4[Step 4: Draft Editor<br/>VTU 3-Paragraph & 4 Chakbandi]
+    S4 --> S5[Step 5: Panch Docs<br/>BNSS §179 Notice & Form 29 Consent]
+    S5 --> S6[Step 6: Scene Evidence<br/>Geotagged Photo Upload]
+    S6 --> S7[Step 7: Finalize & Print<br/>5-Document PDF Suite]
+```
+
+- **Step 1: Case Dossier & Type Selector (`Step1_CaseAndTypeSelector.jsx`)**:
+  - Live lookup (`GET /api/v1/panchanama/cases-lookup`) auto-populates registered station FIRs.
+  - Links Crime Number, Crime Year, Law Sections, Station Code, and Complainant Particulars.
+  - Selects Panchanama Category, inspection date, start time, and completion time.
+  - Captures Investigating Officer (IO) particulars in Kannada (`io_name`, `io_designation`).
+- **Step 2: Spot Audio Statement Capture (`Step2_AudioCapture.jsx`)**:
+  - Live dictation or field audio recording of spot observations.
+  - Neural noise suppression strips traffic, rain, and crowd noise.
+- **Step 3: Verbatim Transcript Review (`Step3_TranscriptEditor.jsx`)**:
+  - Review transcript with word-by-word Kannada transcription.
+  - Triggers Gemini 3-paragraph synthesis engine (`POST /api/v1/panchanama/generate-draft`).
+- **Step 4: Panchanama Draft Editor (`Step4_PanchanamaDraftEditor.jsx`)**:
+  - **Paragraph 1 (Scribe & Summoning)**: Official preamble establishing date, time, station jurisdiction, IO rank, summoning of 2 independent, respectable panchas under BNSS §179, notice issuance, and free consent.
+  - **Paragraph 2 (Forensics & 4 Chakbandi Boundaries)**: Precise physical description of the scene, road widths, lighting, soil marks, seized articles (or explicit nil-seizure declaration), and mandatory **4 Compass Boundaries**:
+    - **East (ಪೂರ್ವ)**
+    - **West (ಪಶ್ಚಿಮ)**
+    - **North (ಉತ್ತರ)**
+    - **South (ದಕ್ಷಿಣ)**
+  - **Paragraph 3 (Read-Over & Conclusion)**: Conclusion time, verbal read-over to panchas in Kannada, mutual affirmation of veracity without coercion, and signing attestation.
+  - **Panch Witnesses 1 & 2**: Captures Full Name, Father's Name, Age, Caste, Occupation, Full Residential Address, and Mobile Number for two independent witnesses.
+- **Step 5: Panch Notices & Consent Letters (`Step5_EvidenceAndPanchDocs.jsx`)**:
+  - **Panch Notice (BNSS §179 / ನೋಟಿಸ್)**: Formal statutory summons issued by the IO to Panch 1 and Panch 2 with crime details. Live split-screen PDF preview and generation.
+  - **Panch Consent (Form 29 Oppige Patra / ಒಪ್ಪಿಗೆ ಪತ್ರ)**: Sworn consent letter executed by both panchas certifying independent voluntary participation without inducement.
+  - **Supurdnama Custody Bond (ಸುಪುರ್ದನಾಮೆ)**: Conditional indemnity bond for property release.
+- **Step 6: Crime Scene Evidence Media Hub (`Step6_CrimeSceneEvidence.jsx`)**:
+  - Multi-file evidence uploader supporting scene photographs, sketches, vehicle damage photos, and seized property tags.
+  - Categorization, item description, seizure tag indexing, and persistent gallery preview.
+- **Step 7: Finalize & Print View (`Step7_FinalizeAndPrintView.jsx`)**:
+  - Final sealing (`POST /api/v1/panchanama/finalize`) updates draft to `finalized` status.
+  - Instant access to the complete 5-document PDF printing suite.
+
+### 4. Panchanama Registry & 14-Section Case Viewer
+The **Panchanama Registry** (`PanchanamaRegistryPage.jsx`) provides an enterprise console for searching and auditing all station panchanamas:
+- Real-time search by Panchanama Ref No, Crime Number, IO Name, or Panch Name.
+- Status filters (`All`, `Finalized`, `Draft`) and category filters.
+- **Full 14-Section Card-Based Modal Inspector**: Read-only verification of case dossier, timing, IO details, Panch 1 particulars, Panch 2 particulars, 3-paragraph narrative, Chakbandi boundaries, seized property list, companion notice/consent records, audio recording playback, and evidence photo gallery.
+- Senior-officer-only deletion security (`_is_senior(actor)`).
 
 ---
 
-## 🗄️ Database Architecture & Schema (PostgreSQL)
+## 🔍 Module Deep-Dive: Pillar 3 — Form 145 Dead Body Inquest Report Workstation (BNSS §194)
 
-Kavach AI utilizes a streamlined, tamper-resistant relational schema in PostgreSQL comprising **exactly 6 core tables** with zero redundant audit or edit overhead (all registered FIR records are legally immutable under BNSS §173):
+### 1. Legal Mandate & Objectives
+Under **Section 194 of the Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023** (formerly Section 174 CrPC) and **Karnataka Police Manual Orders 1379(1) and 1396**, police officers must immediately hold an inquiry upon receiving information that a person has committed suicide, been killed by an animal, machinery, or accident, or died under circumstances raising a reasonable suspicion of an offence. The statutory format for recording this investigation is **Form 145 (ಶವದ ಇನ್‌ಕ್ವೆಸ್ಟ್ ಪಂಚನಾಮೆ / Dead Body Inquest Report)**.
 
-| Table Name | Primary Key | Description & Role |
+### 2. Comprehensive 28-Question Form 145 Statutory Schema
+The workstation models and auto-populates all **28 statutory questions** organized into 10 structured sections (A through J):
+
+| Section | Question # | Question Title (English) | ಪ್ರಶ್ನೆ ವಿವರಣೆ (ಕನ್ನಡ) | AI Fillable |
+| :---: | :---: | :--- | :--- | :---: |
+| **A** | **Q1** | Panch Witnesses Particulars | ಪಂಚಾಯಿತಿಗೆ ಸೇರಿದ ವ್ಯಕ್ತಿಗಳ ಹೆಸರು, ಜಾತಿ, ವೃತ್ತಿ, ಮತ್ತು ವಾಸ ಸ್ಥಳ | ✅ Structured |
+| **A** | **Q2** | Deceased Particulars | ಮೃತನ/ಳ ಹೆಸರು, ಲಿಂಗ, ವಯಸ್ಸು, ಜಾತಿ, ತಂದೆಯ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ | ✅ Structured |
+| **A** | **Q3** | Discovery of Body | ಹೆಣವನ್ನು ಮೊದಲು ಕಂಡವರು ಯಾರು, ಯಾವಾಗ ಮತ್ತು ಎಲ್ಲಿ? | ✅ Text |
+| **A** | **Q4** | Last Seen Alive | ಜೀವಂತ ಇದ್ದಾಗ ಅಂತಿಮವಾಗಿ ಕಂಡವರು ಯಾರು, ಎಲ್ಲಿ, ಯಾವಾಗ? | ✅ Text |
+| **A** | **Q5** | Physical Description & Marks | ಎತ್ತರ, ಬಣ್ಣ, ಮತ್ತು ಚಹರೆ ಗುರ್ತುಗಳು | ✅ Text |
+| **B** | **Q6** | Marital Status & Dowry Inquest | ವಿವಾಹಿತರೆ ಅಥವಾ ಅವಿವಾಹಿತರೆ? ಹೆಂಗಸಾಗಿದ್ದರೆ ಯಾರ ಹೆಂಡತಿ? | ✅ Text |
+| **C** | **Q7** | Body Condition & Injuries | ಶವದ ಸ್ಥಿತಿ, ಗಾಯಗಳ ವಿವರ, ಮೈಮೇಲೆ ಸಿಕ್ಕ ವಸ್ತುಗಳ ಪಟ್ಟಿ | ✅ Text |
+| **C** | **Q8** | Exact Location & Water Depth | ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನಲ್ಲಾಗಿದ್ದರೆ ನೀರಿನ ಆಳ | ✅ Text |
+| **C** | **Q8a** | Well Ownership | ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ಭಾವಿಯೇ ಅಥವಾ ಖಾಸಗಿಯೇ? | ✅ Text (Cond.) |
+| **C** | **Q8b** | Road Proximity | ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ? | ✅ Text (Cond.) |
+| **C** | **Q8c** | Parapet Wall / Cover | ಭಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಅಥವಾ ಕವಚ ಇದೆಯೇ? | ✅ Text (Cond.) |
+| **D** | **Q9** | Identification by Relatives | ಮೃತ ದೇಹವನ್ನು ಗುರುತಿಸಿದ ಸಂಬಂಧಿಕರು (ರಕ್ತ ಸಂಬಂಧಿಕರ ವಿಚಾರಣೆ) | ✅ Text |
+| **D** | **Q10** | Statements of Witnesses | ಸಾಕ್ಷಿ ನೀಡಬಹುದಾದ ಇತರ ಎಲ್ಲ ವ್ಯಕ್ತಿಗಳ ಹೇಳಿಕೆಗಳು | ✅ Text |
+| **D** | **Q11** | Apparent Cause of Death | ಸಾವು ಸಂಭವಿಸಲು ಸ್ಪಷ್ಟ / ಪ್ರತ್ಯಕ್ಷ ಕಾರಣಗಳು | ✅ Text |
+| **E** | **Q12** | Weapon of Violence | ಹಿಂಸೆಯಿಂದ ಸತ್ತಿದ್ದೆಂದು ಕಂಡುಬಂದರೆ ಬಳಸಿದ ಆಯುಧ ಯಾವುದು? | ✅ Text |
+| **E** | **Q13a**| Suspects & Motive | ಯಾರೇ ವ್ಯಕ್ತಿಗಳ ಮೇಲೆ ಸಂದೇಹವಿದ್ದರೆ ವಿವರ ಮತ್ತು ಕಾರಣ | ✅ Text |
+| **E** | **Q13b**| Insurance Details | ಮೃತ ವ್ಯಕ್ತಿ ಯಾವುದೇ ವಿಮಾ ಕಂಪನಿಯಲ್ಲಿ ವಿಮೆ ಮಾಡಿಸಿದ್ದರೆ? | ✅ Text |
+| **F** | **Q14** | Reason for Post-Mortem | ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸಿದ ಕಾರಣ | ✅ Text |
+| **F** | **Q15** | Post-Mortem Requisition | ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆ ಉದ್ದೇಶ, ಆದೇಶಿಸಿದವರು, ಕಾನ್‌ಸ್ಟೇಬಲ್ ವಿವರ | ❌ Officer Input |
+| **F** | **Q16** | Burial / Cremation Order | ಯಾರ ಆದೇಶದ ಮೇಲೆ ಮೃತ ದೇಹವನ್ನು ಹೂಳಲಾಯಿತು / ದಹಿಸಲಾಯಿತು? | ❌ Officer Input |
+| **G** | **Q17** | Panch Witnesses' Opinion | ಸಾವಿನ ಕಾರಣ ಮತ್ತು ರೀತಿಯ ಬಗ್ಗೆ ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ | ✅ Text |
+| **G** | **Q18** | Panch Witnesses' Signatures | ಮೇಲಿನ ಅಭಿಪ್ರಾಯವನ್ನು ಅನುಮೋದಿಸಿದ ಪಂಚಾಯಿತಿದಾರರ ಸಹಿ | ❌ Signature |
+| **G** | **Q19** | Investigating Officer Signature | ತನಿಖಾಧಿಕಾರಿಯ ಸಹಿ ಮತ್ತು ಮುದ್ರೆ | ❌ Signature |
+| **H** | **Q20** | Identification Steps (Unknown) | ಮೃತನ ಗುರುತು ಪತ್ತೆಹಚ್ಚಲು ಕೈಗೊಂಡ ಕ್ರಮಗಳು | ✅ Text |
+| **H** | **Q21** | Body Temperature at Discovery | ಮೃತ ದೇಹ ಮೊದಲು ಕಂಡಾಗ ಬಿಸಿಯಾಗಿತ್ತೋ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೋ? | ✅ Text |
+| **I** | **Q22** | Train Particulars | ಸಂಬಂಧಿಸಿದ ರೈಲಿನ ವಿವರ (ಸಂಖ್ಯೆ, ಹೆಸರು, ಮಾರ್ಗ, ಸಮಯ) | ✅ Text |
+| **I** | **Q23** | Railway Locus | ಹೆಣ ದೊರೆತ ನಿಖರ ಸ್ಥಳ (ಹಳಿ, ಪ್ಲಾಟ್‌ಫಾರ್ಮ್, ಲೆವೆಲ್ ಕ್ರಾಸಿಂಗ್) | ✅ Text |
+| **I** | **Q24** | Train Direction | ರೈಲು ಹೊರಟ ದಿಕ್ಕು ಮತ್ತು ಬಂದ ದಿಕ್ಕು | ✅ Text |
+| **I** | **Q25** | Victim Position on Tracks | ಮೃತ ವ್ಯಕ್ತಿ ಹಳಿಯ ಮೇಲಿದ್ದನೇ / ಕ್ರಾಸಿಂಗ್ ದಾಟುತ್ತಿದ್ದನೇ? | ✅ Text |
+| **I** | **Q26** | Railway Signal / Gate Status | ಯಾವುದೇ ಸಿಗ್ನಲ್ ಅಥವಾ ಗೇಟ್ ದೋಷ ವರದಿಯಾಗಿದೆಯೇ? | ✅ Text |
+| **J** | **Q27** | Additional Foul Play Clues | ದುಷ್ಕೃತ್ಯ ನಡೆಯಿತೆಂದು ಶಂಕಿಸಲು ಇನ್ನೂ ಏನಾದರೂ ಕಾರಣಗಳಿವೆಯೇ? | ✅ Text |
+| **J** | **Q28a**| Investigation Start Time | ತನಿಖೆ ಆರಂಭಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ | ❌ Auto-populated |
+| **J** | **Q28b**| Investigation End Time | ತನಿಖೆ ಪೂರ್ತಿಗೊಳಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ | ❌ Auto-populated |
+
+### 3. Operational 6-Step Inquest Workflow
+```mermaid
+graph LR
+    I1[Step 1: Case Selection<br/>UD Case / FIR Lookup] --> I2[Step 2: Audio Statement<br/>Inquest Audio Capture]
+    I2 --> I3[Step 3: Transcript Review<br/>Gemini Verbatim ASR]
+    I3 --> I4[Step 4: Form 145 Editor<br/>28 Statutory Questions A-J]
+    I4 --> I5[Step 5: Evidence Preview<br/>PM Docs & Scene Photos]
+    I5 --> I6[Step 6: Finalize & Seal<br/>Form 145 Vector PDF]
+```
+
+- **Step 1: Inquest Case Dossier (`Step1_InquestCaseSelector.jsx`)**:
+  - Live lookup (`GET /api/v1/inquest/cases-lookup`) retrieves registered UDR (Unnatural Death Report) or Crime cases.
+  - Links Crime Number, Year, Police Station, Sub-Division, District, Sections of Law.
+  - Captures Deceased Particulars (Name, Gender, Age, Caste, Father/Husband, Address, Occupation).
+  - Captures 2 Independent Panch Witnesses under Section A.
+- **Step 2: Inquest Audio Statement Capture (`Step2_InquestAudioCapture.jsx`)**:
+  - Records verbal inquiry conducted by IO examining relatives and medical personnel.
+  - DeepFilterNet 3 denoising ensures high transcription accuracy in hospital/outdoor conditions.
+- **Step 3: Verbatim Transcript Review (`Step3_InquestTranscriptEditor.jsx`)**:
+  - Review transcript and triggers Gemini Form 145 synthesis engine (`POST /api/v1/inquest/generate-draft`).
+- **Step 4: 28-Question Form 145 Editor (`Step4_InquestForm.jsx`)**:
+  - Tabbed statutory editor organized by Sections A through J.
+  - Quick-jump navigation between General Details, Marital Status, Injuries & Posture, Apparent Cause, Suspicion, Post-Mortem, Panch Opinion, and Railway Accidental protocols.
+  - Live validation ensuring mandatory legal questions are answered.
+- **Step 5: Post-Mortem & Evidence Preview (`Step5_InquestEvidencePreview.jsx`)**:
+  - Attach post-mortem requisitions, hospital death memos, scene photos, and injury diagrams.
+- **Step 6: Finalize & Form 145 PDF Generation (`Step6_InquestFinalize.jsx`)**:
+  - Final sealing (`POST /api/v1/inquest/finalize`) marks record as legally complete.
+  - Direct download and printing of the official Form 145 vector PDF.
+
+### 4. Inquest Registry (`InquestRegistryPage.jsx`)
+- Complete station directory of all recorded Inquest reports.
+- Filterable by UDR Number, Deceased Name, Investigating Officer, or Status.
+- Read-only 28-question statutory inspector modal with embedded audio playback and evidence viewing.
+- Senior-officer-only deletion authorization.
+
+---
+
+## 🖨️ Vector PDF Generation Engine Architecture
+
+Kavach AI features an independent, high-performance Node.js PDF microservice running on **port 3001** (`backend/pdf-service`). It is built using `pdf-lib`, `fontkit`, and custom Kannada/Hindi complex text layout shaping engines.
+
+### Official PDF Document Suite
+| Document Type | Microservice Generator | Statutory Reference | Core Capabilities |
+| :--- | :--- | :--- | :--- |
+| **Official FIR Copy** | `complaintRegistrationPdf.js` | BNSS §173 | 14 statutory sections, Crime Number (`STATION/SEQ/YEAR`), acts & sections, dynamic accused/victim tables, pure black 0.5px grid, dynamic read-over timestamp. |
+| **Formal Complaint Letter** | `complaintLetterPdf.js` | KSP Station Petition | Official petition formatting with station header, complainant particulars, detailed facts, and formal prayer. |
+| **Panchanama Mahazar** | `panchanamaPdf.js` | BNSS §105 / §185, KPM Ch. 32 | Authentic VTU 3-paragraph narrative, 4 Chakbandi boundaries (East, West, North, South), Panch 1 & 2 details, seizure schedule, IO signature block. |
+| **Panch Witness Notice** | `panchDocumentsPdf.js` | BNSS §179 | Statutory summons issued to Panch 1 and Panch 2 with official crime reference. |
+| **Panch Consent Letter** | `panchDocumentsPdf.js` | KPM Form 29 (Oppige Patra) | Sworn voluntary consent letter executed by panchas certifying non-coerced participation. |
+| **Supurdnama Custody Bond** | `supurdnamaPdf.js` | BNSS §497 / §503 | Conditional interim release indemnity bond for vehicles and seized properties. |
+| **Form 145 Inquest Report** | `inquestPdf.js` | BNSS §194, KPM Orders 1379/1396 | Statutory 28-question layout in Kannada, orphan-protected section headers, statutory in-place signature blocks. |
+
+### Technical PDF Rendering Features:
+- **Zero Tofu Glyph Rendering**: Native integration of official **Nudi Unicode** (`NudiUni01e.ttf`) and **Noto Sans Kannada** fonts.
+- **Dynamic Y-Coordinate Calculation**: Line-by-line page-break arithmetic preventing overlapping text and uneven gaps across multi-page documents.
+- **Pure Black Typography**: High-contrast legal styling (`rgb(0,0,0)`) matching official government court submission guidelines.
+
+---
+
+## 🗄️ Database Architecture & Relational Schema (PostgreSQL)
+
+The persistence layer is managed via **SQLAlchemy 2.0 Async Engine** with PostgreSQL 15+, comprising **10 core relational tables**:
+
+```mermaid
+erDiagram
+    POLICESTATIONS ||--o{ USERS : "employs"
+    POLICESTATIONS ||--o{ COMPLAINTS : "registers"
+    POLICESTATIONS ||--o{ PANCHANAMAS : "executes"
+    POLICESTATIONS ||--o{ INQUESTS : "conducts"
+    USERS ||--o{ COMPLAINTS : "receives"
+    USERS ||--o{ PANCHANAMAS : "investigates"
+    USERS ||--o{ INQUESTS : "investigates"
+    PANCHANAMAS ||--o{ PANCHANAMA_PANCHAS : "includes 2 panchas"
+    INQUESTS ||--o{ INQUEST_PANCHAS : "includes 2 panchas"
+    POLICESTATIONS ||--o{ STATION_COMPLAINT_SEQUENCES : "tracks counter"
+```
+
+| Table Name | Primary Key | Role & Key Columns |
 | :--- | :--- | :--- |
-| **`complaints`** | `complaint_id` (UUID) | Master FIR records (59 fields) including mandatory Kannada legal metadata, accused/victim JSON arrays, occurrence facts, and audio/evidence paths. Strictly immutable post-registration. |
-| **`policestations`** | `station_id` (UUID) | Station master directory (district, circle, station code, contact particulars, SHO name). |
-| **`users`** | `user_id` (UUID) | KSP personnel accounts mapped to permanent KGID numbers, bcrypt-hashed passwords, designations, and station affiliations. |
-| **`station_complaint_sequences`** | `(station_code, sequence_year)` | Atomic sequential counter ensuring gapless Crime Numbers (`STATION/SEQ/YEAR`) per calendar year. |
-| **`role_permissions`** | `permission_id` (UUID) | RBAC matrix defining granular access permissions for `developer`, `system_admin`, and `station_officer`. |
-| **`dashboard_statistics`** | `stat_id` (UUID) | Station KPI aggregate cache for rapid dashboard loading. |
+| **`policestations`** | `station_id` (UUID) | Station directory: `district`, `circle`, `station_code`, `station_name`, `sho_name`, `contact_number`. |
+| **`users`** | `user_id` (UUID) | Police personnel: `kgid_number` (unique), `password_hash`, `full_name`, `designation`, `role`, `station_id`. |
+| **`complaints`** | `complaint_id` (UUID) | Master FIR records (59 fields): `complaint_reference_number`, mandatory Kannada metadata, accused/victim JSON arrays, audio path. Strictly immutable post-registration. |
+| **`station_complaint_sequences`** | `(station_code, sequence_year)` | Atomic sequential counter ensuring gapless Crime Numbers (`STATION/SEQ/YEAR`). |
+| **`panchanamas`** | `id` (UUID) | Master Panchanama records: `crime_number`, `crime_year`, `panchanama_type`, `inspection_date`, `start_time`, `end_time`, `io_name`, `io_designation`, `body_paragraph_1`, `body_paragraph_2`, `concluding_paragraph`, `type_specific_data`, `supporting_documents`, `companion_docs`, `status`. |
+| **`panchanama_panchas`** | `id` (UUID) | Independent Panch witnesses (BNSS §179): `panchanama_id`, `panch_order` (1 or 2), `full_name`, `father_name`, `age`, `caste`, `occupation`, `address`, `mobile_number`. |
+| **`inquests`** | `id` (UUID) | Master Form 145 Inquest records: `crime_number`, `crime_year`, `udr_number`, `deceased_name`, `deceased_gender`, `deceased_age`, `deceased_caste`, `deceased_address`, `form_145_data` (all 28 Q&A JSONB), `supporting_documents`, `status`. |
+| **`inquest_panchas`** | `id` (UUID) | Inquest Panch witnesses (Form 145 Q1): `inquest_id`, `panch_order` (1 or 2), `full_name`, `father_name`, `age`, `caste`, `occupation`, `address`, `mobile_number`. |
+| **`role_permissions`** | `permission_id` (UUID) | RBAC security matrix for `developer`, `system_admin`, and `officer`. |
+| **`dashboard_statistics`** | `stat_id` (UUID) | Station KPI aggregate cache for high-speed dashboard analytics. |
 
-> **Immutability & Integrity Note**: Legacy edit tables (`complaint_edit_history`, `complaint_edit_grants`) and all redundant `updated_at` columns have been permanently excised across all tables. Deletion is strictly reserved for senior supervisory officers (Sub-Inspector and above) via backend authorization.
+---
+
+## 🌐 Complete REST API Route Reference
+
+### 1. Authentication & System Administration (`/api/v1/auth/`)
+- `POST /api/v1/auth/login` — Sovereign officer login via KGID Number & Password (issues JWT).
+- `GET /api/v1/auth/me` — Decodes token and returns current officer session and permissions.
+- `GET /api/v1/auth/station/officers` — Fetches active station personnel directory.
+- `POST /api/v1/auth/officer/create` — Provisions a new station officer profile (Admin only).
+
+### 2. Complaint & FIR Workstation API (`/api/v1/complaint/`)
+- `POST /api/v1/complaint/preprocess_audio` — Neural background noise suppression via DeepFilterNet.
+- `POST /api/v1/complaint/transcribe` — Tri-lingual ASR speech-to-text transcription.
+- `POST /api/v1/complaint/write_letter` — Synthesizes formal legal petition letter.
+- `POST /api/v1/complaint/register` — Registers finalized immutable FIR with Crime Reference Number.
+- `POST /api/v1/complaint/save-draft` — Auto-saves pending complaint intake draft.
+- `GET /api/v1/complaint/cases` — Filterable station complaint directory.
+- `GET /api/v1/complaint/{id}` — Fetches 14-section read-only FIR inspection record.
+- `DELETE /api/v1/complaint/{id}` — Senior-officer-only deletion route (`_is_senior` guard).
+
+### 3. Panchanama & Mahazar Workstation API (`/api/v1/panchanama/`)
+- `GET /api/v1/panchanama/cases-lookup` — Auto-fetches registered FIRs in officer's station for Step 1 linking.
+- `POST /api/v1/panchanama/preprocess_audio` — Neural denoising on crime scene voice dictations.
+- `POST /api/v1/panchanama/transcribe` — Transcribes scene audio to Kannada verbatim text.
+- `POST /api/v1/panchanama/generate-draft` — Gemini synthesizes authentic VTU 3-paragraph legal narrative and Chakbandi boundaries.
+- `POST /api/v1/panchanama/generate-companion-docs` — Synthesizes BNSS §179 Panch Notice and Form 29 Oppige Patra.
+- `POST /api/v1/panchanama/upload-evidence` — Uploads and catalogs geotagged crime scene media and seizure articles.
+- `POST /api/v1/panchanama/save-draft` — Persists draft state and panch records across all 7 steps.
+- `POST /api/v1/panchanama/finalize` — Legally seals draft into `finalized` status.
+- `GET /api/v1/panchanama/registry` — Master station panchanama registry with search and category filters.
+- `GET /api/v1/panchanama/{id}` — Full 14-section inspection dossier including media and panchas.
+- `GET /api/v1/panchanama/pdf/{id}` — Downloads official Panchanama Mahazar PDF.
+- `GET /api/v1/panchanama/pdf/notice/{id}/{panch_order}` — Downloads Panch 1 or Panch 2 Notice PDF.
+- `POST /api/v1/panchanama/pdf/preview-notice` — Real-time split-screen live preview of Panch Notice.
+- `GET /api/v1/panchanama/pdf/consent/{id}/{panch_order}` — Downloads Panch 1 or Panch 2 Consent PDF.
+- `POST /api/v1/panchanama/pdf/preview-consent` — Real-time split-screen live preview of Panch Consent.
+- `DELETE /api/v1/panchanama/{id}` — Senior-officer-only deletion route.
+
+### 4. Form 145 Inquest Report Workstation API (`/api/v1/inquest/`)
+- `GET /api/v1/inquest/cases-lookup` — Auto-fetches registered UDR/Crime cases for Inquest Step 1 linking.
+- `POST /api/v1/inquest/preprocess_audio` — DeepFilterNet noise removal for inquest statements.
+- `POST /api/v1/inquest/transcribe` — Speech recognition for inquest witness inquiry.
+- `POST /api/v1/inquest/generate-draft` — Gemini synthesizes all 28 statutory questions of Form 145.
+- `POST /api/v1/inquest/upload-evidence` — Uploads post-mortem documents, scene media, and PM requisitions.
+- `POST /api/v1/inquest/save-draft` — Persists Form 145 draft answers and panch witness details.
+- `POST /api/v1/inquest/finalize` — Legally seals inquest record into `finalized` status.
+- `GET /api/v1/inquest/registry` — Station Inquest registry directory.
+- `GET /api/v1/inquest/{id}` — Retrieves full 28-question inspection record.
+- `GET /api/v1/inquest/{id}/pdf` — Downloads official Form 145 Dead Body Inquest Report PDF.
+- `DELETE /api/v1/inquest/{id}` — Senior-officer-only deletion route.
+
+---
+
+## 💻 Complete Technology Stack
+
+| Layer | Technology | Version / Specification | Role in System |
+| :--- | :--- | :--- | :--- |
+| **Frontend Framework** | **React 18** | Vite 8.1 SPA, React Router v6, Lucide Icons | Reactive workstation UI with auto-recovering code-splitting chunks |
+| **Frontend Styling** | **Vanilla CSS3** | Custom HSL-tailored Navy/Saffron design tokens | High-contrast, zero-framework, distraction-free police workstation styling |
+| **Backend Engine** | **FastAPI** | Python 3.11, Uvicorn ASGI Server | High-throughput asynchronous REST gateway on port 8080 |
+| **Database ORM** | **SQLAlchemy 2.0** | AsyncPG driver, PostgreSQL 15+ | 10-table relational schema with atomic sequences and JSONB storage |
+| **Audio Processing** | **DeepFilterNet** | Version 0.5.6, PyDub, FFmpeg | Neural network noise suppression running pre-warmed weights |
+| **AI / ASR Engines** | **Google Gemini** | 2.5 Flash / 3.5 Flash via REST API | Multilingual speech-to-text, 3-paragraph Mahazar synthesis, Form 145 generation |
+| **PDF Microservice** | **Node.js + Express** | Port 3001, `pdf-lib`, `fontkit` | Vector PDF rendering with embedded Nudi Unicode fonts |
+| **Cloud Infrastructure**| **Google Cloud Platform**| Cloud Run, Cloud SQL, Cloud Storage | Auto-scaling serverless deployment in `asia-south1` (Mumbai) |
 
 ---
 
@@ -129,204 +364,168 @@ Kavach AI utilizes a streamlined, tamper-resistant relational schema in PostgreS
 
 ```text
 KavachAI/
-├── .gitignore                   # Root Git exclusion rules
-├── README.md                    # Official Project Documentation
+├── .gitignore                         # Root Git exclusion rules
+├── README.md                          # Official Master Project Documentation
 ├── backend/
-│   ├── Dockerfile               # Production Multi-Stage Dockerfile (Cloud Run)
-│   ├── .dockerignore            # Container context exclusions
-│   ├── .gcloudignore            # GCP upload exclusions
-│   ├── alembic.ini              # Database migration configuration
-│   ├── main.py                  # FastAPI Application Entrypoint
-│   ├── cleanup_production.py    # Production DB cleanup & seeding script
-│   ├── requirements.txt         # Python Dependencies
+│   ├── Dockerfile                     # Multi-stage Cloud Run container specification
+│   ├── run.py                         # Local backend execution script (Port 8080)
+│   ├── main.py                        # FastAPI Application & Router Entrypoint
+│   ├── requirements.txt               # Python production dependencies
 │   ├── app/
-│   │   ├── api/v1/              # API Routers
-│   │   │   ├── auth_cases.py    # Auth, Station Setup & Case Management API
-│   │   │   ├── complaint.py     # Audio Preprocessing, Transcription & FIR API
-│   │   │   ├── meta.py          # District & Rank Metadata Lookup API
-│   │   │   ├── otp_router.py    # Authentication & Mobile Verification Router
-│   │   │   └── panchanama.py    # Panchanama (Scene of Crime) Module API
-│   │   ├── core/                # Core Configuration
-│   │   │   ├── config.py        # Global Env Settings
-│   │   │   ├── database.py      # SQLAlchemy Async Session Factory
-│   │   │   ├── security.py      # Password Hashing & JWT Processing
-│   │   │   ├── auth_middleware.py # Shared Authentication Helper
-│   │   │   ├── storage.py       # Storage Path Resolvers
-│   │   │   ├── timezone.py      # IST Timezone Utilities
-│   │   │   └── reference_generator.py # Official Case Reference Number Generator
-│   │   └── models/
-│   │       ├── models.py        # PostgreSQL SQLAlchemy Database Models (6 Tables)
-│   │       └── panchanama_models.py # Panchanama Database Models
+│   │   ├── api/v1/                    # API Endpoints
+│   │   │   ├── auth_cases.py          # KGID Auth, Station Provisioning & Lookup
+│   │   │   ├── complaint.py           # Complaint Registration & FIR Engine (Pillar 1)
+│   │   │   ├── panchanama.py          # Panchanama Workstation Endpoints (Pillar 2)
+│   │   │   ├── inquest.py             # Form 145 Inquest Workstation Endpoints (Pillar 3)
+│   │   │   ├── meta.py                # District & Police Rank metadata
+│   │   │   └── otp_router.py          # Personnel onboarding email OTP router
+│   │   ├── core/                      # Core configuration & utilities
+│   │   │   ├── config.py              # Environment settings & secrets loader
+│   │   │   ├── database.py            # SQLAlchemy Async Session factory
+│   │   │   ├── security.py            # Bcrypt hashing & JWT token handling
+│   │   │   ├── timezone.py            # IST naive timestamp utilities
+│   │   │   └── storage.py             # Media & document path resolver
+│   │   └── models/                    # PostgreSQL Relational Models (10 Tables)
+│   │       ├── models.py              # Core Users, Stations, Complaints & Sequences
+│   │       ├── panchanama_models.py   # Panchanamas & PanchanamaPanchas models
+│   │       └── inquest_models.py      # Inquests & InquestPanchas models
 │   ├── audio/
-│   │   └── processor.py         # DeepFilterNet v0.5.6 Audio Cleaning Pipeline
+│   │   └── processor.py               # DeepFilterNet v0.5.6 noise reduction pipeline
 │   ├── config/
-│   │   └── prompts.py           # Gemini Tri-Lingual System Prompts
-│   ├── fonts/                   # Unicode Fonts for PDF Generation
-│   │   ├── NotoSansKannada-Regular.ttf
-│   │   └── NudiUni01e.ttf
-│   ├── pdf-service/             # Node.js PDF Generation Microservice
-│   │   ├── index.js             # Express Server Entrypoint
-│   │   ├── package.json         # PDF Service Dependencies
+│   │   ├── prompts.py                 # Gemini complaint synthesis prompts
+│   │   ├── panchanama_prompts.py      # VTU 3-paragraph & Chakbandi prompts
+│   │   └── inquest_prompts.py         # Form 145 28-question statutory schemas & prompts
+│   ├── fonts/                         # Embedded PDF Typography
+│   │   ├── NudiUni01e.ttf             # Official Karnataka Nudi Unicode Font
+│   │   └── NotoSansKannada-Regular.ttf
+│   ├── pdf-service/                   # Vector PDF Microservice (Port 3001)
+│   │   ├── index.js                   # Express Server Entrypoint
+│   │   ├── package.json               # PDF Service dependencies (pdf-lib, fontkit)
 │   │   └── generators/
-│   │       ├── complaintLetterPdf.js     # Complaint Letter PDF Generator
-│   │       ├── complaintRegistrationPdf.js # FIR Registration Copy Generator
-│   │       ├── panchanamaPdf.js          # Panchanama Document PDF Generator
-│   │       ├── panchDocumentsPdf.js      # Notice & Consent PDF Generator
-│   │       ├── supurdnamaPdf.js          # Supurdnama Bond PDF Generator
-│   │       └── pdfHelpers.js            # Shared PDF Drawing Utilities
-│   ├── services/
-│   │   ├── complaint_letter_service.py # Gemini Legal Petition Synthesizer
-│   │   ├── gemini_service.py    # Google Gemini API Client
-│   │   └── translation_service.py # Translation & Extraction Service
-│   └── static/                  # Production Bundled React SPA Assets
-└── kavach-frontend/             # React 18 SPA Source Code
-    ├── package.json             # Node.js Package Dependencies
-    ├── vite.config.js           # Vite Build Config
+│   │       ├── complaintRegistrationPdf.js # 14-Section Bilingual FIR Copy
+│   │       ├── complaintLetterPdf.js       # Formal Complaint Letter
+│   │       ├── panchanamaPdf.js            # Official Panchanama Mahazar
+│   │       ├── panchDocumentsPdf.js        # BNSS §179 Notice & Form 29 Consent
+│   │       ├── supurdnamaPdf.js            # Supurdnama Custody Release Bond
+│   │       ├── inquestPdf.js               # Statutory 28-Question Form 145 Report
+│   │       └── pdfHelpers.js              # Vector layout & Kannada shaping engine
+│   └── services/                      # AI Service Integrations
+│       ├── gemini_service.py          # Google Gemini API connector
+│       ├── panchanama_service.py      # Panchanama extraction & transliteration
+│       ├── inquest_service.py         # Form 145 extraction & parsing service
+│       └── translation_service.py     # Kannada metadata extraction service
+└── kavach-frontend/                   # React 18 SPA Source Code
+    ├── package.json                   # Node package dependencies
+    ├── vite.config.js                 # Vite build & proxy configuration
     ├── src/
-    │   ├── App.jsx              # React Router & Public/Protected Route Manager
-    │   ├── main.jsx             # React App Mounting Entrypoint
-    │   ├── index.css            # Global Theme & Color Tokens
+    │   ├── App.jsx                    # React Router & protected route definitions
+    │   ├── main.jsx                   # Application entrypoint
+    │   ├── index.css                  # Sovereign Navy & Saffron theme tokens
     │   ├── components/
-    │   │   ├── common/          # Selects, Badges, Modals, Loading Screens
-    │   │   ├── complaint/       # Audio Capture, Draft Editor, Registration Forms
-    │   │   └── layout/          # Dynamic Sidebar, Navbar, Footer
+    │   │   ├── common/                # Selects, Badges, Modals, InactivityTimer
+    │   │   ├── layout/                # TopNavbar, Collapsible Sidebar, Footer
+    │   │   └── complaint/             # AudioCapture, DraftEditor, 14-Section Forms
     │   ├── context/
-    │   │   ├── AuthContext.jsx  # JWT & User State Provider
-    │   │   └── LanguageContext.jsx # Global Multilingual State (KN/EN)
-    │   ├── pages/
-    │   │   ├── ComplaintRegistryPage.jsx # Case Directory & 14-Section Read-Only FIR Viewer
-    │   │   ├── LandingPage.jsx  # Public Workstation Landing Page
-    │   │   ├── LoginPage.jsx    # KGID Login Screen
-    │   │   ├── RegisterPage.jsx # Station Officer Directory
-    │   │   ├── PrivacyPolicyPage.jsx # Public Privacy Policy
-    │   │   ├── TermsPage.jsx    # Public Terms & Conditions
-    │   │   ├── DisclaimerPage.jsx # Public Disclaimer
-    │   │   └── dashboard/
-    │   │       ├── DeveloperPanel.jsx # System Developer Control Panel
-    │   │       └── StationDashboard.jsx # Station Inspector Dashboard
-    │   ├── styles/              # Layout, TopNavbar, Sidebar & Component CSS
-    │   └── translations/
-    │       ├── en.js            # English Translation Dictionary
-    │       └── kn.js            # Kannada Translation Dictionary
+    │   │   ├── AuthContext.jsx        # KGID Session state & permissions provider
+    │   │   └── LanguageContext.jsx    # Bilingual UI localization state (KN/EN)
+    │   └── pages/
+    │       ├── LandingPage.jsx        # Public workstation welcome landing
+    │       ├── LoginPage.jsx          # Sovereign KGID authentication portal
+    │       ├── ComplaintRegistryPage.jsx # Case Archive & 14-section read-only viewer
+    │       ├── panchanama/            # Pillar 2: Panchanama Workstation
+    │       │   ├── PanchanamaModule.jsx             # 7-Step Guided Workflow Engine
+    │       │   ├── PanchanamaRegistryPage.jsx       # Panchanama Master Archive
+    │       │   ├── Step1_CaseAndTypeSelector.jsx    # FIR Lookup & Category Picker
+    │       │   ├── Step2_AudioCapture.jsx           # Scene Audio & Denoising
+    │       │   ├── Step3_TranscriptEditor.jsx       # Transcript Review & AI Prompting
+    │       │   ├── Step4_PanchanamaDraftEditor.jsx  # VTU 3-Paragraph & 4 Chakbandi
+    │       │   ├── Step5_EvidenceAndPanchDocs.jsx   # Panch Notices & Consent Letters
+    │       │   ├── Step6_CrimeSceneEvidence.jsx     # Geotagged Media Uploader
+    │       │   └── Step7_FinalizeAndPrintView.jsx   # Sealing & PDF Generation Suite
+    │       ├── inquest/               # Pillar 3: Form 145 Inquest Workstation
+    │       │   ├── InquestModule.jsx                # 6-Step Guided Workflow Engine
+    │       │   ├── InquestRegistryPage.jsx          # Inquest Master Archive
+    │       │   ├── Step1_InquestCaseSelector.jsx    # UDR / Crime Lookup & Deceased
+    │       │   ├── Step2_InquestAudioCapture.jsx    # Inquest Audio Statement Capture
+    │       │   ├── Step3_InquestTranscriptEditor.jsx# Transcript Review
+    │       │   ├── Step4_InquestForm.jsx            # 28 Statutory Questions (A-J)
+    │       │   ├── Step5_InquestEvidencePreview.jsx # PM Docs & Scene Photo Gallery
+    │       │   └── Step6_InquestFinalize.jsx        # Sealing & Form 145 PDF Suite
+    │       └── dashboard/
+    │           ├── StationDashboard.jsx             # Station Inspector Analytics
+    │           └── DeveloperPanel.jsx               # System Diagnostics & Provisioning
 ```
 
 ---
 
-## 🔄 End-to-End Operational Workflow
+## 🛠️ Local Development & Quickstart Guide
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Officer as Station Duty Officer
-    actor Citizen as Complainant
-    participant SPA as React 18 SPA
-    participant API as FastAPI Backend
-    participant AI as DeepFilterNet & Gemini 2.5
-    participant PDF as PDF Microservice
-
-    Officer->>SPA: Login using KGID Number & Password
-    SPA->>API: POST /api/v1/auth/login
-    API-->>SPA: JWT Access Token & Officer Profile
-    Officer->>SPA: Open Complaint Module
-    Citizen->>Officer: Speak Verbal Complaint (Kannada / English / Hindi)
-    Officer->>SPA: Record Audio via AudioCapture.jsx
-    Officer->>SPA: Click "Clean & Enhance Audio"
-    SPA->>AI: POST /preprocess_audio (DeepFilterNet v0.5.6)
-    AI-->>SPA: Cleaned Voice WAV Audio
-    Officer->>SPA: Click "Process Statement"
-    SPA->>AI: POST /transcribe (Gemini 2.5 ASR Engine)
-    AI-->>SPA: Raw Verbatim Transcript
-    Officer->>SPA: Review Transcript & Click "Write Letter"
-    SPA->>AI: Synthesize Formal Legal Petition (Kannada / English / Hindi)
-    AI-->>SPA: Formatted Legal Petition Letter
-    Officer->>SPA: Fill Complainant Particulars (Mandatory Kannada Extraction)
-    SPA->>API: POST /api/v1/complaint/register (Register Complaint)
-    API->>PDF: Generate Official Complaint PDF
-    PDF-->>Officer: Printable PDF & FIR Record Archived in Registry
-```
-
----
-
-## 🖼️ Application Screenshots & Interface Mockups
-
-### 1. Officer KGID Login Portal
-![LoginPage Mockup](https://raw.githubusercontent.com/KavachAI/kavach-assets/main/screenshots/login_page.png)
-*Sovereign internal login for Karnataka State Police personnel using KGID Number (`KGID-XXXXXXX`).*
-
-### 2. Police Station Control Dashboard
-![Station Dashboard Mockup](https://raw.githubusercontent.com/KavachAI/kavach-assets/main/screenshots/dashboard.png)
-*Station Inspector analytics panel showing registered cases, weekly trends, and incident breakdowns.*
-
-### 3. Voice Statement Capture & DeepFilterNet Enhancement
-![Audio Capture Mockup](https://raw.githubusercontent.com/KavachAI/kavach-assets/main/screenshots/audio_capture.png)
-*Microphone audio recording screen with single-click neural network noise suppression.*
-
-### 4. Interactive Complaint Registry & Case Archive
-![Complaint Registry Mockup](https://raw.githubusercontent.com/KavachAI/kavach-assets/main/screenshots/complaint_registry.png)
-*Searchable case archive with officer details, 14-section read-only FIR viewer, and instant PDF download buttons.*
-
----
-
-## 🛠️ Local Development & Installation Guide
-
-### Prerequisites
+### System Prerequisites
 - **Python**: `3.11` or higher
 - **Node.js**: `18.x` or higher
 - **PostgreSQL**: `15.x` or higher
-- **FFmpeg**: Installed and accessible in system `PATH`
+- **FFmpeg**: Installed and accessible in system `PATH` (required for DeepFilterNet & audio processing)
 
-### 1. Clone Repository
+### 1. Repository Setup
 ```bash
 git clone https://github.com/your-org/KavachAI.git
 cd KavachAI
 ```
 
-### 2. Backend Setup
+### 2. Backend Environment Setup
 ```bash
 cd backend
 python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On Linux/macOS:
+
+# Windows (PowerShell):
+venv\Scripts\Activate.ps1
+# Linux / macOS:
 source venv/bin/activate
 
 pip install -r requirements.txt
 ```
 
-### 3. Frontend Setup
+### 3. PDF Microservice Setup
 ```bash
-cd ../kavach-frontend
+cd backend/pdf-service
 npm install
 ```
 
-### 4. Running Backend, PDF Service & Frontend
-- **Backend ASGI Server**:
+### 4. Frontend Setup
+```bash
+cd ../../kavach-frontend
+npm install
+```
+
+### 5. Running the 3-Tier System Locally
+Open three terminal tabs:
+
+- **Terminal 1: FastAPI Backend (Port 8080)**:
   ```bash
   cd backend
   python run.py
   ```
-  *Server starts at `http://localhost:8080` (OpenAPI Docs at `http://localhost:8080/docs`).*
+  *Swagger OpenAPI documentation available at `http://localhost:8080/docs`.*
 
-- **Node.js PDF Microservice**:
+- **Terminal 2: Node.js PDF Microservice (Port 3001)**:
   ```bash
   cd backend/pdf-service
-  npm install
   node index.js
   ```
-  *Service starts at `http://localhost:3001`.*
+  *Microservice listening at `http://localhost:3001`.*
 
-- **Frontend Development Server**:
+- **Terminal 3: React Frontend (Port 5173)**:
   ```bash
   cd kavach-frontend
   npm run dev
   ```
-  *Application starts at `http://localhost:5173`.*
+  *Workstation interface accessible at `http://localhost:5173`.*
 
 ---
 
 ## 🔑 Environment Variables Configuration (`.env.example`)
 
-### Backend Environment Variables (`backend/.env`)
+### Backend Configuration (`backend/.env`)
 ```env
 # Application Settings
 APP_NAME=KavachAI
@@ -334,99 +533,60 @@ ENVIRONMENT=development
 DEBUG=True
 PORT=8080
 
-# Database Configuration (PostgreSQL)
+# Database Connection (PostgreSQL 15+)
 DATABASE_URL=postgresql+asyncpg://kavach_user:kavach_pass@localhost:5432/kavach_db
 
-# Security & Tokens
-SECRET_KEY=your-super-secret-rsa-or-jwt-signing-key-here
+# Security & Session
+SECRET_KEY=generate-a-strong-jwt-secret-key-32-chars-min
 ACCESS_TOKEN_EXPIRE_MINUTES=480
 
-# AI Service Credentials
+# AI Services
 GEMINI_API_KEY=your-google-gemini-api-key-here
 GCP_PROJECT_ID=your-gcp-project-id
 GCP_LOCATION=asia-south1
 
-# Audio & Media Storage
+# File Storage & FFmpeg
 STORAGE_DIR=storage/media
+UPLOAD_DIR=storage/uploads
 FFMPEG_PATH=ffmpeg
 
-# Node.js PDF Generation Microservice (Port 3001)
+# PDF Microservice Endpoint (Port 3001)
 PDF_SERVICE_URL=http://localhost:3001/generate-pdf
+PDF_SERVICE_PORT=3001
 
-# Gmail SMTP Configuration (Officer Onboarding OTP Verification)
+# Officer Onboarding SMTP (Gmail)
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=kavachai.official.ksp@gmail.com
-SMTP_PASSWORD=your-app-password
+SMTP_PASSWORD=your-gmail-app-password
 ```
 
-### Frontend Environment Variables (`kavach-frontend/.env`)
+### Frontend Configuration (`kavach-frontend/.env`)
 ```env
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
 ---
 
-## 🚀 Cloud Deployment Architecture (GCP)
+## 🔒 Security, Integrity & Immutability Protocols
 
-Kavach AI is containerized for seamless single-command deployment on **Google Cloud Platform (GCP)**:
-
-### Automated CI/CD via GitHub Actions:
-```bash
-# Deployment is automatic on push to main branch via:
-# .github/workflows/deploy.yml
-git push origin main
-```
-
-- **Google Cloud Run**: Serverless container execution for FastAPI backend, React SPA, and Node.js PDF service on port 8080 (`asia-south1`).
-- **Google Cloud SQL**: High-availability managed PostgreSQL 15 database.
-- **Google Cloud Storage**: Persistent object storage for cleaned WAV audio files and rendered PDFs.
-- **Google Cloud Secret Manager**: Secure storage for database passwords and Gemini API keys.
+1. **Sovereign KGID Primary Key**: All police accounts are bound to permanent Karnataka Government Insurance Department (KGID) Numbers (`KGID-XXXXXXX`).
+2. **Strict Record Immutability**: Registered complaints and finalized panchanamas/inquests are strictly immutable. Update routes, modification timestamps, and edit forms have been excised to prevent record tampering.
+3. **Senior Officer Deletion Guard**: Case deletions are strictly restricted to supervisory officers (Sub-Inspector, Inspector, DSP, SP, SHO, admin) enforced via backend `_is_senior(actor)` authorization returning HTTP 403.
+4. **Workstation Inactivity Protection**: 15-minute idle countdown timer with interactive warning dialog locks unattended police station terminals.
+5. **Station-Scoped Multi-Tenancy**: All case queries, lookups, and sequence counters are isolated by police station ID and station code.
 
 ---
 
-## 🔒 Security & Privacy Controls
+## 📄 License & Proprietary Notice
 
-1. **Strict KGID Enforcement**: Primary key lookup and authentication bound exclusively to permanent government KGID Numbers.
-2. **Password Cryptography**: Passwords salted and hashed using **Bcrypt**.
-3. **Stateless JWT Tokens**: Session authorization enforced via JWT tokens carrying officer role claims.
-4. **Data Isolation**: Multi-station schema separation with strict SQL query isolation per station code.
-5. **Strict Complaint Immutability & Senior Deletion Guard**: All registered FIR records are strictly tamper-proof and immutable (all edit capabilities, routes, and amendment histories removed). Case deletions are restricted exclusively to senior officers (Sub-Inspector, Inspector, DSP, SP, SHO, admin) enforced via backend `_is_senior(actor)` authorization returning HTTP 403.
-6. **Workstation Inactivity Protection**: Automated 15-minute workstation inactivity timer with countdown warning dialog securing unattended police terminals.
+This platform is **Proprietary & Confidential**, developed specifically for the **Karnataka State Police (KSP)**. Unauthorized duplication, dissemination, reverse engineering, or external deployment is strictly prohibited under Indian law.
 
 ---
 
-## 🔮 Roadmap & Release Milestones
+## 🤝 Acknowledgements
 
-- [x] **Tri-Lingual Speech & Legal Petition Engine (v2.2.0)**: Speech recognition and legal complaint synthesis in **Kannada, English, and Hindi**.
-- [x] **Mandatory Kannada Metadata Extraction (v2.2.0)**: Automatic translation and 24-field FIR extraction in Kannada script ONLY for station registry compliance.
-- [x] **Streamlined Direct Workstation Registration (v2.2.0)**: Removal of citizen OTP gating for instant workstation case creation.
-- [x] **Official KSP FIR Transformation (BNSS §173)**: Full 14-section official FIR structure with dynamic accused/victim tables, crime numbers (`STATION/SEQ/YEAR`), and dynamic layout PDF generation.
-- [x] **Complaint Immutability & Access Security**: Complete removal of complaint editing, enforcing permanent record integrity with senior-officer-only deletion guards.
-- [x] **Database Optimization & Schema Streamlining**: Dropped unused edit/grant tables and removed all redundant `updated_at` columns across all tables.
-- [x] **Draft Auto-Save & Resume Engine (v2.2.0)**: Automatic draft state persistence at every step with 100% data hydration upon resuming.
-- [x] **Public Legal Policy Pages (v2.2.0)**: Unrestricted public access to Privacy Policy, Terms & Conditions, and Disclaimer pages.
-- [ ] **Meta WhatsApp Cloud API Integration**: Automated post-registration WhatsApp receipt dispatches to complainant mobile numbers.
-- [ ] **Statewide Multi-Station Scaling**: Deployment scaling across all Karnataka Police Districts.
-
----
-
-## 📄 License
-
-This software is **Proprietary & Confidential**. Developed for the **Karnataka State Police (KSP)**. Unauthorized copying, distribution, or modifications are strictly prohibited.
-
----
-
-## 🤝 Contributors & Acknowledgements
-
-- **Karnataka State Police Project Team**
-- **DeepFilterNet v0.5.6**: Neural network audio noise suppression framework.
-- **FastAPI & React Teams**: High-performance web engine frameworks.
-- **Google DeepMind / Gemini**: Advanced multilingual language model API.
-
----
-
-## 📞 Support & Contact
-
-- **Technical Support**: `kavachai.official.ksp@gmail.com`
-- **Internal Portal**: `https://internal.ksp.gov.in`
+- **Karnataka State Police (KSP)** — Domain specifications, Form 145 workflows, and police manual standards.
+- **DeepFilterNet Team** — State-of-the-art neural speech enhancement framework.
+- **Google DeepMind / Gemini Team** — Multilingual speech-to-text and contextual language intelligence.
+- **FastAPI & React Teams** — Modern asynchronous backend and reactive UI architectures.
