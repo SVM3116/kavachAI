@@ -77,23 +77,28 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
 
     start_time = time.time()
 
-    # Ensure 100% uncompressed PCM audio fidelity for maximum transcription precision
-    target_path, is_temp = prepare_uncompressed_pcm_audio(abs_path)
+    ext_in = os.path.splitext(abs_path)[1].lower().replace(".", "")
+    target_path = abs_path
+    is_temp = False
+
+    if ext_in == "wav":
+        # DeepFilterNet cleaned audio — preserve 100% uncompressed PCM audio fidelity
+        target_path, is_temp = prepare_uncompressed_pcm_audio(abs_path)
+        mime_type = "audio/wav"
+    elif ext_in == "mp3":
+        target_path = abs_path
+        is_temp = False
+        mime_type = "audio/mp3"
+    else:
+        # Non-cleaned audio (e.g. mp4, m4a, webm, ogg, etc.) — COMPULSORILY convert to MP3
+        # NEVER pass raw video containers (audio/mp4) to Gemini to prevent 4-minute delay & token bloating
+        from audio.processor import convert_to_mp3
+        logger.info(f"Compulsorily converting {ext_in.upper()} container to optimized MP3 for Gemini ASR", extra={"input": abs_path})
+        target_path = convert_to_mp3(abs_path)
+        is_temp = True
+        mime_type = "audio/mp3"
 
     try:
-        # Determine mime type from extension
-        ext = os.path.splitext(target_path)[1].lower().replace(".", "")
-        if ext == "mp3":
-            mime_type = "audio/mp3"
-        elif ext == "wav":
-            mime_type = "audio/wav"
-        elif ext == "ogg":
-            mime_type = "audio/ogg"
-        elif ext in ("m4a", "mp4"):
-            mime_type = "audio/mp4"
-        else:
-            mime_type = "audio/wav"
-
         prompt = get_asr_prompt(language)
 
         with open(target_path, "rb") as f:
@@ -115,14 +120,15 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
                     logger.info(f"Attempting Gemini transcription with Vertex AI ({loc}) for model {model_name} (attempt {attempt+1})")
                     cfg = types.GenerateContentConfig(
                         system_instruction=prompt,
-                        temperature=0.0
+                        temperature=0.0,
+                        max_output_tokens=65536,
                     )
                     res = client.models.generate_content(
                         model=model_name,
-                        contents=[part],
+                        contents=[part, prompt],
                         config=cfg
                     )
-                    if res and res.text:
+                    if res and res.text and len(res.text.strip()) > 10:
                         break
                 except Exception as loc_err:
                     err_str = str(loc_err)
@@ -147,14 +153,14 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
                     break  # try next region
             else:
                 continue  # inner loop completed without break — try next region
-            if res and res.text:
+            if res and res.text and len(res.text.strip()) > 10:
                 break  # success — exit region loop
 
 
-        if not res or not res.text:
+        if not res or not res.text or len(res.text.strip()) <= 10:
             if last_err:
                 raise last_err
-            raise RuntimeError("Vertex AI returned empty response for transcription")
+            raise RuntimeError("Vertex AI returned empty or invalid response for transcription")
 
         if hasattr(res, 'usage_metadata') and res.usage_metadata:
             in_tok = getattr(res.usage_metadata, 'prompt_token_count', 0) or 0

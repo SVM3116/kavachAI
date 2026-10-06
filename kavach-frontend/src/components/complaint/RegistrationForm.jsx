@@ -484,7 +484,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <Building2 size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೧. ಜಿಲ್ಲೆ / ವೃತ್ತ / ಠಾಣೆ / ಅಪರಾಧ ಸಂಖ್ಯೆ' : '1. District / Circle / PS / Crime No / FIR Date'}
+                {language === 'kn' ? '1. ಜಿಲ್ಲೆ / ವೃತ್ತ / ಠಾಣೆ / ಅಪರಾಧ ಸಂಖ್ಯೆ' : '1. District / Circle / PS / Crime No / FIR Date'}
               </h3>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
@@ -530,7 +530,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <Shield size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೨. ಕಾಯ್ದೆ ಮತ್ತು ಕಲಂ' : '2. Act & Section'}
+                {language === 'kn' ? '2. ಕಾಯ್ದೆ ಮತ್ತು ಕಲಂ' : '2. Act & Section'}
               </h3>
             </div>
             <div className="form-group">
@@ -548,7 +548,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <Calendar size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೩. ಅಪರಾಧದ ಸಂಭವ' : '3. Occurrence of Offence'}
+                {language === 'kn' ? '3. ಅಪರಾಧದ ಸಂಭವ' : '3. Occurrence of Offence'}
               </h3>
             </div>
 
@@ -638,7 +638,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <MapPin size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೪. ಘಟನೆ ನಡೆದ ಸ್ಥಳ' : '4. Place of Occurrence'}
+                {language === 'kn' ? '4. ಘಟನೆ ನಡೆದ ಸ್ಥಳ' : '4. Place of Occurrence'}
               </h3>
             </div>
 
@@ -687,7 +687,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <User size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೫. ಫಿರ್ಯಾದಿದಾರ / ಮಾಹಿತಿದಾರ' : '5. Complainant / Informant'}
+                {language === 'kn' ? '5. ಫಿರ್ಯಾದಿದಾರ / ಮಾಹಿತಿದಾರ' : '5. Complainant / Informant'}
               </h3>
             </div>
 
@@ -806,7 +806,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertTriangle size={18} style={{ color: 'var(--color-navy)' }} />
                 <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                  {language === 'kn' ? '೬. ಆರೋಪಿಗಳ ವಿವರಗಳು' : '6. Details of Known/Suspected/Unknown Accused'}
+                  {language === 'kn' ? '6. ಆರೋಪಿಗಳ ವಿವರಗಳು' : '6. Details of Known/Suspected/Unknown Accused'}
                 </h3>
               </div>
               {!readOnly && (
@@ -882,7 +882,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <User size={18} style={{ color: 'var(--color-navy)' }} />
                 <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                  {language === 'kn' ? '೭. ಗಾಯಾಳುಗಳ ವಿವರಗಳು' : '7. Details of Victims with Full Particulars'}
+                  {language === 'kn' ? '7. ಗಾಯಾಳುಗಳ ವಿವರಗಳು' : '7. Details of Victims with Full Particulars'}
                 </h3>
               </div>
               {!readOnly && (
@@ -955,7 +955,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <FileText size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೮. ಕಳ್ಳತನಕ್ಕೊಳಗಾದ ಆಸ್ತಿಯ ವಿವರ' : '8. Particulars of Property Stolen / Involved'}
+                {language === 'kn' ? '8. ಕಳ್ಳತನಕ್ಕೊಳಗಾದ ಆಸ್ತಿಯ ವಿವರ' : '8. Particulars of Property Stolen / Involved'}
               </h3>
             </div>
             <div className="form-group" style={{ marginBottom: '1rem' }}>
@@ -975,7 +975,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <FileText size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೯. ವಿಚಾರಣಾ ವರದಿ' : '9. Inquest Report / U.D. Case No. if any'}
+                {language === 'kn' ? '9. ವಿಚಾರಣಾ ವರದಿ' : '9. Inquest Report / U.D. Case No. if any'}
               </h3>
             </div>
             <div className="form-group">
@@ -990,7 +990,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <FileText size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೧೦. ಪ್ರಥಮ ಮಾಹಿತಿ ವರದಿ ವಿಷಯ' : '10. FIR Contents'}
+                {language === 'kn' ? '10. ಪ್ರಥಮ ಮಾಹಿತಿ ವರದಿ ವಿಷಯ' : '10. FIR Contents'}
               </h3>
             </div>
             <div className="form-group">
@@ -1022,7 +1022,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <Shield size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೧೧. ಕ್ರಮ ಕೈಗೊಳ್ಳಲಾಗಿದೆ' : '11. Action Taken: Since the above report reveals commission of offence(s) u/s as mentioned at Item No. 2'}
+                {language === 'kn' ? '11. ಕ್ರಮ ಕೈಗೊಳ್ಳಲಾಗಿದೆ' : '11. Action Taken: Since the above report reveals commission of offence(s) u/s as mentioned at Item No. 2'}
               </h3>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
@@ -1067,7 +1067,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <Check size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೧೨. ಫಿರ್ಯಾದಿದಾರರ ಸಹಿ / ಹೆಬ್ಬೆರಳಿನ ಗುರುತು' : '12. Signature / Thumb Impression of the Complainant'}
+                {language === 'kn' ? '12. ಫಿರ್ಯಾದಿದಾರರ ಸಹಿ / ಹೆಬ್ಬೆರಳಿನ ಗುರುತು' : '12. Signature / Thumb Impression of the Complainant'}
               </h3>
             </div>
             <div style={{ padding: '1rem', border: '1px dashed #cbd5e1', borderRadius: '8px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
@@ -1082,7 +1082,7 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
               <Calendar size={18} style={{ color: 'var(--color-navy)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0 }}>
-                {language === 'kn' ? '೧೩. ನ್ಯಾಯಾಲಯಕ್ಕೆ ರವಾನೆ ವಿವರ' : '13. Court Dispatch Details'}
+                {language === 'kn' ? '13. ನ್ಯಾಯಾಲಯಕ್ಕೆ ರವಾನೆ ವಿವರ' : '13. Court Dispatch Details'}
               </h3>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>

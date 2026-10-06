@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { FileText, ArrowLeft, ArrowRight, CheckCircle2, Copy, Trash2, Globe, Save, Loader2, Sparkles } from 'lucide-react';
-import { StickyAudioPlayer } from '../../components/complaint/StickyAudioPlayer';
 
 export const Step3_TranscriptEditor = ({
   transcriptText,
@@ -70,14 +69,6 @@ export const Step3_TranscriptEditor = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%' }}>
       
-      {/* ── Official StickyAudioPlayer from Existing Complaint Module ────────── */}
-      {audioUrl && (
-        <StickyAudioPlayer
-          audioUrl={audioUrl}
-          fileName={audioFileName || 'statement_recording.mp4'}
-          visible={true}
-        />
-      )}
 
 
       {/* ── Transcription Result Card (Matches Screenshot 2) ───────────────── */}

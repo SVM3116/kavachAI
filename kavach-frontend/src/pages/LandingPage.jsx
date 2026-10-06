@@ -132,7 +132,7 @@ export const LandingPage = () => {
               <h3 className="overview-card-title">{language === 'kn' ? 'ಆಡಿಟ್ ದಾಖಲೆ ನಿಯಂತ್ರಣ' : 'Immutable Audit Trail'}</h3>
               <p className="overview-card-desc">
                 {language === 'kn'
-                  ? 'ಸಂಪೂರ್ಣ ಭದ್ರತಾ ಆಡಿಟ್ ವ್ಯವಸ್ಥೆ ಮತ್ತು ಡಿಪಿಡಿಪಿ ಕಾಯ್ದೆ ೨೦೨೩ ನಿಯಮಾವಳಿಗಳು.'
+                  ? 'ಸಂಪೂರ್ಣ ಭದ್ರತಾ ಆಡಿಟ್ ವ್ಯವಸ್ಥೆ ಮತ್ತು ಡಿಪಿಡಿಪಿ ಕಾಯ್ದೆ 2023 ನಿಯಮಾವಳಿಗಳು.'
                   : 'Full security audit logging and DPDP Act 2023 compliance.'}
               </p>
             </div>
@@ -252,7 +252,7 @@ export const LandingPage = () => {
               <div className="security-6card-grid">
                 {[
                   { titleEn: "BNS Framework", titleKn: "ಬಿಎನ್‌ಎಸ್ ಕಾಯ್ದೆ", descEn: "Aligned with legal procedure standards.", descKn: "ಕಾನೂನು ನಿಯಮಾವಳಿಗಳಿಗೆ ಅನುಗುಣವಾಗಿದೆ." },
-                  { titleEn: "DPDP Act Compliance", titleKn: "ಡಿಪಿಡಿಪಿ ಕಾಯ್ದೆ ೨೦೨೩", descEn: "Digital Personal Data Protection compliant.", descKn: "ವೈಯಕ್ತಿಕ ದತ್ತಾಂಶ ರಕ್ಷಣೆ ಕಾಯ್ದೆಗೆ ಒಳಪಟ್ಟಿದೆ." },
+                  { titleEn: "DPDP Act Compliance", titleKn: "ಡಿಪಿಡಿಪಿ ಕಾಯ್ದೆ 2023", descEn: "Digital Personal Data Protection compliant.", descKn: "ವೈಯಕ್ತಿಕ ದತ್ತಾಂಶ ರಕ್ಷಣೆ ಕಾಯ್ದೆಗೆ ಒಳಪಟ್ಟಿದೆ." },
                   { titleEn: "Audit Logging Enabled", titleKn: "ಆಡಿಟ್ ಲಾಗ್‌ ಸಕ್ರಿಯ", descEn: "Every action is immutably logged.", descKn: "ಎಲ್ಲಾ ಚಟುವಟಿಕೆಗಳನ್ನು ದಾಖಲಿಸಲಾಗುತ್ತದೆ." },
                   { titleEn: "Official Police Network", titleKn: "ಅಧಿಕೃತ ಪೊಲೀಸ್ ನೆಟ್‌ವರ್ಕ್", descEn: "Restricted to authorized personnel.", descKn: "ಅಧಿಕೃತ ಸಿಬ್ಬಂದಿಗೆ ಮಾತ್ರ ಪ್ರವೇಶ." },
                   { titleEn: "Officer Authentication", titleKn: "ಅಧಿಕಾರಿಗಳ ಲಾಗಿನ್ ಭದ್ರತೆ", descEn: "Multi-factor token security.", descKn: "ಟೋಕನ್ ಆಧಾರಿತ ಭದ್ರತಾ ಲಾಗಿನ್." },
@@ -298,7 +298,7 @@ export const LandingPage = () => {
       <div className="landing-notice-strip">
         <span className="landing-notice-warning">
           {language === 'kn'
-            ? 'ಎಚ್ಚರಿಕೆ: ಇದು ಅಧಿಕೃತ ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಸಿಬ್ಬಂದಿ ಬಳಕೆಗೆ ಮಾತ್ರ ಮೀಸಲಾಗಿದೆ. ಅನಧಿಕೃತ ಪ್ರವೇಶವನ್ನು ಐಟಿ ಕಾಯ್ದೆ ೨೦೦೦ ಅಡಿಯಲ್ಲಿ ಶಿಕ್ಷಿಸಲಾಗುವುದು.'
+            ? 'ಎಚ್ಚರಿಕೆ: ಇದು ಅಧಿಕೃತ ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಸಿಬ್ಬಂದಿ ಬಳಕೆಗೆ ಮಾತ್ರ ಮೀಸಲಾಗಿದೆ. ಅನಧಿಕೃತ ಪ್ರವೇಶವನ್ನು ಐಟಿ ಕಾಯ್ದೆ 2000 ಅಡಿಯಲ್ಲಿ ಶಿಕ್ಷಿಸಲಾಗುವುದು.'
             : 'Warning: This portal is for authorized Karnataka Police personnel only. Unauthorized access is punishable under the Information Technology Act, 2000.'}
         </span>
       </div>

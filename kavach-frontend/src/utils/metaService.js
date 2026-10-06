@@ -112,3 +112,45 @@ export const formatIncidentNature = (natureStr, language = 'en') => {
 
   return raw;
 };
+
+export const DISTRICT_KN_MAP = {
+  "Bagalkote": "ಬಾಗಲಕೋಟೆ",
+  "Ballari": "ಬಳ್ಳಾರಿ",
+  "Belagavi": "ಬೆಳಗಾವಿ",
+  "Belagavi City": "ಬೆಳಗಾವಿ ನಗರ",
+  "Bengaluru Urban": "ಬೆಂಗಳೂರು ನಗರ",
+  "Bengaluru Rural": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+  "Bengaluru City": "ಬೆಂಗಳೂರು ನಗರ",
+  "Bidar": "ಬೀದರ್",
+  "Chamarajanagara": "ಚಾಮರಾಜನಗರ",
+  "Chikkamagaluru": "ಚಿಕ್ಕಮಗಳೂರು",
+  "Chitradurga": "ಚಿತ್ರದುರ್ಗ",
+  "Dakshina Kannada": "ದಕ್ಷಿಣ ಕನ್ನಡ",
+  "Davanagere": "ದಾವಣಗೆರೆ",
+  "Dharwad": "ಧಾರವಾಡ",
+  "Gadag": "ಗದಗ",
+  "Hassan": "ಹಾಸನ",
+  "Haveri": "ಹಾವೇರಿ",
+  "Kalaburagi": "ಕಲಬುರಗಿ",
+  "Kodagu": "ಕೊಡಗು",
+  "Kolar": "ಕೋಲಾರ",
+  "Koppal": "ಕೊಪ್ಪಳ",
+  "Mandya": "ಮಂಡ್ಯ",
+  "Mysuru": "ಮೈಸೂರು",
+  "Mysuru City": "ಮೈಸೂರು ನಗರ",
+  "Raichur": "ರಾಯಚೂರು",
+  "Ramanagara": "ರಾಮನಗರ",
+  "Shivamogga": "ಶಿವಮೊಗ್ಗ",
+  "Tumakuru": "ತುಮಕೂರು",
+  "Udupi": "ಉಡುಪಿ",
+  "Uttara Kannada": "ಉತ್ತರ ಕನ್ನಡ",
+  "Vijayanagara": "ವಿಜಯನಗರ",
+  "Vijayapura": "ವಿಜಯಪುರ",
+  "Yadgir": "ಯಾದಗಿರಿ"
+};
+
+export const resolveDistrictKn = (dist) => {
+  if (!dist) return '';
+  const trimmed = String(dist).trim();
+  return DISTRICT_KN_MAP[trimmed] || trimmed;
+};

@@ -6,7 +6,6 @@ import AudioCapture from '../../components/complaint/AudioCapture';
 import ComplaintLetterDraft from '../../components/complaint/ComplaintLetterDraft';
 import RegistrationForm from '../../components/complaint/RegistrationForm';
 import RegistrationDraftView from '../../components/complaint/RegistrationDraftView';
-import StickyAudioPlayer from '../../components/complaint/StickyAudioPlayer';
 import { Shield, Save, CheckCircle } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
@@ -69,10 +68,6 @@ export const ComplaintModule = () => {
   const [loadingMode, setLoadingMode] = useState('letter'); // 'audio', 'transcription', 'letter', 'extraction', 'register'
   const [loadingMessage, setLoadingMessage] = useState('');
   const [warningMessage, setWarningMessage] = useState('');
-
-  // Sticky Audio Player state — persists from transcription until registration complete
-  const [stickyAudioUrl, setStickyAudioUrl] = useState(null);
-  const [stickyAudioFileName, setStickyAudioFileName] = useState('');
 
   // Extract draft reference ID directly from URL pathname or query search params
   const pathParts = location.pathname.split('/');
@@ -148,7 +143,6 @@ export const ComplaintModule = () => {
 
           if (c.cleanedAudioPath) {
             setAudioUrl(c.cleanedAudioPath);
-            setStickyAudioUrl(c.cleanedAudioPath);
             setPlaybackReady(true);
           }
           
@@ -346,17 +340,10 @@ export const ComplaintModule = () => {
     setRegFormDetails(null);
     setFactList('');
     setWarningMessage('');
-    setStickyAudioUrl(null);
-    setStickyAudioFileName('');
     setCurrentDraftRef(null);
     draftRefLock.current = null;
     setStep(1);
     navigate('/complaints/new');
-  };
-
-  const handleAudioPreviewReady = (url, name) => {
-    setStickyAudioUrl(url);
-    if (name) setStickyAudioFileName(name);
   };
 
   const handleSTTSuccess = async (cleanedText, detLang, cleanedPath) => {
@@ -396,7 +383,7 @@ export const ComplaintModule = () => {
           district_name: user?.district || user?.districtKn || "",
           letter_language: resolvedLetterLang
         },
-        { timeout: 180000 }
+        { timeout: 600000 }
       );
       if (response.data && response.data.status === "success") {
         const letter = response.data.complaint_letter;
@@ -434,7 +421,7 @@ export const ComplaintModule = () => {
       console.error("Letter generation failed:", err);
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       const errorMsg = isTimeout
-        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು 3 ನಿಮಿಷಗಳಿಗಿಂತ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ. ದಯವಿಟ್ಟು "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.' : 'Server taking longer than expected (3m timeout). Please click Retry to try again.')
+        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ (10 ನಿಮಿಷ ಮೀರಿದೆ). ದಯವಿಟ್ಟು "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.' : 'Server taking longer than expected (10m timeout). Please click Retry to try again.')
         : err.message;
       setLetterError(language === 'kn' ? "ದೂರು ಪತ್ರ ರಚಿಸಲು ವಿಫಲವಾಗಿದೆ: " + errorMsg : "Letter generation failed: " + errorMsg);
     } finally {
@@ -457,7 +444,7 @@ export const ComplaintModule = () => {
           complaint_letter: fullLetterText,
           model: extractionModel
         },
-        { timeout: 180000 }
+        { timeout: 600000 }
       );
 
       if (response.data && response.data.status === "success") {
@@ -481,7 +468,7 @@ export const ComplaintModule = () => {
       console.error(err);
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       const msg = isTimeout
-        ? (language === 'kn' ? 'ವಿವರಗಳ ವಿಶ್ಲೇಷಣೆ 3 ನಿಮಿಷ ಮೀರಿದೆ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಹಸ್ತಚಾಲಿತವಾಗಿ ಭರ್ತಿ ಮಾಡಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Extraction timed out (3m). Please fill details manually or try again.')
+        ? (language === 'kn' ? 'ವಿವರಗಳ ವಿಶ್ಲೇಷಣೆ 10 ನಿಮಿಷ ಮೀರಿದೆ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಹಸ್ತಚಾಲಿತವಾಗಿ ಭರ್ತಿ ಮಾಡಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Extraction timed out (10m). Please fill details manually or try again.')
         : (language === 'kn' ? 'ಸ್ವಯಂ-ಭರ್ತಿ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಹಸ್ತಚಾಲಿತವಾಗಿ ಭರ್ತಿ ಮಾಡಿ.' : 'Auto-fill failed. Please fill in the details manually.');
       setWarningMessage(msg);
       setExtractedData({});
@@ -559,23 +546,11 @@ export const ComplaintModule = () => {
       {/* Steps Indicator */}
       {step < 5 && getStepTracker()}
 
-      {/* Sticky Audio Player Evidence Banner — sticky top:64px below TopNavbar */}
-      {stickyAudioUrl && step < 4 && !loading && (
-        <StickyAudioPlayer
-          audioUrl={stickyAudioUrl}
-          fileName={stickyAudioFileName}
-          visible={true}
-          isLoading={loading}
-        />
-      )}
-
       {/* Global Police Workstation Processing Overlay */}
       {loading && (
         <PoliceWorkstationLoading 
           mode={loadingMode} 
           message={loadingMessage} 
-          audioUrl={stickyAudioUrl || audioUrl}
-          audioFileName={stickyAudioFileName}
         />
       )}
 
@@ -584,7 +559,6 @@ export const ComplaintModule = () => {
         <AudioCapture 
           setGlobalLoading={setLoading}
           setGlobalLoadingMode={setLoadingMode}
-          onAudioPreviewReady={handleAudioPreviewReady}
           onSTTSuccess={handleSTTSuccess}
           onComplete={handleTranscriptionComplete}
           setExtractedData={setExtractedData}

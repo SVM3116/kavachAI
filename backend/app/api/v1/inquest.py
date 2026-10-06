@@ -1,0 +1,1652 @@
+import os
+import re
+import uuid
+import json
+import logging
+import hashlib
+import time
+import httpx
+from datetime import datetime, date, time as dt_time
+from typing import Optional, Dict, Any, List
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form, Depends
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select, desc, or_, and_, func
+from sqlalchemy.orm import selectinload
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import shutil
+import tempfile
+import functools
+import asyncio
+import subprocess as _sp
+from audio.processor import clean_audio_file, get_audio_duration_minutes
+
+from app.core.config import settings
+from app.core.storage import StorageManager
+from app.core.database import AsyncSessionLocal
+from app.core.timezone import now_ist_naive
+from app.models.models import User, Complaint, PoliceStation
+from app.models.inquest_models import Inquest, InquestPanch
+from app.api.v1.auth_cases import resolve_receiving_officer_id
+from services.inquest_service import (
+    generate_inquest_draft,
+    extract_inquest_data,
+    transliterate_officer_name_kn,
+    transliterate_officer_designation_kn,
+    strip_stars,
+    parse_q1_panchas
+)
+
+TEMP_DIR = os.path.join(tempfile.gettempdir(), "kavach_audio")
+os.makedirs(TEMP_DIR, exist_ok=True)
+
+STORAGE_INQUEST_DIR = os.path.join(settings.UPLOAD_DIR, "inquest")
+os.makedirs(STORAGE_INQUEST_DIR, exist_ok=True)
+
+logger = logging.getLogger("kavachai.inquest_api")
+
+DISTRICT_KN_MAP = {
+    "Bagalkote": "ಬಾಗಲಕೋಟೆ",
+    "Ballari": "ಬಳ್ಳಾರಿ",
+    "Belagavi": "ಬೆಳಗಾವಿ",
+    "Belagavi City": "ಬೆಳಗಾವಿ ನಗರ",
+    "Bengaluru Urban": "ಬೆಂಗಳೂರು ನಗರ",
+    "Bengaluru Rural": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+    "Bengaluru City": "ಬೆಂಗಳೂರು ನಗರ",
+    "Bidar": "ಬೀದರ್",
+    "Chamarajanagara": "ಚಾಮರಾಜನಗರ",
+    "Chikkamagaluru": "ಚಿಕ್ಕಮಗಳೂರು",
+    "Chitradurga": "ಚಿತ್ರದುರ್ಗ",
+    "Dakshina Kannada": "ದಕ್ಷಿಣ ಕನ್ನಡ",
+    "Davanagere": "ದಾವಣಗೆರೆ",
+    "Dharwad": "ಧಾರವಾಡ",
+    "Gadag": "ಗದಗ",
+    "Hassan": "ಹಾಸನ",
+    "Haveri": "ಹಾವೇರಿ",
+    "Kalaburagi": "ಕಲಬುರಗಿ",
+    "Kodagu": "ಕೊಡಗು",
+    "Kolar": "ಕೋಲಾರ",
+    "Koppal": "ಕೊಪ್ಪಳ",
+    "Mandya": "ಮಂಡ್ಯ",
+    "Mysuru": "ಮೈಸೂರು",
+    "Mysuru City": "ಮೈಸೂರು ನಗರ",
+    "Raichur": "ರಾಯಚೂರು",
+    "Ramanagara": "ರಾಮನಗರ",
+    "Shivamogga": "ಶಿವಮೊಗ್ಗ",
+    "Tumakuru": "ತುಮಕೂರು",
+    "Udupi": "ಉಡುಪಿ",
+    "Uttara Kannada": "ಉತ್ತರ ಕನ್ನಡ",
+    "Vijayanagara": "ವಿಜಯನಗರ",
+    "Vijayapura": "ವಿಜಯಪುರ",
+    "Yadgir": "ಯಾದಗಿರಿ"
+}
+
+def resolve_district_kn(district_name: Optional[str]) -> str:
+    if not district_name:
+        return ""
+    d_clean = str(district_name).strip()
+    return DISTRICT_KN_MAP.get(d_clean, d_clean)
+
+router = APIRouter(prefix="/api/v1/inquest", tags=["AI Inquest Workstation"])
+
+def get_pdf_endpoint() -> str:
+    raw_url = getattr(settings, "PDF_SERVICE_URL", None) or os.getenv("PDF_SERVICE_URL") or f"http://localhost:{getattr(settings, 'PDF_SERVICE_PORT', 3001)}"
+    raw_url = str(raw_url).rstrip("/")
+    if not raw_url.endswith("/generate-pdf"):
+        raw_url = f"{raw_url}/generate-pdf"
+    return raw_url
+
+# ── Dynamic Auth Helper (No Hardcoding) ───────────────────────────────────────
+def get_current_user(request: Request) -> Optional[dict]:
+    auth_header = request.headers.get("Authorization")
+    token = None
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ")[1]
+    else:
+        token = request.query_params.get("token") or request.cookies.get("kavach_token") or request.cookies.get("token")
+
+    if not token:
+        return None
+    try:
+        from app.core.security import decode_access_token
+        decoded = decode_access_token(token, settings.SECRET_KEY)
+        if decoded:
+            uid = decoded.get("sub") or decoded.get("id") or decoded.get("user_id")
+            decoded["id"] = str(uid) if uid else None
+            decoded["user_id"] = decoded["id"]
+            return decoded
+        return None
+    except Exception:
+        return None
+
+
+# ── Pydantic Request Models ──────────────────────────────────────────────────
+class TranscribeRequest(BaseModel):
+    file_path: str
+    language: str = "kn"
+    model: str = "gemini-3.5-flash"
+
+class GenerateInquestDraftRequest(BaseModel):
+    fir_metadata: Optional[Dict[str, Any]] = {}
+    complaint_letter: Optional[str] = ""
+    fir_contents: Optional[str] = ""
+    transcript_text: str
+    language: str = "kn"
+    officer_details: Optional[Dict[str, Any]] = None
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 1. GET /cases-lookup — Auto-fill Step 1 from registered FIRs
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/cases-lookup")
+async def get_cases_lookup(request: Request):
+    """Returns registered FIRs for linking into Step 1 (identical to panchanama)."""
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    async with AsyncSessionLocal() as session:
+        target_station_id = None
+        user_role = user.get("role", "officer")
+
+        if user.get("stationCode"):
+            st_code = user["stationCode"]
+            st_res = await session.execute(
+                select(PoliceStation).where(
+                    (PoliceStation.station_code == st_code) |
+                    (PoliceStation.station_code.startswith(st_code))
+                )
+            )
+            st_obj = st_res.scalars().first()
+            if st_obj:
+                target_station_id = st_obj.station_id
+
+        if not target_station_id and user.get("station"):
+            st_res = await session.execute(
+                select(PoliceStation).where(PoliceStation.station_name == user["station"])
+            )
+            st_obj = st_res.scalars().first()
+            if st_obj:
+                target_station_id = st_obj.station_id
+
+        if not target_station_id and user.get("user_id"):
+            u_res = await session.execute(
+                select(User).where(User.user_id == user["user_id"])
+            )
+            u_obj = u_res.scalars().first()
+            if u_obj and u_obj.station_id:
+                target_station_id = u_obj.station_id
+
+        filters = [
+            or_(
+                func.lower(Complaint.complaint_status) == "registered",
+                Complaint.complaint_status != "Draft",
+                Complaint.draft_step >= 5
+            )
+        ]
+        if target_station_id:
+            filters.append(Complaint.police_station_id == target_station_id)
+        elif user_role != "developer":
+            filters.append(Complaint.police_station_id == None)
+
+        query = (
+            select(Complaint)
+            .options(selectinload(Complaint.station))
+            .where(*filters)
+            .order_by(desc(Complaint.created_at))
+            .limit(50)
+        )
+
+        result = await session.execute(query)
+        complaints = result.scalars().all()
+
+        if not complaints and target_station_id:
+            fallback_query = (
+                select(Complaint)
+                .options(selectinload(Complaint.station))
+                .where(Complaint.police_station_id == target_station_id)
+                .order_by(desc(Complaint.created_at))
+                .limit(50)
+            )
+            fb_res = await session.execute(fallback_query)
+            complaints = fb_res.scalars().all()
+
+        cases_list = []
+        for c in complaints:
+            ref = c.complaint_reference_number or ""
+            crime_no = ref
+            crime_yr = c.created_at.year if c.created_at else 2026
+
+            if "/" in ref:
+                parts = [p.strip() for p in ref.split("/") if p.strip()]
+                if len(parts) >= 3:
+                    if len(parts[-1]) == 4 and parts[-1].isdigit():
+                        crime_no = parts[-2]
+                        try:
+                            crime_yr = int(parts[-1])
+                        except (ValueError, TypeError):
+                            pass
+                    elif len(parts[1]) == 4 and parts[1].isdigit():
+                        crime_no = parts[2].lstrip("0") or "1"
+                        try:
+                            crime_yr = int(parts[1])
+                        except (ValueError, TypeError):
+                            pass
+                    else:
+                        crime_no = parts[-2]
+                elif len(parts) == 2:
+                    crime_no = parts[0]
+                    try:
+                        crime_yr = int(parts[1])
+                    except (ValueError, TypeError):
+                        pass
+
+            station_name = ""
+            if c.station and c.station.station_name:
+                station_name = c.station.station_name
+            elif user and user.get("station"):
+                station_name = user["station"]
+            elif c.district:
+                station_name = f"{c.district} ಪೊಲೀಸ್ ಠಾಣೆ"
+
+            st_district = ""
+            if c.district:
+                st_district = c.district
+            elif c.station and c.station.district:
+                st_district = c.station.district
+            elif user:
+                st_district = user.get("districtKn") or user.get("district") or ""
+            st_district = resolve_district_kn(st_district)
+
+            cases_list.append({
+                "id": str(c.complaint_id),
+                "case_ref_no": ref,
+                "crime_number": str(crime_no),
+                "crime_year": crime_yr,
+                "police_station": station_name,
+                "sections_of_law": c.act_and_section or "",
+                "district": st_district,
+                "place_of_occurrence": c.place_of_occurrence or "",
+                "complainant_name": c.complainant_name or "",
+                "father_husband_name": c.father_husband_name or "",
+                "complainant_age": c.complainant_age or "",
+                "complainant_occupation": c.complainant_occupation or "",
+                "complainant_address": c.complainant_address or "",
+                "complainant_phone": c.complainant_phone or "",
+                "complaint_letter": c.formal_complaint_letter or c.fir_contents or c.raw_transcript_text or "",
+                "fir_contents": c.fir_contents or "",
+                "fir_copy_url": getattr(c, "fir_copy_url", None) or getattr(c, "pdf_url", None) or f"/api/v1/fir/{c.complaint_id}/pdf",
+                "created_at": c.created_at.isoformat() if c.created_at else None
+            })
+
+        return {"cases": cases_list}
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2. POST /upload-media — Field Audio Upload
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/upload-media")
+async def upload_inquest_media(
+    request: Request,
+    file: UploadFile = File(...),
+    media_type: str = Form("audio")
+):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Empty file uploaded")
+
+    sha256_hash = hashlib.sha256(contents).hexdigest()
+
+    ext = os.path.splitext(file.filename)[1].lower() or ".wav"
+    safe_filename = f"inq_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}{ext}"
+    local_path = os.path.join(STORAGE_INQUEST_DIR, safe_filename)
+
+    with open(local_path, "wb") as f:
+        f.write(contents)
+
+    logger.info(f"Inquest media saved: {local_path} (Hash: {sha256_hash[:16]}...)")
+
+    return {
+        "file_path": local_path,
+        "filename": safe_filename,
+        "media_type": media_type,
+        "hash_sha256": sha256_hash,
+        "size_bytes": len(contents)
+    }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2.5 POST /preprocess_audio — DeepFilterNet Voice Enhancement
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/preprocess_audio")
+async def preprocess_inquest_audio(
+    request: Request,
+    file: UploadFile = File(...),
+    apply_cleaning: str = Form("false")
+):
+    user = get_current_user(request)
+    if user:
+        logger.info(f"Inquest audio preprocessing for user: {user.get('kgidNumber') or user.get('name')}")
+
+    should_clean = apply_cleaning.lower() in ("true", "1", "yes")
+    start_ts = time.time()
+    unique_id = uuid.uuid4().hex
+    temp_path = None
+
+    try:
+        ext = os.path.splitext(file.filename)[1].lower() or ".wav"
+        temp_path = os.path.join(TEMP_DIR, f"inq_raw_{unique_id}{ext}")
+        contents = await file.read()
+        if not contents:
+            raise HTTPException(status_code=400, detail="Empty audio file uploaded")
+
+        with open(temp_path, "wb") as f:
+            f.write(contents)
+
+        loop = asyncio.get_running_loop()
+
+        if should_clean:
+            cleaned_path = await loop.run_in_executor(
+                None,
+                functools.partial(clean_audio_file, temp_path)
+            )
+            latency = time.time() - start_ts
+            wav_filename = f"INQUEST_ENHANCED_{unique_id}.wav"
+            wav_local = os.path.join(TEMP_DIR, wav_filename)
+            src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else temp_path
+            shutil.copy2(src, wav_local)
+
+            mp3_filename = f"INQUEST_ENHANCED_{unique_id}.mp3"
+            mp3_local = os.path.join(TEMP_DIR, mp3_filename)
+            ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
+            _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+
+            wav_proxy = f"/api/v1/inquest/audio/{wav_filename}"
+            mp3_proxy = f"/api/v1/inquest/audio/{mp3_filename}" if os.path.exists(mp3_local) else wav_proxy
+
+            return {
+                "status": "success",
+                "message": "Inquest audio voice enhancement completed.",
+                "cleaned_audio_path": wav_proxy,
+                "preview_audio_path": mp3_proxy,
+                "cleaning_applied": True,
+                "filename": wav_filename,
+                "latency": round(latency, 2)
+            }
+        else:
+            mp3_filename = f"INQUEST_ORIGINAL_{unique_id}.mp3"
+            mp3_local = os.path.join(TEMP_DIR, mp3_filename)
+            ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
+            ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+            latency = time.time() - start_ts
+
+            if ffmpeg_res.returncode != 0 or not os.path.exists(mp3_local) or os.path.getsize(mp3_local) < 100:
+                shutil.copy2(temp_path, mp3_local)
+
+            mp3_proxy = f"/api/v1/inquest/audio/{mp3_filename}"
+            return {
+                "status": "success",
+                "message": "Inquest audio converted to seekable MP3.",
+                "cleaned_audio_path": mp3_proxy,
+                "preview_audio_path": mp3_proxy,
+                "cleaning_applied": False,
+                "filename": mp3_filename,
+                "latency": round(latency, 2)
+            }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Inquest audio preprocessing error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Audio preprocessing failed on server.")
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2.8 GET /audio/{filename} — Stream Inquest Audio
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/audio/{filename}")
+async def stream_inquest_audio(filename: str):
+    safe_filename = os.path.basename(filename)
+    allowed_exts = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".webm", ".flac", ".mp4"}
+    ext = os.path.splitext(safe_filename)[1].lower()
+    if not ext or ext not in allowed_exts:
+        raise HTTPException(status_code=400, detail="Invalid audio file extension")
+
+    media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
+
+    candidate_paths = [
+        os.path.join(STORAGE_INQUEST_DIR, safe_filename),
+        os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename),
+        os.path.join(TEMP_DIR, safe_filename),
+        StorageManager.resolve_file_path(safe_filename)
+    ]
+
+    for p in candidate_paths:
+        if p and os.path.exists(p) and os.path.getsize(p) > 100:
+            return FileResponse(
+                p,
+                media_type=media_type,
+                headers={
+                    "Content-Disposition": f'inline; filename="{safe_filename}"',
+                    "Accept-Ranges": "bytes",
+                    "Cache-Control": "public, max-age=3600"
+                }
+            )
+
+    raise HTTPException(status_code=404, detail=f"Inquest audio file not found: {safe_filename}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2.9 GET /{id}/audio — Stream Inquest Audio by Record ID
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/{id}/audio")
+async def stream_inquest_record_audio(id: str):
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Inquest).where(Inquest.id == rec_id))
+        else:
+            res = await session.execute(select(Inquest).where(Inquest.inquest_ref_no == id))
+        p = res.scalar_one_or_none()
+        if not p:
+            raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        audio_candidates = []
+        if p.audio_path and not str(p.audio_path).startswith("blob:"):
+            audio_candidates.append(p.audio_path)
+
+        for cand in audio_candidates:
+            clean_name = os.path.basename(str(cand).split("?")[0])
+            for d in [STORAGE_INQUEST_DIR, settings.AUDIO_UPLOAD_DIR, TEMP_DIR]:
+                full = os.path.join(d, clean_name)
+                if os.path.exists(full) and os.path.getsize(full) > 100:
+                    ext = os.path.splitext(clean_name)[1].lower()
+                    media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
+                    return FileResponse(
+                        full,
+                        media_type=media_type,
+                        headers={
+                            "Content-Disposition": f'inline; filename="{clean_name}"',
+                            "Accept-Ranges": "bytes",
+                            "Cache-Control": "public, max-age=3600"
+                        }
+                    )
+
+        raise HTTPException(status_code=404, detail="Audio file not found for this inquest record")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 3. POST /transcribe — Speech to Text via Gemini 3.5 Flash
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/transcribe")
+async def transcribe_inquest_audio(
+    request: Request,
+    audio_file: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+    cleaned_audio_path: Optional[str] = Form(None),
+    model_name: str = Form("gemini-3.5-flash"),
+    transcription_language: str = Form("kn")
+):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    logger.info(f"Inquest audio transcription for user: {user.get('kgidNumber') or user.get('name')}")
+
+    target_path = None
+    temp_path = None
+    should_cleanup = False
+
+    # 1. Check if JSON payload was passed (backward compatibility)
+    content_type = request.headers.get("content-type", "")
+    if content_type.startswith("application/json"):
+        try:
+            body = await request.json()
+            raw_path = body.get("file_path") or body.get("cleaned_audio_path")
+            transcription_language = body.get("language") or transcription_language
+            if raw_path:
+                cleaned_audio_path = raw_path
+        except Exception:
+            pass
+
+    # 2. Resolve from cleaned_audio_path
+    if cleaned_audio_path:
+        clean_url = cleaned_audio_path.split("?")[0]
+        fname = os.path.basename(clean_url)
+        candidate_paths = [
+            os.path.join(STORAGE_INQUEST_DIR, fname),
+            os.path.join(settings.AUDIO_UPLOAD_DIR, fname),
+            os.path.join(TEMP_DIR, fname),
+        ]
+        if os.path.isabs(cleaned_audio_path) and os.path.exists(cleaned_audio_path):
+            candidate_paths.insert(0, cleaned_audio_path)
+
+        for cp in candidate_paths:
+            if cp and os.path.exists(cp) and os.path.getsize(cp) > 100:
+                target_path = cp
+                break
+
+    # 3. Resolve from directly uploaded file (store in TEMP_DIR)
+    input_file = audio_file or file
+    if not target_path and input_file:
+        unique_id = uuid.uuid4().hex
+        fname = input_file.filename or "statement.wav"
+        ext = os.path.splitext(fname)[1].lower()
+        temp_input = os.path.join(TEMP_DIR, f"inq_direct_{unique_id}{ext}")
+        contents = await input_file.read()
+        if len(contents) > 0:
+            with open(temp_input, "wb") as f:
+                f.write(contents)
+            
+            if ext == ".wav":
+                target_path = temp_input
+                cleaned_audio_path = f"/api/v1/inquest/audio/{os.path.basename(temp_input)}"
+            else:
+                # Compulsorily convert non-WAV to 128k MP3 in TEMP_DIR
+                mp3_name = f"INQUEST_DIRECT_{unique_id}.mp3"
+                mp3_temp = os.path.join(TEMP_DIR, mp3_name)
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_input, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+                target_path = mp3_temp if os.path.exists(mp3_temp) else temp_input
+                cleaned_audio_path = f"/api/v1/inquest/audio/{os.path.basename(target_path)}"
+            should_cleanup = False
+
+    if not target_path or not os.path.exists(target_path):
+        raise HTTPException(
+            status_code=400,
+            detail="No valid audio file or path provided for transcription."
+        )
+
+    api_key = os.getenv("GEMINI_API_KEY", "")
+    chosen_model = model_name or "gemini-3.5-flash"
+    if not chosen_model or "gemini" not in chosen_model:
+        chosen_model = "gemini-3.5-flash"
+
+    try:
+        from services.gemini_service import transcribe_audio_gemini_sync
+        loop = asyncio.get_running_loop()
+        transcript, latency = await loop.run_in_executor(
+            None,
+            functools.partial(
+                transcribe_audio_gemini_sync,
+                api_key,
+                target_path,
+                chosen_model,
+                transcription_language or "kn"
+            )
+        )
+        if transcript:
+            transcript = transcript.replace("**", "").replace("*", "")
+
+        # Post-transcription: If target was uncompressed WAV (e.g. DeepFilterNet),
+        # ensure compressed MP3 exists for playback/saving and delete heavy temp WAV
+        returned_audio_path = cleaned_audio_path
+        if target_path.lower().endswith(".wav"):
+            base_no_ext = os.path.splitext(os.path.basename(target_path))[0]
+            mp3_name = f"{base_no_ext}.mp3"
+            mp3_temp = os.path.join(TEMP_DIR, mp3_name)
+            if not os.path.exists(mp3_temp):
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", target_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+            
+            returned_audio_path = f"/api/v1/inquest/audio/{mp3_name}"
+            # Delete temporary uncompressed WAV to free disk space
+            if os.path.exists(target_path) and "temp" in target_path.lower():
+                try:
+                    os.remove(target_path)
+                    logger.info(f"Purged temporary uncompressed WAV post-transcription: {target_path}")
+                except Exception:
+                    pass
+
+        return {
+            "status": "success",
+            "transcript": transcript,
+            "latency_seconds": round(latency, 2),
+            "model": chosen_model,
+            "language": transcription_language,
+            "cleaned_audio_path": returned_audio_path or f"/api/v1/inquest/audio/{os.path.basename(target_path)}"
+        }
+    except Exception as e:
+        logger.error(f"Inquest transcription error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")
+    finally:
+        if should_cleanup and temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 4. POST /generate-draft — AI Generate Form 145 Q&A from Transcript
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/generate-draft")
+async def generate_inquest_draft_endpoint(request: Request, payload: GenerateInquestDraftRequest):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    if not payload.transcript_text or not payload.transcript_text.strip():
+        raise HTTPException(status_code=400, detail="transcript_text is required")
+
+    officer_details = payload.officer_details or {}
+    if not officer_details.get("name"):
+        officer_details["name"] = user.get("nameKn") or user.get("name") or ""
+    if not officer_details.get("designation"):
+        officer_details["designation"] = user.get("designation") or ""
+    if not officer_details.get("station"):
+        officer_details["station"] = user.get("stationKn") or user.get("station") or ""
+    if not officer_details.get("kgid"):
+        officer_details["kgid"] = user.get("kgidNumber") or ""
+
+    try:
+        loop = asyncio.get_running_loop()
+        result = await loop.run_in_executor(
+            None,
+            functools.partial(
+                generate_inquest_draft,
+                payload.transcript_text,
+                payload.fir_metadata,
+                payload.language,
+                officer_details,
+                payload.complaint_letter or "",
+                payload.fir_contents or ""
+            )
+        )
+
+        return {
+            "status": "success",
+            "draft": result,
+            "language": payload.language
+        }
+    except Exception as e:
+        logger.error(f"Inquest draft generation failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Draft generation failed: {str(e)}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5. POST /upload-evidence — Evidence Upload with SHA-256
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/upload-evidence")
+async def inquest_upload_evidence_file(
+    request: Request,
+    file: UploadFile = File(...),
+    category: str = Form("photo"),
+    label: str = Form("")
+):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Empty file uploaded")
+
+    sha256_hash = hashlib.sha256(contents).hexdigest()
+
+    ext = os.path.splitext(file.filename)[1].lower() or ".bin"
+    safe_filename = f"inq_ev_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}{ext}"
+    local_path = os.path.join(STORAGE_INQUEST_DIR, safe_filename)
+
+    with open(local_path, "wb") as f:
+        f.write(contents)
+
+    return {
+        "status": "success",
+        "file": {
+            "name": file.filename,
+            "stored_name": safe_filename,
+            "path": f"/api/v1/inquest/evidence/{safe_filename}",
+            "local_path": local_path,
+            "hash_sha256": sha256_hash,
+            "size_bytes": len(contents),
+            "category": category,
+            "label": label or file.filename,
+            "uploaded_at": datetime.now().isoformat()
+        }
+    }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5.5 GET /evidence/{filename} — Serve Evidence File
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/evidence/{filename}")
+async def serve_inquest_evidence(filename: str):
+    safe_filename = os.path.basename(filename)
+    local_path = os.path.join(STORAGE_INQUEST_DIR, safe_filename)
+    if not os.path.exists(local_path):
+        raise HTTPException(status_code=404, detail="Evidence file not found")
+    return FileResponse(local_path)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 6. POST /generate-ref-no — Generate Inquest Reference Number
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/generate-ref-no")
+async def generate_inquest_ref_no(
+    request: Request,
+    payload: Dict[str, Any] = None
+):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    if not payload:
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+
+    crime_no = payload.get("crime_number", "0")
+    crime_yr = payload.get("crime_year", datetime.now().year)
+
+    async with AsyncSessionLocal() as session:
+        count_result = await session.execute(
+            select(func.count(Inquest.id)).where(
+                Inquest.crime_number == str(crime_no),
+                Inquest.crime_year == int(crime_yr),
+                Inquest.status == "finalized"
+            )
+        )
+        existing_count = count_result.scalar() or 0
+        seq = existing_count + 1
+
+    ref_no = f"INQ/{crime_no}/{crime_yr}/{seq}"
+    return {"inquest_ref_no": ref_no, "sequence": seq}
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 7. POST /save-draft — Upsert Inquest Draft
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/save-draft")
+async def save_inquest_draft(request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+
+    async with AsyncSessionLocal() as session:
+        record_id = None
+        target_id_raw = payload.get("id") or payload.get("inquest_id") or payload.get("inquestId")
+        if target_id_raw:
+            try:
+                record_id = uuid.UUID(str(target_id_raw))
+            except Exception:
+                record_id = None
+
+        inquest = None
+        if record_id:
+            res = await session.execute(select(Inquest).where(Inquest.id == record_id))
+            inquest = res.scalar_one_or_none()
+
+        if inquest and inquest.status == "finalized":
+            raise HTTPException(
+                status_code=403,
+                detail="This inquest report has been finalized and registered. It cannot be modified."
+            )
+
+        case_ref = payload.get("case_ref_no") or payload.get("caseRefNo")
+        if not inquest and case_ref:
+            res = await session.execute(
+                select(Inquest).where(
+                    (Inquest.case_ref_no == case_ref) &
+                    (Inquest.status == "draft")
+                ).order_by(desc(Inquest.updated_at))
+            )
+            inquest = res.scalars().first()
+
+        if not inquest:
+            inquest = Inquest(id=uuid.uuid4())
+            session.add(inquest)
+
+        # Parse inspection date safely
+        parsed_date = date.today()
+        raw_date = payload.get("inspection_date")
+        if raw_date:
+            try:
+                raw_str = str(raw_date).strip()
+                if "/" in raw_str:
+                    parts = raw_str.split("/")
+                    parsed_date = date(int(parts[2]), int(parts[1]), int(parts[0]))
+                elif "-" in raw_str:
+                    parts = raw_str.split("-")
+                    if len(parts[0]) == 4:
+                        parsed_date = date(int(parts[0]), int(parts[1]), int(parts[2]))
+                    else:
+                        parsed_date = date(int(parts[2]), int(parts[1]), int(parts[0]))
+            except Exception:
+                parsed_date = date.today()
+
+        # Parse timing
+        def parse_simple_time(time_str):
+            if not time_str:
+                return None
+            try:
+                raw = str(time_str).strip().upper()
+                raw = re.sub(r'(\d+:\d+)\s*(AM|PM)', r'\1 \2', raw)
+                raw = re.sub(r'(\d+)[\.:)(\d+)', r'\1:\2', raw)
+                m = re.search(r'(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?', raw)
+                if m:
+                    h, mn, period = int(m.group(1)), int(m.group(2)), m.group(3)
+                    if period == 'PM' and h < 12:
+                        h += 12
+                    elif period == 'AM' and h == 12:
+                        h = 0
+                    return dt_time(h, mn)
+            except Exception:
+                pass
+            return None
+
+        start_dt_time = parse_simple_time(payload.get("start_time")) or dt_time(10, 0)
+        end_dt_time = parse_simple_time(payload.get("end_time"))
+
+        # Crime year safe conversion
+        raw_yr = payload.get("crime_year")
+        clean_yr = datetime.now().year
+        if raw_yr:
+            try:
+                clean_yr = int(raw_yr)
+            except Exception:
+                clean_yr = datetime.now().year
+
+        # Docket fields
+        inc_case_ref = payload.get("case_ref_no") or payload.get("caseRefNo")
+        if inc_case_ref and str(inc_case_ref).strip():
+            inquest.case_ref_no = str(inc_case_ref).strip()
+
+        inc_crime = payload.get("crime_number")
+        if inc_crime and str(inc_crime).strip() and str(inc_crime).strip() != "Draft":
+            inquest.crime_number = str(inc_crime).strip()
+        elif not inquest.crime_number:
+            inquest.crime_number = "Draft"
+
+        if clean_yr:
+            inquest.crime_year = clean_yr
+
+        inc_ps = payload.get("police_station_name")
+        if inc_ps and str(inc_ps).strip() and str(inc_ps).strip() != "Police Station":
+            inquest.police_station_name = str(inc_ps).strip()
+        elif not inquest.police_station_name:
+            inquest.police_station_name = (
+                (user.get("station") if user else None)
+                or (user.get("stationKn") if user else None)
+                or "Police Station"
+            )
+
+        inc_sec = payload.get("sections_of_law")
+        if inc_sec and str(inc_sec).strip() and str(inc_sec).strip() != "Under Investigation":
+            inquest.sections_of_law = str(inc_sec).strip()
+        elif not inquest.sections_of_law:
+            inquest.sections_of_law = "Under Investigation"
+
+        # District & Sub-division
+        inc_dist = payload.get("district")
+        if inc_dist and str(inc_dist).strip():
+            inquest.district = resolve_district_kn(str(inc_dist).strip())
+        elif not inquest.district:
+            inquest.district = resolve_district_kn(
+                (user.get("districtKn") if user else None)
+                or (user.get("district") if user else None)
+                or ""
+            )
+
+        inc_subdiv = payload.get("sub_division")
+        if inc_subdiv and str(inc_subdiv).strip():
+            inquest.sub_division = str(inc_subdiv).strip()
+        elif not inquest.sub_division and user and user.get("circleSubDivision"):
+            inquest.sub_division = user.get("circleSubDivision")
+
+        # UDR Number
+        inc_udr = payload.get("udr_number")
+        if inc_udr and str(inc_udr).strip():
+            inquest.udr_number = str(inc_udr).strip()
+
+        # Timing & Location
+        if parsed_date:
+            inquest.inspection_date = parsed_date
+        elif not inquest.inspection_date:
+            inquest.inspection_date = date.today()
+
+        if start_dt_time:
+            inquest.start_time = start_dt_time
+        elif not inquest.start_time:
+            inquest.start_time = dt_time(10, 0)
+
+        if end_dt_time:
+            inquest.end_time = end_dt_time
+
+        # IO Kannada details
+        raw_io_name = payload.get("io_name")
+        if raw_io_name is not None and str(raw_io_name).strip():
+            inquest.io_name = str(raw_io_name).strip()
+        elif not inquest.io_name:
+            u_name = user.get("name") or user.get("full_name") or user.get("nameKn") or ""
+            inquest.io_name = transliterate_officer_name_kn(u_name)
+
+        raw_io_desig = payload.get("io_designation")
+        if raw_io_desig is not None and str(raw_io_desig).strip():
+            inquest.io_designation = str(raw_io_desig).strip()
+        elif not inquest.io_designation:
+            u_desig = user.get("designation") or user.get("role") or ""
+            inquest.io_designation = transliterate_officer_designation_kn(u_desig)
+
+        # Complainant & Source Context
+        inc_comp = payload.get("complainant_name")
+        if inc_comp and str(inc_comp).strip():
+            inquest.complainant_name = str(inc_comp).strip()
+
+        inc_letter = payload.get("complaint_letter_text") or payload.get("complaint_letter")
+        if inc_letter and str(inc_letter).strip():
+            inquest.complaint_letter_text = str(inc_letter).strip()
+
+        # Transcript
+        raw_tr = payload.get("raw_transcript_text") or payload.get("rawTranscriptText")
+        if raw_tr and str(raw_tr).strip():
+            inquest.raw_transcript_text = str(raw_tr).replace("**", "").replace("*", "").strip()
+
+        # Deceased details
+        for field in ["deceased_name", "deceased_gender", "deceased_caste",
+                       "deceased_father_husband", "deceased_address", "deceased_occupation"]:
+            val = payload.get(field)
+            if val is not None and str(val).strip():
+                setattr(inquest, field, str(val).strip())
+
+        dec_age = payload.get("deceased_age")
+        if dec_age is not None:
+            try:
+                inquest.deceased_age = int(dec_age)
+            except (ValueError, TypeError):
+                pass
+
+        dec_count = payload.get("deceased_count")
+        if dec_count is not None:
+            try:
+                inquest.deceased_count = int(dec_count)
+            except (ValueError, TypeError):
+                pass
+
+        # Form 145 data (JSONB — all 28 Q&A answers)
+        form_data = payload.get("form_145_data")
+        if form_data and isinstance(form_data, dict):
+            existing = dict(inquest.form_145_data or {})
+            for k, v in form_data.items():
+                if v is not None:
+                    existing[k] = v
+            inquest.form_145_data = existing
+
+        # Audio persistence
+        clean_audio = payload.get("audio_path") or payload.get("cleaned_audio_path") or payload.get("audio_url")
+        if clean_audio and isinstance(clean_audio, str) and not clean_audio.startswith("blob:"):
+            inquest.audio_path = clean_audio
+
+        if payload.get("draft_step") or payload.get("draftStep"):
+            inquest.draft_step = payload.get("draft_step") or payload.get("draftStep")
+        elif not inquest.draft_step:
+            inquest.draft_step = 1
+
+        if payload.get("letter_language"):
+            inquest.letter_language = payload.get("letter_language")
+
+        if inquest.status != "finalized":
+            if payload.get("status"):
+                inquest.status = payload.get("status")
+            elif not inquest.status:
+                inquest.status = "draft"
+
+        # Supporting Evidence
+        if payload.get("supporting_documents") is not None:
+            inquest.supporting_documents = payload.get("supporting_documents")
+        elif payload.get("files") is not None:
+            inquest.supporting_documents = payload.get("files")
+
+        # Station ID resolution
+        if not inquest.station_id:
+            station_name = inquest.police_station_name or user.get("station")
+            if station_name:
+                st_res = await session.execute(
+                    select(PoliceStation).where(
+                        (PoliceStation.station_name == station_name) |
+                        (PoliceStation.station_name.ilike(f"%{station_name}%"))
+                    ).limit(1)
+                )
+                st_obj = st_res.scalars().first()
+                if st_obj:
+                    inquest.station_id = st_obj.station_id
+                    if not inquest.district and st_obj.district:
+                        inquest.district = resolve_district_kn(st_obj.district)
+                    if not inquest.sub_division and st_obj.circle_sub_division:
+                        inquest.sub_division = st_obj.circle_sub_division
+
+        # IO user ID resolution
+        if not inquest.io_id and user.get("user_id"):
+            try:
+                inquest.io_id = uuid.UUID(str(user["user_id"]))
+            except Exception:
+                pass
+
+        # Panch witnesses
+        panchas_data = payload.get("panchas") or []
+        has_named_panch = any(isinstance(p, dict) and p.get("full_name") and str(p.get("full_name")).strip() for p in panchas_data)
+
+        if not has_named_panch:
+            q1_text = (inquest.form_145_data or {}).get("q1") or (payload.get("form_145_data") or {}).get("q1")
+            if q1_text and "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" not in str(q1_text):
+                parsed_from_q1 = parse_q1_panchas(str(q1_text))
+                if parsed_from_q1:
+                    panchas_data = parsed_from_q1
+
+        if isinstance(panchas_data, list) and len(panchas_data) > 0:
+            # Delete existing panchas and re-insert
+            existing_panchas = await session.execute(
+                select(InquestPanch).where(InquestPanch.inquest_id == inquest.id)
+            )
+            for ep in existing_panchas.scalars().all():
+                await session.delete(ep)
+
+            for idx, p_data in enumerate(panchas_data):
+                if isinstance(p_data, dict) and p_data.get("full_name") and str(p_data.get("full_name")).strip():
+                    panch = InquestPanch(
+                        id=uuid.uuid4(),
+                        inquest_id=inquest.id,
+                        panch_order=p_data.get("panch_order", idx + 1),
+                        full_name=str(p_data.get("full_name", "")).strip(),
+                        father_name=str(p_data.get("father_name", "")).strip() if p_data.get("father_name") else None,
+                        age=int(p_data.get("age", 0)) if p_data.get("age") else 0,
+                        caste=str(p_data.get("caste", "")).strip() if p_data.get("caste") else None,
+                        occupation=str(p_data.get("occupation", "")).strip() if p_data.get("occupation") else None,
+                        address=str(p_data.get("address", "")).strip() if p_data.get("address") else "",
+                        mobile_number=str(p_data.get("mobile_number", "")).strip() if p_data.get("mobile_number") else None,
+                    )
+                    session.add(panch)
+
+        inquest.updated_at = now_ist_naive()
+
+        await session.commit()
+        await session.refresh(inquest)
+
+        return {
+            "status": "success",
+            "id": str(inquest.id),
+            "inquest_ref_no": inquest.inquest_ref_no,
+            "draft_step": inquest.draft_step,
+            "message": "Inquest draft saved."
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 8. GET /registry — Inquest Registry (Paginated, Filtered)
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/registry")
+async def get_inquest_registry(
+    request: Request,
+    page: int = 1,
+    page_size: int = 50,
+    search: str = "",
+    status: str = "",
+    status_filter: str = "",
+    nature_filter: str = ""
+):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    effective_status = status_filter or status or ""
+
+    async with AsyncSessionLocal() as session:
+        # Station filtering
+        target_station_id = None
+        user_role = user.get("role", "officer")
+
+        if user.get("stationCode"):
+            st_res = await session.execute(
+                select(PoliceStation).where(
+                    PoliceStation.station_code == user["stationCode"]
+                )
+            )
+            st_obj = st_res.scalars().first()
+            if st_obj:
+                target_station_id = st_obj.station_id
+
+        if not target_station_id and user.get("user_id"):
+            u_res = await session.execute(
+                select(User).where(User.user_id == user["user_id"])
+            )
+            u_obj = u_res.scalars().first()
+            if u_obj and u_obj.station_id:
+                target_station_id = u_obj.station_id
+
+        filters = []
+        if target_station_id and user_role != "developer":
+            filters.append(Inquest.station_id == target_station_id)
+
+        if effective_status and effective_status.lower() != "all":
+            filters.append(func.lower(Inquest.status) == effective_status.lower())
+
+        if search:
+            search_term = f"%{search}%"
+            filters.append(
+                or_(
+                    Inquest.crime_number.ilike(search_term),
+                    Inquest.inquest_ref_no.ilike(search_term),
+                    Inquest.deceased_name.ilike(search_term),
+                    Inquest.io_name.ilike(search_term),
+                    Inquest.police_station_name.ilike(search_term),
+                    Inquest.udr_number.ilike(search_term)
+                )
+            )
+
+        # Count total
+        count_q = select(func.count(Inquest.id))
+        if filters:
+            count_q = count_q.where(and_(*filters))
+        total_count = (await session.execute(count_q)).scalar() or 0
+
+        # Paginated query
+        offset = (page - 1) * page_size
+        query = (
+            select(Inquest)
+            .options(selectinload(Inquest.panchas))
+        )
+        if filters:
+            query = query.where(and_(*filters))
+        query = query.order_by(desc(Inquest.updated_at)).offset(offset).limit(page_size)
+
+        result = await session.execute(query)
+        records = result.scalars().all()
+
+        # Stats
+        stats_base = [Inquest.station_id == target_station_id] if target_station_id and user_role != "developer" else []
+
+        finalized_count = (await session.execute(
+            select(func.count(Inquest.id)).where(
+                Inquest.status == "finalized", *stats_base
+            )
+        )).scalar() or 0
+
+        draft_count = (await session.execute(
+            select(func.count(Inquest.id)).where(
+                Inquest.status == "draft", *stats_base
+            )
+        )).scalar() or 0
+
+        homicide_count = (await session.execute(
+            select(func.count(Inquest.id)).where(
+                Inquest.status == "finalized",
+                or_(
+                    Inquest.sections_of_law.ilike("%103%"),
+                    Inquest.sections_of_law.ilike("%302%"),
+                    Inquest.sections_of_law.ilike("%304%"),
+                    Inquest.sections_of_law.ilike("%murder%"),
+                    Inquest.sections_of_law.ilike("%ಕೊಲೆ%")
+                ),
+                *stats_base
+            )
+        )).scalar() or 0
+
+        natural_count = max(0, finalized_count - homicide_count)
+
+        items = []
+        for r in records:
+            panchas_list = []
+            for pc in (r.panchas or []):
+                panchas_list.append({
+                    "panch_order": pc.panch_order,
+                    "full_name": pc.full_name,
+                    "age": pc.age,
+                    "caste": pc.caste,
+                    "occupation": pc.occupation,
+                    "address": pc.address,
+                    "mobile_number": pc.mobile_number
+                })
+
+            sec_str = (r.sections_of_law or "").lower()
+            q16_val = str((r.form_145_data or {}).get("q16") or "").lower()
+            is_hom = (
+                any(k in sec_str for k in ["103", "302", "304", "murder", "ಕೊಲೆ"]) or
+                any(k in q16_val for k in ["ಕೊಲೆ", "homicide", "murder", "suspicious", "ಶಂಕಾಸ್ಪದ"])
+            )
+
+            # Nature filter application
+            if nature_filter == "suspicious_homicidal" and not is_hom:
+                continue
+            if nature_filter == "natural_accidental" and is_hom:
+                continue
+
+            items.append({
+                "id": str(r.id),
+                "inquest_ref_no": r.inquest_ref_no,
+                "case_ref_no": r.case_ref_no,
+                "crime_number": r.crime_number,
+                "crime_year": r.crime_year,
+                "udr_number": r.udr_number,
+                "police_station_name": r.police_station_name,
+                "district": r.district,
+                "sub_division": r.sub_division,
+                "sections_of_law": r.sections_of_law,
+                "deceased_name": r.deceased_name,
+                "deceased_gender": r.deceased_gender,
+                "deceased_age": r.deceased_age,
+                "deceased_father_husband": r.deceased_father_husband,
+                "deceased_caste": r.deceased_caste,
+                "deceased_occupation": r.deceased_occupation,
+                "deceased_address": r.deceased_address,
+                "deceased_count": r.deceased_count,
+                "complainant_name": r.complainant_name,
+                "inspection_date": r.inspection_date.isoformat() if r.inspection_date else None,
+                "start_time": r.start_time.strftime("%I:%M %p") if r.start_time else None,
+                "end_time": r.end_time.strftime("%I:%M %p") if r.end_time else None,
+                "io_name": r.io_name,
+                "io_designation": r.io_designation,
+                "status": r.status,
+                "draft_step": r.draft_step,
+                "letter_language": r.letter_language,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+                "panchas": panchas_list,
+                "form_145_data": r.form_145_data or {},
+                "supporting_documents": r.supporting_documents or [],
+                "audio_path": r.audio_path,
+                "is_homicide": is_hom
+            })
+
+        return {
+            "items": items,
+            "total": total_count,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": (total_count + page_size - 1) // page_size if page_size else 1,
+            "stats": {
+                "finalized": finalized_count,
+                "natural_accidental": natural_count,
+                "suspicious_homicidal": homicide_count,
+                "drafts": draft_count,
+                "total": total_count
+            }
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 9. POST /finalize — Finalize Inquest Report
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.post("/finalize")
+async def finalize_inquest(request: Request, payload: Dict[str, Any]):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    inquest_id_raw = payload.get("id") or payload.get("inquest_id")
+    if not inquest_id_raw:
+        raise HTTPException(status_code=400, detail="id is required")
+
+    try:
+        inquest_id = uuid.UUID(str(inquest_id_raw))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid inquest ID")
+
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(select(Inquest).where(Inquest.id == inquest_id))
+        inquest = res.scalar_one_or_none()
+        if not inquest:
+            raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        # Idempotent check: if already finalized with ref number, return directly
+        if inquest.status == "finalized" and inquest.inquest_ref_no:
+            return {
+                "status": "success",
+                "inquest_ref_no": inquest.inquest_ref_no,
+                "id": str(inquest.id),
+                "message": f"Inquest report finalized: {inquest.inquest_ref_no}"
+            }
+
+        # Generate reference number
+        crime_no = inquest.crime_number or "0"
+        crime_yr = inquest.crime_year or datetime.now().year
+        count_result = await session.execute(
+            select(func.count(Inquest.id)).where(
+                Inquest.crime_number == crime_no,
+                Inquest.crime_year == crime_yr,
+                Inquest.status == "finalized"
+            )
+        )
+        existing_count = count_result.scalar() or 0
+        seq = existing_count + 1
+        ref_no = f"INQ/{crime_no}/{crime_yr}/{seq}"
+
+        # Promote audio from TEMP_DIR to STORAGE_INQUEST_DIR for permanent storage
+        if inquest.audio_path:
+            clean_name = os.path.basename(str(inquest.audio_path).split("?")[0])
+            base_no_ext, ext = os.path.splitext(clean_name)
+            mp3_name = f"{base_no_ext}.mp3" if ext.lower() == ".wav" else clean_name
+            temp_mp3 = os.path.join(TEMP_DIR, mp3_name)
+            temp_wav = os.path.join(TEMP_DIR, clean_name)
+            perm_mp3 = os.path.join(STORAGE_INQUEST_DIR, mp3_name)
+
+            if os.path.exists(temp_mp3):
+                shutil.copy2(temp_mp3, perm_mp3)
+                try:
+                    os.remove(temp_mp3)
+                except Exception:
+                    pass
+                inquest.audio_path = f"/api/v1/inquest/audio/{mp3_name}"
+            elif os.path.exists(temp_wav) and not os.path.exists(perm_mp3):
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_wav, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", perm_mp3]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+                inquest.audio_path = f"/api/v1/inquest/audio/{mp3_name}"
+
+            if os.path.exists(temp_wav):
+                try:
+                    os.remove(temp_wav)
+                except Exception:
+                    pass
+
+        inquest.inquest_ref_no = ref_no
+        inquest.status = "finalized"
+        inquest.draft_step = 6
+        inquest.updated_at = now_ist_naive()
+
+        await session.commit()
+        await session.refresh(inquest)
+
+        return {
+            "status": "success",
+            "inquest_ref_no": ref_no,
+            "id": str(inquest.id),
+            "message": f"Inquest report finalized: {ref_no}"
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 10. GET /{id}/pdf & /pdf/{id} — Generate & Stream Form 145 PDF
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/{id}/pdf")
+@router.get("/pdf/{id}")
+async def stream_inquest_pdf(id: str, request: Request):
+    user = get_current_user(request)
+    id_clean = id.strip()
+
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id_clean)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        inquest = None
+        if rec_id:
+            res = await session.execute(
+                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.id == rec_id)
+            )
+            inquest = res.scalar_one_or_none()
+        
+        if not inquest:
+            res = await session.execute(
+                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.inquest_ref_no == id_clean)
+            )
+            inquest = res.scalar_one_or_none()
+
+        if not inquest:
+            raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        # Build PDF payload
+        panchas_list = []
+        for pc in (inquest.panchas or []):
+            panchas_list.append({
+                "panch_order": pc.panch_order,
+                "full_name": pc.full_name,
+                "father_name": pc.father_name,
+                "age": pc.age,
+                "caste": pc.caste,
+                "occupation": pc.occupation,
+                "address": pc.address,
+                "mobile_number": pc.mobile_number
+            })
+
+        # Resolve district if empty on inquest record
+        effective_district = inquest.district or ""
+        if not effective_district:
+            if inquest.station_id:
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == inquest.station_id))
+                st_obj = st_res.scalar_one_or_none()
+                if st_obj and st_obj.district:
+                    effective_district = st_obj.district
+            elif inquest.police_station_name:
+                st_res = await session.execute(
+                    select(PoliceStation).where(
+                        (PoliceStation.station_name == inquest.police_station_name) |
+                        (PoliceStation.station_name.ilike(f"%{inquest.police_station_name}%"))
+                    ).limit(1)
+                )
+                st_obj = st_res.scalars().first()
+                if st_obj and st_obj.district:
+                    effective_district = st_obj.district
+            if not effective_district and user:
+                effective_district = user.get("districtKn") or user.get("district") or ""
+        effective_district = resolve_district_kn(effective_district)
+
+        pdf_data = {
+            "type": "inquest",
+            "data": {
+                "crime_number": inquest.crime_number,
+                "crime_year": inquest.crime_year,
+                "udr_number": inquest.udr_number,
+                "police_station_name": inquest.police_station_name,
+                "district": effective_district,
+                "sub_division": inquest.sub_division or "",
+                "sections_of_law": inquest.sections_of_law,
+                "inspection_date": inquest.inspection_date.strftime("%d-%m-%Y") if inquest.inspection_date else "",
+                "start_time": inquest.start_time.strftime("%I:%M %p") if inquest.start_time else "",
+                "end_time": inquest.end_time.strftime("%I:%M %p") if inquest.end_time else "",
+                "io_name": inquest.io_name or "",
+                "io_designation": inquest.io_designation or "",
+                "inquest_ref_no": inquest.inquest_ref_no or "",
+                "letter_language": inquest.letter_language or "kn",
+                "deceased_name": inquest.deceased_name or "",
+                "deceased_gender": inquest.deceased_gender or "",
+                "deceased_age": inquest.deceased_age,
+                "deceased_caste": inquest.deceased_caste or "",
+                "deceased_father_husband": inquest.deceased_father_husband or "",
+                "deceased_address": inquest.deceased_address or "",
+                "deceased_occupation": inquest.deceased_occupation or "",
+                "deceased_count": inquest.deceased_count or 1,
+                "form_145_data": inquest.form_145_data or {},
+                "panchas": panchas_list,
+                "status": inquest.status
+            }
+        }
+
+    # Call PDF service
+    pdf_url = get_pdf_endpoint()
+    headers = {"Content-Type": "application/json", "x-internal-key": os.getenv("PDF_INTERNAL_KEY", "kavach_pdf_dev_key_2026")}
+
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(pdf_url, json=pdf_data, headers=headers)
+            if resp.status_code != 200:
+                logger.error(f"PDF service error: {resp.status_code} — {resp.text[:500]}")
+                raise HTTPException(status_code=502, detail="PDF generation failed")
+
+            return StreamingResponse(
+                iter([resp.content]),
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'inline; filename="Inquest_{inquest.crime_number}_{inquest.crime_year}.pdf"',
+                    "Cache-Control": "no-cache"
+                }
+            )
+    except httpx.ConnectError:
+        raise HTTPException(status_code=503, detail="PDF service unavailable")
+    except Exception as e:
+        logger.error(f"PDF generation error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 11. GET /{id} — Get Single Inquest Record
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/{id}")
+async def get_inquest_record(request: Request, id: str):
+    user = get_current_user(request)
+
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id)
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(
+                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.id == rec_id)
+            )
+        else:
+            res = await session.execute(
+                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.inquest_ref_no == id)
+            )
+        r = res.scalar_one_or_none()
+        if not r:
+            raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        panchas_list = []
+        for pc in (r.panchas or []):
+            if pc.full_name and str(pc.full_name).strip():
+                panchas_list.append({
+                    "panch_order": pc.panch_order,
+                    "full_name": pc.full_name,
+                    "father_name": pc.father_name,
+                    "age": pc.age,
+                    "caste": pc.caste,
+                    "occupation": pc.occupation,
+                    "address": pc.address,
+                    "mobile_number": pc.mobile_number
+                })
+
+        # Auto-heal panchas if missing in DB but Q1 was extracted by AI
+        if not panchas_list:
+            q1_text = (r.form_145_data or {}).get("q1")
+            if q1_text and "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" not in str(q1_text):
+                parsed = parse_q1_panchas(str(q1_text))
+                if parsed:
+                    for p_data in parsed:
+                        if p_data.get("full_name"):
+                            panch = InquestPanch(
+                                id=uuid.uuid4(),
+                                inquest_id=r.id,
+                                panch_order=p_data.get("panch_order", len(panchas_list) + 1),
+                                full_name=str(p_data.get("full_name", "")).strip(),
+                                father_name=str(p_data.get("father_name", "")).strip() if p_data.get("father_name") else None,
+                                age=int(p_data.get("age", 0)) if p_data.get("age") else 0,
+                                caste=str(p_data.get("caste", "")).strip() if p_data.get("caste") else None,
+                                occupation=str(p_data.get("occupation", "")).strip() if p_data.get("occupation") else None,
+                                address=str(p_data.get("address", "")).strip() if p_data.get("address") else "",
+                                mobile_number=str(p_data.get("mobile_number", "")).strip() if p_data.get("mobile_number") else None,
+                            )
+                            session.add(panch)
+                            panchas_list.append(p_data)
+                    await session.commit()
+
+        effective_dist = r.district or ""
+        if not effective_dist:
+            if r.station_id:
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == r.station_id))
+                st_obj = st_res.scalar_one_or_none()
+                if st_obj and st_obj.district:
+                    effective_dist = st_obj.district
+            elif r.police_station_name:
+                st_res = await session.execute(
+                    select(PoliceStation).where(
+                        (PoliceStation.station_name == r.police_station_name) |
+                        (PoliceStation.station_name.ilike(f"%{r.police_station_name}%"))
+                    ).limit(1)
+                )
+                st_obj = st_res.scalars().first()
+                if st_obj and st_obj.district:
+                    effective_dist = st_obj.district
+            if not effective_dist and user:
+                effective_dist = user.get("districtKn") or user.get("district") or ""
+        effective_dist = resolve_district_kn(effective_dist)
+
+        return {
+            "id": str(r.id),
+            "inquest_ref_no": r.inquest_ref_no,
+            "case_ref_no": r.case_ref_no,
+            "crime_number": r.crime_number,
+            "crime_year": r.crime_year,
+            "udr_number": r.udr_number,
+            "police_station_name": r.police_station_name,
+            "district": effective_dist,
+            "sub_division": r.sub_division,
+            "sections_of_law": r.sections_of_law,
+            "inspection_date": r.inspection_date.isoformat() if r.inspection_date else None,
+            "start_time": r.start_time.strftime("%I:%M %p") if r.start_time else None,
+            "end_time": r.end_time.strftime("%I:%M %p") if r.end_time else None,
+            "io_name": r.io_name,
+            "io_designation": r.io_designation,
+            "deceased_name": r.deceased_name,
+            "deceased_gender": r.deceased_gender,
+            "deceased_age": r.deceased_age,
+            "deceased_caste": r.deceased_caste,
+            "deceased_father_husband": r.deceased_father_husband,
+            "deceased_address": r.deceased_address,
+            "deceased_occupation": r.deceased_occupation,
+            "deceased_count": r.deceased_count,
+            "complainant_name": r.complainant_name,
+            "raw_transcript_text": r.raw_transcript_text,
+            "audio_path": r.audio_path,
+            "form_145_data": r.form_145_data or {},
+            "status": r.status,
+            "draft_step": r.draft_step,
+            "letter_language": r.letter_language,
+            "supporting_documents": r.supporting_documents or [],
+            "panchas": panchas_list,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "updated_at": r.updated_at.isoformat() if r.updated_at else None
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 12. DELETE /{id:path} — Delete Inquest Record (by UUID or Reference No)
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.delete("/{id:path}")
+async def delete_inquest_record(request: Request, id: str):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(id.strip())
+    except Exception:
+        pass
+
+    async with AsyncSessionLocal() as session:
+        if rec_id:
+            res = await session.execute(select(Inquest).where(Inquest.id == rec_id))
+        else:
+            res = await session.execute(select(Inquest).where(Inquest.inquest_ref_no == id.strip()))
+        inquest = res.scalar_one_or_none()
+        if not inquest:
+            raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        await session.delete(inquest)
+        await session.commit()
+
+        return {"status": "success", "message": "Inquest record deleted successfully"}

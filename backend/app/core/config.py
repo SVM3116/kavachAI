@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     BACKEND_HOST: str = Field(default_factory=lambda: os.getenv("BACKEND_HOST", "0.0.0.0"))
     PDF_SERVICE_PORT: int = Field(default_factory=lambda: int(os.getenv("PDF_SERVICE_PORT", "3001")))
     PDF_SERVICE_URL: str = Field(default_factory=lambda: os.getenv("PDF_SERVICE_URL", f"http://localhost:{os.getenv('PDF_SERVICE_PORT', '3001')}/generate-pdf"))
+    PDF_INTERNAL_KEY: str = Field(default_factory=lambda: os.getenv("PDF_INTERNAL_KEY", "kavach_pdf_dev_key_2026"))
 
     # ── Storage (GCS for production, local disk for development) ────────────
     GCS_BUCKET_NAME: str = Field(default="")

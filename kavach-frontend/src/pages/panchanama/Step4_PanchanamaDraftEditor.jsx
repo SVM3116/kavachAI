@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
+import { CustomDatePicker } from '../../components/common/CustomDatePicker';
+import { CustomTimePicker } from '../../components/common/CustomTimePicker';
 import {
   AlertCircle, ArrowLeft, ArrowRight, CheckCircle, Edit3, Mic, Save,
   FileText, Loader2, MapPin, Users, Calendar, Clock, Building, Plus, Trash2, Shield, Smartphone, Car, Package
@@ -572,31 +574,31 @@ export const Step4_PanchanamaDraftEditor = ({
       kn: 'ಸ್ಥಳ ಪಂಚನಾಮೆ',
       en: 'SPOT PANCHANAMA',
       section: 'Sec 176 BNSS / Sec 100 CrPC',
-      card4Title: '೪. ಸ್ಥಳದ ಪರಿಶೀಲನೆ ಹಾಗೂ ಚಕ್‌ಬಂದಿ (Spot Dimensions & Boundaries)'
+      card4Title: '4. ಸ್ಥಳದ ಪರಿಶೀಲನೆ ಹಾಗೂ ಚಕ್‌ಬಂದಿ (Spot Dimensions & Boundaries)'
     },
     seizure_panchanama: {
       kn: 'ವಾಹನ ಜಪ್ತಿ ಪಂಚನಾಮೆ',
       en: 'VEHICLE SEIZURE PANCHANAMA',
       section: 'Sec 105 BNSS / Sec 102 CrPC',
-      card4Title: '೪. ವಾಹನದ ತಾಂತ್ರಿಕ ಹಾಗೂ ನೋಂದಣಿ ವಿವರ (Vehicle Specifications)'
+      card4Title: '4. ವಾಹನದ ತಾಂತ್ರಿಕ ಹಾಗೂ ನೋಂದಣಿ ವಿವರ (Vehicle Specifications)'
     },
     search_raid_panchanama: {
       kn: 'ಶೋಧನಾ ಹಾಗೂ ಜಪ್ತಿ ಪಂಚನಾಮೆ',
       en: 'SEARCH & RECOVERY PANCHANAMA',
       section: 'Sec 103, 105 & 185 BNSS',
-      card4Title: '೪. ಜಪ್ತು ಮಾಡಿದ ಸ್ವತ್ತುಗಳ ಪಟ್ಟಿ (Seized Articles Inventory)'
+      card4Title: '4. ಜಪ್ತು ಮಾಡಿದ ಸ್ವತ್ತುಗಳ ಪಟ್ಟಿ (Seized Articles Inventory)'
     },
     digital_panchanama: {
       kn: 'ಡಿಜಿಟಲ್ ಸಾಕ್ಷ್ಯ ಜಪ್ತಿ ಪಂಚನಾಮೆ',
       en: 'DIGITAL EVIDENCE SEIZURE PANCHANAMA',
       section: 'Sec 63 BSA & 105 BNSS',
-      card4Title: '೪. ಡಿಜಿಟಲ್ ಹಾಗೂ ವಿಧಿವಿಜ್ಞಾನ ವಿವರಗಳು (Hardware & Forensic Technical Specs)'
+      card4Title: '4. ಡಿಜಿಟಲ್ ಹಾಗೂ ವಿಧಿವಿಜ್ಞಾನ ವಿವರಗಳು (Hardware & Forensic Technical Specs)'
     },
     property_release_panchanama: {
       kn: 'ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಪಂಚನಾಮೆ',
       en: 'PROPERTY RELEASE / SUPURDNAMA PANCHANAMA',
       section: 'Sec 497 / 503 BNSS',
-      card4Title: '೪. ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಹಾಗೂ ಸುಪರ್ದನಾಮಾ ವಿವರ (Property Handover & Supurdnama)'
+      card4Title: '4. ಮುದ್ದೇಮಾಲು ಬಿಡುಗಡೆ ಹಾಗೂ ಸುಪರ್ದನಾಮಾ ವಿವರ (Property Handover & Supurdnama)'
     }
   };
 
@@ -798,7 +800,7 @@ export const Step4_PanchanamaDraftEditor = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
               <Building size={16} style={{ color: 'var(--color-saffron)' }} />
               <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                ೧. {language === 'kn' ? 'ಮೊಕದ್ದಮೆ ವಿವರ ಹಾಗೂ ಸಮಯ' : 'Docket & Timings'}
+                1. {language === 'kn' ? 'ಮೊಕದ್ದಮೆ ವಿವರ ಹಾಗೂ ಸಮಯ' : 'Docket & Timings'}
               </h4>
             </div>
 
@@ -814,11 +816,11 @@ export const Step4_PanchanamaDraftEditor = ({
               </div>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>ದಿನಾಂಕ (Date)</label>
-                <input
-                  type="text"
+                <CustomDatePicker
                   value={docket.inspection_date}
-                  onChange={(e) => setDocket(p => ({ ...p, inspection_date: e.target.value }))}
-                  style={{ width: '100%', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  onChange={(val) => setDocket(p => ({ ...p, inspection_date: val }))}
+                  placeholder="ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ"
+                  buttonStyle={{ height: '36px', minHeight: '36px', padding: '4px 8px', fontSize: '12.5px' }}
                 />
               </div>
             </div>
@@ -836,24 +838,22 @@ export const Step4_PanchanamaDraftEditor = ({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>ಪ್ರಾರಂಭಿಸಿದ ಸಮಯ (Start Time)</label>
-                <input
-                  id="start-time-input"
-                  type="text"
+                <CustomTimePicker
                   value={docket.start_time}
-                  placeholder="ಉದಾ: 10:00 AM"
-                  onChange={(e) => setDocket(p => ({ ...p, start_time: e.target.value }))}
-                  style={{ width: '100%', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  format="12h"
+                  placeholder="10:00 AM"
+                  onChange={(val) => setDocket(p => ({ ...p, start_time: val }))}
+                  buttonStyle={{ height: '36px', minHeight: '36px', padding: '4px 8px', fontSize: '12.5px' }}
                 />
               </div>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>ಮುಕ್ತಾಯದ ಸಮಯ (End Time)</label>
-                <input
-                  id="end-time-input"
-                  type="text"
+                <CustomTimePicker
                   value={docket.end_time}
-                  placeholder="ಉದಾ: 11:30 AM"
-                  onChange={(e) => setDocket(p => ({ ...p, end_time: e.target.value }))}
-                  style={{ width: '100%', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  format="12h"
+                  placeholder="11:30 AM"
+                  onChange={(val) => setDocket(p => ({ ...p, end_time: val }))}
+                  buttonStyle={{ height: '36px', minHeight: '36px', padding: '4px 8px', fontSize: '12.5px' }}
                 />
               </div>
             </div>
@@ -1003,14 +1003,14 @@ export const Step4_PanchanamaDraftEditor = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
               <Users size={16} style={{ color: 'var(--color-saffron)' }} />
               <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                ೨. {language === 'kn' ? 'ಹಾಜರಿದ್ದ ಪಂಚರ ವಿವರ' : 'Panch Witnesses'}
+                2. {language === 'kn' ? 'ಹಾಜರಿದ್ದ ಪಂಚರ ವಿವರ' : 'Panch Witnesses'}
               </h4>
             </div>
 
             {/* Panch 1 */}
             <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', marginBottom: '10px', border: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', display: 'block', marginBottom: '6px' }}>
-                ಪಂಚರು - ೧ (Panch 1):
+                ಪಂಚರು - 1 (Panch 1):
               </span>
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '8px', marginBottom: '6px' }}>
                 <input
@@ -1064,7 +1064,7 @@ export const Step4_PanchanamaDraftEditor = ({
             {/* Panch 2 */}
             <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', display: 'block', marginBottom: '6px' }}>
-                ಪಂಚರು - ೨ (Panch 2):
+                ಪಂಚರು - 2 (Panch 2):
               </span>
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '8px', marginBottom: '6px' }}>
                 <input
@@ -1122,7 +1122,7 @@ export const Step4_PanchanamaDraftEditor = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <FileText size={16} style={{ color: 'var(--color-saffron)' }} />
                 <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                  ೩. {language === 'kn' ? 'ಪ್ರಾರಂಭಿಕ ನಿವೇದನೆ' : 'Statutory Invocation & Notice'}
+                  3. {language === 'kn' ? 'ಪ್ರಾರಂಭಿಕ ನಿವೇದನೆ' : 'Statutory Invocation & Notice'}
                 </h4>
               </div>
             </div>
@@ -1156,7 +1156,7 @@ export const Step4_PanchanamaDraftEditor = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <MapPin size={16} style={{ color: 'var(--color-saffron)' }} />
                 <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                  ೪. {language === 'kn' ? 'ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಭೌತಿಕ ಲಕ್ಷಣಗಳು & ಚತುಸ್ಸೀಮೆಗಳು' : 'Scene Forensics & Boundaries'}
+                  4. {language === 'kn' ? 'ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಭೌತಿಕ ಲಕ್ಷಣಗಳು & ಚತುಸ್ಸೀಮೆಗಳು' : 'Scene Forensics & Boundaries'}
                 </h4>
               </div>
             </div>
@@ -1221,7 +1221,7 @@ export const Step4_PanchanamaDraftEditor = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
               <Shield size={16} style={{ color: 'var(--color-saffron)' }} />
               <h4 style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-                ೫. {language === 'kn' ? 'ಮುಕ್ತಾಯ ಹಾಗೂ ಓದಿ ಹೇಳಿದ ಹೇಳಿಕೆ' : 'Concluding Statement'}
+                5. {language === 'kn' ? 'ಮುಕ್ತಾಯ ಹಾಗೂ ಓದಿ ಹೇಳಿದ ಹೇಳಿಕೆ' : 'Concluding Statement'}
               </h4>
             </div>
 
@@ -1410,7 +1410,7 @@ export const Step4_PanchanamaDraftEditor = ({
                       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
                     }}
                   >
-                    ೧) _______________________ ({panchas[0]?.full_name || 'ಪಂಚ ೧'})
+                    1) _______________________ ({panchas[0]?.full_name || 'ಪಂಚ 1'})
                   </div>
                   <div
                     style={{ cursor: 'pointer' }}
@@ -1420,7 +1420,7 @@ export const Step4_PanchanamaDraftEditor = ({
                       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
                     }}
                   >
-                    ೨) _______________________ ({panchas[1]?.full_name || 'ಪಂಚ ೨'})
+                    2) _______________________ ({panchas[1]?.full_name || 'ಪಂಚ 2'})
                   </div>
                 </div>
 

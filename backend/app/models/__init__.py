@@ -11,6 +11,10 @@ from app.models.panchanama_models import (
     Panchanama,
     PanchanamaPanch
 )
+from app.models.inquest_models import (
+    Inquest,
+    InquestPanch
+)
 
 __all__ = [
     "Base",
@@ -21,5 +25,7 @@ __all__ = [
     "RolePermission",
     "DashboardStatistics",
     "Panchanama",
-    "PanchanamaPanch"
+    "PanchanamaPanch",
+    "Inquest",
+    "InquestPanch"
 ]

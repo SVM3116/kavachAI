@@ -177,7 +177,7 @@ export const Step1_CaseAndTypeSelector = ({
               <Link2 size={18} />
             </div>
             <h2 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
-              {language === 'kn' ? '೧. ಪ್ರಕರಣ ಜೋಡಣೆ ಹಾಗೂ ಪಂಚನಾಮೆ ವಿಧ' : '1. Case Linkage & Panchanama Type'}
+              {language === 'kn' ? '1. ಪ್ರಕರಣ ಜೋಡಣೆ ಹಾಗೂ ಪಂಚನಾಮೆ ವಿಧ' : '1. Case Linkage & Panchanama Type'}
             </h2>
           </div>
           <p style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', margin: '4px 0 0 40px' }}>

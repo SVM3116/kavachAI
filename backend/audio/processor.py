@@ -229,3 +229,30 @@ def clean_audio_file(file_path: str) -> str:
                 return input_wav
         return abs_path
 
+
+def convert_to_mp3(input_path: str, output_path: str = None) -> str:
+    """
+    Converts any audio/video container (MP4, M4A, WAV, WEBM, OGG, etc.) to 128kbps MP3.
+    Ensures video streams are stripped (-vn) so that Gemini or web players receive pure audio.
+    Returns the path to the converted MP3 file.
+    """
+    import tempfile
+    abs_input = os.path.abspath(input_path)
+    if not os.path.exists(abs_input):
+        raise FileNotFoundError(f"Input file not found for MP3 conversion: {abs_input}")
+
+    if output_path is None:
+        temp_dir = tempfile.gettempdir()
+        output_path = os.path.join(temp_dir, f"converted_{uuid.uuid4().hex}.mp3")
+
+    cmd = [
+        FFMPEG_PATH, "-y", "-i", abs_input,
+        "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k",
+        output_path
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    if res.returncode != 0 or not os.path.exists(output_path) or os.path.getsize(output_path) < 100:
+        raise RuntimeError(f"FFmpeg MP3 conversion failed: {res.stderr[:300]}")
+
+    return output_path
+

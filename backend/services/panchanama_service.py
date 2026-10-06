@@ -236,7 +236,7 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
     model_name = "gemini-3.5-flash"
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
     
-    cfg = types.GenerateContentConfig(temperature=0.0)
+    cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=65536)
     if system_instruction:
         cfg.system_instruction = system_instruction
     if json_mode:

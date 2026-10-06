@@ -31,6 +31,8 @@ const DeveloperPanel = safeLazy(() => import('./pages/dashboard/DeveloperPanel')
 const ComplaintModule = safeLazy(() => import('./pages/modules/ComplaintModule').then(m => ({ default: m.ComplaintModule })));
 const PanchanamaModule = safeLazy(() => import('./pages/panchanama/PanchanamaModule').then(m => ({ default: m.PanchanamaModule })));
 const PanchanamaRegistryPage = safeLazy(() => import('./pages/panchanama/PanchanamaRegistryPage').then(m => ({ default: m.PanchanamaRegistryPage })));
+const InquestModule = safeLazy(() => import('./pages/inquest/InquestModule').then(m => ({ default: m.InquestModule })));
+const InquestRegistryPage = safeLazy(() => import('./pages/inquest/InquestRegistryPage').then(m => ({ default: m.InquestRegistryPage })));
 const ComplaintRegistryPage = safeLazy(() => import('./pages/ComplaintRegistryPage').then(m => ({ default: m.ComplaintRegistryPage })));
 const RegisterPage = safeLazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
 const PrivacyPolicyPage = safeLazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
@@ -285,6 +287,32 @@ export const App = () => {
             element={
               <ProtectedRoute requiredPermission="canAccessPanchanama">
                 <PanchanamaRegistryPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          {/* ── Inquest Module Routes ─────────────────────────────────────── */}
+          <Route
+            path="/inquest/*"
+            element={
+              <ProtectedRoute requiredPermission="canAccessPanchanama">
+                <InquestModule />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inquest-registry"
+            element={
+              <ProtectedRoute requiredPermission="canAccessPanchanama">
+                <InquestRegistryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inquest-registry/:id"
+            element={
+              <ProtectedRoute requiredPermission="canAccessPanchanama">
+                <InquestRegistryPage />
               </ProtectedRoute>
             }
           />

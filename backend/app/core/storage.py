@@ -155,13 +155,13 @@ class StorageManager:
         # Check SHA-256 storage directory across subfolders
         if len(filename.split(".")[0]) == 64:
             prefix = filename[:2]
-            for subfolder in ["audio", "documents", "images", "videos"]:
+            for subfolder in ["complaint", "panchanama", "inquest", "audio", "documents", "images", "videos"]:
                 sha_path = os.path.join(cls.BASE_STORAGE_DIR, subfolder, "sha256", prefix, filename)
                 if os.path.exists(sha_path):
                     return sha_path
 
         # Subfolder direct fallback check
-        for subfolder in ["audio", "documents", "images", "videos"]:
+        for subfolder in ["complaint", "panchanama", "inquest", "audio", "documents", "images", "videos"]:
             legacy_path = os.path.join(cls.BASE_STORAGE_DIR, subfolder, filename)
             if os.path.exists(legacy_path):
                 return legacy_path

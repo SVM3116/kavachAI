@@ -87,7 +87,7 @@ jobs:
             --timeout=300 \
             --set-secrets="DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest" \
             --add-cloudsql-instances="${{ env.PROJECT_ID }}:${{ env.REGION }}:kavachai-db-instance" \
-            --set-env-vars="ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=*,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587" \
+            --set-env-vars="ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=https://kavachai-909207859646.asia-south1.run.app,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,PDF_INTERNAL_KEY=kavach_pdf_prod_8f3a9b2c1d4e5f6a,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587" \
             --quiet
 
       - name: Get Live URL

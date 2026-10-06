@@ -4,4 +4,5 @@ from .processor import (
     chunk_audio,
     cleanup_chunks,
     clean_audio_file,
+    convert_to_mp3,
 )

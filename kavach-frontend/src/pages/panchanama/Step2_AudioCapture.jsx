@@ -4,6 +4,7 @@ import { Mic, Upload, Square, FileAudio, Trash2, ArrowLeft, SlidersHorizontal, C
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { PoliceWorkstationLoading } from '../../components/common/PoliceWorkstationLoading';
+import { formatAudioDisplayName } from '../../utils/audioUtils';
 
 // Audio URL Resolver (matches Complaint Module AudioCapture)
 const resolveAudioUrl = (url) => {
@@ -23,15 +24,17 @@ const resolveAudioUrl = (url) => {
 
 // Exact Audio Statement Player Component matching Complaint Module AudioCapture.jsx
 const CustomAudioPlayer = ({ url, fileName, fileSize, cleaningDone }) => {
+  const { language } = useLanguage();
+  const audioRef = useRef(null);
   const resolvedSrc = resolveAudioUrl(url);
+
   return (
     <div style={{
       background: '#ffffff',
       border: '1px solid var(--color-border)',
       borderRadius: '12px',
       padding: '1.25rem 1.5rem',
-      boxShadow: 'var(--box-shadow-subtle)',
-      width: '100%',
+      marginBottom: '1.25rem',
       boxSizing: 'border-box'
     }}>
       {/* Player Header Info */}
@@ -42,7 +45,7 @@ const CustomAudioPlayer = ({ url, fileName, fileSize, cleaningDone }) => {
           </div>
           <div>
             <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--color-navy)' }}>
-              {fileName || 'recorded_statement.wav'}
+              {formatAudioDisplayName(fileName, 'panchanama')}
             </div>
             <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
               {fileSize ? `${(fileSize / (1024 * 1024)).toFixed(2)} MB` : '16kHz PCM Audio'}
@@ -250,7 +253,7 @@ export const Step2_AudioCapture = ({
           'Content-Type': 'multipart/form-data',
           Authorization: token ? `Bearer ${token}` : ''
         },
-        timeout: 180000
+        timeout: 600000
       });
       if (prepResp.data && prepResp.data.status === 'success') {
         const mp3ProxyPath = prepResp.data.preview_audio_path;
@@ -289,7 +292,7 @@ export const Step2_AudioCapture = ({
           'Content-Type': 'multipart/form-data',
           Authorization: token ? `Bearer ${token}` : ''
         },
-        timeout: 180000
+        timeout: 600000
       });
       if (response.data && response.data.status === 'success') {
         const wavPath = response.data.cleaned_audio_path;   // WAV → transcription
@@ -336,7 +339,7 @@ export const Step2_AudioCapture = ({
             'Content-Type': 'multipart/form-data',
             Authorization: token ? `Bearer ${token}` : ''
           },
-          timeout: 180000
+          timeout: 600000
         });
         if (prepResp.data && prepResp.data.status === 'success') {
           finalCleanedPath = prepResp.data.cleaned_audio_path;
@@ -368,7 +371,7 @@ export const Step2_AudioCapture = ({
           'Content-Type': 'multipart/form-data',
           Authorization: token ? `Bearer ${token}` : ''
         },
-        timeout: 180000
+        timeout: 600000
       });
 
       if (response.data && response.data.status === 'success') {
@@ -394,7 +397,7 @@ export const Step2_AudioCapture = ({
       console.error('Statement transcription failed:', err);
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       const errorMsg = isTimeout
-        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು 3 ನಿಮಿಷಗಳಿಗಿಂತ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Server taking longer than expected (3m timeout). Please click to retry.')
+        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ (10 ನಿಮಿಷ ಮೀರಿದೆ). ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Server taking longer than expected (10m timeout). Please click to retry.')
         : (err.response?.data?.detail || err.message);
       setError(language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲು ವಿಫಲವಾಗಿದೆ: ' + errorMsg : 'Transcription failed: ' + errorMsg);
     } finally {
@@ -407,9 +410,9 @@ export const Step2_AudioCapture = ({
       
       {/* ── Rich Loading Modals from Complaint Module ────────────────────── */}
       {isPreprocessing ? (
-        <PoliceWorkstationLoading mode="audio" audioUrl={audioUrl} />
+        <PoliceWorkstationLoading mode="audio" />
       ) : processing ? (
-        <PoliceWorkstationLoading mode="transcription" audioUrl={audioUrl} />
+        <PoliceWorkstationLoading mode="transcription" />
       ) : (
         <>
           {/* Error Alert Box */}
@@ -546,7 +549,7 @@ export const Step2_AudioCapture = ({
               {/* CustomAudioPlayer component identical to Complaint Module */}
               <CustomAudioPlayer
                 url={audioUrl}
-                fileName={audioFile?.name || 'recorded_statement.wav'}
+                fileName={audioFile?.name || 'panchanama_statement.wav'}
                 fileSize={audioFile?.size || null}
                 cleaningDone={cleaningDone}
               />

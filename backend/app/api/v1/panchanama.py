@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 import json
 import logging
@@ -66,16 +67,7 @@ def get_current_user(request: Request) -> Optional[dict]:
         token = request.query_params.get("token") or request.cookies.get("kavach_token") or request.cookies.get("token")
 
     if not token:
-        # Resilient fallback for local officer session
-        return {
-            "id": "1000002",
-            "user_id": "1000002",
-            "kgid": "KGID-1000002",
-            "full_name": "NIRANJAN",
-            "role": "station_officer",
-            "station": "APMC",
-            "station_code": "BGM-APMC-002"
-        }
+        return None
     try:
         from app.core.security import decode_access_token
         decoded = decode_access_token(token, settings.SECRET_KEY)
@@ -83,26 +75,9 @@ def get_current_user(request: Request) -> Optional[dict]:
             uid = decoded.get("sub") or decoded.get("id") or decoded.get("user_id")
             decoded["id"] = str(uid) if uid else None
             decoded["user_id"] = decoded["id"]
-            return decoded
-        return {
-            "id": "1000002",
-            "user_id": "1000002",
-            "kgid": "KGID-1000002",
-            "full_name": "NIRANJAN",
-            "role": "station_officer",
-            "station": "APMC",
-            "station_code": "BGM-APMC-002"
-        }
+        return decoded
     except Exception:
-        return {
-            "id": "1000002",
-            "user_id": "1000002",
-            "kgid": "KGID-1000002",
-            "full_name": "NIRANJAN",
-            "role": "station_officer",
-            "station": "APMC",
-            "station_code": "BGM-APMC-002"
-        }
+        return None
 
 
 # ── Pydantic Request Models ───────────────────────────────────────────────────
@@ -398,13 +373,13 @@ async def preprocess_panchanama_audio(
             )
             latency = time.time() - start_time
             wav_filename = f"PANCHANAMA_ENHANCED_{unique_id}.wav"
-            wav_local = os.path.join(STORAGE_PANCHANAMA_DIR, wav_filename)
+            wav_local = os.path.join(TEMP_DIR, wav_filename)
             src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else temp_path
             shutil.copy2(src, wav_local)
 
             # MP3 for preview
             mp3_filename = f"PANCHANAMA_ENHANCED_{unique_id}.mp3"
-            mp3_local = os.path.join(STORAGE_PANCHANAMA_DIR, mp3_filename)
+            mp3_local = os.path.join(TEMP_DIR, mp3_filename)
             ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
             _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
 
@@ -421,9 +396,9 @@ async def preprocess_panchanama_audio(
                 "latency": round(latency, 2)
             }
         else:
-            # PATH B: Direct MP3 conversion
+            # PATH B: Direct MP3 conversion in TEMP_DIR
             mp3_filename = f"PANCHANAMA_ORIGINAL_{unique_id}.mp3"
-            mp3_local = os.path.join(STORAGE_PANCHANAMA_DIR, mp3_filename)
+            mp3_local = os.path.join(TEMP_DIR, mp3_filename)
             ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
             ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
             latency = time.time() - start_time
@@ -587,19 +562,29 @@ async def transcribe_panchanama_audio(
                 target_path = cp
                 break
 
-    # 3. Resolve from directly uploaded file (persist permanently in STORAGE_PANCHANAMA_DIR)
+    # 3. Resolve from directly uploaded file (store in TEMP_DIR)
     input_file = audio_file or file
     if not target_path and input_file:
         unique_id = uuid.uuid4().hex
         fname = input_file.filename or "statement.wav"
-        safe_name = f"PANCHANAMA_DIRECT_{unique_id}_{fname}"
-        perm_path = os.path.join(STORAGE_PANCHANAMA_DIR, safe_name)
+        ext = os.path.splitext(fname)[1].lower()
+        temp_input = os.path.join(TEMP_DIR, f"panch_direct_{unique_id}{ext}")
         contents = await input_file.read()
         if len(contents) > 0:
-            with open(perm_path, "wb") as f:
+            with open(temp_input, "wb") as f:
                 f.write(contents)
-            target_path = perm_path
-            cleaned_audio_path = f"/api/v1/panchanama/audio/{safe_name}"
+            
+            if ext == ".wav":
+                target_path = temp_input
+                cleaned_audio_path = f"/api/v1/panchanama/audio/{os.path.basename(temp_input)}"
+            else:
+                # Compulsorily convert non-WAV to 128k MP3 in TEMP_DIR
+                mp3_name = f"PANCHANAMA_DIRECT_{unique_id}.mp3"
+                mp3_temp = os.path.join(TEMP_DIR, mp3_name)
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_input, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+                target_path = mp3_temp if os.path.exists(mp3_temp) else temp_input
+                cleaned_audio_path = f"/api/v1/panchanama/audio/{os.path.basename(target_path)}"
             should_cleanup = False
 
     if not target_path or not os.path.exists(target_path):
@@ -614,14 +599,39 @@ async def transcribe_panchanama_audio(
         chosen_model = "gemini-3.5-flash"
 
     try:
-        transcript, latency = transcribe_audio_gemini_sync(
-            api_key=api_key,
-            file_path=target_path,
-            model_name=chosen_model,
-            language=transcription_language or "kn"
+        loop = asyncio.get_running_loop()
+        transcript, latency = await loop.run_in_executor(
+            None,
+            functools.partial(
+                transcribe_audio_gemini_sync,
+                api_key,
+                target_path,
+                chosen_model,
+                transcription_language or "kn"
+            )
         )
         if transcript:
             transcript = transcript.replace("**", "").replace("*", "")
+
+        # Post-transcription: If target was uncompressed WAV (e.g. DeepFilterNet),
+        # ensure compressed MP3 exists for playback/saving and delete heavy temp WAV
+        returned_audio_path = cleaned_audio_path
+        if target_path.lower().endswith(".wav"):
+            base_no_ext = os.path.splitext(os.path.basename(target_path))[0]
+            mp3_name = f"{base_no_ext}.mp3"
+            mp3_temp = os.path.join(TEMP_DIR, mp3_name)
+            if not os.path.exists(mp3_temp):
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", target_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+            
+            returned_audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
+            # Delete temporary uncompressed WAV to free disk space
+            if os.path.exists(target_path) and "temp" in target_path.lower():
+                try:
+                    os.remove(target_path)
+                    logger.info(f"Purged temporary uncompressed WAV post-transcription: {target_path}")
+                except Exception:
+                    pass
 
         return {
             "status": "success",
@@ -629,7 +639,7 @@ async def transcribe_panchanama_audio(
             "latency_seconds": round(latency, 2),
             "model": chosen_model,
             "language": transcription_language,
-            "cleaned_audio_path": cleaned_audio_path or f"/api/v1/panchanama/audio/{os.path.basename(target_path)}"
+            "cleaned_audio_path": returned_audio_path or f"/api/v1/panchanama/audio/{os.path.basename(target_path)}"
         }
     except Exception as e:
         logger.error(f"Panchanama transcription error: {e}", exc_info=True)
@@ -1381,6 +1391,33 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
                 current_record_id=p.id
             )
 
+        # Promote audio from TEMP_DIR to STORAGE_PANCHANAMA_DIR for permanent storage
+        if p.audio_path:
+            clean_name = os.path.basename(str(p.audio_path).split("?")[0])
+            base_no_ext, ext = os.path.splitext(clean_name)
+            mp3_name = f"{base_no_ext}.mp3" if ext.lower() == ".wav" else clean_name
+            temp_mp3 = os.path.join(TEMP_DIR, mp3_name)
+            temp_wav = os.path.join(TEMP_DIR, clean_name)
+            perm_mp3 = os.path.join(STORAGE_PANCHANAMA_DIR, mp3_name)
+
+            if os.path.exists(temp_mp3):
+                shutil.copy2(temp_mp3, perm_mp3)
+                try:
+                    os.remove(temp_mp3)
+                except Exception:
+                    pass
+                p.audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
+            elif os.path.exists(temp_wav) and not os.path.exists(perm_mp3):
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_wav, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", perm_mp3]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+                p.audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
+
+            if os.path.exists(temp_wav):
+                try:
+                    os.remove(temp_wav)
+                except Exception:
+                    pass
+
         p.status = "finalized"
         p.draft_step = 7
         p.updated_at = now_ist_naive()
@@ -1527,7 +1564,7 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
         target_pdf_url = get_pdf_endpoint()
         try:
             async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(target_pdf_url, json=pdf_payload)
+                resp = await client.post(target_pdf_url, json=pdf_payload, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY})
                 if resp.status_code != 200:
                     raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
 
@@ -1552,7 +1589,7 @@ async def preview_panch_notice_pdf(request: Request, payload: Dict[str, Any]):
     target_pdf_url = get_pdf_endpoint()
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(target_pdf_url, json=pdf_payload)
+            resp = await client.post(target_pdf_url, json=pdf_payload, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY})
             if resp.status_code != 200:
                 raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
 
@@ -1669,7 +1706,7 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
         target_pdf_url = get_pdf_endpoint()
         try:
             async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(target_pdf_url, json=pdf_payload)
+                resp = await client.post(target_pdf_url, json=pdf_payload, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY})
                 if resp.status_code != 200:
                     raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
 
@@ -1694,7 +1731,7 @@ async def preview_panch_consent_pdf(request: Request, payload: Dict[str, Any]):
     target_pdf_url = get_pdf_endpoint()
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(target_pdf_url, json=pdf_payload)
+            resp = await client.post(target_pdf_url, json=pdf_payload, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY})
             if resp.status_code != 200:
                 raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
 
@@ -1813,7 +1850,7 @@ async def stream_panchanama_pdf(id: str, request: Request):
         target_pdf_url = get_pdf_endpoint()
         try:
             async with httpx.AsyncClient(timeout=60.0) as client:
-                resp = await client.post(target_pdf_url, json=pdf_payload)
+                resp = await client.post(target_pdf_url, json=pdf_payload, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY})
                 if resp.status_code != 200:
                     raise HTTPException(status_code=502, detail=f"PDF rendering service error: {resp.text}")
 

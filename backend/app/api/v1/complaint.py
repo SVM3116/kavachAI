@@ -51,10 +51,14 @@ class AmendLetterPayload(BaseModel):
     model: Optional[str] = "gemini-3.5-flash"
     case_ref_no: Optional[str] = None
 
+import tempfile
 import uuid
 
-TEMP_DIR = os.path.join(os.path.dirname(settings.UPLOAD_DIR), "temp")
+TEMP_DIR = os.path.join(tempfile.gettempdir(), "kavach_audio")
 os.makedirs(TEMP_DIR, exist_ok=True)
+
+STORAGE_COMPLAINT_DIR = os.path.join(settings.UPLOAD_DIR, "complaint")
+os.makedirs(STORAGE_COMPLAINT_DIR, exist_ok=True)
 
 MAX_AUDIO_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
 
@@ -104,14 +108,14 @@ async def preprocess_audio_endpoint(
             latency = time.time() - start_time
             logger.info("Voice denoising completed", extra={"latency_sec": round(latency, 2)})
 
-            wav_filename = f"AUDIO_ENHANCED_{unique_id}.wav"
-            wav_local = os.path.join(settings.AUDIO_UPLOAD_DIR, wav_filename)
+            wav_filename = f"COMPLAINT_ENHANCED_{unique_id}.wav"
+            wav_local = os.path.join(TEMP_DIR, wav_filename)
             src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else temp_path
             shutil.copy2(src, wav_local)
 
-            # Compress WAV → MP3 for fast preview (kept in GCS temp)
-            mp3_filename = f"AUDIO_ENHANCED_{unique_id}.mp3"
-            mp3_preview_path = os.path.join(TEMP_DIR, f"preview_{unique_id}.mp3")
+            # Compress WAV → MP3 for fast preview (kept in GCS temp or local STORAGE_COMPLAINT_DIR)
+            mp3_filename = f"COMPLAINT_ENHANCED_{unique_id}.mp3"
+            mp3_preview_path = os.path.join(TEMP_DIR, mp3_filename)
             ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local,
                           "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_preview_path]
             ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
@@ -133,26 +137,18 @@ async def preprocess_audio_endpoint(
                         with open(mp3_preview_path, "rb") as mf:
                             bucket.blob(f"audio/temp/{mp3_filename}").upload_from_file(mf, content_type="audio/mpeg")
                         logger.info("Preview MP3 uploaded to GCS temp", extra={"blob": mp3_filename})
-                    # Clean up local copies
-                    for p in [wav_local, mp3_preview_path]:
-                        try:
-                            os.remove(p)
-                        except Exception:
-                            pass
-                    mp3_preview_path = None
                 except Exception as gcs_err:
                     logger.warning("GCS upload failed (will serve from local)", extra={"error": str(gcs_err)})
             else:
-                # Local dev: keep WAV and MP3 in AUDIO_UPLOAD_DIR
+                # Local dev: copy preview MP3 to STORAGE_COMPLAINT_DIR for immediate accessibility
                 if preview_mp3_ok:
-                    shutil.move(mp3_preview_path, os.path.join(settings.AUDIO_UPLOAD_DIR, mp3_filename))
-                    mp3_preview_path = None
+                    shutil.copy2(mp3_preview_path, os.path.join(STORAGE_COMPLAINT_DIR, mp3_filename))
 
             wav_proxy = f"/api/v1/complaint/audio/{wav_filename}"
             mp3_proxy = f"/api/v1/complaint/audio/{mp3_filename}" if preview_mp3_ok else wav_proxy
             return {
                 "status": "success",
-                "message": "Audio voice enhancement completed. WAV for transcription, MP3 for preview.",
+                "message": "Complaint audio voice enhancement completed.",
                 "cleaned_audio_path": wav_proxy,    # WAV — send to transcription
                 "preview_audio_path": mp3_proxy,   # MP3 — use for player preview
                 "cleaning_applied": True,
@@ -162,8 +158,8 @@ async def preprocess_audio_endpoint(
 
         # ── PATH B: Any format → MP3 (no DeepFilterNet) ───────────────────────
         else:
-            mp3_filename = f"ORIGINAL_{unique_id}.mp3"
-            mp3_preview_path = os.path.join(TEMP_DIR, f"original_{unique_id}.mp3")
+            mp3_filename = f"COMPLAINT_ORIGINAL_{unique_id}.mp3"
+            mp3_preview_path = os.path.join(TEMP_DIR, mp3_filename)
             ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_path,
                           "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_preview_path]
             ffmpeg_res = _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
@@ -181,21 +177,15 @@ async def preprocess_audio_endpoint(
                     with open(mp3_preview_path, "rb") as mf:
                         bucket.blob(f"audio/temp/{mp3_filename}").upload_from_file(mf, content_type="audio/mpeg")
                     logger.info("Original MP3 uploaded to GCS temp", extra={"blob": mp3_filename})
-                    try:
-                        os.remove(mp3_preview_path)
-                    except Exception:
-                        pass
-                    mp3_preview_path = None
                 except Exception as gcs_err:
                     logger.warning("GCS upload of original MP3 failed", extra={"error": str(gcs_err)})
             else:
-                shutil.move(mp3_preview_path, os.path.join(settings.AUDIO_UPLOAD_DIR, mp3_filename))
-                mp3_preview_path = None
+                shutil.copy2(mp3_preview_path, os.path.join(STORAGE_COMPLAINT_DIR, mp3_filename))
 
             mp3_proxy = f"/api/v1/complaint/audio/{mp3_filename}"
             return {
                 "status": "success",
-                "message": "Audio converted to MP3 (no enhancement applied).",
+                "message": "Complaint audio converted to seekable MP3.",
                 "cleaned_audio_path": mp3_proxy,   # MP3 — send to transcription
                 "preview_audio_path": mp3_proxy,   # MP3 — same for player preview
                 "cleaning_applied": False,
@@ -244,7 +234,10 @@ async def serve_cleaned_audio(filename: str):
     if settings.GCS_BUCKET_NAME:
         try:
             from google.cloud import storage as gcs_storage
-            from google.cloud.exceptions import NotFound as GCSNotFound
+            try:
+                from google.cloud.exceptions import NotFound as GCSNotFound
+            except ImportError:
+                GCSNotFound = Exception
             gcs_client = gcs_storage.Client()
             bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
             
@@ -287,15 +280,22 @@ async def serve_cleaned_audio(filename: str):
             raise HTTPException(status_code=503, detail="Cloud audio storage temporarily unavailable.")
 
     # ── Dev / Fallback: Serve from local disk with FileResponse (Range Requests for seeking) ──
-    local_path = StorageManager.resolve_file_path(safe_filename) or StorageManager.resolve_file_path(filename)
-    if not local_path or not os.path.exists(local_path):
-        local_path = os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename)
-    if not local_path or not os.path.exists(local_path):
-        local_path = os.path.join(TEMP_DIR, safe_filename)
+    candidate_paths = [
+        os.path.join(STORAGE_COMPLAINT_DIR, safe_filename),
+        os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename),
+        os.path.join(TEMP_DIR, safe_filename),
+        StorageManager.resolve_file_path(safe_filename),
+        StorageManager.resolve_file_path(filename)
+    ]
+    local_path = None
+    for cp in candidate_paths:
+        if cp and os.path.exists(cp) and os.path.getsize(cp) > 100:
+            local_path = cp
+            break
 
     # Search recursively for audio files if exact filename is not found
     if not local_path or not os.path.exists(local_path):
-        search_dirs = [settings.AUDIO_UPLOAD_DIR, os.path.join(settings.UPLOAD_DIR, "audio"), TEMP_DIR]
+        search_dirs = [STORAGE_COMPLAINT_DIR, settings.AUDIO_UPLOAD_DIR, os.path.join(settings.UPLOAD_DIR, "audio"), TEMP_DIR]
         for sdir in search_dirs:
             if os.path.exists(sdir):
                 found = []
@@ -377,12 +377,15 @@ async def transcribe_audio_endpoint(
                                    extra={"error": str(gcs_err)})
             # Local dev fallback for proxy URL
             if not target_path:
-                local_path = os.path.join(settings.AUDIO_UPLOAD_DIR, gcs_filename)
-                local_temp_path = os.path.join(TEMP_DIR, gcs_filename)
-                if os.path.exists(local_path) and os.path.getsize(local_path) > 1000:
-                    target_path = local_path
-                elif os.path.exists(local_temp_path) and os.path.getsize(local_temp_path) > 1000:
-                    target_path = local_temp_path
+                candidate_paths = [
+                    os.path.join(STORAGE_COMPLAINT_DIR, gcs_filename),
+                    os.path.join(settings.AUDIO_UPLOAD_DIR, gcs_filename),
+                    os.path.join(TEMP_DIR, gcs_filename)
+                ]
+                for cp in candidate_paths:
+                    if cp and os.path.exists(cp) and os.path.getsize(cp) > 100:
+                        target_path = cp
+                        break
 
         # Priority 2: Legacy local disk path (dev mode)
         elif cleaned_audio_path:
@@ -394,16 +397,29 @@ async def transcribe_audio_endpoint(
         # Priority 3: Directly uploaded audio file
         input_file = audio_file or file
         if not target_path and input_file:
+            unique_id = uuid.uuid4().hex
             fname = input_file.filename or "recording.wav"
-            temp_path = os.path.join(TEMP_DIR, f"transcribe_{unique_id}_{fname}")
+            ext = os.path.splitext(fname)[1].lower() or ".wav"
+            temp_path = os.path.join(TEMP_DIR, f"complaint_direct_{unique_id}{ext}")
             content = await input_file.read()
             if len(content) > MAX_AUDIO_SIZE_BYTES:
                 raise HTTPException(status_code=400,
                                     detail="Audio upload exceeds maximum allowed file size of 50 MB.")
             with open(temp_path, "wb") as f:
                 f.write(content)
-            target_path = temp_path
-            should_cleanup = True
+
+            if ext == ".wav":
+                target_path = temp_path
+                cleaned_audio_path = f"/api/v1/complaint/audio/{os.path.basename(temp_path)}"
+            else:
+                # Compulsorily convert non-WAV to 128k MP3 in TEMP_DIR
+                mp3_name = f"COMPLAINT_DIRECT_{unique_id}.mp3"
+                mp3_temp = os.path.join(TEMP_DIR, mp3_name)
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+                target_path = mp3_temp if os.path.exists(mp3_temp) else temp_path
+                cleaned_audio_path = f"/api/v1/complaint/audio/{os.path.basename(target_path)}"
+            should_cleanup = False
 
         if not target_path or not os.path.exists(target_path):
             raise HTTPException(status_code=400,
@@ -484,20 +500,25 @@ async def transcribe_audio_endpoint(
                             compressed_audio_path = cleaned_audio_path
 
                     else:
-                        # Local dev: move MP3 to AUDIO_UPLOAD_DIR, delete WAV, return MP3 proxy URL
+                        # Local dev: move MP3 to STORAGE_COMPLAINT_DIR, delete WAV, return MP3 proxy URL
                         import shutil as _shutil
-                        mp3_dest = os.path.join(settings.AUDIO_UPLOAD_DIR, mp3_filename)
-                        _shutil.move(mp3_temp_path, mp3_dest)
-                        mp3_temp_path = None  # already moved, skip finally cleanup
+                        mp3_dest = os.path.join(STORAGE_COMPLAINT_DIR, mp3_filename)
+                        _shutil.copy2(mp3_temp_path, mp3_dest)
+                        try:
+                            os.remove(mp3_temp_path)
+                        except Exception:
+                            pass
+                        mp3_temp_path = None  # already handled, skip finally cleanup
                         # Delete original WAV locally
-                        wav_local = os.path.join(settings.AUDIO_UPLOAD_DIR, gcs_filename)
-                        if os.path.exists(wav_local):
-                            try:
-                                os.remove(wav_local)
-                            except Exception:
-                                pass
+                        for wav_dir in [TEMP_DIR, settings.AUDIO_UPLOAD_DIR, STORAGE_COMPLAINT_DIR]:
+                            wav_cand = os.path.join(wav_dir, gcs_filename)
+                            if os.path.exists(wav_cand) and wav_cand != mp3_dest:
+                                try:
+                                    os.remove(wav_cand)
+                                except Exception:
+                                    pass
                         compressed_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
-                        logger.info("MP3 saved locally (dev mode)", extra={"mp3": mp3_filename})
+                        logger.info("MP3 saved locally to STORAGE_COMPLAINT_DIR", extra={"mp3": mp3_filename})
 
                 else:
                     logger.warning("FFmpeg MP3 compression failed",
@@ -505,7 +526,7 @@ async def transcribe_audio_endpoint(
                     compressed_audio_path = cleaned_audio_path
             else:
                 # PATH B: Already MP3 (in GCS temp) — promote to permanent
-                mp3_filename = gcs_filename  # ORIGINAL_{uuid}.mp3
+                mp3_filename = gcs_filename  # COMPLAINT_ORIGINAL_{uuid}.mp3
                 if settings.GCS_BUCKET_NAME:
                     try:
                         from google.cloud import storage as gcs_storage
@@ -526,8 +547,12 @@ async def transcribe_audio_endpoint(
                         logger.warning("PATH B GCS promotion failed", extra={"error": str(gcs_err)})
                         compressed_audio_path = cleaned_audio_path
                 else:
-                    # Local dev: MP3 already in AUDIO_UPLOAD_DIR
-                    compressed_audio_path = cleaned_audio_path
+                    # Local dev: ensure MP3 is saved in STORAGE_COMPLAINT_DIR
+                    local_src = os.path.join(TEMP_DIR, mp3_filename)
+                    perm_dest = os.path.join(STORAGE_COMPLAINT_DIR, mp3_filename)
+                    if os.path.exists(local_src) and not os.path.exists(perm_dest):
+                        shutil.copy2(local_src, perm_dest)
+                    compressed_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
 
         elif cleaned_audio_path:
             # Local/dev mode: use StorageManager (compresses + deletes WAV locally)
@@ -689,7 +714,8 @@ async def amend_letter_endpoint(payload: AmendLetterPayload):
             cl = _create_vertex_client(location="asia-south1", model_name=resolved_model)
             cfg = types.GenerateContentConfig(
                 system_instruction=prompt_text,
-                temperature=0.0
+                temperature=0.0,
+                max_output_tokens=65536,
             )
             res = cl.models.generate_content(
                 model=resolved_model,
@@ -699,6 +725,9 @@ async def amend_letter_endpoint(payload: AmendLetterPayload):
             return res.text if res else ""
 
         amended_letter = await loop.run_in_executor(None, _amend_sync)
+        if amended_letter:
+            import re
+            amended_letter = re.sub(r'\*\*', '', amended_letter).strip()
         latency = time.time() - start_time
 
         print_job_complete("Supplementary Letter Amendment", latency, {
@@ -784,7 +813,7 @@ async def generate_pdf_letter_endpoint(payload: dict):
             response = await client.post(pdf_service_url, json={
                 "type": "letter",
                 "data": payload
-            }, timeout=30.0)
+            }, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY}, timeout=30.0)
             
             if response.status_code != 200:
                 raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
@@ -994,7 +1023,7 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
             response = await client.post(pdf_service_url, json={
                 "type": "registration",
                 "data": enriched
-            }, timeout=30.0)
+            }, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY}, timeout=30.0)
 
             if response.status_code != 200:
                 raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)

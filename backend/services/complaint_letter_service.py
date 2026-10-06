@@ -44,7 +44,7 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-f
         model_name = "gemini-3.5-flash"
 
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
-    cfg = types.GenerateContentConfig(temperature=0.0)
+    cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=65536)
     if system_instruction:
         cfg.system_instruction = system_instruction
     if json_mode:
@@ -443,7 +443,9 @@ Verified Case Metadata:
     target_model = force_model if (force_model and "gemini" in force_model) else model_name
     raw_text = call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model, log_metrics=True)
     cleaned_letter = clean_json_wrapping(raw_text)
-    return (cleaned_letter or raw_text.strip()), fact_list
+    letter_out = cleaned_letter or raw_text.strip()
+    letter_out = re.sub(r'\*\*', '', letter_out)
+    return letter_out, fact_list
 
 
 def extract_names_from_narrative(client, narrative_text: str, letter_text: str = "", model_name: str = "gemini-3.5-flash", force_model: str = None) -> list:

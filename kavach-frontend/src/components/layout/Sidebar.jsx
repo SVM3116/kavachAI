@@ -19,7 +19,8 @@ import {
   PlusCircle,
   FolderCheck,
   ShieldAlert,
-  ShieldCheck
+  ShieldCheck,
+  Skull
 } from 'lucide-react';
 
 export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen }) => {
@@ -33,6 +34,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
   const [expandedGroups, setExpandedGroups] = useState({
     complaints: true,
     panchanama: true,
+    inquest: true,
     investigation: false,
     admin: false
   });
@@ -45,6 +47,9 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
     }
     if (path.startsWith('/panchanama')) {
       setExpandedGroups(prev => ({ ...prev, panchanama: true }));
+    }
+    if (path.startsWith('/inquest')) {
+      setExpandedGroups(prev => ({ ...prev, inquest: true }));
     }
     if (path.startsWith('/witness')) {
       setExpandedGroups(prev => ({ ...prev, investigation: true }));
@@ -156,7 +161,27 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
       ]
     },
 
-    // 4. Investigation Tools Group
+    // 4. Inquest Module Group
+    {
+      type: 'group',
+      id: 'inquest',
+      label: language === 'kn' ? 'ಇನ್‌ಕ್ವೆಸ್ಟ್' : 'Inquest',
+      icon: <Skull size={19} />,
+      subItems: [
+        {
+          path: '/inquest',
+          label: language === 'kn' ? 'ಇನ್‌ಕ್ವೆಸ್ಟ್ ವರದಿ' : 'Inquest Report',
+          icon: <PlusCircle size={15} />
+        },
+        {
+          path: '/inquest-registry',
+          label: language === 'kn' ? 'ಇನ್‌ಕ್ವೆಸ್ಟ್ ರಿಜಿಸ್ಟ್ರಿ' : 'Inquest Registry',
+          icon: <FolderCheck size={15} />
+        }
+      ]
+    },
+
+    // 5. Investigation Tools Group
     {
       type: 'group',
       id: 'investigation',

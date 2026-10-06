@@ -9,7 +9,8 @@ ASR_TRANSCRIBE_GEMINI_DIRECT = (
     "Listen carefully to this audio clip and transcribe it exactly into Kannada script to serve as a legal case record. "
     "Divide the speakers clearly in the plain text format 'Speaker 1:', 'Speaker 2:', etc. "
     "CRITICAL: Do NOT use markdown bold stars or asterisks anywhere (do NOT write **Speaker 1:** or *Speaker 1:*). Use plain text speaker labels only. "
-    "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
+    "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything. "
+    "Transcribe the entire audio recording completely from start to finish until the conversation concludes without stopping or cutting off prematurely."
 )
 
 
@@ -24,7 +25,8 @@ def get_asr_prompt(language: str = 'kn') -> str:
             "Listen carefully to this audio clip and transcribe it exactly into English to serve as a legal case record. "
             "Divide the speakers clearly in the plain text format 'Speaker 1:', 'Speaker 2:', etc. "
             "CRITICAL: Do NOT use markdown bold stars or asterisks anywhere (do NOT write **Speaker 1:** or *Speaker 1:*). Use plain text speaker labels only. "
-            "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
+            "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything. "
+            "Transcribe the entire audio recording completely from start to finish until the conversation concludes without stopping or cutting off prematurely."
         )
     elif language == 'hi':
         return (
@@ -32,7 +34,8 @@ def get_asr_prompt(language: str = 'kn') -> str:
             "Listen carefully to this audio clip and transcribe it exactly into Hindi (Devanagari script) to serve as a legal case record. "
             "Divide the speakers clearly in the plain text format 'Speaker 1:', 'Speaker 2:', etc. "
             "CRITICAL: Do NOT use markdown bold stars or asterisks anywhere (do NOT write **Speaker 1:** or *Speaker 1:*). Use plain text speaker labels only. "
-            "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything."
+            "Provide an extremely accurate, detailed, and verbatim transcription of all words, names, places, weapons, timeline events, and incident details without summarizing, changing, or omitting anything. "
+            "Transcribe the entire audio recording completely from start to finish until the conversation concludes without stopping or cutting off prematurely."
         )
     else:  # 'kn' default — Kannada
         return ASR_TRANSCRIBE_GEMINI_DIRECT
@@ -375,6 +378,7 @@ CRITICAL FORMAT RULES:
 4. In the body paragraphs, write from the FIRST-PERSON perspective of the complainant (using 'ನಾನು', 'ನನ್ನ', 'ನನಗೆ').
 5. The date in Section 1 MUST reflect the actual date of letter generation: {current_date_str}.
 6. STATION AND DISTRICT TRANSLATION (MANDATORY): The police station name '{station}' and district name '{district}' are provided in English from the logged-in officer's database record. You MUST strictly translate and write both names in Kannada script in the letter (e.g., "Hebbal Police Station" → "ಹೆಬ್ಬಾಳ ಪೊಲೀಸ್ ಠಾಣೆ", "Bangalore North" → "ಬೆಂಗಳೂರು ಉತ್ತರ"). Writing the English name as-is is STRICTLY FORBIDDEN.
+7. CRITICAL: DO NOT use markdown bold stars or asterisks anywhere (do NOT write **ಸ್ಥಳ:**, **ವಿಷಯ:**, **ಮಾನ್ಯರೇ,**, or **ಫಿರ್ಯಾದಿದಾರರು:**). Output clean plain text only.
 
 THE EXACT REQUIRED LETTER STRUCTURE — FOLLOW PRECISELY:
 Every generated complaint letter, regardless of incident type, must follow this exact section-by-section structure, in this exact order, with no sections skipped (except Section 8 if not applicable) and no extra sections added:
@@ -486,6 +490,7 @@ CRITICAL FORMAT RULES:
 4. In the body paragraphs, write from the FIRST-PERSON perspective of the complainant (using 'I', 'my', 'me').
 5. The date in Section 1 MUST reflect the actual date of letter generation: {current_date_str}.
 6. STATION AND DISTRICT NAMES: The police station name '{station}' and district name '{district}' are provided in English from the logged-in officer's database record. Keep them exactly as given in English in the letter — do NOT translate them.
+7. CRITICAL: DO NOT use markdown bold stars or asterisks anywhere (do NOT write **Place:**, **Subject:**, **Sir/Madam,**, or **Complainant:**). Output clean plain text only.
 
 THE EXACT REQUIRED LETTER STRUCTURE — FOLLOW PRECISELY:
 Every generated complaint letter must follow this exact section-by-section structure, in this exact order, with no sections skipped (except Section 8 if not applicable) and no extra sections added:
@@ -579,6 +584,7 @@ CRITICAL FORMAT RULES:
 4. In the body paragraphs, write from the FIRST-PERSON perspective of the complainant (using 'मैं', 'मेरा', 'मुझे').
 5. The date in Section 1 MUST reflect the actual date of letter generation: {current_date_str}.
 6. थाने और जिले का अनुवाद (अनिवार्य): पुलिस थाने का नाम '{station}' और जिले का नाम '{district}' अंग्रेजी में लॉगिन अधिकारी के डेटाबेस रिकॉर्ड से प्रदान किए गए हैं। आपको इन दोनों नामों को पत्र में हिंदी देवनागरी लिपि में STRICTLY transliterate/translate करना MUST है (जैसे "Hebbal Police Station" → "हेब्बाल पुलिस थाना", "Bangalore North" → "बैंगलोर उत्तर")। अंग्रेजी नाम जैसे-का-तैसा लिखना STRICTLY FORBIDDEN है।
+7. CRITICAL: DO NOT use markdown bold stars or asterisks anywhere (do NOT write **स्थान:**, **विषय:**, **मान्यवर,**, or **फरियादी:**). Output clean plain text only.
 
 THE EXACT REQUIRED LETTER STRUCTURE — FOLLOW PRECISELY:
 Every generated complaint letter must follow this exact section-by-section structure in Hindi, with no sections skipped (except Section 8 if not applicable):

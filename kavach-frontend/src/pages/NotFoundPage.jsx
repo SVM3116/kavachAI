@@ -160,13 +160,13 @@ export const NotFoundPage = () => {
         }}
       >
         <span>
-          {language === 'kn' ? '© ೨೦೨೬ ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ ಇಲಾಖೆ.' : '© 2026 Karnataka State Police Department.'}
+          {language === 'kn' ? '© 2026 ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ ಇಲಾಖೆ.' : '© 2026 Karnataka State Police Department.'}
         </span>
         <span style={{ color: 'var(--color-error)', fontWeight: '500' }}>
           {language === 'kn' ? 'ಭದ್ರತೆ ನೋಂದಣಿ ನಿಯಂತ್ರಣದಲ್ಲಿದೆ' : 'AUTHORIZED ACCESS ONLY — AUDIT TRAILS ACTIVE'}
         </span>
         <span>
-          {language === 'kn' ? 'ಆವೃತ್ತಿ ೧.೨.೦' : 'Version 1.2.0'}
+          {language === 'kn' ? 'ಆವೃತ್ತಿ 1.2.0' : 'Version 1.2.0'}
         </span>
       </footer>
     </div>

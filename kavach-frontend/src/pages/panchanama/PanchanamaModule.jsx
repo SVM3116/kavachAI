@@ -858,7 +858,7 @@ export const PanchanamaModule = () => {
           transcriptText={transcriptText}
           setTranscriptText={setTranscriptText}
           audioUrl={audioUrl}
-          audioFileName={audioFile?.name}
+          audioFileName={(draftData?.audio_path ? draftData.audio_path.split('/').pop().split('?')[0] : '') || (audioFile?.name ? audioFile.name.replace(/\.[^/.]+$/, '.mp3') : 'panchanama_statement.mp3')}
           onBack={() => {
             setStep(2);
             const activeId = panchanamaId || effectiveId || localStorage.getItem('kavach_active_panchanama_id');

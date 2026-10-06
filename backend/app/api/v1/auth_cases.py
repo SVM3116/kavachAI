@@ -34,7 +34,6 @@ router = APIRouter(tags=["Authentication & Case Management"])
 
 
 
-
 def get_current_user_from_req(request: Request) -> Optional[dict]:
     auth_header = request.headers.get("Authorization")
     token = None
@@ -106,7 +105,7 @@ async def resolve_receiving_officer_id(session, user_dict: dict = None, payload_
                 return uuid.UUID(str(uid_str))
             except Exception:
                 pass
-    badge = (user_dict.get("kgidNumber") if user_dict else None) or (user_dict.get("kgidNumber") if user_dict else None) or (payload_dict.get("receivingOfficerKgid") if payload_dict else None)
+    badge = (user_dict.get("kgidNumber") if user_dict else None) or (payload_dict.get("receivingOfficerKgid") if payload_dict else None)
     if badge:
         res = await session.execute(select(User).where(User.kgid_number == badge))
         u = res.scalar_one_or_none()
@@ -194,7 +193,23 @@ async def api_me(request: Request):
 
 @router.post("/api/auth/logout")
 async def api_logout(request: Request):
-    user = get_current_user_from_req(request)
+    """Logout — revokes the current JWT token so it can no longer be used."""
+    # Extract token to get its JTI for revocation
+    auth_header = request.headers.get("Authorization")
+    token = None
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split(" ")[1]
+
+    if token:
+        try:
+            from app.core.security import decode_access_token, revoke_token
+            decoded = decode_access_token(token, settings.SECRET_KEY)
+            if decoded and decoded.get("jti"):
+                exp = decoded.get("exp", 0)
+                revoke_token(decoded["jti"], exp)
+        except Exception:
+            pass  # Token may already be expired; logout still succeeds
+
     return {"status": "success", "message": "Logged out successfully."}
 
 
@@ -221,30 +236,43 @@ async def api_get_cases(request: Request):
                         
                 res = await session.execute(stmt)
                 complaints = res.scalars().all()
+
+                # ── Batch-load all stations and officers in 2 queries (eliminates N+1) ──
+                all_station_ids = {c.police_station_id for c in complaints if c.police_station_id}
+                all_officer_ids = {c.receiving_officer_id for c in complaints if c.receiving_officer_id}
+
+                station_map = {}
+                if all_station_ids:
+                    st_batch = await session.execute(select(PoliceStation).where(PoliceStation.station_id.in_(all_station_ids)))
+                    for st in st_batch.scalars().all():
+                        station_map[st.station_id] = st
+
+                officer_map = {}
+                if all_officer_ids:
+                    off_batch = await session.execute(select(User).where(User.user_id.in_(all_officer_ids)))
+                    for off in off_batch.scalars().all():
+                        officer_map[off.user_id] = off
+
                 case_list = []
                 for c in complaints:
                     st_code = user.get("stationCode", "") if user else ""
                     st_name = ""
                     st_district = ""
-                    if c.police_station_id:
-                        st_res2 = await session.execute(select(PoliceStation).where(PoliceStation.station_id == c.police_station_id))
-                        st_obj2 = st_res2.scalar_one_or_none()
-                        if st_obj2:
-                            st_code = st_obj2.station_code
-                            st_name = st_obj2.station_name or ""
-                            st_district = st_obj2.district or ""
+                    if c.police_station_id and c.police_station_id in station_map:
+                        st_obj2 = station_map[c.police_station_id]
+                        st_code = st_obj2.station_code
+                        st_name = st_obj2.station_name or ""
+                        st_district = st_obj2.district or ""
 
-                    # Fetch officer details dynamically
+                    # Fetch officer details from batch-loaded map
                     off_name = ""
                     off_badge = ""
                     off_desig = ""
-                    if c.receiving_officer_id:
-                        off_res = await session.execute(select(User).where(User.user_id == c.receiving_officer_id))
-                        off_obj = off_res.scalar_one_or_none()
-                        if off_obj:
-                            off_name = off_obj.full_name or ""
-                            off_badge = off_obj.kgid_number or ""
-                            off_desig = off_obj.designation or ""
+                    if c.receiving_officer_id and c.receiving_officer_id in officer_map:
+                        off_obj = officer_map[c.receiving_officer_id]
+                        off_name = off_obj.full_name or ""
+                        off_badge = off_obj.kgid_number or ""
+                        off_desig = off_obj.designation or ""
 
                     if not off_name:
                         off_name = "Station Duty Officer"
@@ -793,7 +821,33 @@ async def api_create_case(request: Request):
                             logger.warning("GCS audio promotion failed in api_create_case", extra={"error": str(gcs_promo_err)})
                             target_complaint.cleaned_audio_path = str(audio_path_val) if str(audio_path_val).startswith("gs://") else f"/api/v1/complaint/audio/{mp3_filename}"
                     else:
-                        target_complaint.cleaned_audio_path = str(audio_path_val) if str(audio_path_val).startswith("gs://") else f"/api/v1/complaint/audio/{mp3_filename}"
+                        import shutil
+                        import tempfile
+                        import subprocess as _sp
+
+                        STORAGE_COMPLAINT_DIR = os.path.join(_s.UPLOAD_DIR, "complaint")
+                        os.makedirs(STORAGE_COMPLAINT_DIR, exist_ok=True)
+                        TEMP_DIR = os.path.join(tempfile.gettempdir(), "kavach_audio")
+
+                        temp_mp3 = os.path.join(TEMP_DIR, mp3_filename)
+                        temp_wav = os.path.join(TEMP_DIR, gcs_filename)
+                        perm_mp3 = os.path.join(STORAGE_COMPLAINT_DIR, mp3_filename)
+
+                        if os.path.exists(temp_mp3):
+                            shutil.copy2(temp_mp3, perm_mp3)
+                            try:
+                                os.remove(temp_mp3)
+                            except Exception:
+                                pass
+                            target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                        elif os.path.exists(temp_wav) and not os.path.exists(perm_mp3):
+                            ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_wav, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", perm_mp3]
+                            _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+                            target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                        elif os.path.exists(perm_mp3):
+                            target_complaint.cleaned_audio_path = f"/api/v1/complaint/audio/{mp3_filename}"
+                        else:
+                            target_complaint.cleaned_audio_path = str(audio_path_val) if str(audio_path_val).startswith("gs://") else f"/api/v1/complaint/audio/{mp3_filename}"
                 # Validate file categories and extensions server-side
                 allowed_doc = {".pdf"}
                 allowed_img = {".jpg", ".jpeg", ".png", ".webp"}
@@ -925,7 +979,10 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                     if _settings.GCS_BUCKET_NAME:
                         try:
                             from google.cloud import storage as gcs_storage
-                            from google.cloud.exceptions import NotFound as GCSNotFound
+                            try:
+                                from google.cloud.exceptions import NotFound as GCSNotFound
+                            except ImportError:
+                                GCSNotFound = Exception
                             gcs_client = gcs_storage.Client()
                             bucket = gcs_client.bucket(_settings.GCS_BUCKET_NAME)
 
@@ -1079,7 +1136,7 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                     response = await client.post(pdf_service_url, json={
                         "type": "letter",
                         "data": payload
-                    }, timeout=30.0)
+                    }, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY}, timeout=30.0)
                     
                     if response.status_code != 200:
                         raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)
@@ -1219,7 +1276,7 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                     response = await client.post(pdf_service_url, json={
                         "type": "registration",
                         "data": payload
-                    }, timeout=30.0)
+                    }, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY}, timeout=30.0)
 
                     if response.status_code != 200:
                         raise HTTPException(status_code=response.status_code, detail="PDF service failed: " + response.text)

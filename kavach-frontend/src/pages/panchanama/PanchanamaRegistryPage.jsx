@@ -160,7 +160,7 @@ const safeDate = (dt) => {
 const FirSectionCard = ({ num, titleKn, titleEn, badge, children, style = {} }) => {
   const { language } = useLanguage();
   const isKn = language === 'kn';
-  const numKnMap = { '1': '೧', '2': '೨', '3': '೩', '4': '೪', '5': '೫', '6': '೬' };
+  const numKnMap = { '1': '1', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6' };
   const displayNum = isKn ? (numKnMap[num] || num) : num;
   const displayTitle = isKn ? (titleKn || titleEn) : (titleEn || titleKn);
 
@@ -663,10 +663,10 @@ export const PanchanamaRegistryPage = () => {
                   borderRight: panchas.length > 1 ? '1px solid #cbd5e1' : 'none',
                   display: 'inline-flex', alignItems: 'center', gap: '5px'
                 }}
-                title={language === 'kn' ? 'ಪಂಚರು ೧ ರ ನೋಟಿಸ್ (ಕಲಂ 179 BNSS)' : 'Panch #1 Notice PDF (Sec 179 BNSS)'}
+                title={language === 'kn' ? 'ಪಂಚರು 1 ರ ನೋಟಿಸ್ (ಕಲಂ 179 BNSS)' : 'Panch #1 Notice PDF (Sec 179 BNSS)'}
               >
                 <FileText size={13} style={{ color: 'var(--color-saffron)' }} />
-                <span>{language === 'kn' ? 'ಪಂಚರು ೧ ನೋಟಿಸ್' : 'Panch 1 Notice'}</span>
+                <span>{language === 'kn' ? 'ಪಂಚರು 1 ನೋಟಿಸ್' : 'Panch 1 Notice'}</span>
               </button>
               {panchas.length > 1 && (
                 <button
@@ -676,9 +676,9 @@ export const PanchanamaRegistryPage = () => {
                     cursor: 'pointer', fontSize: '12px', fontWeight: '700', border: 'none',
                     display: 'inline-flex', alignItems: 'center', gap: '5px'
                   }}
-                  title={language === 'kn' ? 'ಪಂಚರು ೨ ರ ನೋಟಿಸ್ (ಕಲಂ 179 BNSS)' : 'Panch #2 Notice PDF (Sec 179 BNSS)'}
+                  title={language === 'kn' ? 'ಪಂಚರು 2 ರ ನೋಟಿಸ್ (ಕಲಂ 179 BNSS)' : 'Panch #2 Notice PDF (Sec 179 BNSS)'}
                 >
-                  <span>{language === 'kn' ? 'ಪಂಚರು ೨' : 'Panch 2'}</span>
+                  <span>{language === 'kn' ? 'ಪಂಚರು 2' : 'Panch 2'}</span>
                 </button>
               )}
             </div>
@@ -693,10 +693,10 @@ export const PanchanamaRegistryPage = () => {
                   borderRight: panchas.length > 1 ? '1px solid #cbd5e1' : 'none',
                   display: 'inline-flex', alignItems: 'center', gap: '5px'
                 }}
-                title={language === 'kn' ? 'ಪಂಚರು ೧ ರ ಒಪ್ಪಿಗೆ ಪತ್ರ (KSP Form 29)' : 'Panch #1 Consent PDF (KSP Form 29)'}
+                title={language === 'kn' ? 'ಪಂಚರು 1 ರ ಒಪ್ಪಿಗೆ ಪತ್ರ (KSP Form 29)' : 'Panch #1 Consent PDF (KSP Form 29)'}
               >
                 <CheckCircle size={13} style={{ color: '#059669' }} />
-                <span>{language === 'kn' ? 'ಪಂಚರು ೧ ಒಪ್ಪಿಗೆ' : 'Panch 1 Consent'}</span>
+                <span>{language === 'kn' ? 'ಪಂಚರು 1 ಒಪ್ಪಿಗೆ' : 'Panch 1 Consent'}</span>
               </button>
               {panchas.length > 1 && (
                 <button
@@ -706,9 +706,9 @@ export const PanchanamaRegistryPage = () => {
                     cursor: 'pointer', fontSize: '12px', fontWeight: '700', border: 'none',
                     display: 'inline-flex', alignItems: 'center', gap: '5px'
                   }}
-                  title={language === 'kn' ? 'ಪಂಚರು ೨ ರ ಒಪ್ಪಿಗೆ ಪತ್ರ (KSP Form 29)' : 'Panch #2 Consent PDF (KSP Form 29)'}
+                  title={language === 'kn' ? 'ಪಂಚರು 2 ರ ಒಪ್ಪಿಗೆ ಪತ್ರ (KSP Form 29)' : 'Panch #2 Consent PDF (KSP Form 29)'}
                 >
-                  <span>{language === 'kn' ? 'ಪಂಚರು ೨' : 'Panch 2'}</span>
+                  <span>{language === 'kn' ? 'ಪಂಚರು 2' : 'Panch 2'}</span>
                 </button>
               )}
             </div>
@@ -1065,8 +1065,8 @@ export const PanchanamaRegistryPage = () => {
               </FieldGrid>
               <div style={{ height: '10px' }} />
               <FieldGrid cols={3}>
-                <Field label={language === 'kn' ? 'ಐಎಂಇಐ ೧ / ಸೀರಿಯಲ್' : 'IMEI 1 / Serial No.'} value={digital.imei_1 || digital.serial_number} />
-                <Field label={language === 'kn' ? 'ಐಎಂಇಐ ೨' : 'IMEI 2'} value={digital.imei_2} />
+                <Field label={language === 'kn' ? 'ಐಎಂಇಐ 1 / ಸೀರಿಯಲ್' : 'IMEI 1 / Serial No.'} value={digital.imei_1 || digital.serial_number} />
+                <Field label={language === 'kn' ? 'ಐಎಂಇಐ 2' : 'IMEI 2'} value={digital.imei_2} />
                 <Field label={language === 'kn' ? 'ಆಪರೇಟಿಂಗ್ ಸಿಸ್ಟಮ್' : 'OS & Storage'} value={digital.operating_system} />
               </FieldGrid>
               <div style={{ height: '10px' }} />
@@ -1121,7 +1121,7 @@ export const PanchanamaRegistryPage = () => {
                   padding: '14px 16px', fontSize: '13px', lineHeight: '1.8', color: '#1e293b'
                 }}>
                   <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-                    {language === 'kn' ? 'ಭಾಗ ೧: ಸ್ಥಳಾಗಮನ ಹಾಗೂ ಪಂಚರ ಸಮ್ಮುಖ' : 'PARAGRAPH 1: SPOT ARRIVAL & CALLING OF PANCH WITNESSES'}
+                    {language === 'kn' ? 'ಭಾಗ 1: ಸ್ಥಳಾಗಮನ ಹಾಗೂ ಪಂಚರ ಸಮ್ಮುಖ' : 'PARAGRAPH 1: SPOT ARRIVAL & CALLING OF PANCH WITNESSES'}
                   </div>
                   <div style={{ whiteSpace: 'pre-wrap' }}>{p.body_paragraph_1}</div>
                 </div>
@@ -1134,7 +1134,7 @@ export const PanchanamaRegistryPage = () => {
                   padding: '14px 16px', fontSize: '13px', lineHeight: '1.8', color: '#1e293b'
                 }}>
                   <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-                    {language === 'kn' ? 'ಭಾಗ ೨: ಸ್ಥಳ ಪರಿಶೀಲನೆ ಹಾಗೂ ಸಾಕ್ಷ್ಯ ಸಂಗ್ರಹ' : 'PARAGRAPH 2: SPOT INSPECTION & SCENE OBSERVATIONS'}
+                    {language === 'kn' ? 'ಭಾಗ 2: ಸ್ಥಳ ಪರಿಶೀಲನೆ ಹಾಗೂ ಸಾಕ್ಷ್ಯ ಸಂಗ್ರಹ' : 'PARAGRAPH 2: SPOT INSPECTION & SCENE OBSERVATIONS'}
                   </div>
                   <div style={{ whiteSpace: 'pre-wrap' }}>{p.body_paragraph_2}</div>
                 </div>
@@ -1147,7 +1147,7 @@ export const PanchanamaRegistryPage = () => {
                   padding: '14px 16px', fontSize: '13px', lineHeight: '1.8', color: '#1e293b'
                 }}>
                   <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-                    {language === 'kn' ? 'ಭಾಗ ೩: ವಾಚನ, ಸಮ್ಮತಿ ಹಾಗೂ ಮುಕ್ತಾಯ' : 'PARAGRAPH 3: READING OVER, ATTESTATION & CONCLUSION'}
+                    {language === 'kn' ? 'ಭಾಗ 3: ವಾಚನ, ಸಮ್ಮತಿ ಹಾಗೂ ಮುಕ್ತಾಯ' : 'PARAGRAPH 3: READING OVER, ATTESTATION & CONCLUSION'}
                   </div>
                   <div style={{ whiteSpace: 'pre-wrap' }}>{p.concluding_paragraph}</div>
                 </div>
@@ -1185,10 +1185,10 @@ export const PanchanamaRegistryPage = () => {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                 <span style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase' }}>
-                  {language === 'kn' ? 'ಪಂಚರು ೧ ಶಾಸನಬದ್ಧ ಕಡತ' : 'Panch #1 Statutory Documents'}
+                  {language === 'kn' ? 'ಪಂಚರು 1 ಶಾಸನಬದ್ಧ ಕಡತ' : 'Panch #1 Statutory Documents'}
                 </span>
                 <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>
-                  {panchas[0]?.full_name || (language === 'kn' ? 'ಪಂಚರು ೧' : 'Panch 1')}
+                  {panchas[0]?.full_name || (language === 'kn' ? 'ಪಂಚರು 1' : 'Panch 1')}
                 </span>
               </div>
               <p style={{ fontSize: '12.5px', color: '#475569', margin: '0 0 14px 0', lineHeight: '1.5' }}>
@@ -1231,10 +1231,10 @@ export const PanchanamaRegistryPage = () => {
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <span style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', textTransform: 'uppercase' }}>
-                    {language === 'kn' ? 'ಪಂಚರು ೨ ಶಾಸನಬದ್ಧ ಕಡತ' : 'Panch #2 Statutory Documents'}
+                    {language === 'kn' ? 'ಪಂಚರು 2 ಶಾಸನಬದ್ಧ ಕಡತ' : 'Panch #2 Statutory Documents'}
                   </span>
                   <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>
-                    {panchas[1]?.full_name || (language === 'kn' ? 'ಪಂಚರು ೨' : 'Panch 2')}
+                    {panchas[1]?.full_name || (language === 'kn' ? 'ಪಂಚರು 2' : 'Panch 2')}
                   </span>
                 </div>
                 <p style={{ fontSize: '12.5px', color: '#475569', margin: '0 0 14px 0', lineHeight: '1.5' }}>

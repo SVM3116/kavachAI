@@ -5,6 +5,7 @@ import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { CustomSelect } from '../common/CustomSelect';
 import { PoliceWorkstationLoading } from '../common/PoliceWorkstationLoading';
+import { formatAudioDisplayName } from '../../utils/audioUtils';
 // Custom Optically & Mathematically Centered Play SVG Icon
 const PlayIcon = ({ size = 16, color = 'currentColor' }) => (
   <svg
@@ -68,7 +69,7 @@ const CustomAudioPlayer = ({ url, fileName, fileSize }) => {
           </div>
           <div>
             <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--color-navy)' }}>
-              {fileName || 'recorded_statement.wav'}
+              {formatAudioDisplayName(fileName, 'complaint')}
             </div>
             <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
               {fileSize ? `${(fileSize / (1024 * 1024)).toFixed(2)} MB` : '16kHz PCM Audio'}
@@ -145,7 +146,6 @@ export const AudioCapture = ({
   letterError,
   setLetterError,
   onSaveDraft,
-  onAudioPreviewReady,
   onSTTSuccess,
   setGlobalLoading,
   setGlobalLoadingMode,
@@ -310,9 +310,6 @@ export const AudioCapture = ({
     setSelectedFile(file);
     setAudioUrl(localUrl);
     setPlaybackReady(true);
-    if (onAudioPreviewReady) {
-      onAudioPreviewReady(localUrl, file.name || 'recorded_statement.mp3');
-    }
 
     // Background pre-convert to seekable server MP3 proxy URL (enables 100% reliable Range seeking)
     try {
@@ -321,7 +318,7 @@ export const AudioCapture = ({
       prepData.append('apply_cleaning', 'false');
       const prepResp = await axios.post(`${API_BASE_URL}/api/v1/complaint/preprocess_audio`, prepData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 180000
+        timeout: 600000
       });
       if (prepResp.data && prepResp.data.status === 'success') {
         const mp3ProxyPath = prepResp.data.preview_audio_path;
@@ -361,7 +358,7 @@ export const AudioCapture = ({
     try {
       const response = await axios.post(`${API_BASE_URL}/api/v1/complaint/preprocess_audio`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 180000
+        timeout: 600000
       });
       if (response.data && response.data.status === 'success') {
         const wavPath = response.data.cleaned_audio_path;   // WAV → transcription
@@ -375,9 +372,6 @@ export const AudioCapture = ({
         const cleanedName = `cleaned_${baseName}.mp3`;
         setSelectedFile(new File([selectedFile], cleanedName, { type: 'audio/mpeg' }));
         setCleaningDone(true);
-        if (onAudioPreviewReady) {
-          onAudioPreviewReady(mp3FullUrl, cleanedName);
-        }
       }
     } catch (err) {
       console.error('Audio cleaning failed:', err);
@@ -390,14 +384,6 @@ export const AudioCapture = ({
   // Transcription handler — PATH A uses WAV, PATH B auto-converts to MP3 first
   const handleProcessAudio = async () => {
     if (!selectedFile && !serverCleanedAudioPath) return;
-
-    // Immediately trigger sticky audio player preview at the top before loading screen appears
-    if (onAudioPreviewReady) {
-      const immediateUrl = audioUrl || (previewMp3ServerPath ? `${API_BASE_URL}${previewMp3ServerPath}` : null) || (selectedFile ? URL.createObjectURL(selectedFile) : null);
-      if (immediateUrl) {
-        onAudioPreviewReady(immediateUrl, selectedFile?.name || 'audio.mp3');
-      }
-    }
 
     setProcessing(true);
     if (setGlobalLoading) setGlobalLoading(true);
@@ -416,7 +402,7 @@ export const AudioCapture = ({
         prepData.append('apply_cleaning', 'false');
         const prepResp = await axios.post(`${API_BASE_URL}/api/v1/complaint/preprocess_audio`, prepData, {
           headers: { 'Content-Type': 'multipart/form-data' },
-          timeout: 180000
+          timeout: 600000
         });
         if (prepResp.data && prepResp.data.status === 'success') {
           finalCleanedPath = prepResp.data.cleaned_audio_path;
@@ -440,7 +426,7 @@ export const AudioCapture = ({
 
       const response = await axios.post(`${API_BASE_URL}/api/v1/complaint/transcribe`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 180000
+        timeout: 600000
       });
 
       if (response.data && response.data.status === 'success') {
@@ -452,14 +438,6 @@ export const AudioCapture = ({
           // Update player to permanent MP3 (after WAV was deleted + compressed)
           const fullUrl = `${API_BASE_URL}${data.cleaned_audio_path}`;
           setAudioUrl(fullUrl);
-
-          // Tell parent to show StickyAudioPlayer
-          if (onAudioPreviewReady) {
-            const playerUrl = finalPreviewPath
-              ? `${API_BASE_URL}${finalPreviewPath}`
-              : fullUrl;
-            onAudioPreviewReady(playerUrl, selectedFile?.name || 'audio.mp3');
-          }
         }
 
         const cleanedText = geminiText.replace(/\*\*/g, '');
@@ -484,7 +462,7 @@ export const AudioCapture = ({
       console.error('Statement transcription failed:', err);
       const isTimeout = err.code === 'ECONNABORTED' || err.message?.includes('timeout');
       const errorMsg = isTimeout
-        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು 3 ನಿಮಿಷಗಳಿಗಿಂತ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Server taking longer than expected (3m timeout). Please click to retry.')
+        ? (language === 'kn' ? 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲು ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದೆ (10 ನಿಮಿಷ ಮೀರಿದೆ). ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'Server taking longer than expected (10m timeout). Please click to retry.')
         : err.message;
       setError(language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲು ವಿಫಲವಾಗಿದೆ: ' + errorMsg : 'Transcription failed: ' + errorMsg);
     } finally {
@@ -502,9 +480,9 @@ export const AudioCapture = ({
   return (
     <div className="step-container">
       {isPreprocessing ? (
-        <PoliceWorkstationLoading mode="audio" audioUrl={audioUrl} />
+        <PoliceWorkstationLoading mode="audio" />
       ) : processing ? (
-        <PoliceWorkstationLoading mode="transcription" audioUrl={audioUrl} />
+        <PoliceWorkstationLoading mode="transcription" />
       ) : showTranscriptView ? (
         <div className="transcript-display-section" style={{
           textAlign: 'left',

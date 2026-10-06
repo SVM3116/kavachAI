@@ -1,22 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Volume2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { KspLogo } from './KspLogo';
-import { API_BASE_URL } from '../../config';
 
-const resolveAudioUrl = (url) => {
-  if (!url || typeof url !== 'string') return '';
-  if (url.startsWith('blob:') || url.startsWith('http://') || url.startsWith('https://')) {
-    return url;
-  }
-  const cleanPath = url.startsWith('/') ? url : `/${url}`;
-  return `${API_BASE_URL}${cleanPath}`;
-};
-
-export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage, audioUrl, audioFileName }) => {
+export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage }) => {
   const { language } = useLanguage();
   const [progress, setProgress] = useState(15);
-  const resolvedSrc = resolveAudioUrl(audioUrl);
 
   const modeTitles = {
     audio: {
@@ -100,40 +88,6 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage, 
         maxHeight: '90vh',
         overflowY: 'auto'
       }}>
-        {/* Integrated Audio Statement Player inside Loading Modal */}
-        {audioUrl && (
-          <div style={{
-            background: '#f8fafc',
-            border: '1px solid var(--color-border)',
-            borderRadius: '10px',
-            padding: '10px 12px',
-            marginBottom: '1.25rem',
-            textAlign: 'left'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', flexWrap: 'wrap', gap: '4px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <div style={{
-                  width: '24px', height: '24px', borderRadius: '5px',
-                  background: 'rgba(13,33,55,0.06)', color: 'var(--color-navy)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  <Volume2 size={14} />
-                </div>
-                <span style={{ fontSize: '11px', fontWeight: '800', color: 'var(--color-navy)', letterSpacing: '-0.01em' }}>
-                  OFFICIAL AUDIO STATEMENT RECORDING
-                </span>
-              </div>
-              <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: '600' }}>
-                {audioFileName || 'audio statement'}
-              </span>
-            </div>
-            <audio
-              controls
-              src={resolvedSrc}
-              style={{ width: '100%', height: '36px', outline: 'none' }}
-            />
-          </div>
-        )}
         {/* 1. KSP Logo */}
         <div style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'center' }}>
           <KspLogo size={52} style={{ filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.15))' }} />

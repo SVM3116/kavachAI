@@ -133,7 +133,6 @@ KavachAI/
 ├── README.md                    # Official Project Documentation
 ├── backend/
 │   ├── Dockerfile               # Production Multi-Stage Dockerfile (Cloud Run)
-│   ├── cloudbuild.yaml          # GCP Cloud Build Pipeline Configuration
 │   ├── .dockerignore            # Container context exclusions
 │   ├── .gcloudignore            # GCP upload exclusions
 │   ├── alembic.ini              # Database migration configuration
@@ -145,14 +144,19 @@ KavachAI/
 │   │   │   ├── auth_cases.py    # Auth, Station Setup & Case Management API
 │   │   │   ├── complaint.py     # Audio Preprocessing, Transcription & FIR API
 │   │   │   ├── meta.py          # District & Rank Metadata Lookup API
-│   │   │   └── otp_router.py    # Authentication & Mobile Verification Router
+│   │   │   ├── otp_router.py    # Authentication & Mobile Verification Router
+│   │   │   └── panchanama.py    # Panchanama (Scene of Crime) Module API
 │   │   ├── core/                # Core Configuration
 │   │   │   ├── config.py        # Global Env Settings
 │   │   │   ├── database.py      # SQLAlchemy Async Session Factory
 │   │   │   ├── security.py      # Password Hashing & JWT Processing
-│   │   │   └── storage.py       # Storage Path Resolvers
+│   │   │   ├── auth_middleware.py # Shared Authentication Helper
+│   │   │   ├── storage.py       # Storage Path Resolvers
+│   │   │   ├── timezone.py      # IST Timezone Utilities
+│   │   │   └── reference_generator.py # Official Case Reference Number Generator
 │   │   └── models/
-│   │       └── models.py        # PostgreSQL SQLAlchemy Database Models (6 Tables)
+│   │       ├── models.py        # PostgreSQL SQLAlchemy Database Models (6 Tables)
+│   │       └── panchanama_models.py # Panchanama Database Models
 │   ├── audio/
 │   │   └── processor.py         # DeepFilterNet v0.5.6 Audio Cleaning Pipeline
 │   ├── config/
@@ -164,8 +168,12 @@ KavachAI/
 │   │   ├── index.js             # Express Server Entrypoint
 │   │   ├── package.json         # PDF Service Dependencies
 │   │   └── generators/
-│   │       ├── complaintLetterPdf.js
-│   │       └── complaintRegistrationPdf.js
+│   │       ├── complaintLetterPdf.js     # Complaint Letter PDF Generator
+│   │       ├── complaintRegistrationPdf.js # FIR Registration Copy Generator
+│   │       ├── panchanamaPdf.js          # Panchanama Document PDF Generator
+│   │       ├── panchDocumentsPdf.js      # Notice & Consent PDF Generator
+│   │       ├── supurdnamaPdf.js          # Supurdnama Bond PDF Generator
+│   │       └── pdfHelpers.js            # Shared PDF Drawing Utilities
 │   ├── services/
 │   │   ├── complaint_letter_service.py # Gemini Legal Petition Synthesizer
 │   │   ├── gemini_service.py    # Google Gemini API Client
@@ -363,9 +371,11 @@ VITE_API_BASE_URL=http://localhost:8080
 
 Kavach AI is containerized for seamless single-command deployment on **Google Cloud Platform (GCP)**:
 
-### Single Command Cloud Build Deployment:
+### Automated CI/CD via GitHub Actions:
 ```bash
-gcloud builds submit --config=backend/cloudbuild.yaml .
+# Deployment is automatic on push to main branch via:
+# .github/workflows/deploy.yml
+git push origin main
 ```
 
 - **Google Cloud Run**: Serverless container execution for FastAPI backend, React SPA, and Node.js PDF service on port 8080 (`asia-south1`).

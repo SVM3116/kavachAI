@@ -215,6 +215,7 @@ async def init_db():
     """Creates all tables, applies Phase 3 schema migrations, and seeds default data."""
     from app.models.models import Base
     import app.models.panchanama_models  # noqa: F401 - registers panchanama tables on Base.metadata
+    import app.models.inquest_models     # noqa: F401 - registers inquest tables on Base.metadata
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     logger.info("All database tables created & verified cleanly from models.py")

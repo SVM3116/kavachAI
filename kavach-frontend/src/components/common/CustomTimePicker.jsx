@@ -1,76 +1,151 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock, Check } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
-export const CustomTimePicker = ({ value, onChange, disabled }) => {
-  const { language } = useLanguage();
+/**
+ * Standardized CustomTimePicker component matching CustomSelect.jsx UI design tokens.
+ * Completely disables keyboard entry; selection is done via interactive popover.
+ * Supports both 12-hour (e.g. "10:00 AM") and 24-hour (e.g. "10:00") string formats.
+ */
+export const CustomTimePicker = ({
+  value,
+  onChange,
+  placeholder,
+  disabled = false,
+  format, // '12h' or '24h'
+  dropUp = false,
+  style = {},
+  buttonStyle = {},
+  className = '',
+  label = '',
+  hasError = false
+}) => {
+  let language = 'en';
+  try {
+    const ctx = useLanguage();
+    if (ctx?.language) language = ctx.language;
+  } catch (_) {}
+
+  // Determine effective format: '12h' or '24h'
+  const is12HourExplicit = format === '12h';
+  const is24HourExplicit = format === '24h';
+  const hasAmPmInValue = typeof value === 'string' && /[ap]m/i.test(value);
+  const effectiveFormat = is24HourExplicit ? '24h' : is12HourExplicit ? '12h' : (hasAmPmInValue ? '12h' : '12h');
+
+  const defaultPlaceholder =
+    language === 'kn'
+      ? effectiveFormat === '12h'
+        ? 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ (12H)'
+        : 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ'
+      : effectiveFormat === '12h'
+      ? 'Select Time (12H)'
+      : 'Select Time';
+  const effectivePlaceholder = placeholder || defaultPlaceholder;
+
   const [isOpen, setIsOpen] = useState(false);
   const [activeUnit, setActiveUnit] = useState('hour'); // 'hour' or 'minute'
-  
+
   // Internal state for 12-hour elements
   const [hour, setHour] = useState(10); // 1 to 12
-  const [minute, setMinute] = useState(30); // 0 to 59
-  const [ampm, setAmpm] = useState('PM'); // 'AM' or 'PM'
-  
+  const [minute, setMinute] = useState(0); // 0 to 59
+  const [ampm, setAmpm] = useState('AM'); // 'AM' or 'PM'
+
   const containerRef = useRef(null);
 
-  // Sync internal state with 24-hour value from prop (format: "HH:MM")
+  // Sync internal state with input value from prop
   useEffect(() => {
-    if (value) {
-      const parts = value.split(':');
-      if (parts.length === 2) {
-        let h24 = parseInt(parts[0], 10);
-        let m = parseInt(parts[1], 10);
-        
-        let suffix = h24 >= 12 ? 'PM' : 'AM';
-        let h12 = h24 % 12;
-        if (h12 === 0) h12 = 12;
-        
-        setHour(h12);
-        setMinute(isNaN(m) ? 0 : m);
-        setAmpm(suffix);
+    if (value && typeof value === 'string') {
+      const clean = value.trim();
+      const match12 = clean.match(/^(\d{1,2}):(\d{2})(?:\s*([ap]m))?$/i);
+      if (match12) {
+        let h = parseInt(match12[1], 10);
+        let m = parseInt(match12[2], 10);
+        let suffix = match12[3] ? match12[3].toUpperCase() : null;
+
+        if (suffix) {
+          // Explicit 12-hour
+          if (h === 0) h = 12;
+          if (h > 12) h = h % 12;
+          setHour(h || 12);
+          setMinute(isNaN(m) ? 0 : m);
+          setAmpm(suffix);
+        } else {
+          // 24-hour string like "14:30"
+          let suf = h >= 12 ? 'PM' : 'AM';
+          let h12 = h % 12;
+          if (h12 === 0) h12 = 12;
+          setHour(h12);
+          setMinute(isNaN(m) ? 0 : m);
+          setAmpm(suf);
+        }
       }
     }
   }, [value]);
 
-  // Compute 24-hour string and trigger onChange
-  const updateTime = (newHour, newMin, newAmpm) => {
-    let h24 = newHour % 12;
-    if (newAmpm === 'PM') {
-      h24 += 12;
-    }
-    const padHour = String(h24).padStart(2, '0');
+  // Compute output string and trigger onChange
+  const emitChange = (newHour, newMin, newAmpm) => {
     const padMin = String(newMin).padStart(2, '0');
-    onChange(`${padHour}:${padMin}`);
+
+    if (effectiveFormat === '24h') {
+      let h24 = newHour % 12;
+      if (newAmpm === 'PM') h24 += 12;
+      const padHour = String(h24).padStart(2, '0');
+      onChange(`${padHour}:${padMin}`);
+    } else {
+      // 12-hour format e.g. "10:00 AM"
+      const padHour = String(newHour).padStart(2, '0');
+      onChange(`${padHour}:${padMin} ${newAmpm}`);
+    }
   };
 
   const handleClockNumberClick = (num) => {
     if (activeUnit === 'hour') {
       setHour(num);
-      updateTime(num, minute, ampm);
+      emitChange(num, minute, ampm);
       setActiveUnit('minute'); // Auto switch focus to minute selection
     } else {
       const minVal = num === 12 ? 0 : num * 5;
       setMinute(minVal);
-      updateTime(hour, minVal, ampm);
+      emitChange(hour, minVal, ampm);
     }
   };
 
   const handleAmpmSelect = (suffix) => {
     setAmpm(suffix);
-    updateTime(hour, minute, suffix);
+    emitChange(hour, minute, suffix);
   };
 
   const handleHourDropdownChange = (e) => {
     const val = parseInt(e.target.value, 10);
     setHour(val);
-    updateTime(val, minute, ampm);
+    emitChange(val, minute, ampm);
   };
 
   const handleMinuteDropdownChange = (e) => {
     const val = parseInt(e.target.value, 10);
     setMinute(val);
-    updateTime(hour, val, ampm);
+    emitChange(hour, val, ampm);
+  };
+
+  // Quick preset selection
+  const handleQuickPreset = (h, m, suf) => {
+    setHour(h);
+    setMinute(m);
+    setAmpm(suf);
+    emitChange(h, m, suf);
+  };
+
+  const handleCurrentTime = () => {
+    const now = new Date();
+    let h24 = now.getHours();
+    let m = now.getMinutes();
+    let suf = h24 >= 12 ? 'PM' : 'AM';
+    let h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+    setHour(h12);
+    setMinute(m);
+    setAmpm(suf);
+    emitChange(h12, m, suf);
   };
 
   // Close when clicking outside
@@ -83,36 +158,29 @@ export const CustomTimePicker = ({ value, onChange, disabled }) => {
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  // Format 12-hour string for input display
-  const getDisplayString = () => {
-    if (!value) return '';
-    const padHour = String(hour).padStart(2, '0');
-    const padMin = String(minute).padStart(2, '0');
-    return `${padHour}:${padMin} ${ampm}`;
-  };
+  // Display string for the trigger button
+  const displayString = value ? String(value) : '';
 
-  // Helper to generate coordinates for clock numbers
+  // Coordinates calculation for clock numbers
   const getNumberStyle = (index, total) => {
-    const radius = 70; // px
+    const radius = 68; // px
     const angle = (index * (360 / total) - 90) * (Math.PI / 180);
-    const x = 90 + radius * Math.cos(angle);
-    const y = 90 + radius * Math.sin(angle);
+    const x = 85 + radius * Math.cos(angle);
+    const y = 85 + radius * Math.sin(angle);
     return {
       position: 'absolute',
       left: `${x}px`,
       top: `${y}px`,
       transform: 'translate(-50%, -50%)',
-      width: '26px',
-      height: '26px',
+      width: '24px',
+      height: '24px',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      fontSize: '13px',
+      fontSize: '12px',
       fontWeight: '700',
       cursor: 'pointer',
       borderRadius: '50%',
@@ -120,124 +188,197 @@ export const CustomTimePicker = ({ value, onChange, disabled }) => {
     };
   };
 
-  // Pre-generate hours and minutes options
   const hourOptions = Array.from({ length: 12 }, (_, i) => i + 1);
   const minuteOptions = Array.from({ length: 60 }, (_, i) => i);
 
   return (
-    <div className="custom-timepicker-container" ref={containerRef} style={{ position: 'relative', width: '100%' }}>
-      <div 
-        onClick={() => !disabled && setIsOpen(!isOpen)} 
-        style={{ position: 'relative', width: '100%', cursor: disabled ? 'not-allowed' : 'pointer' }}
+    <div
+      ref={containerRef}
+      className={`custom-timepicker-container ${className}`}
+      style={{ position: 'relative', width: '100%', boxSizing: 'border-box', ...style }}
+    >
+      {label && (
+        <label
+          style={{
+            fontSize: '11px',
+            fontWeight: '600',
+            color: 'var(--color-text-secondary)',
+            display: 'block',
+            marginBottom: '4px',
+            textTransform: 'uppercase'
+          }}
+        >
+          {label}
+        </label>
+      )}
+
+      {/* Button trigger: zero keyboard input possible, matching CustomSelect.jsx */}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => !disabled && setIsOpen(!isOpen)}
+        style={{
+          width: '100%',
+          height: '44px',
+          minHeight: '44px',
+          padding: '0.65rem 0.85rem',
+          borderRadius: '6px',
+          border: hasError
+            ? '1.5px solid #ef4444'
+            : isOpen
+            ? '1.5px solid var(--color-navy)'
+            : '1px solid #cbd5e1',
+          fontSize: '13.5px',
+          background: 'var(--color-white)',
+          color: displayString ? 'var(--color-navy)' : 'var(--color-text-secondary)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.6 : 1,
+          boxSizing: 'border-box',
+          textAlign: 'left',
+          fontWeight: displayString ? '600' : '400',
+          transition: 'all 0.15s ease',
+          boxShadow: isOpen ? '0 0 0 3px rgba(11, 25, 44, 0.08)' : 'none',
+          ...buttonStyle
+        }}
       >
-        <input
-          type="text"
-          value={getDisplayString()}
-          readOnly
-          disabled={disabled}
-          placeholder={language === 'kn' ? 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ (12H)' : 'Select incident time (12H)'}
-          style={{ 
-            width: '100%',
-            height: '44px',
-            minHeight: '44px',
-            padding: '0.65rem 2.5rem 0.65rem 0.85rem',
-            fontSize: '13.5px',
-            fontWeight: '500',
-            border: '1px solid #cbd5e1',
-            borderRadius: '6px',
-            boxSizing: 'border-box',
-            cursor: disabled ? 'not-allowed' : 'pointer'
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginRight: '8px' }}>
+          {displayString || effectivePlaceholder}
+        </span>
+        <Clock
+          size={16}
+          style={{
+            flexShrink: 0,
+            color: isOpen ? 'var(--color-navy)' : 'var(--color-text-secondary)',
+            transition: 'color 0.15s'
           }}
         />
-        <Clock 
-          size={16} 
-          style={{ 
-            position: 'absolute', 
-            right: '0.75rem', 
-            top: '50%', 
-            transform: 'translateY(-50%)', 
-            pointerEvents: 'none', 
-            color: 'var(--color-text-secondary)' 
-          }} 
-        />
-      </div>
+      </button>
 
+      {/* Popover */}
       {isOpen && (
-        <div className="timepicker-popover">
-          {/* Numerical Input Controls & AM/PM Toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', borderBottom: '1px solid var(--color-border)', paddingBottom: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <select 
-                value={hour} 
+        <div
+          style={{
+            position: 'absolute',
+            ...(dropUp ? { bottom: '105%', top: 'auto', marginBottom: '4px' } : { top: '105%', marginTop: '4px' }),
+            left: 0,
+            width: '310px',
+            maxWidth: '100vw',
+            background: '#ffffff',
+            border: '1px solid var(--color-border)',
+            borderRadius: '8px',
+            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.18)',
+            zIndex: 99999,
+            padding: '12px',
+            boxSizing: 'border-box',
+            animation: 'fadeIn 0.15s ease-out'
+          }}
+        >
+          {/* Numerical Selectors & AM/PM Toggle */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              borderBottom: '1px solid #f1f5f9',
+              paddingBottom: '8px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <select
+                value={hour}
                 onChange={handleHourDropdownChange}
                 onClick={() => setActiveUnit('hour')}
-                style={{ 
-                  width: '65px', 
-                  padding: '0.35rem', 
-                  fontSize: '14px', 
-                  fontWeight: '600',
-                  border: activeUnit === 'hour' ? '2px solid var(--color-saffron)' : '1px solid var(--color-border)',
+                style={{
+                  width: '60px',
+                  padding: '4px 6px',
+                  fontSize: '13px',
+                  fontWeight: '700',
+                  color: 'var(--color-navy)',
+                  background: activeUnit === 'hour' ? 'rgba(212, 134, 11, 0.08)' : '#f8fafc',
+                  border: activeUnit === 'hour' ? '1.5px solid var(--color-saffron)' : '1px solid #cbd5e1',
+                  borderRadius: '6px',
                   outline: 'none',
-                  backgroundColor: activeUnit === 'hour' ? 'rgba(212, 134, 11, 0.05)' : 'var(--color-white)',
-                  transition: 'all 0.15s ease'
+                  cursor: 'pointer'
                 }}
               >
-                {hourOptions.map(h => (
-                  <option key={h} value={h}>{String(h).padStart(2, '0')}</option>
+                {hourOptions.map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, '0')}
+                  </option>
                 ))}
               </select>
-              <span style={{ fontWeight: '700', fontSize: '16px' }}>:</span>
-              <select 
-                value={minute} 
+
+              <span style={{ fontWeight: '700', fontSize: '15px', color: 'var(--color-navy)' }}>:</span>
+
+              <select
+                value={minute}
                 onChange={handleMinuteDropdownChange}
                 onClick={() => setActiveUnit('minute')}
-                style={{ 
-                  width: '65px', 
-                  padding: '0.35rem', 
-                  fontSize: '14px', 
-                  fontWeight: '600',
-                  border: activeUnit === 'minute' ? '2px solid var(--color-saffron)' : '1px solid var(--color-border)',
+                style={{
+                  width: '60px',
+                  padding: '4px 6px',
+                  fontSize: '13px',
+                  fontWeight: '700',
+                  color: 'var(--color-navy)',
+                  background: activeUnit === 'minute' ? 'rgba(212, 134, 11, 0.08)' : '#f8fafc',
+                  border: activeUnit === 'minute' ? '1.5px solid var(--color-saffron)' : '1px solid #cbd5e1',
+                  borderRadius: '6px',
                   outline: 'none',
-                  backgroundColor: activeUnit === 'minute' ? 'rgba(212, 134, 11, 0.05)' : 'var(--color-white)',
-                  transition: 'all 0.15s ease'
+                  cursor: 'pointer'
                 }}
               >
-                {minuteOptions.map(m => (
-                  <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
+                {minuteOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {String(m).padStart(2, '0')}
+                  </option>
                 ))}
               </select>
             </div>
 
-            <div style={{ display: 'flex', gap: '2px', border: '1px solid var(--color-border)', borderRadius: 'var(--border-radius)', padding: '2px', backgroundColor: 'var(--color-off-white)' }}>
-              <button 
+            {/* AM / PM Toggle */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '2px',
+                border: '1px solid #cbd5e1',
+                borderRadius: '6px',
+                padding: '2px',
+                backgroundColor: '#f8fafc'
+              }}
+            >
+              <button
                 type="button"
                 onClick={() => handleAmpmSelect('AM')}
                 style={{
-                  padding: '0.25rem 0.6rem',
+                  padding: '4px 8px',
                   fontSize: '11px',
                   fontWeight: '700',
                   border: 'none',
                   backgroundColor: ampm === 'AM' ? 'var(--color-navy)' : 'transparent',
                   color: ampm === 'AM' ? 'var(--color-white)' : 'var(--color-text-secondary)',
                   cursor: 'pointer',
-                  borderRadius: 'var(--border-radius)',
+                  borderRadius: '4px',
                   transition: 'all 0.15s ease'
                 }}
               >
                 AM
               </button>
-              <button 
+              <button
                 type="button"
                 onClick={() => handleAmpmSelect('PM')}
                 style={{
-                  padding: '0.25rem 0.6rem',
+                  padding: '4px 8px',
                   fontSize: '11px',
                   fontWeight: '700',
                   border: 'none',
                   backgroundColor: ampm === 'PM' ? 'var(--color-navy)' : 'transparent',
                   color: ampm === 'PM' ? 'var(--color-white)' : 'var(--color-text-secondary)',
                   cursor: 'pointer',
-                  borderRadius: 'var(--border-radius)',
+                  borderRadius: '4px',
                   transition: 'all 0.15s ease'
                 }}
               >
@@ -246,34 +387,106 @@ export const CustomTimePicker = ({ value, onChange, disabled }) => {
             </div>
           </div>
 
-          {/* Prompt/Guide string */}
-          <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: '600', display: 'flex', justifyContent: 'space-between', padding: '0 0.25rem' }}>
-            <span>{language === 'kn' ? 'ಗಡಿಯಾರದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ' : 'CLICK ON CLOCK TO SELECT'}</span>
-            <span style={{ color: 'var(--color-navy)' }}>
-              {activeUnit === 'hour' 
-                ? (language === 'kn' ? 'ಗಂಟೆ ಹೊಂದಿಸಲಾಗುತ್ತಿದೆ' : 'Setting Hour') 
-                : (language === 'kn' ? 'ನಿಮಿಷ ಹೊಂದಿಸಲಾಗುತ್ತಿದೆ' : 'Setting Minute')}
+          {/* Quick preset chips */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '4px',
+              padding: '6px 0',
+              borderBottom: '1px solid #f1f5f9'
+            }}
+          >
+            <button
+              type="button"
+              onClick={handleCurrentTime}
+              style={{
+                fontSize: '11px',
+                fontWeight: '700',
+                color: 'var(--color-saffron)',
+                background: 'rgba(212, 134, 11, 0.08)',
+                border: '1px solid rgba(212, 134, 11, 0.3)',
+                borderRadius: '4px',
+                padding: '2px 6px',
+                cursor: 'pointer'
+              }}
+            >
+              {language === 'kn' ? 'ಈಗ (Now)' : 'Now'}
+            </button>
+            {[
+              { h: 9, m: 0, s: 'AM' },
+              { h: 10, m: 0, s: 'AM' },
+              { h: 11, m: 30, s: 'AM' },
+              { h: 12, m: 30, s: 'PM' },
+              { h: 2, m: 30, s: 'PM' },
+              { h: 5, m: 0, s: 'PM' }
+            ].map((p, idx) => {
+              const labelText = `${String(p.h).padStart(2, '0')}:${String(p.m).padStart(2, '0')} ${p.s}`;
+              const isMatch = hour === p.h && minute === p.m && ampm === p.s;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleQuickPreset(p.h, p.m, p.s)}
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: isMatch ? '700' : '500',
+                    color: isMatch ? '#ffffff' : 'var(--color-navy)',
+                    background: isMatch ? 'var(--color-navy)' : '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '4px',
+                    padding: '2px 6px',
+                    cursor: 'pointer',
+                    transition: 'all 0.1s ease'
+                  }}
+                >
+                  {labelText}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Prompt / Helper Header */}
+          <div
+            style={{
+              fontSize: '11px',
+              color: 'var(--color-text-secondary)',
+              fontWeight: '600',
+              display: 'flex',
+              justifyContent: 'space-between',
+              padding: '6px 2px 2px 2px'
+            }}
+          >
+            <span>{language === 'kn' ? 'ಗಡಿಯಾರದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ' : 'CLICK CLOCK TO ADJUST'}</span>
+            <span style={{ color: 'var(--color-navy)', fontWeight: '700' }}>
+              {activeUnit === 'hour'
+                ? language === 'kn'
+                  ? 'ಗಂಟೆ ಹೊಂದಿಸಿ'
+                  : 'Setting Hour'
+                : language === 'kn'
+                ? 'ನಿಮಿಷ ಹೊಂದಿಸಿ'
+                : 'Setting Minute'}
             </span>
           </div>
 
           {/* Interactive Analog Clock Face */}
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '0.5rem 0' }}>
-            <div 
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0' }}>
+            <div
               style={{
                 position: 'relative',
-                width: '180px',
-                height: '180px',
+                width: '170px',
+                height: '170px',
                 borderRadius: '50%',
-                backgroundColor: 'var(--color-off-white)',
-                border: '2px solid var(--color-border)'
+                backgroundColor: '#f8fafc',
+                border: '2px solid #e2e8f0'
               }}
             >
               {/* Clock center pivot */}
-              <div 
+              <div
                 style={{
                   position: 'absolute',
-                  left: '90px',
-                  top: '90px',
+                  left: '85px',
+                  top: '85px',
                   transform: 'translate(-50%, -50%)',
                   width: '8px',
                   height: '8px',
@@ -283,38 +496,37 @@ export const CustomTimePicker = ({ value, onChange, disabled }) => {
                 }}
               />
 
-              {/* Hour hand (shorter, pointing to hour position with slight minute offset) */}
-              <div 
+              {/* Hour hand */}
+              <div
                 style={{
                   position: 'absolute',
-                  left: '90px',
-                  top: '90px',
-                  height: '42px',
+                  left: '85px',
+                  top: '85px',
+                  height: '38px',
                   width: '3.5px',
                   backgroundColor: 'var(--color-navy)',
                   transformOrigin: 'top center',
-                  transform: `translate(-50%, 0) rotate(${(hour * 30) + (minute * 0.5) + 180}deg)`, 
+                  transform: `translate(-50%, 0) rotate(${hour * 30 + minute * 0.5 + 180}deg)`,
                   zIndex: 6,
                   borderRadius: '2px'
                 }}
               />
 
-              {/* Minute hand (longer, pointing to exact minute) */}
-              <div 
+              {/* Minute hand */}
+              <div
                 style={{
                   position: 'absolute',
-                  left: '90px',
-                  top: '90px',
-                  height: '65px',
+                  left: '85px',
+                  top: '85px',
+                  height: '58px',
                   width: '2px',
                   backgroundColor: 'var(--color-saffron)',
                   transformOrigin: 'top center',
-                  transform: `translate(-50%, 0) rotate(${(minute * 6) + 180}deg)`, 
+                  transform: `translate(-50%, 0) rotate(${minute * 6 + 180}deg)`,
                   zIndex: 5
                 }}
               >
-                {/* Minute hand tip circle */}
-                <div 
+                <div
                   style={{
                     position: 'absolute',
                     bottom: 0,
@@ -328,41 +540,42 @@ export const CustomTimePicker = ({ value, onChange, disabled }) => {
                 />
               </div>
 
-              {/* Unified Clock Face Numbers: 1 to 12 */}
+              {/* Clock Face Numbers: 1 to 12 */}
               {Array.from({ length: 12 }, (_, i) => i + 1).map((num) => {
                 const isHourActive = hour === num;
                 const roundedMin = Math.round(minute / 5);
-                const isMinuteActive = roundedMin === num || (num === 12 && roundedMin === 0 || num === 12 && roundedMin === 12);
-                
+                const isMinuteActive =
+                  roundedMin === num || (num === 12 && (roundedMin === 0 || roundedMin === 12));
+
                 let numBg = 'transparent';
-                let numColor = 'var(--color-text-primary)';
-                
+                let numColor = 'var(--color-text)';
+
                 if (isHourActive && isMinuteActive) {
-                  // Both active: Gradient style
                   numBg = 'linear-gradient(135deg, var(--color-navy) 50%, var(--color-saffron) 50%)';
-                  numColor = 'var(--color-white)';
+                  numColor = '#ffffff';
                 } else if (isHourActive) {
-                  // Only hour active: Navy background
                   numBg = 'var(--color-navy)';
-                  numColor = 'var(--color-white)';
+                  numColor = '#ffffff';
                 } else if (isMinuteActive) {
-                  // Only minute active: Saffron background
                   numBg = 'var(--color-saffron)';
-                  numColor = 'var(--color-navy)';
+                  numColor = '#ffffff';
                 }
 
                 return (
-                  <div 
+                  <div
                     key={num}
                     onClick={() => handleClockNumberClick(num)}
                     style={{
                       ...getNumberStyle(num, 12),
                       background: numBg,
                       color: numColor,
-                      boxShadow: (isHourActive || isMinuteActive) ? '0 1px 4px rgba(0,0,0,0.2)' : 'none'
+                      boxShadow: isHourActive || isMinuteActive ? '0 1px 4px rgba(0,0,0,0.2)' : 'none'
                     }}
-                    className="clock-number"
-                    title={language === 'kn' ? `ಗಂಟೆ: ${num}, ನಿಮಿಷ: ${num === 12 ? '00' : String(num * 5).padStart(2, '0')}` : `Hour: ${num}, Min: ${num === 12 ? '00' : String(num * 5).padStart(2, '0')}`}
+                    title={
+                      language === 'kn'
+                        ? `ಗಂಟೆ: ${num}, ನಿಮಿಷ: ${num === 12 ? '00' : String(num * 5).padStart(2, '0')}`
+                        : `Hour: ${num}, Min: ${num === 12 ? '00' : String(num * 5).padStart(2, '0')}`
+                    }
                   >
                     {num}
                   </div>
@@ -372,12 +585,29 @@ export const CustomTimePicker = ({ value, onChange, disabled }) => {
           </div>
 
           {/* Confirm Button */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
-            <button 
-              type="button" 
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              marginTop: '6px',
+              paddingTop: '6px',
+              borderTop: '1px solid #f1f5f9'
+            }}
+          >
+            <button
+              type="button"
               onClick={() => setIsOpen(false)}
-              className="btn btn-secondary"
-              style={{ padding: '0.35rem 1rem', fontSize: '12px' }}
+              style={{
+                fontSize: '12px',
+                fontWeight: '700',
+                color: '#ffffff',
+                background: 'var(--color-navy)',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '5px 14px',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
             >
               {language === 'kn' ? 'ಖಚಿತಪಡಿಸಿ' : 'Done'}
             </button>

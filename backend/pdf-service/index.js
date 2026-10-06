@@ -12,9 +12,23 @@ const { generateComplaintRegistrationPdf } = require('./generators/complaintRegi
 const { generatePanchanamaPdf } = require('./generators/panchanamaPdf');
 const { generatePoliceNoticePdf, generatePanchConsentPdf } = require('./generators/panchDocumentsPdf');
 const { generateSupurdnamaPdf } = require('./generators/supurdnamaPdf');
+const { generateInquestPdf } = require('./generators/inquestPdf');
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
+
+// ── Internal API Key Guard ───────────────────────────────────────────────────
+// Prevents unauthorized PDF generation. The Python backend sends this header
+// on every request. In production, PDF_INTERNAL_KEY is set via environment.
+const PDF_INTERNAL_KEY = process.env.PDF_INTERNAL_KEY || 'kavach_pdf_dev_key_2026';
+
+app.use('/generate-pdf', (req, res, next) => {
+  const clientKey = req.headers['x-internal-key'];
+  if (clientKey !== PDF_INTERNAL_KEY) {
+    return res.status(403).json({ error: 'Forbidden: invalid internal key' });
+  }
+  next();
+});
 
 app.post('/generate-pdf', async (req, res) => {
   const { type, data } = req.body;
@@ -36,6 +50,7 @@ app.post('/generate-pdf', async (req, res) => {
     else if (type === 'panch_notice') docTitle = `Panch_Notice_${cleanRef}`;
     else if (type === 'panch_consent') docTitle = `Panch_Consent_${cleanRef}`;
     else if (type === 'supurdnama') docTitle = `Supurdnama_Bond_${cleanRef}`;
+    else if (type === 'inquest') docTitle = `Inquest_Report_${cleanRef}`;
 
     pdfDoc.setTitle(docTitle);
     pdfDoc.setSubject('Karnataka State Police Official Investigation Record');
@@ -69,6 +84,8 @@ app.post('/generate-pdf', async (req, res) => {
       await generatePanchConsentPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
     } else if (type === 'supurdnama') {
       await generateSupurdnamaPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
+    } else if (type === 'inquest') {
+      await generateInquestPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
     } else {
       return res.status(400).json({ error: 'Invalid pdf type specified' });
     }

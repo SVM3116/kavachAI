@@ -1,60 +1,16 @@
 const { rgb } = require('pdf-lib');
 const {
-  drawMixedText,
-  drawShapedText,
-  getTextWidth,
+  drawBold,
+  drawText,
+  drawCenteredBold,
+  drawWrappedBlock,
   wrapTextByWidth,
   splitTextIntoRuns,
   getShapedKannadaWidth,
-  drawJustifiedMixedText
-} = require('../../pdf/kannadaPdfEngine');
-
-// ─── Helper Functions for Exact Alignment ─────────────────────────────────────
-function drawBold(page, text, x, y, kf, ebf, size = 13.5, color = rgb(0, 0, 0)) {
-  if (!text) return;
-  const runs = splitTextIntoRuns(String(text));
-  let cx = x;
-  for (const run of runs) {
-    if (run.isKannada) {
-      drawShapedText(page, run.text, { x: cx, y, size, font: kf, color, isBold: true });
-      cx += getShapedKannadaWidth(run.text, kf, size);
-    } else {
-      page.drawText(run.text, { x: cx, y, size, font: ebf, color });
-      cx += ebf.widthOfTextAtSize(run.text, size);
-    }
-  }
-}
-
-function drawText(page, text, x, y, kf, ef, size = 13.5, color = rgb(0, 0, 0)) {
-  drawMixedText(page, String(text || ''), {
-    x, y, size, kannadaFont: kf, latinFont: ef, color
-  });
-}
-
-function drawCenteredBold(page, text, centerX, y, kf, ebf, size = 14, color = rgb(0, 0, 0)) {
-  const w = getTextWidth(String(text), size, kf, ebf);
-  drawBold(page, text, centerX - w / 2, y, kf, ebf, size, color);
-}
-
-function drawWrappedBlock(page, text, startX, startY, maxWidth, kf, ef, size = 13.5, lineH = 22) {
-  const rawText = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  const paragraphs = rawText.split('\n');
-  let y = startY;
-  for (const para of paragraphs) {
-    if (!para.trim()) {
-      y -= lineH * 0.6;
-      continue;
-    }
-    const lines = wrapTextByWidth(para.trim(), maxWidth, size, kf, ef);
-    for (let i = 0; i < lines.length; i++) {
-      const isLast = (i === lines.length - 1);
-      drawJustifiedMixedText(page, lines[i], isLast, startX, y, maxWidth, size, kf, ef);
-      y -= lineH;
-    }
-    y -= 4;
-  }
-  return y;
-}
+  drawShapedText,
+  drawJustifiedMixedText,
+  getTextWidth
+} = require('./pdfHelpers');
 
 // ─── Dynamic Name Extraction Helpers ──────────────────────────────────────────
 function extractPanchNameFromConsent(text) {

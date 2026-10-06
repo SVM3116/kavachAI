@@ -90,8 +90,8 @@ export const Step7_FinalizeAndPrintView = ({
   };
 
   const panchas = docket.panchas || [];
-  const p1Name = panchas[0]?.full_name || 'ಪಂಚರು #೧';
-  const p2Name = panchas[1]?.full_name || 'ಪಂಚರು #೨';
+  const p1Name = panchas[0]?.full_name || 'ಪಂಚರು #1';
+  const p2Name = panchas[1]?.full_name || 'ಪಂಚರು #2';
 
   // Resolved metadata for Registration Summary Record
   const stationName = language === 'kn'
@@ -287,7 +287,7 @@ export const Step7_FinalizeAndPrintView = ({
                 onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
               >
                 <Printer size={16} />
-                <span>{language === 'kn' ? `ಪಂಚ ೧ ನೋಟಿಸ್ (${p1Name})` : `Panch 1 Notice (${p1Name})`}</span>
+                <span>{language === 'kn' ? `ಪಂಚ 1 ನೋಟಿಸ್ (${p1Name})` : `Panch 1 Notice (${p1Name})`}</span>
               </button>
 
               {/* 3. Panch 2 Notice */}
@@ -313,7 +313,7 @@ export const Step7_FinalizeAndPrintView = ({
                 onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
               >
                 <Printer size={16} />
-                <span>{language === 'kn' ? `ಪಂಚ ೨ ನೋಟಿಸ್ (${p2Name})` : `Panch 2 Notice (${p2Name})`}</span>
+                <span>{language === 'kn' ? `ಪಂಚ 2 ನೋಟಿಸ್ (${p2Name})` : `Panch 2 Notice (${p2Name})`}</span>
               </button>
 
               {/* 4. Panch 1 Consent */}
@@ -339,7 +339,7 @@ export const Step7_FinalizeAndPrintView = ({
                 onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
               >
                 <Printer size={16} />
-                <span>{language === 'kn' ? `ಪಂಚ ೧ ಒಪ್ಪಿಗೆ (${p1Name})` : `Panch 1 Consent (${p1Name})`}</span>
+                <span>{language === 'kn' ? `ಪಂಚ 1 ಒಪ್ಪಿಗೆ (${p1Name})` : `Panch 1 Consent (${p1Name})`}</span>
               </button>
 
               {/* 5. Panch 2 Consent */}
@@ -365,7 +365,7 @@ export const Step7_FinalizeAndPrintView = ({
                 onMouseOut={e => e.currentTarget.style.backgroundColor = '#ffffff'}
               >
                 <Printer size={16} />
-                <span>{language === 'kn' ? `ಪಂಚ ೨ ಒಪ್ಪಿಗೆ (${p2Name})` : `Panch 2 Consent (${p2Name})`}</span>
+                <span>{language === 'kn' ? `ಪಂಚ 2 ಒಪ್ಪಿಗೆ (${p2Name})` : `Panch 2 Consent (${p2Name})`}</span>
               </button>
 
               {/* 6. Go to Registry */}
