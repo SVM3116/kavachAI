@@ -1630,6 +1630,12 @@ async def delete_inquest_record(request: Request, id: str):
     user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required")
+    from app.api.v1.auth_cases import _is_senior
+    if not _is_senior(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Permission Denied: Only Senior Officers (Sub-Inspector, Inspector, SHO) can delete Inquest records."
+        )
 
     rec_id = None
     try:
@@ -1645,6 +1651,14 @@ async def delete_inquest_record(request: Request, id: str):
         inquest = res.scalar_one_or_none()
         if not inquest:
             raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        # Station isolation: non-developers can only delete records from their own station
+        if user.get("role") != "developer" and user.get("stationCode") and inquest.station_id:
+            st_code = user["stationCode"]
+            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == inquest.station_id))
+            st_obj = st_res.scalar_one_or_none()
+            if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
+                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
         await session.delete(inquest)
         await session.commit()

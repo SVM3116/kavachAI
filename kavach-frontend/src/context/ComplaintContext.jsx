@@ -35,8 +35,10 @@ export const ComplaintProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    if (!authLoading) {
+    if (!authLoading && user) {
       fetchCases();
+    } else if (!authLoading && !user) {
+      setCases([]);
     }
   }, [authLoading, user]);
 

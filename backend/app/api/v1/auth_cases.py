@@ -13,7 +13,7 @@ logger = logging.getLogger("kavachai.auth_cases")
 
 from app.core.timezone import format_ist, format_ist_date, format_ist_stamp, now_ist, now_ist_naive, now_display, format_display, format_display_date
 
-from fastapi import APIRouter, HTTPException, Request, File, UploadFile, Form
+from fastapi import APIRouter, HTTPException, Request, File, UploadFile, Form, Body
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from typing import Optional
@@ -216,6 +216,8 @@ async def api_logout(request: Request):
 @router.get("/api/cases")
 async def api_get_cases(request: Request):
     user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to access case registry.")
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
@@ -891,7 +893,7 @@ async def api_create_case(request: Request):
                 target_complaint.supporting_documents = validated_files
                 target_complaint.complaint_status = "Registered"
                 target_complaint.draft_step = 5
-                target_complaint.received_on = now_ist_naive()
+                target_complaint.info_received_datetime = now_display()
 
                 await session.commit()
                 await session.refresh(target_complaint)
@@ -1461,6 +1463,87 @@ async def api_get_single_case(request: Request, case_ref_no: str):
     raise HTTPException(status_code=500, detail="Database session not active.")
 
 
+@router.put("/api/cases/{case_ref_no:path}")
+async def api_update_case(request: Request, case_ref_no: str, payload: dict = Body(...)):
+    """Updates complaint details (e.g. from frontend ComplaintContext.updateCase)."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    decoded_ref_no = urllib.parse.unquote(case_ref_no).strip()
+    if HAS_DB:
+        try:
+            async with AsyncSessionLocal() as session:
+                complaint = await find_complaint_by_ref(session, decoded_ref_no)
+                if not complaint:
+                    raise HTTPException(status_code=404, detail="Complaint record not found.")
+
+                # Station tenancy check
+                if user.get("role") != "developer" and user.get("stationCode") and complaint.police_station_id:
+                    st_code = user["stationCode"]
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                    st_obj = st_res.scalar_one_or_none()
+                    if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station modification is forbidden.")
+
+                # Update allowable fields
+                if "complainantName" in payload:
+                    complaint.complainant_name = payload["complainantName"]
+                if "complainantPhone" in payload or "complainantMobile" in payload:
+                    complaint.complainant_phone = payload.get("complainantPhone") or payload.get("complainantMobile")
+                if "actAndSection" in payload:
+                    complaint.act_and_section = payload["actAndSection"]
+                if "placeOfOccurrence" in payload:
+                    complaint.place_of_occurrence = payload["placeOfOccurrence"]
+                if "firContents" in payload:
+                    complaint.fir_contents = payload["firContents"]
+                if "status" in payload or "complaint_status" in payload:
+                    complaint.complaint_status = payload.get("status") or payload.get("complaint_status")
+                if "draftStep" in payload or "draft_step" in payload:
+                    complaint.draft_step = payload.get("draftStep") or payload.get("draft_step")
+                if "rawTranscriptText" in payload:
+                    complaint.raw_transcript_text = payload["rawTranscriptText"]
+                if "formalComplaintLetter" in payload or "complaintLetter" in payload:
+                    complaint.formal_complaint_letter = payload.get("formalComplaintLetter") or payload.get("complaintLetter")
+                if "accusedDetails" in payload:
+                    complaint.accused_details = payload["accusedDetails"]
+                if "victimDetails" in payload:
+                    complaint.victim_details = payload["victimDetails"]
+                if "files" in payload:
+                    complaint.supporting_documents = payload["files"]
+
+                await session.commit()
+                await session.refresh(complaint)
+
+                saved_case = {
+                    "caseRefNo": complaint.complaint_reference_number,
+                    "complaintReferenceNumber": complaint.complaint_reference_number,
+                    "status": complaint.complaint_status,
+                    "complaint_status": complaint.complaint_status,
+                    "draftStep": complaint.draft_step or 1,
+                    "complainantName": complaint.complainant_name or "",
+                    "complainantPhone": complaint.complainant_phone or "",
+                    "complainantMobile": complaint.complainant_phone or "",
+                    "actAndSection": complaint.act_and_section or "",
+                    "placeOfOccurrence": complaint.place_of_occurrence or "",
+                    "firContents": complaint.fir_contents or "",
+                    "rawTranscriptText": complaint.raw_transcript_text or "",
+                    "formalComplaintLetter": complaint.formal_complaint_letter or "",
+                    "complaintLetter": complaint.formal_complaint_letter or "",
+                    "files": complaint.supporting_documents or [],
+                    "accusedDetails": complaint.accused_details or [],
+                    "victimDetails": complaint.victim_details or []
+                }
+                return {"status": "success", "case": saved_case, **saved_case}
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("Update case DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to update case record.")
+
+    raise HTTPException(status_code=500, detail="Database session not active.")
+
+
 @router.delete("/api/cases/{case_ref_no:path}")
 async def api_delete_case(request: Request, case_ref_no: str):
     """Deletes complaint record from PostgreSQL and purges all physical audio and evidence files from disk."""
@@ -1478,6 +1561,13 @@ async def api_delete_case(request: Request, case_ref_no: str):
                 complaint = res.scalar_one_or_none()
                 
                 if complaint:
+                    # Station tenancy check
+                    if actor.get("role") != "developer" and actor.get("stationCode") and complaint.police_station_id:
+                        st_code = actor["stationCode"]
+                        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                        st_obj = st_res.scalar_one_or_none()
+                        if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
+                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
                     # 1. Purge physical audio file (GCS Cloud + Local Disk)
                     if complaint.cleaned_audio_path:
                         StorageManager.delete_file(complaint.cleaned_audio_path)

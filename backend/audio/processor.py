@@ -173,7 +173,7 @@ def clean_audio_file(file_path: str) -> str:
     try:
         # 1. Convert input to 48kHz mono WAV PCM using system ffmpeg (all threads for speed)
         cmd_decode = [
-            "ffmpeg", "-y", "-threads", "4", "-i", abs_path,
+            FFMPEG_PATH, "-y", "-threads", "4", "-i", abs_path,
             "-ac", "1", "-ar", "48000",
             "-threads", "4",
             input_wav
