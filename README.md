@@ -1,5 +1,5 @@
 # 🛡️ Kavach AI — Sovereign Police Station Governance Platform
-### *AI-Powered Police Workstations: Bilingual FIR Registration (BNSS §173), Crime Scene Panchanama (BNSS §105/§185) & Form 145 Dead Body Inquest Report (BNSS §194)*
+### *AI-Powered Police Workstations: Bilingual FIR Registration (BNSS §173), Crime Scene Panchanama (BNSS §105/§185), Form 145 Dead Body Inquest Report (BNSS §194) & Witness Statement Workstation (BNSS §180 / CrPC §161)*
 
 [![Platform Version](https://img.shields.io/badge/Platform_Version-3.0.0_Enterprise-003366.svg)](https://ksp.karnataka.gov.in)
 [![Statutory Compliance](https://img.shields.io/badge/Statutory_Compliance-BNSS_|_BNS_|_BSA_2023-FF6600.svg)](https://ksp.karnataka.gov.in)
@@ -16,27 +16,29 @@
 
 **Kavach AI** is a sovereign, secure, enterprise-grade police documentation and investigative workstation platform engineered specifically for the **Karnataka State Police (KSP)**. The platform modernizes core station-level criminal procedure by translating verbal statements, scene dictations, and witness testimonies into legally binding, statutory documentation under the **Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023**, **Bharatiya Nyaya Sanhita (BNS) 2023**, and the **Karnataka Police Manual (KPM)**.
 
-Kavach AI is architected around **Three Sovereign Investigative Pillars**:
+Kavach AI is architected around **Four Sovereign Investigative Pillars**:
 1. **Citizen Complaint & Bilingual FIR Workstation (BNSS §173)**: Transforms spoken complaints in Kannada, English, or Hindi into structured 14-section formal FIR records with mandatory Kannada registry extraction.
 2. **Crime Scene & Seizure Panchanama Workstation (BNSS §105 & §185)**: Digitizes spot inspections, physical seizures, search raids, and vehicle accident surveys into authentic VTU/KSP 3-paragraph legal Mahazars with 4 Chakbandi boundaries, companion Panch Notices (BNSS §179), and Form 29 Oppige Patra (Consent Letters).
 3. **Form 145 Dead Body Inquest Report Workstation (BNSS §194 & KPM Orders 1379/1396)**: Automates the 28-question statutory inquiry for unnatural deaths, suicides, homicides, accidents, and railway fatalities, synthesizing verbal officer observations into an official Form 145 report.
+4. **Witness Statement Workstation (BNSS §180 / CrPC §161 & BSA §63)**: Digitizes, denoises, and transcribes witness testimonies across 6 statutory categories, enforcing the statutory Kannada formula (`ಓ.ಹೇ.ಕೇ.ಸ.ಇ.` / *Odi Heliddu Keli Sari Ide*), supporting electronic evidence attachments with SHA-256 integrity hashing, and bilingual PDF generation strictly complying with Section 180(2) BNSS (prohibiting witness signatures).
 
 ---
 
-## 🏛️ Tri-Pillar Investigative Architecture
+## 🏛️ Four-Pillar Sovereign Investigative Architecture
 
 ```mermaid
 graph TD
     Officer[KSP Duty Officer / Investigating Officer] -->|KGID Auth & Session| Shell[Kavach Workstation Shell]
 
-    subgraph "Three Sovereign Pillars"
+    subgraph "Four Sovereign Pillars"
         Shell -->|Pillar 1: Citizen Intake| P1[Complaint & FIR Workstation<br/>BNSS §173]
         Shell -->|Pillar 2: Crime Scene Forensics| P2[Panchanama & Mahazar Workstation<br/>BNSS §105 / §185]
         Shell -->|Pillar 3: Unnatural Death Inquiry| P3[Form 145 Inquest Workstation<br/>BNSS §194]
+        Shell -->|Pillar 4: Witness Examination| P4[Witness Statement Workstation<br/>BNSS §180 / CrPC §161]
     end
 
     subgraph "Speech & Neural Audio Layer"
-        P1 & P2 & P3 -->|Browser Audio Streams| DFN[DeepFilterNet v0.5.6 Neural Noise Suppression]
+        P1 & P2 & P3 & P4 -->|Browser Audio Streams| DFN[DeepFilterNet v0.5.6 Neural Noise Suppression]
         DFN -->|Pristine 16kHz WAV| GeminiASR[Google Gemini Speech-to-Text Engine]
     end
 
@@ -45,12 +47,14 @@ graph TD
         GeminiLLM -->|Extracts 24 FIR Fields| P1Data[Structured FIR Dossier]
         GeminiLLM -->|Synthesizes 3-Paragraph VTU Narrative| P2Data[Structured Panchanama Dossier]
         GeminiLLM -->|Fills 28 Statutory Questions A-J| P3Data[Structured Form 145 Inquest Dossier]
+        GeminiLLM -->|Synthesizes Verbatim Kannada Statement & O.H.K.S.I.| P4Data[Structured Witness Statement Dossier]
     end
 
     subgraph "Relational Persistence Layer (PostgreSQL)"
         P1Data -->|Immutable Storage| DB1[(complaints & sequences)]
         P2Data -->|Draft & Finalized State| DB2[(panchanamas & panchas)]
         P3Data -->|Draft & Finalized State| DB3[(inquests & panchas)]
+        P4Data -->|Draft & Finalized State| DB4[(witness_statements)]
     end
 
     subgraph "Official Vector PDF Microservice (Port 3001)"
@@ -59,6 +63,7 @@ graph TD
         P2Data --> PDF3[panchDocumentsPdf.js<br/>BNSS §179 Notice & Form 29 Consent]
         P2Data --> PDF4[supurdnamaPdf.js<br/>Custody Release Bond]
         P3Data --> PDF5[inquestPdf.js<br/>Statutory 28-Question Form 145]
+        P4Data --> PDF6[witnessPdf.js<br/>BNSS §180 Statement & O.H.K.S.I.]
     end
 ```
 
@@ -239,6 +244,91 @@ graph LR
 
 ---
 
+## 🔍 Module Deep-Dive: Pillar 4 — Witness Statement Workstation (BNSS §180 / CrPC §161)
+
+### 1. Legal Foundation & Standards
+- **BNSS Section 180 (Examination of witnesses by police)**: Corresponds to Section 161 of the former Code of Criminal Procedure (CrPC) 1973. Mandates investigating officers to orally examine any person supposed to be acquainted with the facts and circumstances of the case and reduce statements into writing.
+- **BNSS Section 180(2) Mandatory Negative Injunction**: Explicitly provides that **no statement made by any person to a police officer in the course of an investigation shall be signed by the person making it**. Kavach AI strictly prohibits witness signatures on the generated statement, preventing police coercion and ensuring court admissibility.
+- **Statutory Kannada Read-Over Formula (`ಓ.ಹೇ.ಕೇ.ಸ.ಇ.`)**: In accordance with Karnataka Police Manual practices, the conclusion of the statement must bear the statutory formula abbreviation **"ಓ.ಹೇ.ಕೇ.ಸ.ಇ."** (*ಓದಿ ಹೇಳಿದ್ದು ಕೇಳಿ ಸರಿ ಇದೆ* — Read over to the witness, explained, heard, and acknowledged as true and correct).
+- **Investigating Officer Attestation Block**: Recorded at the lower-left margin under `ನನ್ನ ಮುಂದೆ:` (*Before Me:*) documenting the Investigating Officer's Name, Rank/Designation, KGID Number, and Police Station.
+- **BSA Section 63 Electronic Evidence Safeguards**: Audio-video electronic recording of the examination and automatic SHA-256 cryptographic hashing of all supporting digital records.
+
+### 2. Supported Statutory Witness Categories
+| Category Code | Witness Type (English) | ಸಾಕ್ಷಿದಾರರ ಪ್ರಕಾರ (ಕನ್ನಡ) | Evidentiary Role & Scenario |
+| :--- | :--- | :--- | :--- |
+| `eye_witness` | Eye Witness | ಕಣ್ಣಾರೆ ಕಂಡ ಸಾಕ್ಷಿ | Direct eyewitness who observed the incident, physical altercation, or crime commission firsthand. |
+| `injured_victim` | Injured Victim | ಗಾಯಾಳು / ಸಂತ್ರಸ್ತ ಸಾಕ್ಷಿ | Complainant or injured victim providing first-person testimony regarding harm or assault. |
+| `circumstantial` | Circumstantial Witness | ಸನ್ನಿವೇಶ ಸಾಕ್ಷಿ | Witness establishing motives, timeline, last-seen proximity, or suspicious behavioral patterns. |
+| `police_personnel` | Police Personnel | ಪೊಲೀಸ್ ಸಿಬ್ಬಂದಿ ಸಾಕ್ಷಿ | Head Constables, patrol officers, or beat staff who responded to scene or apprehended accused. |
+| `panch_official` | Panch / Official Witness | ಪಂಚ / ಅಧಿಕೃತ ಸಾಕ್ಷಿ | Independent citizen who witnessed recovery under BNSS §185 or spot mahazar under BNSS §105. |
+| `expert_medical` | Expert / Medical Witness | ತಜ್ಞ / ವೈದ್ಯಕೀಯ ಸಾಕ್ಷಿ | Treating physician, MLC medical officer, motor vehicle inspector (IMV), or forensic expert. |
+
+### 3. Operational 6-Step Guided Workstation Workflow
+```mermaid
+graph LR
+    W1[Step 1: Case Dossier<br/>FIR Lookup & Witness Demographics] --> W2[Step 2: Audio Capture<br/>DeepFilterNet 3 Denoising]
+    W2 --> W3[Step 3: Transcript Review<br/>Gemini Verbatim ASR]
+    W3 --> W4[Step 4: Live Editor<br/>Split-Screen A4 Preview & O.H.K.S.I.]
+    W4 --> W5[Step 5: Evidence Upload<br/>1x4 Grid & SHA-256 Hashing]
+    W5 --> W6[Step 6: Finalize & Print<br/>Centered Ref & 1x4 Action Suite]
+```
+
+- **Step 1: Case Dossier & Witness Demographics (`Step1_WitnessCaseSelector.jsx`)**:
+  - Live lookup (`GET /api/v1/witness/cases-lookup`) auto-retrieves registered station FIRs with Crime Number, Year, Station, and Law Sections.
+  - Comprehensive witness demographic profiling: Full Name (`witness_name`), Guardian Name (`witness_father_name`), Age (`witness_age`), Gender (`witness_gender`), Caste (`witness_caste`), Occupation (`witness_occupation`), Full Residential Address (`witness_address`), and Phone Number (`witness_phone`).
+  - Categorization into 1 of the 6 statutory witness categories.
+  - Investigating Officer details auto-populated from officer session (`io_name`, `io_designation`, `io_kgid`).
+- **Step 2: Witness Audio Capture & Denoising (`Step2_WitnessAudioCapture.jsx`)**:
+  - Live browser recording with real-time waveform visualizer or direct audio upload (MP3, WAV, M4A, FLAC).
+  - DeepFilterNet v0.5.6 neural noise suppression removes station sirens, crowd murmurs, and fan noise, producing a clean 16kHz audio stream.
+- **Step 3: Verbatim Transcript Review (`Step3_WitnessTranscriptEditor.jsx`)**:
+  - Gemini Speech-to-Text generates high-accuracy Kannada verbatim transcription.
+  - Word-by-word officer transcript editor with Kannada virtual keyboard support.
+  - Triggers AI witness statement synthesis engine (`POST /api/v1/witness/generate-draft`).
+- **Step 4: Live Split-Screen A4 Statement Editor (`Step4_WitnessStatementEditor.jsx`)**:
+  - **Left Panel (Editable Drafting Console)**: Officer can refine the formal opening preamble, incident narrative, specific questions put to witness, and answers received.
+  - **Right Panel (Live A4 Paper Preview)**: Real-time rendered legal A4 sheet showing:
+    - Official Station Header with FIR Number and Law Sections.
+    - Witness demographic block in formal legal Kannada phrasing (`ನಾನು ಮೇಲ್ಕಂಡ ವಿಳಾಸದಲ್ಲಿ ವಾಸವಾಗಿದ್ದು...`).
+    - Verbatim statement body text.
+    - Statutory disclaimer box citing **Section 180(2) BNSS** (witness signature strictly prohibited).
+    - Bottom-left `ನನ್ನ ಮುಂದೆ:` Investigating Officer attestation block.
+    - Bottom-right **`ಓ.ಹೇ.ಕೇ.ಸ.ಇ.`** statutory formula.
+- **Step 5: Supporting Evidence & Document Upload (`Step5_WitnessEvidenceUpload.jsx`)**:
+  - Streamlined **1×4 horizontal card layout** across 4 evidence buckets:
+    1. **Photo / Visual** (Scene photos, injury photos, vehicle images)
+    2. **Document / Record** (Medical records, MLC memos, bills, notices)
+    3. **Audio / Video** (CCTV recordings, mobile clips, call logs)
+    4. **Forensic / ID** (Aadhaar/Voter ID, blood reports, FSL memos)
+  - Automatic SHA-256 cryptographic checksum calculation on upload for tamper-proof BSA Section 63 chain-of-custody compliance.
+- **Step 6: Finalize, Lock & Print Suite (`Step6_WitnessFinalizePrint.jsx`)**:
+  - Legally seals draft into `finalized` status (`POST /api/v1/witness/finalize`) with atomic reference number generation (`WS/{station_code}/{year}/{seq}`).
+  - **Centered Reference Card**: High-contrast, clean center-aligned display of the unique Statement Reference Number without clutter.
+  - **Aligned 1×4 Action Grid**: 4 balanced, edge-to-edge buttons:
+    1. **Print Statement PDF** (triggers vector PDF download)
+    2. **New Witness** (resets form to Step 1 for next witness in same or new case)
+    3. **Witness Registry** (navigates to Station Witness Archive)
+    4. **Station Dashboard** (returns to primary command console)
+
+### 4. Station Witness Registry & In-Page Evidence Viewer (`WitnessRegistryPage.jsx`)
+- Centralized station repository of all witness examinations recorded under BNSS §180 / CrPC §161.
+- **Search & Filters**: Instant multi-attribute search by Statement Ref No, Crime No, Witness Name, IO Name, or Category, with status tabs (`All`, `Finalized`, `Draft`).
+- **Comprehensive Read-Only Modal Inspector**:
+  - Case Dossier & Law Sections.
+  - Witness Demographics & Category badge.
+  - Complete verbatim Kannada statement text.
+  - Embedded audio recording player for playback of recorded examination.
+  - Supporting Documents table with dedicated **Actions** column.
+- **Interactive Evidence Preview Modal**:
+  - Instant in-page inspection of attached files without navigating away:
+    - **PDF Documents**: Embedded interactive PDF viewer.
+    - **Images**: High-resolution image preview.
+    - **Audio/Video**: Native HTML5 media players.
+  - 1-click clipboard copy of SHA-256 cryptographic hash with immediate visual confirmation.
+- **Role-Based Access Control**: Strict senior-officer-only deletion guard (`_is_senior(actor)`).
+
+---
+
 ## 🖨️ Vector PDF Generation Engine Architecture
 
 Kavach AI features an independent, high-performance Node.js PDF microservice running on **port 3001** (`backend/pdf-service`). It is built using `pdf-lib`, `fontkit`, and custom Kannada/Hindi complex text layout shaping engines.
@@ -253,6 +343,7 @@ Kavach AI features an independent, high-performance Node.js PDF microservice run
 | **Panch Consent Letter** | `panchDocumentsPdf.js` | KPM Form 29 (Oppige Patra) | Sworn voluntary consent letter executed by panchas certifying non-coerced participation. |
 | **Supurdnama Custody Bond** | `supurdnamaPdf.js` | BNSS §497 / §503 | Conditional interim release indemnity bond for vehicles and seized properties. |
 | **Form 145 Inquest Report** | `inquestPdf.js` | BNSS §194, KPM Orders 1379/1396 | Statutory 28-question layout in Kannada, orphan-protected section headers, statutory in-place signature blocks. |
+| **Witness Statement** | `witnessPdf.js` | BNSS §180 / CrPC §161, BSA §63 | Official KSP header, dynamic multi-line wrapping for law sections (`ಕಲಂಗಳು: `), full-width residential address (`ವಿಳಾಸ: `), demographics layout (`ಜಾತಿ: `, `ವೃತ್ತಿ: `), verbatim statement body, statutory disclaimer under Sec 180(2) BNSS strictly prohibiting witness signature, bottom-right `ಓ.ಹೇ.ಕೇ.ಸ.ಇ.` formula, bottom-left `ನನ್ನ ಮುಂದೆ:` IO attestation block. |
 
 ### Technical PDF Rendering Features:
 - **Zero Tofu Glyph Rendering**: Native integration of official **Nudi Unicode** (`NudiUni01e.ttf`) and **Noto Sans Kannada** fonts.
@@ -263,7 +354,7 @@ Kavach AI features an independent, high-performance Node.js PDF microservice run
 
 ## 🗄️ Database Architecture & Relational Schema (PostgreSQL)
 
-The persistence layer is managed via **SQLAlchemy 2.0 Async Engine** with PostgreSQL 15+, comprising **10 core relational tables**:
+The persistence layer is managed via **SQLAlchemy 2.0 Async Engine** with PostgreSQL 15+, comprising **11 core relational tables**:
 
 ```mermaid
 erDiagram
@@ -271,9 +362,11 @@ erDiagram
     POLICESTATIONS ||--o{ COMPLAINTS : "registers"
     POLICESTATIONS ||--o{ PANCHANAMAS : "executes"
     POLICESTATIONS ||--o{ INQUESTS : "conducts"
+    POLICESTATIONS ||--o{ WITNESS_STATEMENTS : "records"
     USERS ||--o{ COMPLAINTS : "receives"
     USERS ||--o{ PANCHANAMAS : "investigates"
     USERS ||--o{ INQUESTS : "investigates"
+    USERS ||--o{ WITNESS_STATEMENTS : "examines"
     PANCHANAMAS ||--o{ PANCHANAMA_PANCHAS : "includes 2 panchas"
     INQUESTS ||--o{ INQUEST_PANCHAS : "includes 2 panchas"
     POLICESTATIONS ||--o{ STATION_COMPLAINT_SEQUENCES : "tracks counter"
@@ -289,6 +382,7 @@ erDiagram
 | **`panchanama_panchas`** | `id` (UUID) | Independent Panch witnesses (BNSS §179): `panchanama_id`, `panch_order` (1 or 2), `full_name`, `father_name`, `age`, `caste`, `occupation`, `address`, `mobile_number`. |
 | **`inquests`** | `id` (UUID) | Master Form 145 Inquest records: `crime_number`, `crime_year`, `udr_number`, `deceased_name`, `deceased_gender`, `deceased_age`, `deceased_caste`, `deceased_address`, `form_145_data` (all 28 Q&A JSONB), `supporting_documents`, `status`. |
 | **`inquest_panchas`** | `id` (UUID) | Inquest Panch witnesses (Form 145 Q1): `inquest_id`, `panch_order` (1 or 2), `full_name`, `father_name`, `age`, `caste`, `occupation`, `address`, `mobile_number`. |
+| **`witness_statements`** | `id` (UUID) | Master BNSS §180 Witness Statement records (35 columns): `statement_reference_number` (`WS/SEQ/YEAR`), `crime_number`, `crime_year`, `police_station`, `acts_sections`, `witness_name`, `witness_father_name`, `witness_age`, `witness_gender`, `witness_caste`, `witness_occupation`, `witness_address`, `witness_phone`, `witness_type`, `io_name`, `io_designation`, `io_kgid`, `examination_date`, `statement_text`, `audio_file_path`, `supporting_documents` (JSONB with SHA-256 hashes), `status`. 5 dedicated B-tree indexes. |
 | **`role_permissions`** | `permission_id` (UUID) | RBAC security matrix for `developer`, `system_admin`, and `officer`. |
 | **`dashboard_statistics`** | `stat_id` (UUID) | Station KPI aggregate cache for high-speed dashboard analytics. |
 
@@ -343,6 +437,21 @@ erDiagram
 - `GET /api/v1/inquest/{id}/pdf` — Downloads official Form 145 Dead Body Inquest Report PDF.
 - `DELETE /api/v1/inquest/{id}` — Senior-officer-only deletion route.
 
+### 5. Witness Statement Workstation API (`/api/v1/witness/`)
+- `GET /api/v1/witness/cases-lookup` — Auto-fetches registered FIRs in officer's station for Step 1 linking.
+- `POST /api/v1/witness/preprocess_audio` — Neural background noise suppression via DeepFilterNet v0.5.6.
+- `POST /api/v1/witness/transcribe` — High-accuracy verbatim Kannada speech-to-text transcription.
+- `POST /api/v1/witness/generate-draft` — Google Gemini synthesizes structured statutory Kannada statement.
+- `POST /api/v1/witness/upload-evidence` — Uploads and catalogs supporting evidence items with cryptographic SHA-256 checksums.
+- `POST /api/v1/witness/save-draft` — Persists witness statement draft data across all 6 steps.
+- `POST /api/v1/witness/finalize` — Legally seals draft into `finalized` status and generates atomic reference number (`WS/{station_code}/{year}/{seq}`).
+- `GET /api/v1/witness/registry` — Master station witness registry with real-time search, status tabs, and category filters.
+- `GET /api/v1/witness/{id}` — Full read-only inspection dossier including media and attachments.
+- `GET /api/v1/witness/{id}/pdf` — Downloads official BNSS §180 Witness Statement vector PDF.
+- `POST /api/v1/witness/preview-pdf` — Generates real-time split-screen live PDF preview.
+- `DELETE /api/v1/witness/{id}` — Senior-officer-only deletion route (`_is_senior` guard).
+- `DELETE /api/v1/witness/evidence/{statement_id}/{doc_id}` — Deletes single uploaded evidence document.
+
 ---
 
 ## 💻 Complete Technology Stack
@@ -352,10 +461,10 @@ erDiagram
 | **Frontend Framework** | **React 18** | Vite 8.1 SPA, React Router v6, Lucide Icons | Reactive workstation UI with auto-recovering code-splitting chunks |
 | **Frontend Styling** | **Vanilla CSS3** | Custom HSL-tailored Navy/Saffron design tokens | High-contrast, zero-framework, distraction-free police workstation styling |
 | **Backend Engine** | **FastAPI** | Python 3.11, Uvicorn ASGI Server | High-throughput asynchronous REST gateway on port 8080 |
-| **Database ORM** | **SQLAlchemy 2.0** | AsyncPG driver, PostgreSQL 15+ | 10-table relational schema with atomic sequences and JSONB storage |
+| **Database ORM** | **SQLAlchemy 2.0** | AsyncPG driver, PostgreSQL 15+ | 11-table relational schema with atomic sequences and JSONB storage |
 | **Audio Processing** | **DeepFilterNet** | Version 0.5.6, PyDub, FFmpeg | Neural network noise suppression running pre-warmed weights |
-| **AI / ASR Engines** | **Google Gemini** | 2.5 Flash / 3.5 Flash via REST API | Multilingual speech-to-text, 3-paragraph Mahazar synthesis, Form 145 generation |
-| **PDF Microservice** | **Node.js + Express** | Port 3001, `pdf-lib`, `fontkit` | Vector PDF rendering with embedded Nudi Unicode fonts |
+| **AI / ASR Engines** | **Google Gemini** | 2.5 Flash / 3.5 Flash via REST API | Multilingual speech-to-text, 3-paragraph Mahazar synthesis, Form 145 & Witness generation |
+| **PDF Microservice** | **Node.js + Express** | Port 3001, `pdf-lib`, `fontkit` | Vector PDF rendering with embedded Nudi Unicode fonts (FIR, Panchanama, Inquest, Witness) |
 | **Cloud Infrastructure**| **Google Cloud Platform**| Cloud Run, Cloud SQL, Cloud Storage | Auto-scaling serverless deployment in `asia-south1` (Mumbai) |
 
 ---
@@ -377,6 +486,7 @@ KavachAI/
 │   │   │   ├── complaint.py           # Complaint Registration & FIR Engine (Pillar 1)
 │   │   │   ├── panchanama.py          # Panchanama Workstation Endpoints (Pillar 2)
 │   │   │   ├── inquest.py             # Form 145 Inquest Workstation Endpoints (Pillar 3)
+│   │   │   ├── witness.py             # Witness Statement Workstation Endpoints (Pillar 4)
 │   │   │   ├── meta.py                # District & Police Rank metadata
 │   │   │   └── otp_router.py          # Personnel onboarding email OTP router
 │   │   ├── core/                      # Core configuration & utilities
@@ -385,16 +495,18 @@ KavachAI/
 │   │   │   ├── security.py            # Bcrypt hashing & JWT token handling
 │   │   │   ├── timezone.py            # IST naive timestamp utilities
 │   │   │   └── storage.py             # Media & document path resolver
-│   │   └── models/                    # PostgreSQL Relational Models (10 Tables)
+│   │   └── models/                    # PostgreSQL Relational Models (11 Tables)
 │   │       ├── models.py              # Core Users, Stations, Complaints & Sequences
 │   │       ├── panchanama_models.py   # Panchanamas & PanchanamaPanchas models
-│   │       └── inquest_models.py      # Inquests & InquestPanchas models
+│   │       ├── inquest_models.py      # Inquests & InquestPanchas models
+│   │       └── witness_models.py      # WitnessStatements master model (35 columns)
 │   ├── audio/
 │   │   └── processor.py               # DeepFilterNet v0.5.6 noise reduction pipeline
 │   ├── config/
 │   │   ├── prompts.py                 # Gemini complaint synthesis prompts
 │   │   ├── panchanama_prompts.py      # VTU 3-paragraph & Chakbandi prompts
-│   │   └── inquest_prompts.py         # Form 145 28-question statutory schemas & prompts
+│   │   ├── inquest_prompts.py         # Form 145 28-question statutory schemas & prompts
+│   │   └── witness_prompts.py         # Witness statement structuring & O.H.K.S.I. prompts
 │   ├── fonts/                         # Embedded PDF Typography
 │   │   ├── NudiUni01e.ttf             # Official Karnataka Nudi Unicode Font
 │   │   └── NotoSansKannada-Regular.ttf
@@ -408,11 +520,13 @@ KavachAI/
 │   │       ├── panchDocumentsPdf.js        # BNSS §179 Notice & Form 29 Consent
 │   │       ├── supurdnamaPdf.js            # Supurdnama Custody Release Bond
 │   │       ├── inquestPdf.js               # Statutory 28-Question Form 145 Report
+│   │       ├── witnessPdf.js               # BNSS §180 Witness Statement & O.H.K.S.I.
 │   │       └── pdfHelpers.js              # Vector layout & Kannada shaping engine
 │   └── services/                      # AI Service Integrations
 │       ├── gemini_service.py          # Google Gemini API connector
 │       ├── panchanama_service.py      # Panchanama extraction & transliteration
 │       ├── inquest_service.py         # Form 145 extraction & parsing service
+│       ├── witness_service.py         # Witness statement synthesis & AI normalization
 │       └── translation_service.py     # Kannada metadata extraction service
 └── kavach-frontend/                   # React 18 SPA Source Code
     ├── package.json                   # Node package dependencies
@@ -451,6 +565,15 @@ KavachAI/
     │       │   ├── Step4_InquestForm.jsx            # 28 Statutory Questions (A-J)
     │       │   ├── Step5_InquestEvidencePreview.jsx # PM Docs & Scene Photo Gallery
     │       │   └── Step6_InquestFinalize.jsx        # Sealing & Form 145 PDF Suite
+    │       ├── witness/               # Pillar 4: Witness Statement Workstation
+    │       │   ├── WitnessModule.jsx                # 6-Step Guided Workflow Engine
+    │       │   ├── WitnessRegistryPage.jsx          # Station Witness Registry & In-Page Media Inspector
+    │       │   ├── Step1_WitnessCaseSelector.jsx    # FIR Lookup & Witness Demographics
+    │       │   ├── Step2_WitnessAudioCapture.jsx    # Witness Audio Capture & Denoising
+    │       │   ├── Step3_WitnessTranscriptEditor.jsx# Verbatim Transcript Review
+    │       │   ├── Step4_WitnessStatementEditor.jsx # Split-Screen A4 Preview & O.H.K.S.I.
+    │       │   ├── Step5_WitnessEvidenceUpload.jsx  # 1x4 Evidence Grid & SHA-256 Hashing
+    │       │   └── Step6_WitnessFinalizePrint.jsx   # Centered Ref & 1x4 Action Buttons
     │       └── dashboard/
     │           ├── StationDashboard.jsx             # Station Inspector Analytics
     │           └── DeveloperPanel.jsx               # System Diagnostics & Provisioning
@@ -571,10 +694,51 @@ VITE_API_BASE_URL=http://localhost:8080
 ## 🔒 Security, Integrity & Immutability Protocols
 
 1. **Sovereign KGID Primary Key**: All police accounts are bound to permanent Karnataka Government Insurance Department (KGID) Numbers (`KGID-XXXXXXX`).
-2. **Strict Record Immutability**: Registered complaints and finalized panchanamas/inquests are strictly immutable. Update routes, modification timestamps, and edit forms have been excised to prevent record tampering.
+2. **Strict Record Immutability**: Registered complaints and finalized panchanamas, inquests, and witness statements are strictly immutable. Update routes, modification timestamps, and edit forms have been excised to prevent record tampering.
 3. **Senior Officer Deletion Guard**: Case deletions are strictly restricted to supervisory officers (Sub-Inspector, Inspector, DSP, SP, SHO, admin) enforced via backend `_is_senior(actor)` authorization returning HTTP 403.
 4. **Workstation Inactivity Protection**: 15-minute idle countdown timer with interactive warning dialog locks unattended police station terminals.
 5. **Station-Scoped Multi-Tenancy**: All case queries, lookups, and sequence counters are isolated by police station ID and station code.
+
+---
+
+## 🚀 Recent Production Refinements & User Enhancements (Module 3 / Pillar 4)
+
+To satisfy operational Karnataka State Police field requirements, the following targeted refinements were developed and integrated across the Witness Statement Workstation:
+
+### 1. Vector PDF Engine Layout & Text Wrapping (`witnessPdf.js`)
+- **Dynamic Multi-Line Law Sections (`ಕಲಂಗಳು: `)**: Replaced static single-line clipping with dynamic line-wrapping and real-time vertical Y-offset calculation, ensuring long IPC/BNS sections never overlap neighboring fields.
+- **Full-Width Address Restructuring (`ವಿಳಾಸ: `)**: Shifted the witness address from a constricted half-column layout into a dedicated full-width line below the demographic row, guaranteeing multi-line village, hobli, and taluk addresses print legibly without truncation.
+- **Explicit Caste & Occupation Separation**: Provided distinct, standardized spacing for `ಜಾತಿ: ` and `ವೃತ್ತಿ: ` fields according to KSP station register conventions.
+- **Strict Compliance with BNSS §180(2)**: Enforced the statutory disclaimer prohibiting witness signatures, rendering only the mandatory right-aligned `ಓ.ಹೇ.ಕೇ.ಸ.ಇ.` formula and the left-aligned `ನನ್ನ ಮುಂದೆ:` Investigating Officer attestation block.
+
+### 2. Ergonomic 1×4 Evidence Grid (`Step5_WitnessEvidenceUpload.jsx`)
+- Restructured the evidence category tiles from a 2×2 grid into a streamlined **1×4 horizontal layout**:
+  1. *Photo / Visual* (Scene/injury captures)
+  2. *Document / Record* (Medical memos, hospital reports)
+  3. *Audio / Video* (CCTV & mobile footage)
+  4. *Forensic / ID* (Aadhaar, Voter ID, FSL tokens)
+- Embedded client-side SHA-256 cryptographic hash computation on file upload to satisfy Section 63 BSA 2023 digital chain-of-custody standards.
+
+### 3. Centered Statement Reference Card & 1×4 Action Grid (`Step6_WitnessFinalizePrint.jsx`)
+- **Centered Reference Number Display**: Elevated the generated Statement Reference Number (`WS/{station_code}/{year}/{seq}`) to the dead center of the confirmation card, creating a clean, authoritative visual anchor.
+- **Distraction-Free Experience**: Removed the redundant copy button from the reference card.
+- **Edge-to-Edge 1×4 Action Grid**: Aligned all four primary workstation actions into an edge-to-edge balanced horizontal button row:
+  - `Print Statement PDF` — Direct download of the finalized legal A4 document.
+  - `New Witness` — Instant form reset for examining the next witness in the same case.
+  - `Witness Registry` — Direct jump to the Station Witness Archive.
+  - `Station Dashboard` — Return to the main command console.
+
+### 4. In-Page Supporting Document Inspector (`WitnessRegistryPage.jsx`)
+- **Dedicated Actions Column**: Added a direct action column to the Supporting Documents table with an interactive view trigger (`View Document`).
+- **Interactive Multi-Format Preview Modal**:
+  - Embedded PDF viewer (`<iframe>`) for instant in-browser inspection without leaving the registry or triggering downloads.
+  - High-resolution image preview with native aspect ratio preservation.
+  - HTML5 media player for audio recordings and video evidence.
+- **1-Click SHA-256 Checksum Copy**: Added a one-click copy button next to the truncated cryptographic hash with immediate visual confirmation for court evidence logs.
+
+### 5. Strict Route Isolation & Active Tab Highlighting (`Sidebar.jsx`)
+- Replaced permissive path-prefix logic with strict route matching (`location.pathname === item.path`).
+- Eliminated duplicate active-state highlighting between the Witness Workstation (`/witness`) and the Witness Registry (`/witness/registry`).
 
 ---
 
