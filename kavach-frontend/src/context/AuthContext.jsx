@@ -54,11 +54,23 @@ export const AuthProvider = ({ children }) => {
     return { success: false, error: "Invalid credentials." };
   };
 
-  const logout = () => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem('kavach_user');
-    localStorage.removeItem('kavach_token');
+  const logout = async () => {
+    const currentToken = token || localStorage.getItem('kavach_token');
+    try {
+      if (currentToken) {
+        await axios.post(`${API_BASE_URL}/api/auth/logout`, {}, {
+          headers: { Authorization: `Bearer ${currentToken}` },
+          withCredentials: true
+        });
+      }
+    } catch (e) {
+      console.warn("Backend logout revocation notification:", e);
+    } finally {
+      setUser(null);
+      setToken(null);
+      localStorage.removeItem('kavach_user');
+      localStorage.removeItem('kavach_token');
+    }
   };
 
   const getPermissions = () => {

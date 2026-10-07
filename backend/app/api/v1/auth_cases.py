@@ -175,13 +175,15 @@ async def api_login(payload: LoginPayload):
 
                         token = create_access_token(str(user.user_id), user_payload, settings.SECRET_KEY)
                         from fastapi.responses import JSONResponse
+                        is_prod = getattr(settings, "is_production", False) or (getattr(settings, "ENVIRONMENT", "").lower() == "production")
                         response = JSONResponse({"status": "success", "token": token, "user": user_payload})
+                        # Secure session cookie attributes (BUG-10)
                         response.set_cookie(
                             key="kavach_token",
                             value=token,
-                            httponly=False,
+                            httponly=True,
                             samesite="lax",
-                            secure=False,
+                            secure=is_prod,
                             max_age=86400
                         )
                         return response
@@ -203,24 +205,34 @@ async def api_me(request: Request):
 
 @router.post("/api/auth/logout")
 async def api_logout(request: Request):
-    """Logout — revokes the current JWT token so it can no longer be used."""
-    # Extract token to get its JTI for revocation
+    """Logout — revokes the current JWT token across instances/restarts and clears session cookies (BUG-10, BUG-11)."""
+    from fastapi.responses import JSONResponse
+    # Extract token from Authorization header or cookie
     auth_header = request.headers.get("Authorization")
     token = None
     if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.split(" ")[1]
+        token = auth_header.split(" ")[1].strip()
+    if not token:
+        token = request.cookies.get("kavach_token") or request.cookies.get("token") or request.query_params.get("token")
 
     if token:
         try:
-            from app.core.security import decode_access_token, revoke_token
-            decoded = decode_access_token(token, settings.SECRET_KEY)
-            if decoded and decoded.get("jti"):
-                exp = decoded.get("exp", 0)
-                revoke_token(decoded["jti"], exp)
-        except Exception:
-            pass  # Token may already be expired; logout still succeeds
+            import jwt
+            from app.core.security import revoke_token
+            # Decode payload (without strict expiry check) to capture JTI for blacklist
+            unverified = jwt.decode(token, options={"verify_signature": False, "verify_exp": False})
+            jti = unverified.get("jti")
+            exp = unverified.get("exp", 0)
+            if jti:
+                revoke_token(jti, exp)
+        except Exception as e:
+            logger.warning(f"Logout token revocation error: {e}")
 
-    return {"status": "success", "message": "Logged out successfully."}
+    is_prod = getattr(settings, "is_production", False) or (getattr(settings, "ENVIRONMENT", "").lower() == "production")
+    response = JSONResponse({"status": "success", "message": "Logged out successfully."})
+    response.delete_cookie(key="kavach_token", httponly=True, samesite="lax", secure=is_prod)
+    response.delete_cookie(key="token", httponly=True, samesite="lax", secure=is_prod)
+    return response
 
 
 @router.get("/api/cases")
@@ -233,18 +245,18 @@ async def api_get_cases(request: Request):
             async with AsyncSessionLocal() as session:
                 stmt = select(Complaint).order_by(Complaint.created_at.desc())
                 
-                # Filter by officer station_id if not developer
-                if user and user.get("role") != "developer" and user.get("stationCode"):
-                    st_code = user["stationCode"]
+                # Strict station isolation (BUG-12): non-developers must fail closed if station is unassigned/unresolved
+                if user and user.get("role") != "developer":
+                    st_code = user.get("stationCode")
+                    if not st_code:
+                        return {"status": "success", "cases": []}
                     st_res = await session.execute(
-                        select(PoliceStation).where(
-                            (PoliceStation.station_code == st_code) | 
-                            (PoliceStation.station_code.startswith(st_code))
-                        )
+                        select(PoliceStation).where(PoliceStation.station_code == st_code)
                     )
-                    st_obj = st_res.scalars().first()
-                    if st_obj:
-                        stmt = select(Complaint).where(Complaint.police_station_id == st_obj.station_id).order_by(Complaint.created_at.desc())
+                    st_obj = st_res.scalar_one_or_none()
+                    if not st_obj:
+                        return {"status": "success", "cases": []}
+                    stmt = select(Complaint).where(Complaint.police_station_id == st_obj.station_id).order_by(Complaint.created_at.desc())
                         
                 res = await session.execute(stmt)
                 complaints = res.scalars().all()
@@ -423,11 +435,13 @@ async def api_save_draft(request: Request):
         try:
             async with AsyncSessionLocal() as session:
                 st_code = user.get("stationCode") or payload.get("stationCode")
-                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
-                station = st_res.scalar_one_or_none()
-                if not station:
-                    st_res = await session.execute(select(PoliceStation).limit(1))
+                station = None
+                if st_code:
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
                     station = st_res.scalar_one_or_none()
+
+                if not station and user.get("role") != "developer":
+                    raise HTTPException(status_code=403, detail="Permission Denied: Officer must belong to a registered police station to create or save drafts.")
 
                 receiving_officer_uuid = await resolve_receiving_officer_id(session, user, payload)
 
@@ -436,11 +450,14 @@ async def api_save_draft(request: Request):
                 if ref_no:
                     existing = await find_complaint_by_ref(session, ref_no)
 
+                if existing and user.get("role") != "developer":
+                    if not existing.police_station_id or not station or existing.police_station_id != station.station_id:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station draft modification is forbidden.")
+
                 if not existing:
                     ref_no = payload.get("complaintReferenceNumber") or payload.get("caseRefNo") or f"DRAFT-{station.station_code if station else 'STATION'}-{int(time.time()*1000)}"
                     existing = Complaint(
                         complaint_reference_number=ref_no,
-
                         police_station_id=station.station_id if station else None,
                         receiving_officer_id=receiving_officer_uuid,
                         complaint_status="Draft"
@@ -686,23 +703,20 @@ async def api_create_case(request: Request):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                station_code = case_payload.get("stationCode") or (user.get("stationCode") if user else None)
+                user_st = user.get("stationCode") if user else None
+                station_code = user_st or case_payload.get("stationCode")
                 station = None
                 if station_code:
                     st_res = await session.execute(
-                        select(PoliceStation).where(
-                            (PoliceStation.station_code == station_code) | 
-                            (PoliceStation.station_code.startswith(station_code))
-                        )
+                        select(PoliceStation).where(PoliceStation.station_code == station_code)
                     )
-                    station = st_res.scalars().first()
-                
-                if not station:
-                    st_res = await session.execute(select(PoliceStation).limit(1))
                     station = st_res.scalar_one_or_none()
+                
+                if not station and user.get("role") != "developer":
+                    raise HTTPException(status_code=403, detail="Permission Denied: Officer must belong to a registered police station to register cases.")
 
-                st_code = station.station_code if (station and station.station_code) else "BGM-APMC-002"
-                # Generate Official KSP Complaint Reference Number (BGM-APMC-002/2026/000001) via Option B Sequence Generator
+                st_code = station.station_code if (station and station.station_code) else "BGM-UDY-001"
+                # Generate Official KSP Complaint Reference Number via atomic Option B Sequence Generator
                 ref_no = await generate_official_complaint_number(session, st_code, now_ist_naive())
 
                 receiving_officer_uuid = await resolve_receiving_officer_id(session, user, case_payload)
@@ -718,6 +732,10 @@ async def api_create_case(request: Request):
                 target_complaint = None
                 if existing_ref:
                     target_complaint = await find_complaint_by_ref(session, existing_ref)
+
+                if target_complaint and user.get("role") != "developer":
+                    if not target_complaint.police_station_id or not station or target_complaint.police_station_id != station.station_id:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station registration is forbidden.")
 
                 if not target_complaint:
                     target_complaint = Complaint(
@@ -957,19 +975,19 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                 if not complaint:
                     raise HTTPException(status_code=404, detail="Case record not found.")
 
-                # Station tenancy authorization
+                # Station tenancy authorization (BUG-12 fail-closed)
                 if actor.get("role") != "developer":
                     user_st_code = actor.get("stationCode")
                     if not user_st_code:
                         raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if complaint.police_station_id:
-                        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
-                        st_obj = st_res.scalar_one_or_none()
-                        if st_obj:
-                            st_clean = st_obj.station_code.strip().lower()
-                            user_st_clean = user_st_code.strip().lower()
-                            if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
-                                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station audio access forbidden.")
+                    if not complaint.police_station_id:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                    st_obj = st_res.scalar_one_or_none()
+                    if not st_obj:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Inconsistent station record cannot be accessed.")
+                    if st_obj.station_code.strip().lower() != user_st_code.strip().lower():
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station audio access forbidden.")
 
                 audio_path = None
                 if complaint:
@@ -1146,16 +1164,15 @@ async def api_get_case_letter_pdf(request: Request, case_ref_no: str):
                         station_code = st.station_code
                         place = st.district
 
-                # Station tenancy authorization check (BUG-01)
+                # Station tenancy authorization check (BUG-01 & BUG-12 fail-closed)
                 if user.get("role") != "developer":
                     user_st_code = user.get("stationCode")
                     if not user_st_code:
                         raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if complaint.police_station_id and station_code:
-                        st_clean = station_code.strip().lower()
-                        user_st_clean = user_st_code.strip().lower()
-                        if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
-                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
+                    if not complaint.police_station_id or not station_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
+                    if station_code.strip().lower() != user_st_code.strip().lower():
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
 
                 letter_text = (
                     complaint.formal_complaint_letter or 
@@ -1236,16 +1253,15 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                         st_code = st.station_code
                         st_district = st.district
 
-                # Station tenancy authorization check (BUG-01)
+                # Station tenancy authorization check (BUG-01 & BUG-12 fail-closed)
                 if user.get("role") != "developer":
                     user_st_code = user.get("stationCode")
                     if not user_st_code:
                         raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if c.police_station_id and st_code:
-                        st_clean = st_code.strip().lower()
-                        user_st_clean = user_st_code.strip().lower()
-                        if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
-                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
+                    if not c.police_station_id or not st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
+                    if st_code.strip().lower() != user_st_code.strip().lower():
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
 
                 off_name = ""
                 off_badge = ""
@@ -1398,7 +1414,7 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                 if not c:
                     raise HTTPException(status_code=404, detail="Case record not found.")
 
-                st_code = user.get("stationCode", "") if user else ""
+                st_code = ""
                 st_name = ""
                 st_district = ""
                 if c.police_station_id:
@@ -1409,16 +1425,15 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                         st_name = st_obj2.station_name or ""
                         st_district = st_obj2.district or ""
 
-                # Station tenancy authorization check (BUG-06 IDOR fix)
+                # Station tenancy authorization check (BUG-06 IDOR & BUG-12 fail-closed)
                 if user.get("role") != "developer":
                     user_st_code = user.get("stationCode")
                     if not user_st_code:
                         raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if c.police_station_id and st_code:
-                        st_clean = st_code.strip().lower()
-                        user_st_clean = user_st_code.strip().lower()
-                        if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
-                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station case lookup is forbidden.")
+                    if not c.police_station_id or not st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
+                    if st_code.strip().lower() != user_st_code.strip().lower():
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station case lookup is forbidden.")
 
                 # Fetch officer details dynamically
                 off_name = ""
@@ -1524,19 +1539,19 @@ async def api_update_case(request: Request, case_ref_no: str, payload: dict = Bo
                 if not complaint:
                     raise HTTPException(status_code=404, detail="Complaint record not found.")
 
-                # Station tenancy check (BUG-06 IDOR fix)
+                # Station tenancy check (BUG-06 IDOR & BUG-12 fail-closed)
                 if user.get("role") != "developer":
                     user_st_code = user.get("stationCode")
                     if not user_st_code:
                         raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if complaint.police_station_id:
-                        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
-                        st_obj = st_res.scalar_one_or_none()
-                        if st_obj:
-                            st_clean = st_obj.station_code.strip().lower()
-                            user_st_clean = user_st_code.strip().lower()
-                            if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
-                                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station modification is forbidden.")
+                    if not complaint.police_station_id:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                    st_obj = st_res.scalar_one_or_none()
+                    if not st_obj:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Inconsistent station record cannot be accessed.")
+                    if st_obj.station_code.strip().lower() != user_st_code.strip().lower():
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station modification is forbidden.")
 
                 # Update allowable fields
                 if "complainantName" in payload:
@@ -1616,19 +1631,19 @@ async def api_delete_case(request: Request, case_ref_no: str):
                     logger.info("Case cancel requested for non-existent record", extra={"case_ref": decoded_ref_no})
                     return {"status": "success", "message": f"Case {decoded_ref_no} not found or already cancelled."}
 
-                # Station tenancy check (BUG-06 IDOR fix)
+                # Station tenancy check (BUG-06 IDOR & BUG-12 fail-closed)
                 if actor.get("role") != "developer":
                     user_st_code = actor.get("stationCode")
                     if not user_st_code:
                         raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if complaint.police_station_id:
-                        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
-                        st_obj = st_res.scalar_one_or_none()
-                        if st_obj:
-                            st_clean = st_obj.station_code.strip().lower()
-                            user_st_clean = user_st_code.strip().lower()
-                            if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
-                                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
+                    if not complaint.police_station_id:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                    st_obj = st_res.scalar_one_or_none()
+                    if not st_obj:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Inconsistent station record cannot be accessed.")
+                    if st_obj.station_code.strip().lower() != user_st_code.strip().lower():
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
                 # Statutory protection (BUG-07): Formally registered cases and evidence cannot be deleted under BNSS / Police Act
                 status_norm = (complaint.complaint_status or "").strip().lower()
@@ -1691,15 +1706,21 @@ async def api_delete_case(request: Request, case_ref_no: str):
 @router.get("/api/users")
 async def api_get_users(request: Request):
     user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
                 stmt = select(User).where(User.role == "officer")
-                if user and user.get("stationCode"):
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == user["stationCode"]))
+                if user.get("role") != "developer":
+                    st_code = user.get("stationCode")
+                    if not st_code:
+                        return {"status": "success", "users": []}
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
                     station = st_res.scalar_one_or_none()
-                    if station:
-                        stmt = stmt.where(User.station_id == station.station_id)
+                    if not station:
+                        return {"status": "success", "users": []}
+                    stmt = stmt.where(User.station_id == station.station_id)
                         
                 res = await session.execute(stmt)
                 db_users = res.scalars().all()
@@ -2295,6 +2316,19 @@ async def api_get_dashboard_stats(request: Request):
                     station = st_res.scalar_one_or_none()
 
                 station_id = station.station_id if station else None
+
+                # Strict station isolation (BUG-12): non-developers without assigned station fail closed
+                if role != "developer" and not station_id:
+                    return {
+                        "status": "success",
+                        "stats": {
+                            "total_complaints": 0,
+                            "pending_complaints": 0,
+                            "registered_complaints": 0,
+                            "draft_complaints": 0,
+                            "total_officers": 0
+                        }
+                    }
 
                 # Compute live stats from DB
                 base_filter = Complaint.police_station_id == station_id if station_id else True

@@ -232,6 +232,7 @@ def _check_pdf_service_health() -> dict:
 
 
 @app.get("/health")
+@app.get("/api/health")
 async def health_check():
     """GCP Health Probe — checks database, PDF service, and storage configuration."""
     from app.core.database import AsyncSessionLocal

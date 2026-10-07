@@ -24,6 +24,7 @@ from services import (
 )
 from audio import (
     clean_audio_file,
+    clean_audio_file_async,
     get_audio_duration_minutes
 )
 
@@ -101,10 +102,7 @@ async def preprocess_audio_endpoint(
 
         # ── PATH A: DeepFilterNet → WAV + preview MP3 ─────────────────────────
         if apply_cleaning:
-            cleaned_path = await loop.run_in_executor(
-                None,
-                functools.partial(clean_audio_file, temp_path)
-            )
+            cleaned_path = await clean_audio_file_async(temp_path)
             latency = time.time() - start_time
             logger.info("Voice denoising completed", extra={"latency_sec": round(latency, 2)})
 

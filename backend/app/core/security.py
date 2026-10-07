@@ -18,26 +18,119 @@ import jwt
 
 ALGORITHM = "HS256"
 
-# ── In-memory token blocklist for logout invalidation ─────────────────────────
-# Stores (jti, exp_timestamp) tuples. Auto-cleaned on each check.
+# ── Token Blocklist for Logout Invalidation (BUG-11) ─────────────────────────
+# Stores (jti, exp_timestamp) in-memory cache AND persists to PostgreSQL table `revoked_tokens`
+# so revocation survives process restarts and is shared across multi-worker deployments.
 _revoked_tokens: set = set()
 _revoked_lock = threading.Lock()
+_db_pool = None
+_db_pool_lock = threading.Lock()
+
+
+def _get_db_pool():
+    global _db_pool
+    if _db_pool is None:
+        with _db_pool_lock:
+            if _db_pool is None:
+                try:
+                    from psycopg2 import pool
+                    from app.core.config import settings
+                    url = settings.DATABASE_URL
+                    if "+asyncpg" in url:
+                        url = url.replace("+asyncpg", "")
+                    _db_pool = pool.ThreadedConnectionPool(1, 5, url)
+                except Exception as e:
+                    # In test environments without Postgres, fallback to memory
+                    _db_pool = False
+    return _db_pool if _db_pool is not False else None
 
 
 def revoke_token(jti: str, exp: float):
-    """Add a token's JTI to the blocklist (used by logout)."""
+    """Add a token's JTI to the blocklist (memory + PostgreSQL persistence)."""
     with _revoked_lock:
         _revoked_tokens.add((jti, exp))
 
+    # Persist to database for multi-instance / restart persistence
+    db_pool = _get_db_pool()
+    if db_pool:
+        conn = None
+        try:
+            conn = db_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO revoked_tokens (jti, expires_at)
+                    VALUES (%s, %s)
+                    ON CONFLICT (jti) DO UPDATE SET expires_at = EXCLUDED.expires_at;
+                    """,
+                    (jti, int(exp))
+                )
+            conn.commit()
+        except Exception:
+            if conn:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+        finally:
+            if conn:
+                try:
+                    db_pool.putconn(conn)
+                except Exception:
+                    pass
+
 
 def is_token_revoked(jti: str) -> bool:
-    """Check if a token has been revoked and auto-clean expired entries."""
+    """Check if a token has been revoked (memory cache -> PostgreSQL lookup)."""
     now = datetime.datetime.now(datetime.timezone.utc).timestamp()
+
+    # 1. Check in-memory cache first (O(1))
     with _revoked_lock:
-        # Clean expired entries
+        # Clean expired memory entries
         expired = {(j, e) for j, e in _revoked_tokens if e < now}
         _revoked_tokens.difference_update(expired)
-        return any(j == jti for j, _ in _revoked_tokens)
+        if any(j == jti for j, _ in _revoked_tokens):
+            return True
+
+    # 2. Check PostgreSQL for persisted revocation (handles restarts & other workers)
+    db_pool = _get_db_pool()
+    if db_pool:
+        conn = None
+        try:
+            conn = db_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT expires_at FROM revoked_tokens WHERE jti = %s;",
+                    (jti,)
+                )
+                row = cur.fetchone()
+                if row:
+                    expires_at = row[0]
+                    if expires_at >= now:
+                        # Cache in memory for subsequent O(1) checks
+                        with _revoked_lock:
+                            _revoked_tokens.add((jti, float(expires_at)))
+                        return True
+                    else:
+                        # Clean up expired entry from DB
+                        cur.execute("DELETE FROM revoked_tokens WHERE jti = %s;", (jti,))
+                        conn.commit()
+                        return False
+        except Exception:
+            if conn:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+        finally:
+            if conn:
+                try:
+                    db_pool.putconn(conn)
+                except Exception:
+                    pass
+
+    return False
+
 
 # bcrypt work factor — OWASP recommends ≥ 12 for modern hardware
 _BCRYPT_ROUNDS = 12

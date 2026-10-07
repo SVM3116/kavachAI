@@ -122,8 +122,18 @@ async def apply_schema_migrations():
             """))
             await session.execute(text("DROP TABLE IF EXISTS panchanama_media CASCADE;"))
 
+            # Persistent token blacklist table (BUG-11)
+            await session.execute(text("""
+                CREATE TABLE IF NOT EXISTS revoked_tokens (
+                    jti VARCHAR(64) PRIMARY KEY,
+                    expires_at BIGINT NOT NULL,
+                    revoked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """))
+            await session.execute(text("CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at)"))
+
             await session.commit()
-            logger.info("Schema migration: Complaints & Panchanama columns cleaned & verified cleanly")
+            logger.info("Schema migration: Complaints, Panchanama & RevokedTokens tables cleaned & verified cleanly")
         except Exception as e:
             logger.warning("Schema migration warning", exc_info=True)
 
@@ -176,20 +186,10 @@ async def seed_default_users_and_stations():
             st_obj = st_res.scalar_one_or_none()
             st_id = st_obj.station_id if st_obj else None
 
-            u_count = (await session.execute(select(func.count(User.user_id)))).scalar()
-            if u_count == 0:
+            # Ensure default officer exists for testing & station administration
+            off_res = await session.execute(select(User).where(User.kgid_number == "KGID-2000001"))
+            if not off_res.scalar_one_or_none():
                 now = datetime.utcnow()
-                dev = User(
-                    user_id=uuid.uuid4(),
-                    station_id=None,
-                    kgid_number="KGID-1000001",
-                    full_name="Manoj Kumar V",
-                    designation="Lead AI Developer / System Architect",
-                    role="developer",
-                    password_hash=hash_password("Password@123"),
-                    is_mobile_verified=True,
-                    status="active"
-                )
                 officer = User(
                     user_id=uuid.uuid4(),
                     station_id=st_id,
@@ -203,10 +203,9 @@ async def seed_default_users_and_stations():
                     mobile_verified_at=now,
                     status="active"
                 )
-                session.add(dev)
                 session.add(officer)
                 await session.commit()
-                logger.info("Default developer & officer accounts seeded")
+                logger.info("Default officer account KGID-2000001 seeded")
         except Exception as e:
             logger.warning("Default station/user seed warning", exc_info=True)
 

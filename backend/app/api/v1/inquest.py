@@ -20,7 +20,7 @@ import tempfile
 import functools
 import asyncio
 import subprocess as _sp
-from audio.processor import clean_audio_file, get_audio_duration_minutes
+from audio.processor import clean_audio_file, clean_audio_file_async, get_audio_duration_minutes
 
 from app.core.config import settings
 from app.core.storage import StorageManager
@@ -122,7 +122,7 @@ def get_current_user(request: Request) -> Optional[dict]:
 
 
 async def verify_inquest_station_access(user: Optional[dict], inquest: Inquest, session) -> bool:
-    """Verifies that the authenticated user belongs to the same station as the inquest record."""
+    """Verifies that the authenticated user belongs to the same station as the inquest record (BUG-06 & BUG-12)."""
     if not user:
         return False
     user_role = (user.get("role") or "officer").lower()
@@ -133,25 +133,16 @@ async def verify_inquest_station_access(user: Optional[dict], inquest: Inquest, 
     if not user_st_code:
         return False
 
-    # 1. Match by station_id if present
-    if inquest.station_id:
-        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == inquest.station_id))
-        st_obj = st_res.scalar_one_or_none()
-        if st_obj:
-            st_clean = st_obj.station_code.strip().lower()
-            user_st_clean = user_st_code.strip().lower()
-            if st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean):
-                return True
-            return False
+    # Fail closed: unassigned inquest records cannot be accessed by station-scoped officers
+    if not inquest.station_id:
+        return False
 
-    # 2. Match by police_station_name
-    if inquest.police_station_name and user.get("station"):
-        ps_name_clean = inquest.police_station_name.strip().lower()
-        user_ps_clean = user["station"].strip().lower()
-        if ps_name_clean in user_ps_clean or user_ps_clean in ps_name_clean:
-            return True
+    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == inquest.station_id))
+    st_obj = st_res.scalar_one_or_none()
+    if not st_obj:
+        return False
 
-    return False
+    return st_obj.station_code.strip().lower() == user_st_code.strip().lower()
 
 
 
@@ -219,10 +210,12 @@ async def get_cases_lookup(request: Request):
                 Complaint.draft_step >= 5
             )
         ]
+        # Strict station isolation (BUG-12 fail-closed)
         if target_station_id:
             filters.append(Complaint.police_station_id == target_station_id)
         elif user_role != "developer":
-            filters.append(Complaint.police_station_id == None)
+            # Non-developer officer without assigned station fails closed
+            return {"status": "success", "cases": []}
 
         query = (
             select(Complaint)
@@ -385,10 +378,7 @@ async def preprocess_inquest_audio(
         loop = asyncio.get_running_loop()
 
         if should_clean:
-            cleaned_path = await loop.run_in_executor(
-                None,
-                functools.partial(clean_audio_file, temp_path)
-            )
+            cleaned_path = await clean_audio_file_async(temp_path)
             latency = time.time() - start_ts
             wav_filename = f"INQUEST_ENHANCED_{unique_id}.wav"
             wav_local = os.path.join(TEMP_DIR, wav_filename)
@@ -505,6 +495,8 @@ async def stream_inquest_record_audio(id: str, request: Request):
         p = res.scalar_one_or_none()
         if not p:
             raise HTTPException(status_code=404, detail="Inquest record not found")
+        if not await verify_inquest_station_access(user, p, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden")
 
         audio_candidates = []
         if p.audio_path and not str(p.audio_path).startswith("blob:"):

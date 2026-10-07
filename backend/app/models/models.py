@@ -211,3 +211,13 @@ class AuditLog(Base):
     ip_address    = Column(String(50), nullable=True)
     created_at    = Column(DateTime, default=now_ist_naive)
 
+
+class RevokedToken(Base):
+    """Persistent token blacklist for logout and session invalidation across instances and restarts."""
+    __tablename__ = "revoked_tokens"
+
+    jti        = Column(String(64), primary_key=True)
+    expires_at = Column(BigInteger, nullable=False, index=True)
+    revoked_at = Column(DateTime, default=now_ist_naive)
+
+

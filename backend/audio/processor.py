@@ -9,6 +9,10 @@ import uuid
 import shutil
 import subprocess
 import logging
+import threading
+import asyncio
+import functools
+from concurrent.futures import ThreadPoolExecutor
 
 from config import config
 
@@ -18,6 +22,16 @@ logger = logging.getLogger("kavachai.audio")
 FFMPEG_PATH = config.FFMPEG_PATH or "ffmpeg"
 
 from pydub import AudioSegment
+
+# ── Resource-Bounded Concurrency Architecture for CPU-Heavy Audio Processing (BUG-13) ──
+# Bounded workers and per-subprocess thread limits ensure DeepFilterNet does not starve
+# Uvicorn / FastAPI request threads or exhaust server CPU cores under concurrent traffic.
+MAX_CONCURRENT_AUDIO_WORKERS = max(1, min(2, (os.cpu_count() or 2) // 2))
+AUDIO_WORKER_SEMAPHORE = threading.Semaphore(MAX_CONCURRENT_AUDIO_WORKERS)
+AUDIO_EXECUTOR = ThreadPoolExecutor(
+    max_workers=MAX_CONCURRENT_AUDIO_WORKERS,
+    thread_name_prefix="kavach_audio_worker"
+)
 
 
 def get_file_size_mb(file_path: str) -> float:
@@ -150,10 +164,10 @@ def _find_deepfilter_binary() -> str:
     return ""
 
 
-def clean_audio_file(file_path: str) -> str:
+def clean_audio_file(file_path: str, timeout_seconds: float = 120.0) -> str:
     """
     Cleans background noise and enhances voice quality.
-    Uses DeepFilterNet if available, otherwise returns ffmpeg-preprocessed audio.
+    Uses DeepFilterNet with bounded concurrency and resource limits (BUG-13).
     Returns the path to the enhanced audio file.
     """
     import tempfile
@@ -161,6 +175,15 @@ def clean_audio_file(file_path: str) -> str:
     abs_path = os.path.abspath(file_path)
     if not os.path.exists(abs_path):
         raise FileNotFoundError(f"Audio file to clean not found: {abs_path}")
+
+    # Acquire bounded concurrency semaphore with timeout to prevent queuing starvation
+    acquired = AUDIO_WORKER_SEMAPHORE.acquire(timeout=timeout_seconds)
+    if not acquired:
+        logger.warning(
+            "Audio processing queue full or timed out waiting for worker slot. "
+            "Falling back safely to standard audio."
+        )
+        return abs_path
 
     temp_dir = tempfile.gettempdir()
     input_wav = os.path.join(temp_dir, f"input_pcm_{uuid.uuid4().hex}.wav")
@@ -171,26 +194,28 @@ def clean_audio_file(file_path: str) -> str:
     logger.info("Starting audio preprocessing", extra={"input": abs_path})
 
     try:
-        # 1. Convert input to 48kHz mono WAV PCM using system ffmpeg (all threads for speed)
+        # Sensible thread allocation per worker to avoid saturating all CPU cores
+        threads_per_worker = str(max(1, min(2, (os.cpu_count() or 2) // MAX_CONCURRENT_AUDIO_WORKERS)))
+
+        # 1. Convert input to 48kHz mono WAV PCM using system ffmpeg (bounded threads)
         cmd_decode = [
-            FFMPEG_PATH, "-y", "-threads", "4", "-i", abs_path,
+            FFMPEG_PATH, "-y", "-threads", threads_per_worker, "-i", abs_path,
             "-ac", "1", "-ar", "48000",
-            "-threads", "4",
+            "-threads", threads_per_worker,
             input_wav
         ]
         subprocess.run(cmd_decode, capture_output=True, text=True, check=True)
 
-        # 2. DeepFilterNet noise enhancement — STRICTLY REQUIRED
+        # 2. DeepFilterNet noise enhancement — bounded threads & timeout protection
         deep_filter_exe = _find_deepfilter_binary()
         if deep_filter_exe:
             cmd_df = [deep_filter_exe, "-o", df_out_dir, input_wav]
-            # Force Rust/Rayon multi-threading across all vCPU cores for maximum speed
             df_env = os.environ.copy()
-            df_env["RAYON_NUM_THREADS"] = "4"
-            df_env["OMP_NUM_THREADS"] = "4"
-            df_env["MKL_NUM_THREADS"] = "4"
-            df_env["OPENBLAS_NUM_THREADS"] = "4"
-            df_result = subprocess.run(cmd_df, capture_output=True, text=True, env=df_env, timeout=180)
+            df_env["RAYON_NUM_THREADS"] = threads_per_worker
+            df_env["OMP_NUM_THREADS"] = threads_per_worker
+            df_env["MKL_NUM_THREADS"] = threads_per_worker
+            df_env["OPENBLAS_NUM_THREADS"] = threads_per_worker
+            df_result = subprocess.run(cmd_df, capture_output=True, text=True, env=df_env, timeout=timeout_seconds)
             if df_result.returncode != 0:
                 raise RuntimeError(f"deep-filter failed (code {df_result.returncode}): {df_result.stderr[:300]}")
             df_output_file = os.path.join(df_out_dir, os.path.basename(input_wav))
@@ -228,6 +253,21 @@ def clean_audio_file(file_path: str) -> str:
             except Exception:
                 return input_wav
         return abs_path
+
+    finally:
+        AUDIO_WORKER_SEMAPHORE.release()
+
+
+async def clean_audio_file_async(file_path: str, timeout_seconds: float = 120.0) -> str:
+    """
+    Asynchronous non-blocking wrapper that runs audio enhancement in the dedicated bounded
+    AUDIO_EXECUTOR, preventing CPU-heavy DeepFilterNet from blocking the FastAPI event loop.
+    """
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        AUDIO_EXECUTOR,
+        functools.partial(clean_audio_file, file_path, timeout_seconds)
+    )
 
 
 def convert_to_mp3(input_path: str, output_path: str = None) -> str:
