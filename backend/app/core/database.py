@@ -193,11 +193,11 @@ async def seed_default_users_and_stations():
                 officer = User(
                     user_id=uuid.uuid4(),
                     station_id=st_id,
-                    kgid_number="KGID-7975464",
+                    kgid_number="KGID-2000001",
                     full_name="Ramesh Patil",
                     designation="Sub-Inspector",
                     role="system_admin",
-                    mobile_number="7975464020",
+                    mobile_number="9876543210",
                     password_hash=hash_password("Password@123"),
                     is_mobile_verified=True,
                     mobile_verified_at=now,

@@ -121,6 +121,40 @@ def get_current_user(request: Request) -> Optional[dict]:
         return None
 
 
+async def verify_inquest_station_access(user: Optional[dict], inquest: Inquest, session) -> bool:
+    """Verifies that the authenticated user belongs to the same station as the inquest record."""
+    if not user:
+        return False
+    user_role = (user.get("role") or "officer").lower()
+    if user_role == "developer":
+        return True
+
+    user_st_code = user.get("stationCode")
+    if not user_st_code:
+        return False
+
+    # 1. Match by station_id if present
+    if inquest.station_id:
+        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == inquest.station_id))
+        st_obj = st_res.scalar_one_or_none()
+        if st_obj:
+            st_clean = st_obj.station_code.strip().lower()
+            user_st_clean = user_st_code.strip().lower()
+            if st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean):
+                return True
+            return False
+
+    # 2. Match by police_station_name
+    if inquest.police_station_name and user.get("station"):
+        ps_name_clean = inquest.police_station_name.strip().lower()
+        user_ps_clean = user["station"].strip().lower()
+        if ps_name_clean in user_ps_clean or user_ps_clean in ps_name_clean:
+            return True
+
+    return False
+
+
+
 # ── Pydantic Request Models ──────────────────────────────────────────────────
 class TranscribeRequest(BaseModel):
     file_path: str
@@ -1158,7 +1192,21 @@ async def get_inquest_registry(
                 target_station_id = u_obj.station_id
 
         filters = []
-        if target_station_id and user_role != "developer":
+        if user_role != "developer":
+            if not target_station_id:
+                return {
+                    "records": [],
+                    "total": 0,
+                    "page": page,
+                    "page_size": page_size,
+                    "stats": {
+                        "finalized": 0,
+                        "natural_accidental": 0,
+                        "suspicious_homicidal": 0,
+                        "drafts": 0,
+                        "total": 0
+                    }
+                }
             filters.append(Inquest.station_id == target_station_id)
 
         if effective_status and effective_status.lower() != "all":
@@ -1404,6 +1452,9 @@ async def finalize_inquest(request: Request, payload: Dict[str, Any]):
 @router.get("/pdf/{id}")
 async def stream_inquest_pdf(id: str, request: Request):
     user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
     id_clean = id.strip()
 
     rec_id = None
@@ -1428,6 +1479,10 @@ async def stream_inquest_pdf(id: str, request: Request):
 
         if not inquest:
             raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        # Station tenancy authorization check (BUG-03)
+        if not await verify_inquest_station_access(user, inquest, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden")
 
         # Build PDF payload
         panchas_list = []
@@ -1528,6 +1583,8 @@ async def stream_inquest_pdf(id: str, request: Request):
 @router.get("/{id}")
 async def get_inquest_record(request: Request, id: str):
     user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
 
     rec_id = None
     try:
@@ -1547,6 +1604,10 @@ async def get_inquest_record(request: Request, id: str):
         r = res.scalar_one_or_none()
         if not r:
             raise HTTPException(status_code=404, detail="Inquest record not found")
+
+        # Station tenancy authorization check (BUG-06 IDOR fix)
+        if not await verify_inquest_station_access(user, r, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station inquest lookup is forbidden.")
 
         panchas_list = []
         for pc in (r.panchas or []):

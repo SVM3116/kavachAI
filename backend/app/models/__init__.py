@@ -5,7 +5,8 @@ from app.models.models import (
     StationComplaintSequence,
     Complaint,
     RolePermission,
-    DashboardStatistics
+    DashboardStatistics,
+    AuditLog
 )
 from app.models.panchanama_models import (
     Panchanama,
@@ -27,10 +28,12 @@ __all__ = [
     "Complaint",
     "RolePermission",
     "DashboardStatistics",
+    "AuditLog",
     "Panchanama",
     "PanchanamaPanch",
     "Inquest",
     "InquestPanch",
     "WitnessStatement"
 ]
+
 

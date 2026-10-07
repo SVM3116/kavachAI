@@ -25,7 +25,6 @@ from app.core.database import init_db
 from app.api.v1.complaint import router as complaint_router
 from app.api.v1.auth_cases import router as auth_cases_router
 from app.api.v1.meta import router as meta_router
-from app.api.v1.otp_router import router as otp_router
 from app.api.v1.panchanama import router as panchanama_router
 from app.api.v1.inquest import router as inquest_router
 from app.api.v1.witness import router as witness_router
@@ -195,7 +194,6 @@ app.include_router(media_router)
 app.include_router(complaint_router)
 app.include_router(auth_cases_router)
 app.include_router(meta_router)
-app.include_router(otp_router)
 app.include_router(panchanama_router)
 app.include_router(inquest_router)
 app.include_router(witness_router)
@@ -295,10 +293,16 @@ if STATIC_DIR.is_dir():
     # Serve static assets (JS, CSS, images)
     app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="static-assets")
 
-    # SPA fallback: serve index.html for all non-API routes
-    @app.get("/{full_path:path}")
-    async def serve_spa(full_path: str):
-        """Serve React SPA for all non-API routes (client-side routing support)."""
+    # SPA fallback: serve index.html for all non-API routes, return 404 for missing API routes
+    @app.api_route("/{full_path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"])
+    async def serve_spa(request: Request, full_path: str):
+        """Serve React SPA for non-API routes; return 404 for missing API routes."""
+        if full_path.startswith("api/") or full_path.startswith("storage/"):
+            from fastapi import HTTPException
+            raise HTTPException(status_code=404, detail=f"API route /{full_path} not found")
+        if request.method != "GET":
+            from fastapi import HTTPException
+            raise HTTPException(status_code=405, detail="Method Not Allowed")
         file_path = STATIC_DIR / full_path
         if file_path.is_file():
             return FileResponse(file_path)

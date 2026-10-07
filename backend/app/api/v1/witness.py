@@ -64,6 +64,40 @@ def get_current_user(request: Request) -> Optional[dict]:
         return None
 
 
+async def verify_witness_station_access(user: Optional[dict], witness: WitnessStatement, session) -> bool:
+    """Verifies that the authenticated user belongs to the same station as the witness record."""
+    if not user:
+        return False
+    user_role = (user.get("role") or "officer").lower()
+    if user_role == "developer":
+        return True
+
+    user_st_code = user.get("stationCode")
+    if not user_st_code:
+        return False
+
+    # 1. Match by station_id if present
+    if witness.station_id:
+        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == witness.station_id))
+        st_obj = st_res.scalar_one_or_none()
+        if st_obj:
+            st_clean = st_obj.station_code.strip().lower()
+            user_st_clean = user_st_code.strip().lower()
+            if st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean):
+                return True
+            return False
+
+    # 2. Match by police_station_name
+    if witness.police_station_name and user.get("station"):
+        ps_name_clean = witness.police_station_name.strip().lower()
+        user_ps_clean = user["station"].strip().lower()
+        if ps_name_clean in user_ps_clean or user_ps_clean in ps_name_clean:
+            return True
+
+    return False
+
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # 1. GET /cases-lookup — Link Registered FIRs for Witness Statements
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1017,7 +1051,20 @@ async def get_witness_registry(
                 target_station_id = u_obj.station_id
 
         filters = []
-        if target_station_id and user_role != "developer":
+        if user_role != "developer":
+            if not target_station_id:
+                return {
+                    "records": [],
+                    "total": 0,
+                    "page": page,
+                    "page_size": page_size,
+                    "stats": {
+                        "total": 0,
+                        "draft": 0,
+                        "finalized": 0,
+                        "today": 0
+                    }
+                }
             filters.append(WitnessStatement.station_id == target_station_id)
 
         if effective_status and effective_status.lower() != "all":
@@ -1167,6 +1214,10 @@ async def get_witness_record(request: Request, id: str):
         w = res.scalar_one_or_none()
         if not w:
             raise HTTPException(status_code=404, detail="Witness statement record not found")
+
+        # Station tenancy authorization check (BUG-06 IDOR fix)
+        if not await verify_witness_station_access(user, w, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station witness lookup is forbidden.")
 
         return {
             "id": str(w.id),
@@ -1448,6 +1499,9 @@ async def finalize_witness_statement(request: Request, payload: Dict[str, Any]):
 @router.get("/pdf/{id}")
 async def stream_witness_pdf(id: str, request: Request):
     user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
     id_clean = id.strip()
 
     rec_id = None
@@ -1472,6 +1526,10 @@ async def stream_witness_pdf(id: str, request: Request):
 
         if not witness:
             raise HTTPException(status_code=404, detail="Witness statement record not found")
+
+        # Station tenancy authorization check (BUG-04)
+        if not await verify_witness_station_access(user, witness, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden")
 
         # Resolve district if empty
         effective_district = witness.district or ""

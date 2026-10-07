@@ -21,7 +21,7 @@ from typing import Optional
 try:
     from sqlalchemy import select, func, delete, and_
     from app.core.database import AsyncSessionLocal
-    from app.models.models import PoliceStation, User, Complaint, RolePermission, DashboardStatistics
+    from app.models.models import PoliceStation, User, Complaint, RolePermission, DashboardStatistics, AuditLog
     from app.core.reference_generator import generate_official_complaint_number
     HAS_DB = True
 except ImportError:
@@ -954,6 +954,23 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
         try:
             async with AsyncSessionLocal() as session:
                 complaint = await find_complaint_by_ref(session, case_ref_no)
+                if not complaint:
+                    raise HTTPException(status_code=404, detail="Case record not found.")
+
+                # Station tenancy authorization
+                if actor.get("role") != "developer":
+                    user_st_code = actor.get("stationCode")
+                    if not user_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
+                    if complaint.police_station_id:
+                        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                        st_obj = st_res.scalar_one_or_none()
+                        if st_obj:
+                            st_clean = st_obj.station_code.strip().lower()
+                            user_st_clean = user_st_code.strip().lower()
+                            if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
+                                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station audio access forbidden.")
+
                 audio_path = None
                 if complaint:
                     if complaint.cleaned_audio_path and not complaint.cleaned_audio_path.startswith("blob:"):
@@ -1104,8 +1121,12 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
 
 
 @router.get("/api/cases/{case_ref_no:path}/letter-pdf")
-async def api_get_case_letter_pdf(case_ref_no: str):
+async def api_get_case_letter_pdf(request: Request, case_ref_no: str):
     """Generates and streams Complaint Letter PDF for given case reference number."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
         try:
@@ -1124,6 +1145,17 @@ async def api_get_case_letter_pdf(case_ref_no: str):
                         station_name = st.station_name
                         station_code = st.station_code
                         place = st.district
+
+                # Station tenancy authorization check (BUG-01)
+                if user.get("role") != "developer":
+                    user_st_code = user.get("stationCode")
+                    if not user_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
+                    if complaint.police_station_id and station_code:
+                        st_clean = station_code.strip().lower()
+                        user_st_clean = user_st_code.strip().lower()
+                        if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
+                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
 
                 letter_text = (
                     complaint.formal_complaint_letter or 
@@ -1183,7 +1215,7 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
     """Streams the official Complaint Registration Record PDF for direct print/download."""
     user = get_current_user_from_req(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+        raise HTTPException(status_code=401, detail="Authentication required.")
 
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
@@ -1203,6 +1235,17 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                         st_name = st.station_name
                         st_code = st.station_code
                         st_district = st.district
+
+                # Station tenancy authorization check (BUG-01)
+                if user.get("role") != "developer":
+                    user_st_code = user.get("stationCode")
+                    if not user_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
+                    if c.police_station_id and st_code:
+                        st_clean = st_code.strip().lower()
+                        user_st_clean = user_st_code.strip().lower()
+                        if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
+                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
 
                 off_name = ""
                 off_badge = ""
@@ -1366,6 +1409,17 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                         st_name = st_obj2.station_name or ""
                         st_district = st_obj2.district or ""
 
+                # Station tenancy authorization check (BUG-06 IDOR fix)
+                if user.get("role") != "developer":
+                    user_st_code = user.get("stationCode")
+                    if not user_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
+                    if c.police_station_id and st_code:
+                        st_clean = st_code.strip().lower()
+                        user_st_clean = user_st_code.strip().lower()
+                        if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
+                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station case lookup is forbidden.")
+
                 # Fetch officer details dynamically
                 off_name = ""
                 off_badge = ""
@@ -1470,13 +1524,19 @@ async def api_update_case(request: Request, case_ref_no: str, payload: dict = Bo
                 if not complaint:
                     raise HTTPException(status_code=404, detail="Complaint record not found.")
 
-                # Station tenancy check
-                if user.get("role") != "developer" and user.get("stationCode") and complaint.police_station_id:
-                    st_code = user["stationCode"]
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
-                    st_obj = st_res.scalar_one_or_none()
-                    if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
-                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station modification is forbidden.")
+                # Station tenancy check (BUG-06 IDOR fix)
+                if user.get("role") != "developer":
+                    user_st_code = user.get("stationCode")
+                    if not user_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
+                    if complaint.police_station_id:
+                        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                        st_obj = st_res.scalar_one_or_none()
+                        if st_obj:
+                            st_clean = st_obj.station_code.strip().lower()
+                            user_st_clean = user_st_code.strip().lower()
+                            if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
+                                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station modification is forbidden.")
 
                 # Update allowable fields
                 if "complainantName" in payload:
@@ -1538,12 +1598,12 @@ async def api_update_case(request: Request, case_ref_no: str, payload: dict = Bo
 
 @router.delete("/api/cases/{case_ref_no:path}")
 async def api_delete_case(request: Request, case_ref_no: str):
-    """Deletes complaint record from PostgreSQL and purges all physical audio and evidence files from disk."""
+    """Cancels draft complaint record with immutable audit logging. Registered cases/evidence are statutory protected."""
     actor = get_current_user_from_req(request)
     if not actor or not _is_senior(actor):
         raise HTTPException(
             status_code=403,
-            detail="Permission Denied: Only Senior Officers (Sub-Inspector, Inspector, SHO) can delete complaint records."
+            detail="Permission Denied: Only Senior Officers (Sub-Inspector, Inspector, SHO) can cancel complaint records."
         )
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
@@ -1552,39 +1612,74 @@ async def api_delete_case(request: Request, case_ref_no: str):
                 res = await session.execute(select(Complaint).where(Complaint.complaint_reference_number == decoded_ref_no))
                 complaint = res.scalar_one_or_none()
                 
-                if complaint:
-                    # Station tenancy check
-                    if actor.get("role") != "developer" and actor.get("stationCode") and complaint.police_station_id:
-                        st_code = actor["stationCode"]
+                if not complaint:
+                    logger.info("Case cancel requested for non-existent record", extra={"case_ref": decoded_ref_no})
+                    return {"status": "success", "message": f"Case {decoded_ref_no} not found or already cancelled."}
+
+                # Station tenancy check (BUG-06 IDOR fix)
+                if actor.get("role") != "developer":
+                    user_st_code = actor.get("stationCode")
+                    if not user_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
+                    if complaint.police_station_id:
                         st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
                         st_obj = st_res.scalar_one_or_none()
-                        if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
-                            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
-                    # 1. Purge physical audio file (GCS Cloud + Local Disk)
-                    if complaint.cleaned_audio_path:
-                        StorageManager.delete_file(complaint.cleaned_audio_path)
+                        if st_obj:
+                            st_clean = st_obj.station_code.strip().lower()
+                            user_st_clean = user_st_code.strip().lower()
+                            if not (st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean)):
+                                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
-                    # 2. Purge physical supporting document files (images, videos, PDFs, audio - GCS Cloud + Local Disk)
-                    if complaint.supporting_documents and isinstance(complaint.supporting_documents, list):
-                        for doc in complaint.supporting_documents:
-                            doc_uri = (doc.get("uri") or doc.get("path") or doc.get("url") or doc.get("fileUrl")) if isinstance(doc, dict) else str(doc)
-                            if doc_uri:
-                                StorageManager.delete_file(doc_uri)
+                # Statutory protection (BUG-07): Formally registered cases and evidence cannot be deleted under BNSS / Police Act
+                status_norm = (complaint.complaint_status or "").strip().lower()
+                if status_norm in ["registered", "under_investigation", "closed", "charge_sheeted"]:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Statutory Prohibition: Formally registered cases and evidence cannot be deleted under BNSS / Police Act. Only draft complaints may be cancelled."
+                    )
 
-                    # 3. Delete database complaint row (Cascades child records automatically)
-                    actor = get_current_user_from_req(request)
-                    await session.delete(complaint)
-                    await session.commit()
-                    logger.info("Case and physical files purged", extra={"case_ref": decoded_ref_no})
-                    return {"status": "success", "message": f"Case {decoded_ref_no} and associated physical files deleted"}
-                else:
-                    logger.info("Case delete requested for non-existent or already purged record", extra={"case_ref": decoded_ref_no})
-                    return {"status": "success", "message": f"Case {decoded_ref_no} already deleted"}
+                # Soft cancellation for draft cases; physical evidence files are preserved for forensic chain of custody
+                complaint.complaint_status = "Cancelled"
+
+                # Immutable audit log entry
+                actor_uid = None
+                if actor.get("user_id"):
+                    try:
+                        candidate_uid = uuid.UUID(str(actor["user_id"]))
+                        u_exists = (await session.execute(select(User.user_id).where(User.user_id == candidate_uid))).scalar_one_or_none()
+                        if u_exists:
+                            actor_uid = candidate_uid
+                    except Exception:
+                        pass
+                if not actor_uid and actor.get("kgidNumber"):
+                    u_by_kgid = (await session.execute(select(User.user_id).where(User.kgid_number == actor["kgidNumber"]))).scalar_one_or_none()
+                    if u_by_kgid:
+                        actor_uid = u_by_kgid
+
+                audit_entry = AuditLog(
+                    station_id=complaint.police_station_id,
+                    user_id=actor_uid,
+                    action="CASE_DRAFT_CANCELLED",
+                    resource_type="complaint",
+                    resource_id=complaint.complaint_reference_number,
+                    details={
+                        "actor_kgid": actor.get("kgidNumber"),
+                        "actor_role": actor.get("role"),
+                        "previous_status": status_norm,
+                        "reference_no": complaint.complaint_reference_number
+                    },
+                    ip_address=request.client.host if request.client else None
+                )
+                session.add(audit_entry)
+                await session.commit()
+
+                logger.info("Case draft soft-cancelled and audit logged", extra={"case_ref": decoded_ref_no})
+                return {"status": "success", "message": f"Draft complaint {decoded_ref_no} successfully cancelled and logged to audit trail."}
         except HTTPException:
             raise
         except Exception as e:
-            logger.error("Delete case DB error", exc_info=True)
-            raise HTTPException(status_code=500, detail="Failed to delete case record from database.")
+            logger.error("Cancel case DB error", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to cancel case record.")
 
     raise HTTPException(status_code=500, detail="Database session not active.")
 

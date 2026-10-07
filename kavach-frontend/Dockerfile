@@ -1,7 +1,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # KavachAI Frontend — Nginx SPA Production Dockerfile
 # Base Image: nginx:alpine
-# Target: GCP Cloud Run / Firebase / Nginx Container
+# Target: GCP Cloud Run / Nginx Container
 # ─────────────────────────────────────────────────────────────────────────────
 
 FROM nginx:alpine AS runner

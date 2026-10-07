@@ -313,13 +313,20 @@ class StorageManager:
                     extra={"wav_mb": round(wav_size_mb, 2), "mp3_mb": round(mp3_size_mb, 2)}
                 )
 
-                # Delete temporary uncompressed WAV file
-                try:
-                    os.remove(physical_wav_path)
-                except Exception as e:
-                    logger.warning("Could not remove temp WAV", extra={"error": str(e)})
+                # User specification: Uncompressed WAV file is not saved permanently.
+                # Remove original WAV post-compression to save disk space,
+                # ensuring only the converted MP3 file is retained and stored in the database.
+                if os.path.exists(physical_wav_path):
+                    try:
+                        os.remove(physical_wav_path)
+                        logger.info(
+                            "Removed temporary WAV file post-compression; retained permanent MP3",
+                            extra={"deleted_wav": physical_wav_path, "permanent_mp3": mp3_path}
+                        )
+                    except Exception as rm_err:
+                        logger.warning(f"Could not remove WAV file post-compression: {rm_err}")
 
-                # Build updated relative URI
+                # Build updated relative URI for permanent database storage
                 if "storage" in wav_path_or_uri:
                     return os.path.splitext(wav_path_or_uri)[0] + ".mp3"
                 else:

@@ -195,3 +195,19 @@ class DashboardStatistics(Base):
 
     # Relationships
     station = relationship("PoliceStation", back_populates="dashboard_stats")
+
+
+class AuditLog(Base):
+    """Immutable audit trail for sensitive administrative, evidence, and case actions."""
+    __tablename__ = "audit_logs"
+
+    log_id        = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    station_id    = Column(UUID(as_uuid=True), ForeignKey("policestations.station_id", ondelete="SET NULL"), nullable=True)
+    user_id       = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
+    action        = Column(String(100), nullable=False, index=True)
+    resource_type = Column(String(50), nullable=False)   # complaint / panchanama / inquest / witness
+    resource_id   = Column(String(100), nullable=False, index=True)
+    details       = Column(JSONB, nullable=True)
+    ip_address    = Column(String(50), nullable=True)
+    created_at    = Column(DateTime, default=now_ist_naive)
+

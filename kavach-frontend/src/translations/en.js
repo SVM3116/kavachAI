@@ -54,13 +54,10 @@ export const en = {
     resumeDraft: "Resume Draft",
     printCopy: "Print Draft Copy",
     printRegistrationCopy: "Print Registration Copy",
-    manualSignatureLetter: "Complaint Letter (Manual Signature)",
-    mobileOtpVerifiedLetter: "Complaint Letter (Mobile OTP Verified)",
-    downloadManualPdf: "Download Complaint Letter (Manual Signature)",
-    downloadOtpPdf: "Download Complaint Letter (Mobile OTP Verified)",
+    manualSignatureLetter: "Complaint Letter",
+    downloadManualPdf: "Download Complaint Letter",
     confirmationMethod: "Complaint Confirmation Method",
-    manualSignature: "Manual Signature",
-    mobileOtpVerified: "Mobile OTP Verified",
+    manualSignature: "Official Signature",
     complaintRefNo: "Complaint Reference Number"
   },
   panchanama: {

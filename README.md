@@ -487,8 +487,7 @@ KavachAI/
 │   │   │   ├── panchanama.py          # Panchanama Workstation Endpoints (Pillar 2)
 │   │   │   ├── inquest.py             # Form 145 Inquest Workstation Endpoints (Pillar 3)
 │   │   │   ├── witness.py             # Witness Statement Workstation Endpoints (Pillar 4)
-│   │   │   ├── meta.py                # District & Police Rank metadata
-│   │   │   └── otp_router.py          # Personnel onboarding email OTP router
+│   │   │   └── meta.py                # District & Police Rank metadata
 │   │   ├── core/                      # Core configuration & utilities
 │   │   │   ├── config.py              # Environment settings & secrets loader
 │   │   │   ├── database.py            # SQLAlchemy Async Session factory
@@ -680,7 +679,7 @@ PDF_SERVICE_PORT=3001
 # Officer Onboarding SMTP (Gmail)
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USER=kavachai.official.ksp@gmail.com
+SMTP_USER=ksp.kavach.alerts@ksp.gov.in
 SMTP_PASSWORD=your-gmail-app-password
 ```
 
@@ -693,11 +692,14 @@ VITE_API_BASE_URL=http://localhost:8080
 
 ## 🔒 Security, Integrity & Immutability Protocols
 
-1. **Sovereign KGID Primary Key**: All police accounts are bound to permanent Karnataka Government Insurance Department (KGID) Numbers (`KGID-XXXXXXX`).
+1. **Sovereign KGID Authentication**: All police accounts are bound to permanent Karnataka Government Insurance Department (KGID) Numbers (`KGID-XXXXXXX`) using cryptographically signed HMAC-SHA256 JWT tokens. Third-party OTP and Firebase dependencies have been completely excised.
 2. **Strict Record Immutability**: Registered complaints and finalized panchanamas, inquests, and witness statements are strictly immutable. Update routes, modification timestamps, and edit forms have been excised to prevent record tampering.
-3. **Senior Officer Deletion Guard**: Case deletions are strictly restricted to supervisory officers (Sub-Inspector, Inspector, DSP, SP, SHO, admin) enforced via backend `_is_senior(actor)` authorization returning HTTP 403.
-4. **Workstation Inactivity Protection**: 15-minute idle countdown timer with interactive warning dialog locks unattended police station terminals.
-5. **Station-Scoped Multi-Tenancy**: All case queries, lookups, and sequence counters are isolated by police station ID and station code.
+3. **Statutory Deletion Safeguards (BNSS & Karnataka Police Act)**: Deletion of formally registered cases, FIRs, or digital evidence is statutory-prohibited (returns HTTP 400). Only draft cases may be cancelled; cancellation soft-cancels the record status to `"Cancelled"`, preserves physical evidence files, and writes an immutable audit record to the `audit_logs` database table.
+4. **Station-Scoped Multi-Tenancy & IDOR Shield**: All direct record lookups (`/api/cases/{ref}`, `/panchanama/{id}`, `/inquest/{id}`, `/witness/{id}`) and registries enforce strict station tenancy authorization (`HTTP 403` on cross-station queries or unassigned officers), preventing cross-station data leakage.
+5. **Authenticated Legal Document Endpoints**: All generated sensitive PDF endpoints (FIR Letters, Registration Extracts, Panchanama, Sec 179 BNSS Notices, Form 29 Consents, Form 145 Inquest, Sec 180 BNSS Witness Statements) strictly require authenticated officer sessions and station authorization, rejecting unauthorized access with HTTP 401/403.
+6. **Optimized Audio Storage & MP3 Database Persistence**: High-bitrate 128 kbps MP3 transcoding compresses intake audio. Temporary uncompressed WAV files are purged post-transcription to optimize disk space, and permanent MP3 URIs are committed to the database.
+7. **Workstation Inactivity Protection**: 15-minute idle countdown timer with interactive warning dialog locks unattended police station terminals.
+8. **Digital Privacy & Sovereign Compliance**: Scrubbed all personal contact details in favor of official Karnataka State Police emergency helpline (`112 / +91-80-22942222`) and official departmental support (`support@ksp.karnataka.gov.in`).
 
 ---
 

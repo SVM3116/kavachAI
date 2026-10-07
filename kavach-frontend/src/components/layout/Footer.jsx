@@ -59,7 +59,7 @@ export const Footer = () => {
               <Shield size={16} color="#d4860b" /> Direct Station Registration
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              Streamlined direct case registration with automatic draft promotion and citizen Mobile OTP gating removed.
+              Streamlined direct case registration with automatic draft promotion and instant verification.
             </div>
           </div>
         </div>
@@ -109,7 +109,7 @@ export const Footer = () => {
               <Shield size={16} color="#d4860b" /> ನೇರ ಠಾಣಾ ದೂರು ನೋಂದಣಿ
             </div>
             <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
-              ಮೊಬೈಲ್ OTP ತಡೆಯನ್ನು ತೆಗೆದುಹಾಕಿ ನೇರ ಪ್ರಕರಣ ನೋಂದಣಿ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತ ಕರಡು ನವೀಕರಣ.
+              ನೇರ ಪ್ರಕರಣ ನೋಂದಣಿ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತ ಕರಡು ನವೀಕರಣ.
             </div>
           </div>
         </div>
@@ -152,12 +152,12 @@ export const Footer = () => {
 
           {/* Right: Technical Support */}
           <div className="ksp-micro-right">
-            <a href="tel:+917975464020" className="ksp-contact-link">
-              {language === 'kn' ? 'ಬೆಂಬಲ:' : 'Support:'} +91 7975464020
+            <a href="tel:112" className="ksp-contact-link">
+              {language === 'kn' ? 'ಸಹಾಯವಾಣಿ:' : 'Helpline:'} 112 / +91-80-22942222
             </a>
             <span className="ksp-micro-sep">|</span>
-            <a href="mailto:kavachai.official.ksp@gmail.com" className="ksp-contact-link ksp-contact-email">
-              kavachai.official.ksp@gmail.com
+            <a href="mailto:support@ksp.karnataka.gov.in" className="ksp-contact-link ksp-contact-email">
+              support@ksp.karnataka.gov.in
             </a>
           </div>
 

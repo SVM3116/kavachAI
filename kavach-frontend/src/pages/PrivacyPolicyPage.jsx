@@ -88,8 +88,8 @@ export const PrivacyPolicyPage = () => {
           </h2>
           <p style={{ fontSize: '14px', marginBottom: '0.75rem' }}>
             {language === 'kn'
-              ? 'ಸಂಗ್ರಹಿಸಲಾದ ಎಲ್ಲಾ ಧ್ವನಿ ಫೈಲ್‌ಗಳು ಮತ್ತು ಪ್ರಕರಣದ ದಾಖಲೆಗಳನ್ನು 256-ಬಿಟ್ AES ಎನ್‌ಕ್ರಿಪ್ಶನ್ ಮೂಲಕ ಸುರಕ್ಷಿತಗೊಳಿಸಲಾಗಿದೆ. ಅಧಿಕೃತ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಗಳು ಮಾತ್ರ KGID ಮತ್ತು OTP ದೃಢೀಕರಣದೊಂದಿಗೆ ಈ ಡೇಟಾವನ್ನು ವೀಕ್ಷಿಸಬಹುದು.'
-              : 'All registered complaint data, voice audio files, and officer logs are encrypted at rest using AES 256-bit standards. Access is strictly restricted to authenticated police personnel via verified KGID credentials and OTP authentication.'}
+              ? 'ಸಂಗ್ರಹಿಸಲಾದ ಎಲ್ಲಾ ಧ್ವನಿ ಫೈಲ್‌ಗಳು ಮತ್ತು ಪ್ರಕರಣದ ದಾಖಲೆಗಳನ್ನು 256-ಬಿಟ್ AES ಎನ್‌ಕ್ರಿಪ್ಶನ್ ಮೂಲಕ ಸುರಕ್ಷಿತಗೊಳಿಸಲಾಗಿದೆ. ಅಧಿಕೃತ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಗಳು ಮಾತ್ರ KGID ದೃಢೀಕರಣದೊಂದಿಗೆ ಈ ಡೇಟಾವನ್ನು ವೀಕ್ಷಿಸಬಹುದು.'
+              : 'All registered complaint data, voice audio files, and officer logs are encrypted at rest using AES 256-bit standards. Access is strictly restricted to authenticated police personnel via verified KGID credentials and role-based authentication.'}
           </p>
         </section>
 
@@ -110,11 +110,11 @@ export const PrivacyPolicyPage = () => {
         <section style={{ background: '#f8fafc', padding: '1.25rem', borderRadius: '8px', border: '1px solid var(--color-border)' }}>
           <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Phone size={18} style={{ color: 'var(--color-saffron)' }} />
-            {language === 'kn' ? 'ತಾಂತ್ರಿಕ ಬೆಂಬಲ ಮತ್ತು ದೂರುಗಳು (Developer Support & Grievances)' : 'Developer Support & Technical Grievances'}
+            {language === 'kn' ? 'ತಾಂತ್ರಿಕ ಬೆಂಬಲ ಮತ್ತು ದೂರುಗಳು (Official KSP Support & Grievances)' : 'Official KSP Support & Technical Grievances'}
           </h3>
           <div style={{ fontSize: '13.5px', color: 'var(--color-text-secondary)' }}>
-            <div><strong>{language === 'kn' ? 'ಡೆವಲಪರ್ ಬೆಂಬಲ ಸಂಖ್ಯೆ:' : 'Developer Support Line:'}</strong> +91 7975464020</div>
-            <div><strong>{language === 'kn' ? 'ಇಮೇಲ್ ಸಹಾಯವಾಣಿ:' : 'Support Email:'}</strong> kavachai.official.ksp@gmail.com</div>
+            <div><strong>{language === 'kn' ? 'ಸಹಾಯವಾಣಿ ಸಂಖ್ಯೆ:' : 'Official Helpline:'}</strong> 112 / +91-80-22942222</div>
+            <div><strong>{language === 'kn' ? 'ಇಮೇಲ್ ಸಹಾಯವಾಣಿ:' : 'Support Email:'}</strong> support@ksp.karnataka.gov.in</div>
           </div>
         </section>
 

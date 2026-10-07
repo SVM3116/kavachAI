@@ -80,6 +80,40 @@ def get_current_user(request: Request) -> Optional[dict]:
         return None
 
 
+async def verify_panchanama_station_access(user: Optional[dict], panchanama: Panchanama, session) -> bool:
+    """Verifies that the authenticated user belongs to the same station as the panchanama record."""
+    if not user:
+        return False
+    user_role = (user.get("role") or "officer").lower()
+    if user_role == "developer":
+        return True
+
+    user_st_code = user.get("stationCode")
+    if not user_st_code:
+        return False
+
+    # 1. Match by station_id if present
+    if panchanama.station_id:
+        st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == panchanama.station_id))
+        st_obj = st_res.scalar_one_or_none()
+        if st_obj:
+            st_clean = st_obj.station_code.strip().lower()
+            user_st_clean = user_st_code.strip().lower()
+            if st_clean == user_st_clean or st_clean.startswith(user_st_clean) or user_st_clean.startswith(st_clean):
+                return True
+            return False
+
+    # 2. Match by police_station_name
+    if panchanama.police_station_name and user.get("station"):
+        ps_name_clean = panchanama.police_station_name.strip().lower()
+        user_ps_clean = user["station"].strip().lower()
+        if ps_name_clean in user_ps_clean or user_ps_clean in ps_name_clean:
+            return True
+
+    return False
+
+
+
 # ── Pydantic Request Models ───────────────────────────────────────────────────
 class TranscribeRequest(BaseModel):
     file_path: str
@@ -1285,16 +1319,28 @@ async def get_panchanama_registry(
                 if u_obj and u_obj.station_id:
                     target_station_id = u_obj.station_id
 
+            if not target_station_id:
+                # Officer has no valid station assigned -> fail closed with zero records
+                return {
+                    "records": [],
+                    "total": 0,
+                    "page": page,
+                    "limit": limit,
+                    "stats": {
+                        "total": 0,
+                        "spot_panchanama": 0,
+                        "seizure_search": 0,
+                        "draft": 0,
+                        "finalized": 0
+                    }
+                }
+
         # Base query with eager loading for panchas
         query = select(Panchanama).options(selectinload(Panchanama.panchas)).order_by(desc(Panchanama.updated_at))
 
-        if target_station_id:
-            query = query.where(
-                or_(
-                    Panchanama.station_id == target_station_id,
-                    Panchanama.station_id.is_(None)
-                )
-            )
+        if target_station_id and user_role != "developer":
+            # STRICT STATION ISOLATION (No NULL station leaks!)
+            query = query.where(Panchanama.station_id == target_station_id)
 
         # Apply search filter
         if search and search.strip():
@@ -1334,13 +1380,8 @@ async def get_panchanama_registry(
             func.count().filter(Panchanama.status == "draft"),
             func.count().filter(Panchanama.status == "finalized")
         )
-        if target_station_id:
-            stats_query = stats_query.where(
-                or_(
-                    Panchanama.station_id == target_station_id,
-                    Panchanama.station_id.is_(None)
-                )
-            )
+        if target_station_id and user_role != "developer":
+            stats_query = stats_query.where(Panchanama.station_id == target_station_id)
         stats_res = await session.execute(stats_query)
         tot, spot_c, seiz_c, draft_c, fin_c = stats_res.first()
 
@@ -1528,6 +1569,10 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
     """
     Renders the official Police Notice to Panch (Sec 179 BNSS) PDF for Panch 1 or 2 on the fly.
     """
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
     rec_id = None
     try:
         rec_id = uuid.UUID(id)
@@ -1542,6 +1587,10 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
         p = res.scalar_one_or_none()
         if not p:
             raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        # Station tenancy authorization check (BUG-02)
+        if not await verify_panchanama_station_access(user, p, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden")
 
         p_res = await session.execute(
             select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
@@ -1623,6 +1672,10 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
 @router.post("/pdf/preview-notice")
 async def preview_panch_notice_pdf(request: Request, payload: Dict[str, Any]):
     """Previews Panch Notice PDF from raw form payload."""
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
     pdf_payload = {
         "type": "panch_notice",
         "data": payload
@@ -1653,6 +1706,10 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
     """
     Renders the official Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS) PDF on the fly.
     """
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
     rec_id = None
     try:
         rec_id = uuid.UUID(id)
@@ -1668,6 +1725,10 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
         if not p:
             raise HTTPException(status_code=404, detail="Panchanama record not found")
 
+        # Station tenancy authorization check (BUG-02)
+        if not await verify_panchanama_station_access(user, p, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden")
+
         p_res = await session.execute(
             select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order)
         )
@@ -1679,7 +1740,6 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
         c_text = c_docs.get(f"consent_text_p{panch_order}") or c_docs.get("consent_text_p1") or ""
 
         # Avoid duplicate station name by resolving actual station_city / district
-        user = get_current_user(request)
         type_spec = p.type_specific_data or {}
         station_city = type_spec.get("station_city") or type_spec.get("district")
         if not station_city and p.station_id:
@@ -1765,6 +1825,10 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
 @router.post("/pdf/preview-consent")
 async def preview_panch_consent_pdf(request: Request, payload: Dict[str, Any]):
     """Previews Panch Consent Letter PDF from raw form payload."""
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
     pdf_payload = {
         "type": "panch_consent",
         "data": payload
@@ -1796,6 +1860,10 @@ async def stream_panchanama_pdf(id: str, request: Request):
     Renders the official Panchanama PDF on the fly directly from DB fields
     using the Node.js PDF service on port 3001. Zero files saved on disk.
     """
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
     rec_id = None
     try:
         rec_id = uuid.UUID(id)
@@ -1811,12 +1879,15 @@ async def stream_panchanama_pdf(id: str, request: Request):
         if not p:
             raise HTTPException(status_code=404, detail="Panchanama not found")
 
+        # Station tenancy authorization check (BUG-02)
+        if not await verify_panchanama_station_access(user, p, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden")
+
         p_res = await session.execute(select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order))
         panchas = p_res.scalars().all()
         p1 = next((pan for pan in panchas if pan.panch_order == 1), (panchas[0] if len(panchas) > 0 else None))
         p2 = next((pan for pan in panchas if pan.panch_order == 2), (panchas[1] if len(panchas) > 1 else None))
 
-        user = get_current_user(request)
         type_spec = p.type_specific_data or {}
         pdf_payload = {
             "type": "panchanama",
@@ -1932,6 +2003,10 @@ async def get_panchanama_record(request: Request, id: str):
         p = res.scalar_one_or_none()
         if not p:
             raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        # Station tenancy authorization check (BUG-06 IDOR fix)
+        if not await verify_panchanama_station_access(user, p, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station panchanama lookup is forbidden.")
 
         # Fetch panchas
         p_res = await session.execute(select(PanchanamaPanch).where(PanchanamaPanch.panchanama_id == p.id).order_by(PanchanamaPanch.panch_order))
