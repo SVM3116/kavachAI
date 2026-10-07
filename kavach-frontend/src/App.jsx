@@ -33,6 +33,8 @@ const PanchanamaModule = safeLazy(() => import('./pages/panchanama/PanchanamaMod
 const PanchanamaRegistryPage = safeLazy(() => import('./pages/panchanama/PanchanamaRegistryPage').then(m => ({ default: m.PanchanamaRegistryPage })));
 const InquestModule = safeLazy(() => import('./pages/inquest/InquestModule').then(m => ({ default: m.InquestModule })));
 const InquestRegistryPage = safeLazy(() => import('./pages/inquest/InquestRegistryPage').then(m => ({ default: m.InquestRegistryPage })));
+const WitnessModule = safeLazy(() => import('./pages/witness/WitnessModule').then(m => ({ default: m.WitnessModule })));
+const WitnessRegistryPage = safeLazy(() => import('./pages/witness/WitnessRegistryPage').then(m => ({ default: m.WitnessRegistryPage })));
 const ComplaintRegistryPage = safeLazy(() => import('./pages/ComplaintRegistryPage').then(m => ({ default: m.ComplaintRegistryPage })));
 const RegisterPage = safeLazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
 const PrivacyPolicyPage = safeLazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
@@ -318,10 +320,42 @@ export const App = () => {
           />
           
           <Route
+            path="/witness/*"
+            element={
+              <ProtectedRoute requiredPermission="canAccessWitness">
+                <WitnessModule />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/witness"
             element={
               <ProtectedRoute requiredPermission="canAccessWitness">
-                <ComingSoon moduleName="witness" />
+                <WitnessModule />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/witness/registry"
+            element={
+              <ProtectedRoute requiredPermission="canAccessWitness">
+                <WitnessRegistryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/witness-registry"
+            element={
+              <ProtectedRoute requiredPermission="canAccessWitness">
+                <WitnessRegistryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/witness-registry/:id"
+            element={
+              <ProtectedRoute requiredPermission="canAccessWitness">
+                <WitnessRegistryPage />
               </ProtectedRoute>
             }
           />

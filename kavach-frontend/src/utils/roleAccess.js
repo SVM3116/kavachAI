@@ -10,9 +10,9 @@ export const ROLE_PERMISSIONS = {
     // Developer only sees their panel — no station access
     canAccessDashboard: false,
     canAccessComplaints: false,
-    canAccessPanchanama: false,
-    canAccessWitness: false,
-    canAccessInquest: false,
+    canAccessPanchanama: true,
+    canAccessWitness: true,
+    canAccessInquest: true,
     canManageAccounts: false,
     canAccessCases: false,
     canAccessDeveloperPanel: true,

@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { resolveDistrictKn } from '../../utils/metaService';
+import { resolveAuthenticatedMediaUrl } from '../../utils/audioUtils';
 import {
   FileCheck,
   FileText,
@@ -316,16 +317,8 @@ export const Step5_InquestEvidencePreview = ({
   };
 
   const openPreview = file => {
-    let resolvedUrl = '';
-    if (file.path) {
-      resolvedUrl = file.path.startsWith('http')
-        ? file.path
-        : `${API_BASE_URL}/${file.path.replace(/^\//, '')}`;
-    } else if (file.file_url) {
-      resolvedUrl = file.file_url.startsWith('http')
-        ? file.file_url
-        : `${API_BASE_URL}/${file.file_url.replace(/^\//, '')}`;
-    }
+    const rawPath = file.path || file.file_url || file.url || file.uri || '';
+    const resolvedUrl = resolveAuthenticatedMediaUrl(rawPath);
 
     setPreviewModal({
       show: true,

@@ -18,6 +18,7 @@ import {
 import { fetchMetaLookup, FALLBACK_SENIOR_DESIGNATIONS, formatIncidentNature } from '../utils/metaService';
 import { CustomSelect } from '../components/common/CustomSelect';
 import { PoliceModal } from '../components/common/PoliceModal';
+import { resolveAuthenticatedMediaUrl } from '../utils/audioUtils';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -418,29 +419,19 @@ export const ComplaintRegistryPage = () => {
   if (selectedCase) {
     const c = selectedCase;
 
-    // Resolved audio URL — primary path needs NO token (open endpoint), fallback needs token
+    // Resolved audio URL — fully authenticated with token parameter
     const hasAudio = !!(c.cleanedAudioPath || c.audioUrl);
     let pathPart = c.cleanedAudioPath || c.audioUrl || '';
-    let primaryAudioSrc = '';
-    if (pathPart) {
-      if (pathPart.startsWith('http')) {
-        primaryAudioSrc = pathPart;
-      } else {
-        const cleanPath = pathPart.replace(/^\/+/, '');
-        // /api/v1/complaint/audio/{filename} is open — do NOT append token
-        primaryAudioSrc = `${API_BASE_URL}/${cleanPath}`;
-      }
-    }
+    let primaryAudioSrc = pathPart ? resolveAuthenticatedMediaUrl(pathPart) : '';
 
     const authToken = token || localStorage.getItem('kavach_token');
-    // Fallback endpoint requires auth via ?token=
     const fallbackAudioSrc = authToken
       ? `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio?token=${encodeURIComponent(authToken)}`
       : `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`;
 
     const audioSrc = primaryAudioSrc || fallbackAudioSrc;
 
-    // Supporting docs parsing
+    // Supporting docs parsing with authenticated streaming URLs
     const rawDocs = Array.isArray(c.supportingDocs) ? c.supportingDocs
       : Array.isArray(c.files) ? c.files
       : Array.isArray(c.supporting_documents) ? c.supporting_documents : [];
@@ -448,15 +439,14 @@ export const ComplaintRegistryPage = () => {
     const docs = rawDocs.map(d => {
       if (typeof d === 'string') {
         const fname = d.split('/').pop() || d;
-        const isUrl = d.startsWith('http');
-        const fileUrl = isUrl ? d : (d.startsWith('/storage') || d.startsWith('/uploads') || d.startsWith('/api') ? `${API_BASE_URL}/${d.replace(/^\//, '')}` : '');
+        const fileUrl = resolveAuthenticatedMediaUrl(d);
         return { name: fname, category: 'documents', url: fileUrl };
       }
       if (typeof d === 'object' && d !== null) {
         const fname = d.name || (d.uri ? d.uri.split('/').pop() : '') || (d.path ? d.path.split('/').pop() : 'Attachment File');
         const cat = d.category || d.type || 'documents';
-        const rawUri = d.uri || d.url || d.fileUrl || d.path || '';
-        const fileUrl = rawUri ? (rawUri.startsWith('http') ? rawUri : `${API_BASE_URL}/${rawUri.replace(/^\//, '')}`) : '';
+        const rawUri = d.url || d.fileUrl || d.path || d.uri || '';
+        const fileUrl = rawUri ? resolveAuthenticatedMediaUrl(rawUri) : '';
         return { name: fname, size: d.size, category: cat, url: fileUrl };
       }
       return null;

@@ -415,7 +415,10 @@ async def preprocess_inquest_audio(
 # 2.8 GET /audio/{filename} — Stream Inquest Audio
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/audio/{filename}")
-async def stream_inquest_audio(filename: str):
+async def stream_inquest_audio(filename: str, request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to stream inquest audio")
     safe_filename = os.path.basename(filename)
     allowed_exts = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".webm", ".flac", ".mp4"}
     ext = os.path.splitext(safe_filename)[1].lower()
@@ -450,7 +453,10 @@ async def stream_inquest_audio(filename: str):
 # 2.9 GET /{id}/audio — Stream Inquest Audio by Record ID
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/{id}/audio")
-async def stream_inquest_record_audio(id: str):
+async def stream_inquest_record_audio(id: str, request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to stream inquest audio")
     rec_id = None
     try:
         rec_id = uuid.UUID(id)
@@ -725,13 +731,29 @@ async def inquest_upload_evidence_file(
 # ═══════════════════════════════════════════════════════════════════════════════
 # 5.5 GET /evidence/{filename} — Serve Evidence File
 # ═══════════════════════════════════════════════════════════════════════════════
-@router.get("/evidence/{filename}")
-async def serve_inquest_evidence(filename: str):
+@router.get("/evidence/{filename:path}")
+async def serve_inquest_evidence(filename: str, request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to access inquest evidence")
     safe_filename = os.path.basename(filename)
     local_path = os.path.join(STORAGE_INQUEST_DIR, safe_filename)
     if not os.path.exists(local_path):
+        from app.api.v1.media import sanitize_and_resolve_media_path
+        local_path = sanitize_and_resolve_media_path(filename)
+    if not local_path or not os.path.exists(local_path):
         raise HTTPException(status_code=404, detail="Evidence file not found")
-    return FileResponse(local_path)
+    from app.api.v1.media import get_media_mime_type
+    media_type = get_media_mime_type(local_path)
+    return FileResponse(
+        local_path,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{os.path.basename(local_path)}"',
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=3600"
+        }
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -815,7 +837,8 @@ async def save_inquest_draft(request: Request):
             inquest = res.scalars().first()
 
         if not inquest:
-            inquest = Inquest(id=uuid.uuid4())
+            new_id = record_id if record_id else uuid.uuid4()
+            inquest = Inquest(id=new_id)
             session.add(inquest)
 
         # Parse inspection date safely

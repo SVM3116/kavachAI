@@ -35,7 +35,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
     complaints: true,
     panchanama: true,
     inquest: true,
-    investigation: false,
+    witness: true,
     admin: false
   });
 
@@ -52,7 +52,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
       setExpandedGroups(prev => ({ ...prev, inquest: true }));
     }
     if (path.startsWith('/witness')) {
-      setExpandedGroups(prev => ({ ...prev, investigation: true }));
+      setExpandedGroups(prev => ({ ...prev, witness: true }));
     }
     if (path.startsWith('/accounts')) {
       setExpandedGroups(prev => ({ ...prev, admin: true }));
@@ -181,18 +181,22 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
       ]
     },
 
-    // 5. Investigation Tools Group
+    // 5. Witness Statement Module Group
     {
       type: 'group',
-      id: 'investigation',
-      label: language === 'kn' ? 'ತನಿಖಾ ವಿಭಾಗ' : 'Investigation',
-      icon: <Search size={19} />,
+      id: 'witness',
+      label: language === 'kn' ? 'ಸಾಕ್ಷಿದಾರರ ಹೇಳಿಕೆ' : 'Witness Statement',
+      icon: <Users size={19} />,
       subItems: [
         {
           path: '/witness',
-          label: language === 'kn' ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆ' : 'Witness Statement',
-          icon: <Users size={15} />,
-          comingSoon: true
+          label: language === 'kn' ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆ ರಚನೆ' : 'Witness Workstation',
+          icon: <PlusCircle size={15} />
+        },
+        {
+          path: '/witness-registry',
+          label: language === 'kn' ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗಳ ನೋಂದಣಿ' : 'Witness Registry',
+          icon: <FolderCheck size={15} />
         }
       ]
     },
@@ -386,7 +390,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
               );
             }
 
-            // ── Grouped Module (e.g. Complaints, Panchanama, Investigation) ──
+            // ── Grouped Module (e.g. Complaints, Panchanama, Inquest, Witness Statement) ──
             if (item.type === 'group') {
               const isGroupExpanded = Boolean(expandedGroups[item.id]);
               const isChildActive = item.subItems.some(sub => location.pathname.startsWith(sub.path));
@@ -442,9 +446,17 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
                           <NavLink
                             key={`sub-${sIdx}`}
                             to={sub.path}
-                            className={({ isActive }) =>
-                              `sidebar-sub-item ${isActive ? 'active' : ''}`
-                            }
+                            end={sub.path === '/witness' || sub.path === '/panchanama' || sub.path === '/inquest' || sub.path === '/complaints'}
+                            className={({ isActive }) => {
+                              // Ensure /witness never highlights when on /witness/registry or /witness-registry
+                              if (sub.path === '/witness' && (location.pathname.startsWith('/witness/registry') || location.pathname.startsWith('/witness-registry'))) {
+                                return 'sidebar-sub-item';
+                              }
+                              if (sub.path === '/witness-registry' && (location.pathname.startsWith('/witness-registry') || location.pathname.startsWith('/witness/registry'))) {
+                                return 'sidebar-sub-item active';
+                              }
+                              return `sidebar-sub-item ${isActive ? 'active' : ''}`;
+                            }}
                             onClick={() => {
                               if (setIsMobileOpen) setIsMobileOpen(false);
                             }}

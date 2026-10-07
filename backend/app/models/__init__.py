@@ -15,6 +15,9 @@ from app.models.inquest_models import (
     Inquest,
     InquestPanch
 )
+from app.models.witness_models import (
+    WitnessStatement
+)
 
 __all__ = [
     "Base",
@@ -27,5 +30,7 @@ __all__ = [
     "Panchanama",
     "PanchanamaPanch",
     "Inquest",
-    "InquestPanch"
+    "InquestPanch",
+    "WitnessStatement"
 ]
+

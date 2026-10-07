@@ -16,6 +16,7 @@ import { API_BASE_URL } from '../../config';
 import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
+import { resolveAuthenticatedMediaUrl } from '../../utils/audioUtils';
 
 // ─── Statutory Panchanama Types Configuration (BNSS / BSA Canonical) ──────────
 const PANCHANAMA_TYPE_CONFIG = {
@@ -561,21 +562,12 @@ export const PanchanamaRegistryPage = () => {
         ? typeSpec.audio_url
         : ((p.audio_url && !p.audio_url.startsWith('blob:')) ? p.audio_url : ''));
 
-    let primaryAudioSrc = '';
-    if (rawAudio) {
-      if (rawAudio.startsWith('http')) {
-        primaryAudioSrc = rawAudio;
-      } else {
-        const cleanPath = rawAudio.replace(/^\/+/, '');
-        primaryAudioSrc = `${API_BASE_URL}/${cleanPath}`;
-      }
-    }
-
-    const fallbackAudioSrc = p.id ? `${API_BASE_URL}/api/v1/panchanama/${encodeURIComponent(p.id)}/audio` : '';
+    let primaryAudioSrc = rawAudio ? resolveAuthenticatedMediaUrl(rawAudio) : '';
+    const fallbackAudioSrc = p.id ? resolveAuthenticatedMediaUrl(`/api/v1/panchanama/${encodeURIComponent(p.id)}/audio`) : '';
     const audioUrl = primaryAudioSrc || fallbackAudioSrc;
     const hasAudio = !!primaryAudioSrc || !!p.audio_path;
 
-    // Supporting docs parsing (mirroring Complaint Registry)
+    // Supporting docs parsing with authenticated streaming URLs
     const rawDocs = Array.isArray(p.supporting_documents) ? p.supporting_documents
       : Array.isArray(p.files) ? p.files
       : Array.isArray(p.supportingDocs) ? p.supportingDocs : [];
@@ -583,15 +575,14 @@ export const PanchanamaRegistryPage = () => {
     const docs = rawDocs.map(d => {
       if (typeof d === 'string') {
         const fname = d.split('/').pop() || d;
-        const isUrl = d.startsWith('http');
-        const fileUrl = isUrl ? d : (d.startsWith('/storage') || d.startsWith('/uploads') || d.startsWith('/api') ? `${API_BASE_URL}/${d.replace(/^\//, '')}` : '');
+        const fileUrl = resolveAuthenticatedMediaUrl(d);
         return { name: fname, category: 'documents', url: fileUrl };
       }
       if (typeof d === 'object' && d !== null) {
         const fname = d.name || d.filename || (d.uri ? d.uri.split('/').pop() : '') || (d.path ? d.path.split('/').pop() : 'Evidence File');
         const cat = d.category || d.type || 'documents';
-        const rawUri = d.uri || d.url || d.fileUrl || d.path || '';
-        const fileUrl = rawUri ? (rawUri.startsWith('http') ? rawUri : `${API_BASE_URL}/${rawUri.replace(/^\//, '')}`) : '';
+        const rawUri = d.url || d.file_url || d.path || d.uri || '';
+        const fileUrl = rawUri ? resolveAuthenticatedMediaUrl(rawUri) : '';
         return { name: fname, size: d.size, category: cat, url: fileUrl, sha256_hash: d.sha256_hash };
       }
       return null;

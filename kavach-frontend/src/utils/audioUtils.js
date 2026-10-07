@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../config';
+
 export const formatAudioDisplayName = (fileName, module) => {
   // Detect module from parameter or current URL path
   let currentModule = module;
@@ -45,4 +47,24 @@ export const formatAudioDisplayName = (fileName, module) => {
 
   // Otherwise keep user's file base name, ensuring .mp3 extension
   return `${nameWithoutExt}.mp3`;
+};
+
+/**
+ * Resolves any relative media or document URL to a fully qualified,
+ * authenticated URL by appending the officer's JWT token via ?token=.
+ * Works seamlessly for <audio>, <img>, <video>, <iframe>, and <a target="_blank">.
+ */
+export const resolveAuthenticatedMediaUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+  let fullUrl = url;
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+    fullUrl = `${API_BASE_URL}${cleanPath}`;
+  }
+  const token = localStorage.getItem('kavach_token');
+  if (token && !fullUrl.includes('token=')) {
+    fullUrl += `${fullUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+  }
+  return fullUrl;
 };

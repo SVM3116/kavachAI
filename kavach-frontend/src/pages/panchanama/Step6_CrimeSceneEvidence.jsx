@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
+import { resolveAuthenticatedMediaUrl } from '../../utils/audioUtils';
 import {
   FileCheck,
   FileText,
@@ -460,10 +461,8 @@ export const Step6_CrimeSceneEvidence = ({
                   IconComp = Mic;
                 }
 
-                const fileUrl = f.uri || f.url || '';
-                const resolvedUrl = fileUrl.startsWith('http')
-                  ? fileUrl
-                  : `${API_BASE_URL}${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`;
+                const fileUrl = f.path || f.url || f.file_url || f.uri || '';
+                const resolvedUrl = resolveAuthenticatedMediaUrl(fileUrl);
                 const shaShort = f.sha256_hash
                   ? `${f.sha256_hash.slice(0, 12)}...${f.sha256_hash.slice(-8)}`
                   : null;

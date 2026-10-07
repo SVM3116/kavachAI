@@ -40,7 +40,7 @@ def get_current_user_from_req(request: Request) -> Optional[dict]:
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1]
     else:
-        token = request.query_params.get("token")
+        token = request.query_params.get("token") or request.cookies.get("kavach_token") or request.cookies.get("token")
 
     if not token:
         return None
@@ -174,7 +174,17 @@ async def api_login(payload: LoginPayload):
                         }
 
                         token = create_access_token(str(user.user_id), user_payload, settings.SECRET_KEY)
-                        return {"status": "success", "token": token, "user": user_payload}
+                        from fastapi.responses import JSONResponse
+                        response = JSONResponse({"status": "success", "token": token, "user": user_payload})
+                        response.set_cookie(
+                            key="kavach_token",
+                            value=token,
+                            httponly=False,
+                            samesite="lax",
+                            secure=False,
+                            max_age=86400
+                        )
+                        return response
 
 
         except Exception as e:
@@ -589,14 +599,20 @@ async def api_upload_evidence_file(file: UploadFile = File(...), category: Optio
         if not saved_uri:
             raise HTTPException(status_code=500, detail="Failed to write file to disk storage.")
             
+        sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
+        safe_name = os.path.basename(saved_uri)
         file_info = {
             "name": fname,
             "filename": fname,
+            "path": f"/api/cases/evidence/{safe_name}",
+            "file_url": f"/api/cases/evidence/{safe_name}",
             "uri": saved_uri,
-            "url": saved_uri,
+            "url": f"/api/cases/evidence/{safe_name}",
             "category": cat,
             "type": subfolder,
-            "size": len(ef_bytes)
+            "size": len(ef_bytes),
+            "sha256_hash": sha256_hash,
+            "sha256": sha256_hash
         }
         
         return {
@@ -929,6 +945,9 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                 actor = verify_jwt_token(token_param)
             except Exception:
                 pass
+
+    if not actor:
+        raise HTTPException(status_code=401, detail="Authentication required to stream case audio")
 
     decoded_ref_no = urllib.parse.unquote(case_ref_no)
     if HAS_DB:
@@ -1299,34 +1318,7 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
     raise HTTPException(status_code=500, detail="Database session not active.")
 
 
-@router.get("/storage/media/{file_path:path}")
-@router.get("/api/media/{file_path:path}")
-async def api_get_media_file(request: Request, file_path: str):
-    """Streams audio, images, PDFs, videos, and documents from unified storage directory."""
-    decoded_path = urllib.parse.unquote(file_path)
-    resolved_path = StorageManager.resolve_file_path(decoded_path)
-    if resolved_path and os.path.exists(resolved_path):
-        ext = os.path.splitext(resolved_path)[1].lstrip(".").lower()
-        media_type = "application/octet-stream"
-        if ext in ["jpg", "jpeg"]:
-            media_type = "image/jpeg"
-        elif ext == "png":
-            media_type = "image/png"
-        elif ext == "webp":
-            media_type = "image/webp"
-        elif ext == "pdf":
-            media_type = "application/pdf"
-        elif ext == "mp4":
-            media_type = "video/mp4"
-        elif ext in ["wav", "mp3", "m4a", "ogg"]:
-            media_type = f"audio/{ext if ext != 'mp3' else 'mpeg'}"
 
-        return FileResponse(resolved_path, media_type=media_type)
-
-    raise HTTPException(status_code=404, detail="Media evidence file not found.")
-
-
-SENIOR_ROLES = {"system_admin", "developer", "Sub-Inspector", "Inspector", "DSP", "SP", "DIG", "IG", "ADG", "DGP"}
 
 
 SENIOR_ROLES = {

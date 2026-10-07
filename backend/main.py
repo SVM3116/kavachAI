@@ -28,6 +28,8 @@ from app.api.v1.meta import router as meta_router
 from app.api.v1.otp_router import router as otp_router
 from app.api.v1.panchanama import router as panchanama_router
 from app.api.v1.inquest import router as inquest_router
+from app.api.v1.witness import router as witness_router
+from app.api.v1.media import router as media_router
 
 # ── Structured Logging Setup (Cloud Logging compatible) ─────────────────────
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -189,19 +191,21 @@ app.add_middleware(
 )
 
 # Include API Routers
+app.include_router(media_router)
 app.include_router(complaint_router)
 app.include_router(auth_cases_router)
 app.include_router(meta_router)
 app.include_router(otp_router)
 app.include_router(panchanama_router)
 app.include_router(inquest_router)
+app.include_router(witness_router)
 
-# Mount Storage & Uploads static directories (development local serving)
+# Ensure Storage & Uploads directories exist
 storage_dir = settings.UPLOAD_DIR
 os.makedirs(storage_dir, exist_ok=True)
 os.makedirs(settings.AUDIO_UPLOAD_DIR, exist_ok=True)
-app.mount("/storage/media", StaticFiles(directory=storage_dir), name="storage_media")
-app.mount("/uploads", StaticFiles(directory=storage_dir), name="uploads")
+# SECURED: Static file directory mounts removed. All /storage/media and /uploads
+# requests are routed through authenticated media_router requiring JWT token validation.
 
 
 def _check_pdf_service_health() -> dict:

@@ -433,7 +433,10 @@ async def preprocess_panchanama_audio(
 # 2.8 GET /audio/{filename} — Stream Panchanama Audio (Range & 206 Partial Content)
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/audio/{filename}")
-async def stream_panchanama_audio(filename: str):
+async def stream_panchanama_audio(filename: str, request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to stream panchanama audio")
     safe_filename = os.path.basename(filename)
     allowed_exts = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".webm", ".flac", ".mp4"}
     ext = os.path.splitext(safe_filename)[1].lower()
@@ -468,7 +471,10 @@ async def stream_panchanama_audio(filename: str):
 # 2.9 GET /{id}/audio — Stream Panchanama Audio by Record ID or Reference No
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/{id}/audio")
-async def stream_panchanama_record_audio(id: str):
+async def stream_panchanama_record_audio(id: str, request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to stream panchanama audio")
     rec_id = None
     try:
         rec_id = uuid.UUID(id)
@@ -747,16 +753,21 @@ async def panchanama_upload_evidence_file(
             raise HTTPException(status_code=500, detail="Failed to write file to disk storage.")
 
         sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
+        safe_name = os.path.basename(saved_uri)
 
         file_info = {
             "name": fname,
             "filename": fname,
+            "stored_name": safe_name,
+            "path": f"/api/v1/panchanama/evidence/{safe_name}",
+            "file_url": f"/api/v1/panchanama/evidence/{safe_name}",
             "uri": saved_uri,
-            "url": saved_uri,
+            "url": f"/api/v1/panchanama/evidence/{safe_name}",
             "category": cat,
             "type": subfolder,
             "size": len(ef_bytes),
-            "sha256_hash": sha256_hash
+            "sha256_hash": sha256_hash,
+            "sha256": sha256_hash
         }
 
         return {
@@ -766,6 +777,36 @@ async def panchanama_upload_evidence_file(
     except Exception as e:
         logger.error("Error in panchanama_upload_evidence_file", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 5.6 GET /evidence/{filename:path} — Serve Panchanama Evidence File
+# ═══════════════════════════════════════════════════════════════════════════════
+@router.get("/evidence/{filename:path}")
+async def serve_panchanama_evidence(filename: str, request: Request):
+    """
+    Streams an evidence file for in-browser preview (PDF, images, audio, video)
+    with token authentication and Range request support.
+    """
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to access panchanama evidence")
+
+    from app.api.v1.media import sanitize_and_resolve_media_path, get_media_mime_type
+    local_path = sanitize_and_resolve_media_path(filename)
+    if local_path and os.path.exists(local_path):
+        media_type = get_media_mime_type(local_path)
+        return FileResponse(
+            local_path,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'inline; filename="{os.path.basename(local_path)}"',
+                "Accept-Ranges": "bytes",
+                "Cache-Control": "private, max-age=3600"
+            }
+        )
+
+    raise HTTPException(status_code=404, detail="Evidence file not found")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

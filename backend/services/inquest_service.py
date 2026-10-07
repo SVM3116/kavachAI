@@ -163,18 +163,10 @@ def format_panchas_to_q1(panchas: List[Dict[str, Any]], language: str = "kn") ->
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def transliterate_officer_name_kn(name: str) -> str:
-    """Transliterates common English officer names to Kannada."""
+    """Safely returns officer name in Kannada script if provided, or clean text."""
     if not name:
-        return "ನಿರಂಜನ್"
-    name_upper = name.strip().upper()
-    lookup = {
-        "NIRANJAN": "ನಿರಂಜನ್", "VISHAL": "ವಿಶಾಲ್", "DEEPAK": "ದೀಪಕ್",
-        "SURESH": "ಸುರೇಶ", "MAHESH": "ಮಹೇಶ", "RAMESH": "ರಮೇಶ",
-        "RAJESH": "ರಾಜೇಶ", "GANESH": "ಗಣೇಶ", "PRAKASH": "ಪ್ರಕಾಶ",
-        "KUMAR": "ಕುಮಾರ", "ANIL": "ಅನಿಲ", "MANOJ": "ಮನೋಜ",
-        "VIJAY": "ವಿಜಯ", "RAVI": "ರವಿ", "SANJAY": "ಸಂಜಯ",
-    }
-    return lookup.get(name_upper, name)
+        return ""
+    return str(name).strip()
 
 
 def transliterate_officer_designation_kn(desig: str) -> str:

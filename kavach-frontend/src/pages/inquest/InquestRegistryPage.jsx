@@ -43,6 +43,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../config';
 import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
+import { resolveAuthenticatedMediaUrl } from '../../utils/audioUtils';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
 import { formatAudioDisplayName } from '../../utils/audioUtils';
 
@@ -605,17 +606,14 @@ export const InquestRegistryPage = () => {
       .map(d => {
         if (typeof d === 'string') {
           const fname = d.split('/').pop() || d;
-          const fileUrl = d.startsWith('http') ? d : `${API_BASE_URL}/${d.replace(/^\//, '')}`;
+          const fileUrl = resolveAuthenticatedMediaUrl(d);
           return { name: fname, category: 'documents', url: fileUrl };
         }
         if (typeof d === 'object' && d !== null) {
           const fname = d.name || d.label || (d.path ? d.path.split('/').pop() : 'Evidence File');
           const cat = d.category || 'documents';
-          const fileUrl = d.path
-            ? d.path.startsWith('http')
-              ? d.path
-              : `${API_BASE_URL}/${d.path.replace(/^\//, '')}`
-            : d.file_url || '';
+          const rawUri = d.url || d.file_url || d.path || d.uri || '';
+          const fileUrl = rawUri ? resolveAuthenticatedMediaUrl(rawUri) : '';
           return {
             name: fname,
             size: d.size || d.size_bytes,
@@ -628,15 +626,7 @@ export const InquestRegistryPage = () => {
       })
       .filter(Boolean);
 
-    let audioSrc = '';
-    if (rec.audio_path) {
-      audioSrc = rec.audio_path.startsWith('http')
-        ? rec.audio_path
-        : `${API_BASE_URL}/${rec.audio_path.replace(/^\//, '')}`;
-      if (authToken && !audioSrc.includes('token=')) {
-        audioSrc += `${audioSrc.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}`;
-      }
-    }
+    let audioSrc = rec.audio_path ? resolveAuthenticatedMediaUrl(rec.audio_path) : '';
 
     return (
       <div style={{ width: '100%', maxWidth: '100%', padding: '0.5rem 0' }}>

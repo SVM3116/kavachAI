@@ -13,6 +13,7 @@ const { generatePanchanamaPdf } = require('./generators/panchanamaPdf');
 const { generatePoliceNoticePdf, generatePanchConsentPdf } = require('./generators/panchDocumentsPdf');
 const { generateSupurdnamaPdf } = require('./generators/supurdnamaPdf');
 const { generateInquestPdf } = require('./generators/inquestPdf');
+const { generateWitnessPdf } = require('./generators/witnessPdf');
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
@@ -41,7 +42,7 @@ app.post('/generate-pdf', async (req, res) => {
     const pdfDoc = await PDFDocument.create();
     
     // Set clean PDF document metadata title using Reference Number or Crime Number
-    const rawRef = data.crime_number || data.complaintReferenceNumber || data.caseRefNo || data.case_reference_number || 'UNKNOWN';
+    const rawRef = data.witness_ref_no || data.witnessRefNo || data.crime_number || data.complaintReferenceNumber || data.caseRefNo || data.case_reference_number || 'UNKNOWN';
     const cleanRef = String(rawRef).replace(/[\/\\:\*\?"<>\|]/g, '_');
     let docTitle = `Document_${cleanRef}`;
     if (type === 'letter') docTitle = `Complaint_Letter_${cleanRef}`;
@@ -51,6 +52,7 @@ app.post('/generate-pdf', async (req, res) => {
     else if (type === 'panch_consent') docTitle = `Panch_Consent_${cleanRef}`;
     else if (type === 'supurdnama') docTitle = `Supurdnama_Bond_${cleanRef}`;
     else if (type === 'inquest') docTitle = `Inquest_Report_${cleanRef}`;
+    else if (type === 'witness') docTitle = `Witness_Statement_${cleanRef}`;
 
     pdfDoc.setTitle(docTitle);
     pdfDoc.setSubject('Karnataka State Police Official Investigation Record');
@@ -86,6 +88,8 @@ app.post('/generate-pdf', async (req, res) => {
       await generateSupurdnamaPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
     } else if (type === 'inquest') {
       await generateInquestPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
+    } else if (type === 'witness') {
+      await generateWitnessPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data);
     } else {
       return res.status(400).json({ error: 'Invalid pdf type specified' });
     }

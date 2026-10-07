@@ -168,35 +168,11 @@ def parse_boundaries_from_kannada_text(text: str) -> Dict[str, str]:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def transliterate_officer_name_kn(name: str) -> str:
-    """Safely returns officer name in Kannada, translating common names or using Kannada script directly."""
+    """Safely returns officer name, retaining Kannada script or returning clean text without hardcoded dictionaries."""
     if not name:
-        return "ನಿರಂಜನ್"
+        return ""
     cleaned = str(name).strip()
-    if any('\u0C80' <= ch <= '\u0CFF' for ch in cleaned):
-        return cleaned
-    
-    mapping = {
-        "NIRANJAN": "ನಿರಂಜನ್",
-        "NIRANJANA": "ನಿರಂಜನ್",
-        "RAMESH": "ರಮೇಶ್",
-        "SURESH": "ಸುರೇಶ್",
-        "MANJUNATH": "ಮಂಜುನಾಥ",
-        "KUMAR": "ಕುಮಾರ್",
-        "PRAKASH": "ಪ್ರಕಾಶ್",
-        "ANIL": "ಅನಿಲ್",
-        "SUNIL": "ಸುನಿಲ್",
-        "RAVI": "ರವಿ",
-        "VIJAY": "ವಿಜಯ್",
-        "BASAVARAJ": "ಬಸವರಾಜ್",
-        "MAHESH": "ಮಹೇಶ್",
-        "SANTOSH": "ಸಂತೋಷ್",
-        "SHIVANAND": "ಶಿವಾನಂದ",
-    }
-    up = cleaned.upper()
-    for k, v in mapping.items():
-        if k in up:
-            return v
-    return "ನಿರಂಜನ್"
+    return cleaned
 
 
 def transliterate_officer_designation_kn(desig: str) -> str:

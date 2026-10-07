@@ -208,14 +208,21 @@ async def preprocess_audio_endpoint(
 
 
 @router.get("/audio/{filename}")
-async def serve_cleaned_audio(filename: str):
+async def serve_cleaned_audio(filename: str, request: Request):
     """
-    Streams a DeepFilterNet-cleaned audio file.
+    Streams a DeepFilterNet-cleaned audio file with JWT authentication.
     Checks GCS audio/temp/ (uncompressed WAV for preview) and
     audio/permanent/ (compressed MP3 for post-transcription/registry).
     Production: GCS-backed (works across all Cloud Run instances).
     Development: local AUDIO_UPLOAD_DIR fallback.
     """
+    from app.api.v1.auth_cases import get_current_user_from_req
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required to stream complaint audio. Provide Bearer token or ?token= parameter."
+        )
     safe_filename = os.path.basename(filename)
     allowed_exts = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".webm", ".flac", ".mp4"}
     ext = os.path.splitext(safe_filename)[1].lower()
