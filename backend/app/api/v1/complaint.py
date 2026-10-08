@@ -3,6 +3,7 @@ import functools
 import os
 import io
 import time
+import shutil
 import logging
 import httpx
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Request
@@ -75,12 +76,14 @@ MAX_AUDIO_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
 async def preprocess_audio_endpoint(
     request: Request,
     file: Optional[UploadFile] = File(None),
-    apply_cleaning: bool = Form(True)  # PATH A=True (DeepFilterNet), PATH B=False (convert only)
+    apply_cleaning: bool = Form(True),  # PATH A=True (DeepFilterNet), PATH B=False (convert only)
+    async_mode: bool = Form(False)      # REM-23: Async task queue support (False=synchronous fallback)
 ):
     """
     PATH A (apply_cleaning=True):  DeepFilterNet denoise → WAV (GCS temp, for transcription)
                                    + FFmpeg WAV→MP3 (GCS temp, for preview + DB)
     PATH B (apply_cleaning=False): Any format → MP3 directly (GCS temp, for preview + DB)
+    REM-23 (async_mode=True):      Queues task in background AudioTaskManager, returns 202 immediately.
     """
     user = get_current_user_from_req(request)
     if not user:
@@ -103,7 +106,26 @@ async def preprocess_audio_endpoint(
         if len(content) > MAX_AUDIO_SIZE_BYTES:
             raise HTTPException(status_code=400, detail="Audio upload exceeds maximum allowed file size of 50 MB.")
 
-        # 2. Save temp input file
+        # REM-23: If async_mode requested, enqueue to background worker queue and return immediately
+        if async_mode:
+            from app.core.audio_task_queue import AudioTaskManager
+            manager = AudioTaskManager.get_instance()
+            task = await manager.submit_task(
+                file_bytes=content,
+                filename=file.filename or f"complaint_{uuid.uuid4().hex}{file_ext}",
+                apply_cleaning=apply_cleaning,
+                user=user,
+                workstation="complaint"
+            )
+            return {
+                "status": "accepted",
+                "task_id": task.task_id,
+                "task_status": task.status.value,
+                "status_url": f"/api/v1/audio/tasks/{task.task_id}",
+                "message": "Audio preprocessing task queued successfully for background execution."
+            }
+
+        # 2. Save temp input file (Synchronous execution)
         unique_id = uuid.uuid4().hex
         temp_path = os.path.join(TEMP_DIR, f"temp_{unique_id}{file_ext}")
         with open(temp_path, "wb") as f:

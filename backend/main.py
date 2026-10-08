@@ -29,6 +29,7 @@ from app.api.v1.panchanama import router as panchanama_router
 from app.api.v1.inquest import router as inquest_router
 from app.api.v1.witness import router as witness_router
 from app.api.v1.media import router as media_router
+from app.api.v1.audio_tasks import router as audio_tasks_router
 
 # ── Structured Logging Setup (Cloud Logging compatible) ─────────────────────
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -224,6 +225,7 @@ app.include_router(meta_router)
 app.include_router(panchanama_router)
 app.include_router(inquest_router)
 app.include_router(witness_router)
+app.include_router(audio_tasks_router)
 
 # Ensure Storage & Uploads directories exist
 storage_dir = settings.UPLOAD_DIR
