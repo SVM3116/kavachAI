@@ -81,6 +81,7 @@ RUN addgroup --system appuser && adduser --system --group appuser && \
     # Move DeepFilterNet model cache from /root to /app so appuser can access it
     mkdir -p /app/.cache && \
     if [ -d /root/.cache ]; then cp -r /root/.cache/. /app/.cache/; fi && \
+    chmod +x /app/start.sh && \
     chown -R appuser:appuser /app /tmp/kavach_temp
 
 # ─── Environment ──────────────────────────────────────────────────────────────
@@ -104,5 +105,5 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:8080/health || exit 1
 
-# ─── Entrypoint ───────────────────────────────────────────────────────────────
-CMD ["sh", "-c", "gunicorn main:app --bind 0.0.0.0:${PORT:-8080} --workers ${UVICORN_WORKERS:-4} --worker-class uvicorn.workers.UvicornWorker --timeout 120 --graceful-timeout 30 --keep-alive 5 --log-level info"]
+# ─── Entrypoint (REM-08: Decoupled PDF Microservice + Gunicorn Supervisor) ───
+CMD ["/app/start.sh"]

@@ -5,6 +5,18 @@ import { API_BASE_URL } from '../config';
 
 const AuthContext = createContext(null);
 
+// Global Axios interceptor ensuring all frontend API calls carry Authorization Bearer token
+axios.interceptors.request.use(
+  (config) => {
+    const activeToken = localStorage.getItem('kavach_token');
+    if (activeToken && !config.headers['Authorization']) {
+      config.headers['Authorization'] = `Bearer ${activeToken}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);

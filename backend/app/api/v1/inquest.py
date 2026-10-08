@@ -28,6 +28,11 @@ from app.core.database import AsyncSessionLocal
 from app.core.timezone import now_ist_naive
 from app.models.models import User, Complaint, PoliceStation
 from app.models.inquest_models import Inquest, InquestPanch
+from app.core.station_isolation import (
+    resolve_user_station_context,
+    build_station_query_filter,
+    verify_record_station_access
+)
 from app.api.v1.auth_cases import resolve_receiving_officer_id
 from services.inquest_service import (
     generate_inquest_draft,
@@ -126,23 +131,17 @@ async def verify_inquest_station_access(user: Optional[dict], inquest: Inquest, 
     if not user:
         return False
     user_role = (user.get("role") or "officer").lower()
-    if user_role == "developer":
+    if user_role == "developer" and not user.get("stationCode") and not user.get("station"):
         return True
 
-    user_st_code = user.get("stationCode")
-    if not user_st_code:
-        return False
-
-    # Fail closed: unassigned inquest records cannot be accessed by station-scoped officers
-    if not inquest.station_id:
-        return False
-
-    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == inquest.station_id))
-    st_obj = st_res.scalar_one_or_none()
-    if not st_obj:
-        return False
-
-    return st_obj.station_code.strip().lower() == user_st_code.strip().lower()
+    return await verify_record_station_access(
+        user=user,
+        record_station_id=inquest.station_id,
+        record_station_name=inquest.police_station_name,
+        record_ref_no=inquest.inquest_ref_no,
+        record_io_id=inquest.io_id,
+        session=session
+    )
 
 
 
@@ -172,36 +171,9 @@ async def get_cases_lookup(request: Request):
         raise HTTPException(status_code=401, detail="Authentication required")
 
     async with AsyncSessionLocal() as session:
-        target_station_id = None
-        user_role = user.get("role", "officer")
-
-        if user.get("stationCode"):
-            st_code = user["stationCode"]
-            st_res = await session.execute(
-                select(PoliceStation).where(
-                    (PoliceStation.station_code == st_code) |
-                    (PoliceStation.station_code.startswith(st_code))
-                )
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user.get("station"):
-            st_res = await session.execute(
-                select(PoliceStation).where(PoliceStation.station_name == user["station"])
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user.get("user_id"):
-            u_res = await session.execute(
-                select(User).where(User.user_id == user["user_id"])
-            )
-            u_obj = u_res.scalars().first()
-            if u_obj and u_obj.station_id:
-                target_station_id = u_obj.station_id
+        st_ctx = await resolve_user_station_context(user, session)
+        if not st_ctx.get("is_unscoped") and not st_ctx.get("station_ids") and not st_ctx.get("station_codes"):
+            return {"status": "success", "cases": []}
 
         filters = [
             or_(
@@ -211,11 +183,9 @@ async def get_cases_lookup(request: Request):
             )
         ]
         # Strict station isolation (BUG-12 fail-closed)
-        if target_station_id:
-            filters.append(Complaint.police_station_id == target_station_id)
-        elif user_role != "developer":
-            # Non-developer officer without assigned station fails closed
-            return {"status": "success", "cases": []}
+        if not st_ctx.get("is_unscoped"):
+            st_filter = Complaint.police_station_id.in_(list(st_ctx["station_ids"]))
+            filters.append(st_filter)
 
         query = (
             select(Complaint)
@@ -227,17 +197,6 @@ async def get_cases_lookup(request: Request):
 
         result = await session.execute(query)
         complaints = result.scalars().all()
-
-        if not complaints and target_station_id:
-            fallback_query = (
-                select(Complaint)
-                .options(selectinload(Complaint.station))
-                .where(Complaint.police_station_id == target_station_id)
-                .order_by(desc(Complaint.created_at))
-                .limit(50)
-            )
-            fb_res = await session.execute(fallback_query)
-            complaints = fb_res.scalars().all()
 
         cases_list = []
         for c in complaints:
@@ -892,7 +851,7 @@ async def save_inquest_draft(request: Request):
             try:
                 raw = str(time_str).strip().upper()
                 raw = re.sub(r'(\d+:\d+)\s*(AM|PM)', r'\1 \2', raw)
-                raw = re.sub(r'(\d+)[\.:)(\d+)', r'\1:\2', raw)
+                raw = re.sub(r'(\d+)[\.:](\d+)', r'\1:\2', raw)
                 m = re.search(r'(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?', raw)
                 if m:
                     h, mn, period = int(m.group(1)), int(m.group(2)), m.group(3)
@@ -905,7 +864,7 @@ async def save_inquest_draft(request: Request):
                 pass
             return None
 
-        start_dt_time = parse_simple_time(payload.get("start_time")) or dt_time(10, 0)
+        start_dt_time = parse_simple_time(payload.get("start_time"))
         end_dt_time = parse_simple_time(payload.get("end_time"))
 
         # Crime year safe conversion
@@ -965,9 +924,12 @@ async def save_inquest_draft(request: Request):
             inquest.sub_division = user.get("circleSubDivision")
 
         # UDR Number
-        inc_udr = payload.get("udr_number")
-        if inc_udr and str(inc_udr).strip():
-            inquest.udr_number = str(inc_udr).strip()
+        if "udr_number" in payload:
+            inc_udr = payload.get("udr_number")
+            if inc_udr is not None and str(inc_udr).strip():
+                inquest.udr_number = str(inc_udr).strip()
+            else:
+                inquest.udr_number = None
 
         # Timing & Location
         if parsed_date:
@@ -975,12 +937,12 @@ async def save_inquest_draft(request: Request):
         elif not inquest.inspection_date:
             inquest.inspection_date = date.today()
 
-        if start_dt_time:
+        if "start_time" in payload and start_dt_time is not None:
             inquest.start_time = start_dt_time
         elif not inquest.start_time:
             inquest.start_time = dt_time(10, 0)
 
-        if end_dt_time:
+        if "end_time" in payload:
             inquest.end_time = end_dt_time
 
         # IO Kannada details
@@ -1008,30 +970,38 @@ async def save_inquest_draft(request: Request):
             inquest.complaint_letter_text = str(inc_letter).strip()
 
         # Transcript
-        raw_tr = payload.get("raw_transcript_text") or payload.get("rawTranscriptText")
-        if raw_tr and str(raw_tr).strip():
-            inquest.raw_transcript_text = str(raw_tr).replace("**", "").replace("*", "").strip()
+        if "raw_transcript_text" in payload or "rawTranscriptText" in payload:
+            raw_tr = payload.get("raw_transcript_text") if "raw_transcript_text" in payload else payload.get("rawTranscriptText")
+            if raw_tr is not None:
+                inquest.raw_transcript_text = str(raw_tr).replace("**", "").replace("*", "").strip()
 
         # Deceased details
         for field in ["deceased_name", "deceased_gender", "deceased_caste",
                        "deceased_father_husband", "deceased_address", "deceased_occupation"]:
-            val = payload.get(field)
-            if val is not None and str(val).strip():
-                setattr(inquest, field, str(val).strip())
+            if field in payload:
+                val = payload.get(field)
+                if val is not None and str(val).strip():
+                    setattr(inquest, field, str(val).strip())
+                elif val is not None:
+                    setattr(inquest, field, "")
 
-        dec_age = payload.get("deceased_age")
-        if dec_age is not None:
-            try:
-                inquest.deceased_age = int(dec_age)
-            except (ValueError, TypeError):
-                pass
+        if "deceased_age" in payload:
+            dec_age = payload.get("deceased_age")
+            if dec_age is not None and str(dec_age).strip() != "":
+                try:
+                    inquest.deceased_age = int(dec_age)
+                except (ValueError, TypeError):
+                    pass
+            else:
+                inquest.deceased_age = None
 
-        dec_count = payload.get("deceased_count")
-        if dec_count is not None:
-            try:
-                inquest.deceased_count = int(dec_count)
-            except (ValueError, TypeError):
-                pass
+        if "deceased_count" in payload:
+            dec_count = payload.get("deceased_count")
+            if dec_count is not None and str(dec_count).strip() != "":
+                try:
+                    inquest.deceased_count = int(dec_count)
+                except (ValueError, TypeError):
+                    pass
 
         # Form 145 data (JSONB — all 28 Q&A answers)
         form_data = payload.get("form_145_data")
@@ -1093,33 +1063,46 @@ async def save_inquest_draft(request: Request):
                 pass
 
         # Panch witnesses
-        panchas_data = payload.get("panchas") or []
-        has_named_panch = any(isinstance(p, dict) and p.get("full_name") and str(p.get("full_name")).strip() for p in panchas_data)
+        panchas_data = payload.get("panchas")
+        if panchas_data is not None and isinstance(panchas_data, list):
+            valid_panchas = [
+                p for p in panchas_data
+                if isinstance(p, dict) and p.get("full_name") and str(p.get("full_name")).strip()
+            ]
+            if not valid_panchas:
+                q1_text = (inquest.form_145_data or {}).get("q1") or (payload.get("form_145_data") or {}).get("q1")
+                if q1_text and "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" not in str(q1_text):
+                    parsed_from_q1 = parse_q1_panchas(str(q1_text))
+                    if parsed_from_q1:
+                        valid_panchas = [
+                            p for p in parsed_from_q1
+                            if isinstance(p, dict) and p.get("full_name") and str(p.get("full_name")).strip()
+                        ]
 
-        if not has_named_panch:
-            q1_text = (inquest.form_145_data or {}).get("q1") or (payload.get("form_145_data") or {}).get("q1")
-            if q1_text and "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" not in str(q1_text):
-                parsed_from_q1 = parse_q1_panchas(str(q1_text))
-                if parsed_from_q1:
-                    panchas_data = parsed_from_q1
+            if valid_panchas:
+                # Delete existing panchas and re-insert
+                existing_panchas = await session.execute(
+                    select(InquestPanch).where(InquestPanch.inquest_id == inquest.id)
+                )
+                for ep in existing_panchas.scalars().all():
+                    await session.delete(ep)
 
-        if isinstance(panchas_data, list) and len(panchas_data) > 0:
-            # Delete existing panchas and re-insert
-            existing_panchas = await session.execute(
-                select(InquestPanch).where(InquestPanch.inquest_id == inquest.id)
-            )
-            for ep in existing_panchas.scalars().all():
-                await session.delete(ep)
+                for idx, p_data in enumerate(valid_panchas):
+                    raw_age = p_data.get("age")
+                    clean_age = 0
+                    if raw_age is not None and str(raw_age).strip():
+                        try:
+                            clean_age = int(str(raw_age).strip())
+                        except (ValueError, TypeError):
+                            clean_age = 0
 
-            for idx, p_data in enumerate(panchas_data):
-                if isinstance(p_data, dict) and p_data.get("full_name") and str(p_data.get("full_name")).strip():
                     panch = InquestPanch(
                         id=uuid.uuid4(),
                         inquest_id=inquest.id,
                         panch_order=p_data.get("panch_order", idx + 1),
                         full_name=str(p_data.get("full_name", "")).strip(),
                         father_name=str(p_data.get("father_name", "")).strip() if p_data.get("father_name") else None,
-                        age=int(p_data.get("age", 0)) if p_data.get("age") else 0,
+                        age=clean_age,
                         caste=str(p_data.get("caste", "")).strip() if p_data.get("caste") else None,
                         occupation=str(p_data.get("occupation", "")).strip() if p_data.get("occupation") else None,
                         address=str(p_data.get("address", "")).strip() if p_data.get("address") else "",
@@ -1137,6 +1120,29 @@ async def save_inquest_draft(request: Request):
             "id": str(inquest.id),
             "inquest_ref_no": inquest.inquest_ref_no,
             "draft_step": inquest.draft_step,
+            "raw_transcript_text": inquest.raw_transcript_text,
+            "audio_path": inquest.audio_path,
+            "udr_number": inquest.udr_number,
+            "crime_number": inquest.crime_number,
+            "crime_year": inquest.crime_year,
+            "police_station_name": inquest.police_station_name,
+            "district": inquest.district,
+            "sub_division": inquest.sub_division,
+            "sections_of_law": inquest.sections_of_law,
+            "inspection_date": inquest.inspection_date.isoformat() if inquest.inspection_date else None,
+            "start_time": inquest.start_time.strftime("%I:%M %p") if inquest.start_time else None,
+            "end_time": inquest.end_time.strftime("%I:%M %p") if inquest.end_time else None,
+            "io_name": inquest.io_name,
+            "io_designation": inquest.io_designation,
+            "deceased_name": inquest.deceased_name,
+            "deceased_gender": inquest.deceased_gender,
+            "deceased_age": inquest.deceased_age,
+            "deceased_caste": inquest.deceased_caste,
+            "deceased_father_husband": inquest.deceased_father_husband,
+            "deceased_address": inquest.deceased_address,
+            "deceased_occupation": inquest.deceased_occupation,
+            "deceased_count": inquest.deceased_count,
+            "form_145_data": inquest.form_145_data or {},
             "message": "Inquest draft saved."
         }
 
@@ -1161,45 +1167,40 @@ async def get_inquest_registry(
     effective_status = status_filter or status or ""
 
     async with AsyncSessionLocal() as session:
-        # Station filtering
-        target_station_id = None
-        user_role = user.get("role", "officer")
-
-        if user.get("stationCode"):
-            st_res = await session.execute(
-                select(PoliceStation).where(
-                    PoliceStation.station_code == user["stationCode"]
-                )
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user.get("user_id"):
-            u_res = await session.execute(
-                select(User).where(User.user_id == user["user_id"])
-            )
-            u_obj = u_res.scalars().first()
-            if u_obj and u_obj.station_id:
-                target_station_id = u_obj.station_id
+        # Station filtering: respective station details must be visible only to respective station accounts
+        st_ctx = await resolve_user_station_context(user, session)
+        if not st_ctx.get("is_unscoped") and not st_ctx.get("station_ids") and not st_ctx.get("station_codes"):
+            return {
+                "records": [],
+                "total": 0,
+                "page": page,
+                "page_size": page_size,
+                "stats": {
+                    "finalized": 0,
+                    "natural_accidental": 0,
+                    "suspicious_homicidal": 0,
+                    "drafts": 0,
+                    "total": 0
+                }
+            }
 
         filters = []
-        if user_role != "developer":
-            if not target_station_id:
-                return {
-                    "records": [],
-                    "total": 0,
-                    "page": page,
-                    "page_size": page_size,
-                    "stats": {
-                        "finalized": 0,
-                        "natural_accidental": 0,
-                        "suspicious_homicidal": 0,
-                        "drafts": 0,
-                        "total": 0
-                    }
-                }
-            filters.append(Inquest.station_id == target_station_id)
+        st_filter = build_station_query_filter(
+            Inquest.station_id,
+            Inquest.police_station_name,
+            Inquest.inquest_ref_no,
+            st_ctx
+        )
+        if st_filter is False:
+            return {
+                "records": [],
+                "total": 0,
+                "page": page,
+                "page_size": page_size,
+                "stats": {"finalized": 0, "natural_accidental": 0, "suspicious_homicidal": 0, "drafts": 0, "total": 0}
+            }
+        elif st_filter is not None:
+            filters.append(st_filter)
 
         if effective_status and effective_status.lower() != "all":
             filters.append(func.lower(Inquest.status) == effective_status.lower())
@@ -1236,8 +1237,8 @@ async def get_inquest_registry(
         result = await session.execute(query)
         records = result.scalars().all()
 
-        # Stats
-        stats_base = [Inquest.station_id == target_station_id] if target_station_id and user_role != "developer" else []
+        # Stats counters scoped strictly to current station
+        stats_base = [st_filter] if (st_filter is not None and st_filter is not False) else []
 
         finalized_count = (await session.execute(
             select(func.count(Inquest.id)).where(
@@ -1333,6 +1334,7 @@ async def get_inquest_registry(
 
         return {
             "items": items,
+            "records": items,
             "total": total_count,
             "page": page,
             "page_size": page_size,
@@ -1728,13 +1730,9 @@ async def delete_inquest_record(request: Request, id: str):
         if not inquest:
             raise HTTPException(status_code=404, detail="Inquest record not found")
 
-        # Station isolation: non-developers can only delete records from their own station
-        if user.get("role") != "developer" and user.get("stationCode") and inquest.station_id:
-            st_code = user["stationCode"]
-            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == inquest.station_id))
-            st_obj = st_res.scalar_one_or_none()
-            if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
-                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
+        # Station isolation: officers/admins can only delete records from their own station
+        if not await verify_inquest_station_access(user, inquest, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
         await session.delete(inquest)
         await session.commit()

@@ -18,7 +18,7 @@ class WitnessStatement(Base):
     station_id = Column(UUID(as_uuid=True), ForeignKey("policestations.station_id", ondelete="SET NULL"), nullable=True)
     io_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
     case_ref_no = Column(String(100), index=True, nullable=True)
-    witness_ref_no = Column(String(100), unique=True, index=True, nullable=True)  # Format: WS/{crime_no}/{crime_year}/{seq:02d}
+    witness_ref_no = Column(String(100), index=True, nullable=True)  # Format: WS/{crime_no}/{crime_year}/{seq:02d}
 
     # 1. Case Docket & Category
     crime_number = Column(String(50), nullable=False, default="Draft")
@@ -75,4 +75,5 @@ class WitnessStatement(Base):
         Index("idx_witness_crime_yr", "crime_number", "crime_year"),
         Index("idx_witness_station_status", "station_id", "status"),
         Index("idx_witness_category", "statement_category"),
+        Index("uq_witness_station_ref", "station_id", "witness_ref_no", unique=True),
     )

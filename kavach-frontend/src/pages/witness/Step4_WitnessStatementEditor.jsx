@@ -286,15 +286,6 @@ export const Step4_WitnessStatementEditor = ({
   const categoryKey = docket.statement_category || draftData?.statement_category || 'eye_witness';
   const categoryLabel = CATEGORY_NAMES_KN[categoryKey] || docket.category_title_kn || 'ಪ್ರತ್ಯಕ್ಷದರ್ಶಿ ಸಾಕ್ಷಿ (Eye Witness)';
 
-  const getOfficialRef = () => {
-    if (draftData?.witness_ref_no) return draftData.witness_ref_no;
-    const rawCNo = String(docket.crime_number || draftData?.crime_number || '1');
-    const cNo = rawCNo.includes('/') ? rawCNo.split('/')[0].trim() : rawCNo.trim();
-    const cYr = docket.crime_year || draftData?.crime_year || 2026;
-    return `WS/${cNo}/${cYr}/01`;
-  };
-  const officialRef = getOfficialRef();
-
   const cleanMd = (txt) => String(txt || '').replace(/\*\*/g, '').replace(/\*/g, '').trim();
   const p1 = cleanMd(statementBody1 || preambleText);
   const p2 = cleanMd(statementBody2);
@@ -312,7 +303,6 @@ export const Step4_WitnessStatementEditor = ({
       `ಪೊಲೀಸ್ ಠಾಣೆ: ${docket.police_station_name || '—'}  |  ಜಿಲ್ಲೆ / ಘಟಕ: ${docket.district || '—'}`,
       `ಅಪರಾಧ ಸಂಖ್ಯೆ: ${docket.crime_number ? `${docket.crime_number} / ${docket.crime_year || 2026}` : '—'}  |  ದಾಖಲಿಸಿದ ದಿನಾಂಕ: ${docket.statement_date || ''}`,
       `ಕಲಂಗಳು: ${docket.sections_of_law || '—'}`,
-      `ಹೇಳಿಕೆ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ: ${officialRef}`,
       `ತನಿಖಾಧಿಕಾರಿಗಳು: ${ioDetails.io_name || '—'}, ${ioDetails.io_designation || '—'} (${ioDetails.io_station || docket.police_station_name || '—'})`,
       `--------------------------------------------------\n`,
       `ಸಾಕ್ಷಿದಾರರ ವಿವರಗಳು (WITNESS DEMOGRAPHICS):`,
@@ -328,8 +318,7 @@ export const Step4_WitnessStatementEditor = ({
       `--------------------------------------------------`,
       `ನನ್ನ ಮುಂದೆ:                                       ${concludingFormula || 'ಓ.ಹೇ.ಕೇ.ಸ.ಇ.'}`,
       `(${ioDetails.io_name || 'ತನಿಖಾಧಿಕಾರಿ'})`,
-      `${ioDetails.io_designation || 'ಪೊಲೀಸ್ ಉಪ ನಿರೀಕ್ಷಕರು'}, ${ioDetails.io_station || docket.police_station_name || 'ಪೊಲೀಸ್ ಠಾಣೆ'}\n`,
-      `* ಕಲಂ 180(2) ಬಿ.ಎನ್.ಎಸ್.ಎಸ್. ಪ್ರಕಾರ ಸಾಕ್ಷಿದಾರರ ಸಹಿಯನ್ನು ಪಡೆಯಲಾಗುವುದಿಲ್ಲ.`
+      `${ioDetails.io_designation || 'ಪೊಲೀಸ್ ಉಪ ನಿರೀಕ್ಷಕರು'}, ${ioDetails.io_station || docket.police_station_name || 'ಪೊಲೀಸ್ ಠಾಣೆ'}`
     ].filter(Boolean).join('\n\n');
 
     navigator.clipboard.writeText(textParts);
@@ -901,11 +890,7 @@ export const Step4_WitnessStatementEditor = ({
                 <span>{docket.sections_of_law || '—'}</span>
               </div>
 
-              {/* Row 4: Statement Ref No (No redundant category column) */}
-              <div style={{ marginBottom: '3px' }}>
-                <strong style={{ fontWeight: '800' }}>ಹೇಳಿಕೆ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ: </strong>
-                <span>{officialRef}</span>
-              </div>
+
 
               {/* Row 5: Investigating Officer */}
               {(ioDetails.io_name || ioDetails.io_designation) && (
@@ -1154,31 +1139,7 @@ export const Step4_WitnessStatementEditor = ({
               </div>
             </div>
 
-            {/* 8. Statutory Legal Ban on Witness Signature Banner */}
-            <div style={{
-              marginTop: '18px',
-              background: '#f8fafc',
-              border: '1px solid #94a3b8',
-              borderRadius: '2px',
-              padding: '6px 12px',
-              textAlign: 'center'
-            }}>
-              <div style={{
-                fontSize: '11px',
-                fontWeight: '800',
-                color: '#000000'
-              }}>
-                * ಕಲಂ 180(2) ಬಿ.ಎನ್.ಎಸ್.ಎಸ್. ಪ್ರಕಾರ ಸಾಕ್ಷಿದಾರರ ಸಹಿಯನ್ನು ಪಡೆಯಲಾಗುವುದಿಲ್ಲ.
-              </div>
-              <div style={{
-                fontSize: '9.5px',
-                fontWeight: '600',
-                color: '#475569',
-                marginTop: '2px'
-              }}>
-                (As per Sec 180(2) BNSS / Sec 161(2) CrPC, no signature of the witness is obtained)
-              </div>
-            </div>
+
 
           </div>
         </div>

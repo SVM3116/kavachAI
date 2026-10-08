@@ -28,6 +28,11 @@ from app.core.database import AsyncSessionLocal
 from app.core.timezone import now_ist_naive
 from app.models.models import User, Complaint, PoliceStation
 from app.models.panchanama_models import Panchanama, PanchanamaPanch
+from app.core.station_isolation import (
+    resolve_user_station_context,
+    build_station_query_filter,
+    verify_record_station_access
+)
 from app.api.v1.auth_cases import resolve_receiving_officer_id
 from services.panchanama_service import (
     extract_panchanama_data,
@@ -85,23 +90,17 @@ async def verify_panchanama_station_access(user: Optional[dict], panchanama: Pan
     if not user:
         return False
     user_role = (user.get("role") or "officer").lower()
-    if user_role == "developer":
+    if user_role == "developer" and not user.get("stationCode") and not user.get("station"):
         return True
 
-    user_st_code = user.get("stationCode")
-    if not user_st_code:
-        return False
-
-    # Fail closed: unassigned panchanama records cannot be accessed by station-scoped officers
-    if not panchanama.station_id:
-        return False
-
-    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == panchanama.station_id))
-    st_obj = st_res.scalar_one_or_none()
-    if not st_obj:
-        return False
-
-    return st_obj.station_code.strip().lower() == user_st_code.strip().lower()
+    return await verify_record_station_access(
+        user=user,
+        record_station_id=panchanama.station_id,
+        record_station_name=panchanama.police_station_name,
+        record_ref_no=panchanama.panchanama_ref_no,
+        record_io_id=panchanama.io_id,
+        session=session
+    )
 
 
 
@@ -180,37 +179,9 @@ async def get_cases_lookup(request: Request):
         raise HTTPException(status_code=401, detail="Authentication required")
 
     async with AsyncSessionLocal() as session:
-        # Resolve officer's police station ID
-        target_station_id = None
-        user_role = user.get("role", "officer")
-        
-        if user.get("stationCode"):
-            st_code = user["stationCode"]
-            st_res = await session.execute(
-                select(PoliceStation).where(
-                    (PoliceStation.station_code == st_code) |
-                    (PoliceStation.station_code.startswith(st_code))
-                )
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user.get("station"):
-            st_res = await session.execute(
-                select(PoliceStation).where(PoliceStation.station_name == user["station"])
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user.get("user_id"):
-            u_res = await session.execute(
-                select(User).where(User.user_id == user["user_id"])
-            )
-            u_obj = u_res.scalars().first()
-            if u_obj and u_obj.station_id:
-                target_station_id = u_obj.station_id
+        st_ctx = await resolve_user_station_context(user, session)
+        if not st_ctx.get("is_unscoped") and not st_ctx.get("station_ids") and not st_ctx.get("station_codes"):
+            return {"status": "success", "cases": []}
 
         filters = [
             or_(
@@ -220,11 +191,9 @@ async def get_cases_lookup(request: Request):
             )
         ]
         # Strict station isolation (BUG-12 fail-closed)
-        if target_station_id:
-            filters.append(Complaint.police_station_id == target_station_id)
-        elif user_role != "developer":
-            # Non-developer officer without assigned station fails closed
-            return {"status": "success", "cases": []}
+        if not st_ctx.get("is_unscoped"):
+            st_filter = Complaint.police_station_id.in_(list(st_ctx["station_ids"]))
+            filters.append(st_filter)
 
         query = (
             select(Complaint)
@@ -236,18 +205,6 @@ async def get_cases_lookup(request: Request):
         
         result = await session.execute(query)
         complaints = result.scalars().all()
-
-        # Fallback to recent complaints in this station if no registered cases found
-        if not complaints and target_station_id:
-            fallback_query = (
-                select(Complaint)
-                .options(selectinload(Complaint.station))
-                .where(Complaint.police_station_id == target_station_id)
-                .order_by(desc(Complaint.created_at))
-                .limit(50)
-            )
-            fb_res = await session.execute(fallback_query)
-            complaints = fb_res.scalars().all()
 
         cases_list = []
         for c in complaints:
@@ -961,6 +918,11 @@ async def save_panchanama_draft(request: Request):
             res = await session.execute(select(Panchanama).where(Panchanama.id == record_id))
             panchanama = res.scalar_one_or_none()
 
+        p_ref = payload.get("panchanama_ref_no") or payload.get("panchanamaRefNo")
+        if not panchanama and p_ref:
+            res = await session.execute(select(Panchanama).where(Panchanama.panchanama_ref_no == p_ref))
+            panchanama = res.scalar_one_or_none()
+
         case_ref = payload.get("case_ref_no") or payload.get("caseRefNo")
         if not panchanama and case_ref:
             res = await session.execute(
@@ -970,6 +932,21 @@ async def save_panchanama_draft(request: Request):
                 ).order_by(desc(Panchanama.updated_at))
             )
             panchanama = res.scalars().first()
+
+        if panchanama:
+            # REM-03: Statutory Finalization Immutability
+            if (panchanama.status or "").strip().lower() == "finalized":
+                raise HTTPException(
+                    status_code=400,
+                    detail="Statutory Prohibition: Finalized panchanama records are legally immutable under BNSS §105/185 and cannot be modified or demoted to draft."
+                )
+
+            # Cross-station access check
+            if not await verify_panchanama_station_access(user, panchanama, session):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Permission Denied: Cross-station panchanama modification is forbidden."
+                )
 
         if not panchanama:
             panchanama = Panchanama(id=uuid.uuid4())
@@ -1276,61 +1253,42 @@ async def get_panchanama_registry(
         raise HTTPException(status_code=401, detail="Authentication required")
 
     async with AsyncSessionLocal() as session:
-        # Resolve officer's station ID if not developer
-        target_station_id = None
-        user_role = (user.get("role") or "officer").lower()
-
-        if user_role != "developer":
-            if user.get("stationCode"):
-                st_code = user["stationCode"]
-                st_res = await session.execute(
-                    select(PoliceStation).where(
-                        (PoliceStation.station_code == st_code) |
-                        (PoliceStation.station_code.startswith(st_code))
-                    )
-                )
-                st_obj = st_res.scalars().first()
-                if st_obj:
-                    target_station_id = st_obj.station_id
-
-            if not target_station_id and user.get("station"):
-                st_res = await session.execute(
-                    select(PoliceStation).where(PoliceStation.station_name == user["station"])
-                )
-                st_obj = st_res.scalars().first()
-                if st_obj:
-                    target_station_id = st_obj.station_id
-
-            if not target_station_id and user.get("user_id"):
-                u_res = await session.execute(
-                    select(User).where(User.user_id == user["user_id"])
-                )
-                u_obj = u_res.scalars().first()
-                if u_obj and u_obj.station_id:
-                    target_station_id = u_obj.station_id
-
-            if not target_station_id:
-                # Officer has no valid station assigned -> fail closed with zero records
-                return {
-                    "records": [],
+        # Resolve station context for strictly isolated tenancy
+        st_ctx = await resolve_user_station_context(user, session)
+        if not st_ctx.get("is_unscoped") and not st_ctx.get("station_ids") and not st_ctx.get("station_codes"):
+            return {
+                "records": [],
+                "total": 0,
+                "page": page,
+                "limit": limit,
+                "stats": {
                     "total": 0,
-                    "page": page,
-                    "limit": limit,
-                    "stats": {
-                        "total": 0,
-                        "spot_panchanama": 0,
-                        "seizure_search": 0,
-                        "draft": 0,
-                        "finalized": 0
-                    }
+                    "spot_panchanama": 0,
+                    "seizure_search": 0,
+                    "draft": 0,
+                    "finalized": 0
                 }
+            }
 
         # Base query with eager loading for panchas
         query = select(Panchanama).options(selectinload(Panchanama.panchas)).order_by(desc(Panchanama.updated_at))
 
-        if target_station_id and user_role != "developer":
-            # STRICT STATION ISOLATION (No NULL station leaks!)
-            query = query.where(Panchanama.station_id == target_station_id)
+        st_filter = build_station_query_filter(
+            Panchanama.station_id,
+            Panchanama.police_station_name,
+            Panchanama.panchanama_ref_no,
+            st_ctx
+        )
+        if st_filter is False:
+            return {
+                "records": [],
+                "total": 0,
+                "page": page,
+                "limit": limit,
+                "stats": {"total": 0, "spot_panchanama": 0, "seizure_search": 0, "draft": 0, "finalized": 0}
+            }
+        elif st_filter is not None:
+            query = query.where(st_filter)
 
         # Apply search filter
         if search and search.strip():
@@ -1358,7 +1316,7 @@ async def get_panchanama_registry(
         res = await session.execute(query.offset(offset).limit(limit))
         records = res.scalars().all()
 
-        # Compute counts/stats
+        # Compute counts/stats strictly scoped to current station
         stats_query = select(
             func.count(Panchanama.id),
             func.count().filter(Panchanama.panchanama_type == "spot_panchanama"),
@@ -1370,8 +1328,8 @@ async def get_panchanama_registry(
             func.count().filter(Panchanama.status == "draft"),
             func.count().filter(Panchanama.status == "finalized")
         )
-        if target_station_id and user_role != "developer":
-            stats_query = stats_query.where(Panchanama.station_id == target_station_id)
+        if st_filter is not None and st_filter is not False:
+            stats_query = stats_query.where(st_filter)
         stats_res = await session.execute(stats_query)
         tot, spot_c, seiz_c, draft_c, fin_c = stats_res.first()
 
@@ -1411,7 +1369,8 @@ async def get_panchanama_registry(
                 "draft": draft_c or 0,
                 "finalized": fin_c or 0
             },
-            "items": items
+            "items": items,
+            "records": items
         }
 
 
@@ -1438,6 +1397,19 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
         p = res.scalar_one_or_none()
         if not p:
             raise HTTPException(status_code=404, detail="Panchanama record not found")
+
+        # Verify station scoping
+        if not await verify_panchanama_station_access(user, p, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station panchanama finalization is forbidden.")
+
+        # Idempotent check
+        if (p.status or "").strip().lower() == "finalized" and p.panchanama_ref_no:
+            return {
+                "status": "success",
+                "message": "Panchanama already finalized",
+                "panchanama_ref_no": p.panchanama_ref_no,
+                "id": str(p.id)
+            }
 
         # Resolve station code
         st_code = None
@@ -2109,13 +2081,9 @@ async def delete_panchanama_record(request: Request, id: str):
         if not p:
             raise HTTPException(status_code=404, detail="Panchanama record not found")
 
-        # Station isolation: non-developers can only delete records from their own station
-        if user.get("role") != "developer" and user.get("stationCode") and p.station_id:
-            st_code = user["stationCode"]
-            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == p.station_id))
-            st_obj = st_res.scalar_one_or_none()
-            if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
-                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
+        # Station isolation: officers/admins can only delete records from their own station
+        if not await verify_panchanama_station_access(user, p, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
         await session.delete(p)
         await session.commit()

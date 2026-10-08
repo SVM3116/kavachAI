@@ -90,59 +90,24 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error("Database initialization failed", exc_info=True)
 
-    # 2. Start PDF Microservice
+    # 2. Probe Shared PDF Microservice (REM-08 decoupled lifecycle)
     try:
-        pdf_service_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf-service")
-        pdf_service_script = os.path.join(pdf_service_dir, "index.js")
-
-        if os.path.exists(pdf_service_script):
-            if _is_port_in_use(settings.PDF_SERVICE_PORT):
-                logger.info("PDF service port already in use, skipping launch", extra={"port": settings.PDF_SERVICE_PORT})
-            else:
-                logger.info("Starting PDF Microservice", extra={"port": settings.PDF_SERVICE_PORT})
-                env_copy = os.environ.copy()
-                env_copy["PORT"] = str(settings.PDF_SERVICE_PORT)
-
-                # Platform-aware process group flag
-                extra_kwargs = {}
-                if sys.platform == "win32":
-                    extra_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-
-                pdf_service_process = subprocess.Popen(
-                    ["node", "index.js"],
-                    cwd=pdf_service_dir,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    env=env_copy,
-                    **extra_kwargs
-                )
-
-                # Wait for TCP readiness instead of blind sleep
-                is_ready = await _wait_for_pdf_service(settings.PDF_SERVICE_PORT, timeout=10.0)
-                if is_ready:
-                    logger.info("PDF Microservice started and ready", extra={"pid": pdf_service_process.pid})
-                else:
-                    logger.warning("PDF Microservice started but readiness probe timed out", extra={"pid": pdf_service_process.pid})
+        is_ready = await _wait_for_pdf_service(settings.PDF_SERVICE_PORT, timeout=2.0)
+        if is_ready:
+            logger.info("Shared PDF Microservice detected and ready on port %s", settings.PDF_SERVICE_PORT)
         else:
-            logger.warning("PDF Microservice script not found", extra={"path": pdf_service_script})
+            logger.warning(
+                "Shared PDF Microservice not responding on port %s (managed independently via start.sh or run.py)",
+                settings.PDF_SERVICE_PORT
+            )
     except Exception as e:
-        logger.error("Failed to start PDF microservice", exc_info=True)
+        logger.error("Error probing PDF microservice", exc_info=True)
 
     yield  # Application is running
 
     # --- SHUTDOWN ---
-    if pdf_service_process:
-        logger.info("Stopping PDF Microservice")
-        try:
-            pdf_service_process.terminate()
-            pdf_service_process.wait(timeout=3.0)
-        except Exception:
-            try:
-                pdf_service_process.kill()
-            except Exception:
-                pass
-        logger.info("PDF Microservice stopped")
+    # In accordance with REM-08, Gunicorn worker shutdown does NOT terminate the shared PDF service process.
+    logger.info("KavachAI worker shutting down gracefully")
 
 
 app = FastAPI(

@@ -1313,11 +1313,6 @@ export const Step5_InquestEvidencePreview = ({
 
             </div>
 
-            {/* 4. Concluding Dividing Line & Official Footer */}
-            <div style={{ borderTop: '1px solid #000000', margin: '24px 0 14px 0' }} />
-            <div style={{ textAlign: 'center', fontSize: '12px', color: '#64748b', fontWeight: '700' }}>
-              — ಕವಚ AI ಮೂಲಕ ಉತ್ಪಾದಿಸಲಾಗಿದೆ —
-            </div>
           </div>
         </div>
       </div>

@@ -27,6 +27,11 @@ export const Step3_InquestTranscriptEditor = ({
 
   const lastSavedTextRef = useRef(safeTranscriptText.replace(/\*\*/g, '').replace(/\*/g, ''));
   const isInitialMountRef = useRef(true);
+  const onSaveDraftRef = useRef(onSaveDraft);
+
+  useEffect(() => {
+    onSaveDraftRef.current = onSaveDraft;
+  }, [onSaveDraft]);
 
   // Strip any markdown asterisks automatically or recover if non-string prop was passed
   useEffect(() => {
@@ -38,23 +43,43 @@ export const Step3_InquestTranscriptEditor = ({
     }
   }, [transcriptText, safeTranscriptText, setTranscriptText]);
 
-  // Debounced background auto-save
+  // Keep lastSavedTextRef in sync if transcriptText is loaded from server
+  useEffect(() => {
+    const cleanProp = typeof transcriptText === 'string'
+      ? transcriptText.replace(/\*\*/g, '').replace(/\*/g, '')
+      : '';
+    if (cleanProp && cleanProp !== lastSavedTextRef.current && isInitialMountRef.current) {
+      lastSavedTextRef.current = cleanProp;
+    }
+  }, [transcriptText]);
+
+  // Debounced background auto-save (1 second)
   useEffect(() => {
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false;
       lastSavedTextRef.current = safeTranscriptText.replace(/\*\*/g, '').replace(/\*/g, '');
       return;
     }
-    if (!safeTranscriptText || safeTranscriptText.trim() === '' || !onSaveDraft) return;
+    if (!safeTranscriptText || safeTranscriptText.trim() === '') return;
     const cleanText = safeTranscriptText.replace(/\*\*/g, '').replace(/\*/g, '');
     if (cleanText === lastSavedTextRef.current) return;
 
     const timer = setTimeout(() => {
       lastSavedTextRef.current = cleanText;
-      onSaveDraft({ rawTranscriptText: cleanText, draftStep: 3 }, true);
+      if (onSaveDraftRef.current) {
+        onSaveDraftRef.current({ rawTranscriptText: cleanText, draftStep: 3 }, true);
+      }
     }, 1000);
     return () => clearTimeout(timer);
-  }, [safeTranscriptText, onSaveDraft]);
+  }, [safeTranscriptText]);
+
+  const handleManualSave = async () => {
+    const cleanText = safeTranscriptText.replace(/\*\*/g, '').replace(/\*/g, '');
+    lastSavedTextRef.current = cleanText;
+    if (onSaveDraftRef.current) {
+      await onSaveDraftRef.current({ rawTranscriptText: cleanText, draftStep: 3 }, false);
+    }
+  };
 
   const handleCopy = () => {
     const cleanText = safeTranscriptText.replace(/\*\*/g, '').replace(/\*/g, '');
@@ -101,10 +126,15 @@ export const Step3_InquestTranscriptEditor = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {isSavingDraft && (
+            {isSavingDraft ? (
               <span style={{ fontSize: '11px', color: '#d97706', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '600' }}>
                 <Loader2 size={11} style={{ animation: 'spin 1s infinite linear' }} />
-                <span>Auto-saving...</span>
+                <span>{language === 'kn' ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Auto-saving...'}</span>
+              </span>
+            ) : (
+              <span style={{ fontSize: '11px', color: '#16a34a', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '600' }}>
+                <CheckCircle2 size={11} />
+                <span>{language === 'kn' ? 'ಉಳಿಸಲಾಗಿದೆ' : 'Saved'}</span>
               </span>
             )}
             <span style={{ fontSize: '11.5px', background: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '4px', fontWeight: '600' }}>
@@ -159,6 +189,25 @@ export const Step3_InquestTranscriptEditor = ({
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          {/* Save Draft Button */}
+          <button
+            type="button"
+            onClick={handleManualSave}
+            className="btn btn-outline"
+            disabled={isSavingDraft}
+            style={{
+              padding: '0.65rem 1.25rem',
+              fontSize: '13.5px',
+              fontWeight: '600',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            {isSavingDraft ? <Loader2 size={15} style={{ animation: 'spin 1s infinite linear' }} /> : <Save size={15} />}
+            <span>{isSavingDraft ? (language === 'kn' ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Saving...') : (language === 'kn' ? 'ಕರಡು ಉಳಿಸಿ' : 'Save Draft')}</span>
+          </button>
+
           {/* Inquest Report Language Selector */}
           <div className="language-pill-group">
             <div className="language-pill-label">
@@ -208,7 +257,6 @@ export const Step3_InquestTranscriptEditor = ({
           </button>
         </div>
       </div>
-
     </div>
   );
 };

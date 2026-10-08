@@ -166,12 +166,41 @@ export const InquestModule = () => {
     files: []
   });
 
-  // Fingerprint for change detection
-  const lastSavedPayloadHashRef = useRef(null);
-  const getPayloadFingerprint = (p) => {
+  // ── BACKGROUND AUTO-SAVE TO POSTGRESQL (Complete Change Detection) ───────────
+  const lastSavedPayloadHashRef = useRef('');
+  const getPayloadFingerprint = (data) => {
     try {
-      return JSON.stringify(p, Object.keys(p).sort()).substring(0, 500);
-    } catch { return ''; }
+      return JSON.stringify({
+        crime_number: data?.crime_number || '',
+        crime_year: data?.crime_year,
+        police_station_name: data?.police_station_name || '',
+        sections_of_law: data?.sections_of_law || '',
+        district: data?.district || '',
+        sub_division: data?.sub_division || '',
+        udr_number: data?.udr_number || '',
+        inspection_date: data?.inspection_date || '',
+        start_time: data?.start_time || '',
+        end_time: data?.end_time || '',
+        io_name: data?.io_name || '',
+        io_designation: data?.io_designation || '',
+        complainant_name: data?.complainant_name || '',
+        raw_transcript_text: (data?.raw_transcript_text || data?.rawTranscriptText || '').replace(/\*\*/g, '').replace(/\*/g, '').trim(),
+        audio_path: data?.audio_path || '',
+        deceased_name: data?.deceased_name || '',
+        deceased_gender: data?.deceased_gender || '',
+        deceased_age: data?.deceased_age,
+        deceased_caste: data?.deceased_caste || '',
+        deceased_father_husband: data?.deceased_father_husband || '',
+        deceased_address: data?.deceased_address || '',
+        deceased_occupation: data?.deceased_occupation || '',
+        deceased_count: data?.deceased_count || 1,
+        panchas: data?.panchas || [],
+        form_145_data: data?.form_145_data || {},
+        draft_step: data?.draft_step || data?.draftStep || 1
+      });
+    } catch {
+      return '';
+    }
   };
 
   // ── Sync Step with URL Route ──────────────────────────────────────────────
@@ -269,6 +298,9 @@ export const InquestModule = () => {
         supporting_documents: rec.supporting_documents || []
       }));
 
+      // Seed fingerprint with freshly loaded data so unchanged state doesn't trigger spurious saves
+      lastSavedPayloadHashRef.current = getPayloadFingerprint(rec);
+
       // Route to step: explicit URL step takes priority, then rec.draft_step, fallback 1
       const urlStep = getStepFromUrl();
       const targetStep = urlStep || rec.draft_step || 1;
@@ -352,16 +384,18 @@ export const InquestModule = () => {
         setInquestId(savedId);
         setInquestRecord(prev => ({ ...(prev || {}), ...res.data, raw_transcript_text: cleanTranscript || prev?.raw_transcript_text }));
         lastSavedPayloadHashRef.current = fingerprint;
+        if (cleanTranscript !== undefined) {
+          setTranscriptText(cleanTranscript);
+        }
 
-        setDraftData(prev => {
-          return {
-            ...prev,
-            id: savedId,
-            inquest_ref_no: res.data.inquest_ref_no || prev.inquest_ref_no,
-            raw_transcript_text: cleanTranscript || prev.raw_transcript_text,
-            audio_path: cleanAudio || prev.audio_path
-          };
-        });
+        setDraftData(prev => ({
+          ...prev,
+          ...res.data,
+          id: savedId,
+          inquest_ref_no: res.data.inquest_ref_no || prev.inquest_ref_no,
+          raw_transcript_text: cleanTranscript || prev.raw_transcript_text,
+          audio_path: cleanAudio || prev.audio_path
+        }));
 
         // Update URL
         const currentPath = location.pathname;

@@ -162,7 +162,7 @@ export const AudioCapture = ({
     setLocalLetterLanguage(lang);
     if (parentSetLetterLanguage) parentSetLetterLanguage(lang);
   };
-  
+
   // Local UI States
   const [isRecording, setIsRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -174,7 +174,7 @@ export const AudioCapture = ({
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState('');
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
-  
+
   const timerRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
@@ -223,7 +223,7 @@ export const AudioCapture = ({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioChunksRef.current = [];
-      
+
       const options = { mimeType: 'audio/webm' };
       let recorder;
       try {
@@ -231,9 +231,9 @@ export const AudioCapture = ({
       } catch (e) {
         recorder = new MediaRecorder(stream);
       }
-      
+
       mediaRecorderRef.current = recorder;
-      
+
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
           audioChunksRef.current.push(event.data);
@@ -244,10 +244,10 @@ export const AudioCapture = ({
         const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         const fileExt = (recorder.mimeType || 'audio/webm').split('/')[1]?.split(';')[0] || 'webm';
         const file = new File([audioBlob], `recording.${fileExt}`, { type: audioBlob.type });
-        
+
         // Pass recorded audio through handleFile for immediate noise cleaning & 16kHz compression
         handleFile(file);
-        
+
         // Stop all tracks on the stream to release microphone
         stream.getTracks().forEach(track => track.stop());
       };
@@ -492,7 +492,7 @@ export const AudioCapture = ({
           width: '100%',
           marginBottom: '1.5rem'
         }}>
-          
+
           {letterError && (
             <div style={{
               backgroundColor: 'rgba(185, 28, 28, 0.08)',
@@ -535,7 +535,7 @@ export const AudioCapture = ({
                 {language === 'kn' ? 'ಪ್ರತಿಲಿಪಿ ಫಲಿತಾಂಶ' : 'Transcription Result'}
               </h2>
             </div>
-            
+
             <div style={{ display: 'flex', gap: '8px', fontSize: '11.5px', fontWeight: '600' }}>
               <span style={{ background: '#f1f5f9', color: 'var(--color-navy)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
                 {language === 'kn' ? `ಅಕ್ಷರಗಳು: ${transcriptText.length}` : `Characters: ${transcriptText.length}`}
@@ -545,17 +545,18 @@ export const AudioCapture = ({
               </span>
             </div>
           </div>
-          
 
-          <div className="form-group" style={{ flex: 1, minHeight: '220px', display: 'flex', flexDirection: 'column', marginBottom: '0.75rem' }}>
+
+          <div className="form-group" style={{ flex: 1, minHeight: '380px', display: 'flex', flexDirection: 'column', marginBottom: '0.75rem' }}>
             <textarea
               value={transcriptText}
               onChange={(e) => setTranscriptText(e.target.value)}
               placeholder={language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಪಠ್ಯ ಇಲ್ಲಿದೆ...' : 'Transcript text...'}
+              rows={16}
               style={{
                 width: '100%',
                 flex: 1,
-                minHeight: '220px',
+                minHeight: '420px',
                 height: '100%',
                 overflowY: 'auto',
                 padding: '1.25rem',
@@ -602,7 +603,7 @@ export const AudioCapture = ({
                   <span>{language === 'kn' ? 'ಪತ್ರ ರಚನೆಯ ಭಾಷೆ (Letter Language):' : 'LETTER LANGUAGE:'}</span>
                 </div>
                 <div className="language-pill-options">
-                  {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
+                  {[{ code: 'kn', label: 'ಕನ್ನಡ' }, { code: 'en', label: 'English' }, { code: 'hi', label: 'हिन्दी' }].map(opt => (
                     <button key={opt.code} type="button"
                       onClick={() => setLetterLang(opt.code)}
                       className={localLetterLanguage === opt.code ? 'active' : ''}>
@@ -665,7 +666,7 @@ export const AudioCapture = ({
                   ? 'ದೂರುದಾರರ ಮೌಖಿಕ ಹೇಳಿಕೆಯನ್ನು ಮೈಕ್ರೋಫೋನ್ ಮೂಲಕ ನೇರವಾಗಿ ರೆಕಾರ್ಡ್ ಮಾಡಿ.'
                   : 'Record verbal statements directly from the complainant using station microphones.'}
               </p>
-              
+
               {isRecording ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', width: '100%' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -928,7 +929,7 @@ export const AudioCapture = ({
                     <span>{language === 'kn' ? 'ಲಿಪ್ಯಂತರ ಭಾಷೆ (Transcribe Language):' : 'TRANSCRIBE TO:'}</span>
                   </div>
                   <div className="language-pill-options">
-                    {[{code:'kn',label:'ಕನ್ನಡ'},{code:'en',label:'English'},{code:'hi',label:'हिन्दी'}].map(opt => (
+                    {[{ code: 'kn', label: 'ಕನ್ನಡ' }, { code: 'en', label: 'English' }, { code: 'hi', label: 'हिन्दी' }].map(opt => (
                       <button key={opt.code} type="button"
                         onClick={() => setTranscriptionLanguage && setTranscriptionLanguage(opt.code)}
                         className={transcriptionLanguage === opt.code ? 'active' : ''}>

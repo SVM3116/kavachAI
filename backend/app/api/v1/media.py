@@ -200,7 +200,7 @@ async def _stream_media_core(request: Request, file_path: str):
         try:
             from google.cloud import storage as gcs_storage
             try:
-                from google.cloud.exceptions import NotFound as GCSNotFound
+                from google.api_core.exceptions import NotFound as GCSNotFound
             except ImportError:
                 GCSNotFound = Exception
 

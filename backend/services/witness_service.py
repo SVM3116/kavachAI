@@ -90,12 +90,18 @@ def clean_place_kn(place: str) -> str:
 
 def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction: str = None) -> str:
     """
-    Invokes Google Gemini 3.5 Flash with Vertex AI and regional failovers.
+    Invokes Google Gemini 3.5 Flash strictly with Vertex AI regional failover:
+    1. asia-south1 (Mumbai)
+    2. asia-northeast1 (Tokyo)
+    3. asia-southeast1 (Singapore)
     Ensures zero hallucination and strict structured output.
     """
+    import time
+    import random
     from google import genai
     from google.genai import types
 
+    # Compulsory: Gemini 3.5 Flash only
     model_name = "gemini-3.5-flash"
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
 
@@ -105,12 +111,14 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
     if json_mode:
         cfg.response_mime_type = "application/json"
 
-    # Region priority: asia-south1 (Mumbai) -> us-central1
-    regions = ["asia-south1", "us-central1"]
+    # Compulsory regional failover sequence: asia-south1 -> asia-northeast1 -> asia-southeast1
+    regions = ["asia-south1", "asia-northeast1", "asia-southeast1"]
+
+    max_attempts = 3
     last_err = None
 
-    for reg in regions:
-        for attempt in range(2):
+    for attempt in range(max_attempts):
+        for reg in regions:
             try:
                 logger.info(f"Calling Gemini 3.5 Flash for Witness Statement via Vertex AI ({reg}), attempt={attempt+1}")
                 client = genai.Client(vertexai=True, project=gcp_project, location=reg)
@@ -129,14 +137,24 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
                     return txt.strip()
             except Exception as e:
                 last_err = e
-                logger.warning(f"Vertex AI ({reg}) attempt {attempt+1} failed: {e}")
-                time.sleep(1)
+                err_s = str(e)
+                if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
+                    logger.warning(f"Vertex AI ({reg}) model {model_name} rate limited (429), trying next region...")
+                elif "404" in err_s or "NOT_FOUND" in err_s:
+                    logger.warning(f"Vertex AI ({reg}) model {model_name} not available (404), skipping")
+                else:
+                    logger.warning(f"Vertex AI ({reg}) model {model_name} attempt {attempt+1} failed: {err_s[:150]}")
 
-    # Direct API key fallback
+        if attempt < max_attempts - 1:
+            backoff = 2.0 * (attempt + 1) + random.uniform(0.5, 1.5)
+            logger.info(f"All regions busy for {model_name}, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
+            time.sleep(backoff)
+
+    # Direct API key fallback (strictly gemini-3.5-flash)
     api_key = os.getenv("GEMINI_API_KEY", "")
     if api_key:
         try:
-            logger.info("Falling back to direct Gemini API key for witness statement")
+            logger.info(f"Falling back to direct Gemini API key for witness statement model={model_name}")
             client = genai.Client(api_key=api_key)
             res = client.models.generate_content(
                 model=model_name,
@@ -147,10 +165,9 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
             if txt and txt.strip():
                 return txt.strip()
         except Exception as api_err:
-            logger.error(f"Direct API key fallback failed: {api_err}")
-            last_err = api_err
+            logger.warning(f"Direct API key fallback ({model_name}) failed: {api_err}")
 
-    raise RuntimeError(f"Gemini 3.5 Flash extraction failed across all endpoints: {last_err}")
+    raise RuntimeError(f"Gemini 3.5 Flash witness statement extraction failed across all regional endpoints: {last_err}")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

@@ -360,8 +360,8 @@ class CleanWitnessPdfBuilder {
   }
 
   drawAttestationAndClosing(ioName, ioDesignation, ioStation) {
-    // If remaining vertical space is less than 150pt, advance to clean new page
-    if (this.y < 150) {
+    // If remaining vertical space is less than 120pt, advance to clean new page
+    if (this.y < 120) {
       this.addNewPage();
     }
 
@@ -397,25 +397,6 @@ class CleanWitnessPdfBuilder {
     this.y -= 15;
     this.drawText(desigCombined, this.ML, this.y, 10.5, this.darkGray);
     this.y -= 25;
-
-    // 3. Statutory Banner Across Bottom: Section 180(2) BNSS No Signature Law
-    const bannerH = 26;
-    this.currentPage.drawRectangle({
-      x: this.ML,
-      y: this.y - bannerH,
-      width: this.CW,
-      height: bannerH,
-      borderWidth: 0.75,
-      borderColor: rgb(0.6, 0.6, 0.6),
-      color: rgb(0.97, 0.97, 0.97)
-    });
-
-    const statutoryKn = '* ಕಲಂ 180(2) ಬಿ.ಎನ್.ಎಸ್.ಎಸ್. ಪ್ರಕಾರ ಸಾಕ್ಷಿದಾರರ ಸಹಿಯನ್ನು ಪಡೆಯಲಾಗುವುದಿಲ್ಲ.';
-    const statutoryEn = '(As per Sec 180(2) BNSS / Sec 161(2) CrPC, no signature of the witness is obtained)';
-    this.drawCenteredBold(statutoryKn, this.CX, this.y - 11, 10.5, this.black);
-    this.drawCenteredBold(statutoryEn, this.CX, this.y - 21, 8.5, this.subtleGray);
-
-    this.y -= (bannerH + 10);
   }
 }
 
@@ -467,9 +448,6 @@ async function generateWitnessPdf(pdfDoc, kannadaFont, englishFont, englishBoldF
 
   const secs = val(data.sections_of_law);
   builder.drawDocketRowFull('ಕಲಂಗಳು: ', secs);
-
-  const refNo = val(data.witness_ref_no || data.case_ref_no);
-  builder.drawDocketRowFull('ಹೇಳಿಕೆ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ: ', refNo);
 
   if (ioName || ioDesignation) {
     builder.drawDocketRowFull('ತನಿಖಾಧಿಕಾರಿಗಳು: ', `${ioName || '—'}, ${ioDesignation || '—'} (${ioStation || station})`);

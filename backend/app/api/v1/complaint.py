@@ -27,6 +27,7 @@ from audio import (
     clean_audio_file_async,
     get_audio_duration_minutes
 )
+from app.api.v1.auth_cases import get_current_user_from_req, find_complaint_by_ref
 
 router = APIRouter(prefix="/api/v1/complaint", tags=["Complaint AI Model"])
 
@@ -65,7 +66,8 @@ MAX_AUDIO_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
 
 @router.post("/preprocess_audio")
 async def preprocess_audio_endpoint(
-    file: UploadFile = File(...),
+    request: Request,
+    file: Optional[UploadFile] = File(None),
     apply_cleaning: bool = Form(True)  # PATH A=True (DeepFilterNet), PATH B=False (convert only)
 ):
     """
@@ -73,6 +75,13 @@ async def preprocess_audio_endpoint(
                                    + FFmpeg WAV→MP3 (GCS temp, for preview + DB)
     PATH B (apply_cleaning=False): Any format → MP3 directly (GCS temp, for preview + DB)
     """
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to process complaint audio.")
+
+    if not file:
+        raise HTTPException(status_code=400, detail="Missing required audio file.")
+
     temp_path = None
     cleaned_path = None
     mp3_preview_path = None
@@ -240,7 +249,7 @@ async def serve_cleaned_audio(filename: str, request: Request):
         try:
             from google.cloud import storage as gcs_storage
             try:
-                from google.cloud.exceptions import NotFound as GCSNotFound
+                from google.api_core.exceptions import NotFound as GCSNotFound
             except ImportError:
                 GCSNotFound = Exception
             gcs_client = gcs_storage.Client()
@@ -338,6 +347,7 @@ def print_job_complete(job_name: str, duration_sec: float, summary_items: dict =
 
 @router.post("/transcribe")
 async def transcribe_audio_endpoint(
+    request: Request,
     audio_file: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
     cleaned_audio_path: Optional[str] = Form(None),
@@ -345,6 +355,10 @@ async def transcribe_audio_endpoint(
     transcription_language: str = Form("kn")  # 'kn' = Kannada (default), 'en' = English, 'hi' = Hindi
 ):
     """Transcribes audio using Gemini Speech-to-Text Model with server-side disk fallback."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to transcribe complaint audio.")
+
     temp_path = None
     target_path = None
     should_cleanup = False
@@ -801,8 +815,28 @@ async def ensure_pdf_service_running():
     return False
 
 @router.post("/pdf/letter")
-async def generate_pdf_letter_endpoint(payload: dict):
+async def generate_pdf_letter_endpoint(request: Request, payload: dict):
     """Generates PDF for complaint letter via PDF microservice."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to generate complaint letter.")
+
+    case_ref_no = payload.get("complaintReferenceNumber") or payload.get("caseRefNo") or payload.get("case_reference_number")
+    if case_ref_no and user.get("role") != "developer":
+        from app.core.database import AsyncSessionLocal
+        from app.models.models import Complaint, PoliceStation
+        from sqlalchemy import select
+        async with AsyncSessionLocal() as session:
+            complaint = await find_complaint_by_ref(session, case_ref_no)
+            if complaint:
+                user_st_code = user.get("stationCode")
+                if not user_st_code or not complaint.police_station_id:
+                    raise HTTPException(status_code=403, detail="Permission Denied: Station authorization failed.")
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                st_obj = st_res.scalar_one_or_none()
+                if not st_obj or st_obj.station_code.strip().lower() != user_st_code.strip().lower():
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station complaint access is strictly forbidden.")
+
     try:
         start_time = time.time()
         print_job_start("Official PDF Complaint Letter Generation", {
@@ -845,6 +879,10 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
     Enriches payload from DB (station, officer, edit history) before sending to PDF service.
     NOTE: receiving_officer_id is NULL for all existing complaints — falls back to JWT user.
     """
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to generate official FIR registration document.")
+
     from app.core.database import AsyncSessionLocal
     from app.models.models import Complaint, PoliceStation, User
     from sqlalchemy import select
@@ -855,11 +893,21 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
     if case_ref_no:
         try:
             async with AsyncSessionLocal() as session:
-                # Fetch the complaint record
-                res = await session.execute(
-                    select(Complaint).where(Complaint.complaint_reference_number == case_ref_no)
-                )
-                complaint = res.scalar_one_or_none()
+                complaint = await find_complaint_by_ref(session, case_ref_no)
+                if not complaint:
+                    raise HTTPException(status_code=404, detail="Complaint record not found.")
+
+                # Station tenancy check (REM-01 fail-closed)
+                if user.get("role") != "developer":
+                    user_st_code = user.get("stationCode")
+                    if not user_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
+                    if not complaint.police_station_id:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed.")
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                    st_obj = st_res.scalar_one_or_none()
+                    if not st_obj or st_obj.station_code.strip().lower() != user_st_code.strip().lower():
+                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station FIR document access is strictly forbidden.")
 
                 if complaint:
                     enriched["complainantName"] = complaint.complainant_name or payload.get("complainantName", "")
@@ -962,10 +1010,9 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                         # If payload doesn't have officer either, try looking up user by kgid_number from JWT
                         if not off_name:
                             try:
-                                from app.api.v1.auth_cases import get_current_user_from_req
-                                jwt_user = get_current_user_from_req(request)
+                                jwt_user = user
                                 if jwt_user:
-                                    kgid_number = jwt_user.get("kgidNumber") or jwt_user.get("kgidNumber") or ""
+                                    kgid_number = jwt_user.get("kgidNumber") or jwt_user.get("kgid") or ""
                                     if kgid_number:
                                         u_res = await session.execute(
                                             select(User).where(User.kgid_number == kgid_number)
@@ -1009,6 +1056,8 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
                     enriched["lastEditedByKgid"] = ""
                     enriched["lastEditedAt"] = ""
 
+        except HTTPException:
+            raise
         except Exception as e:
             logger.warning("PDF enrichment from DB failed", exc_info=True)
             enriched.setdefault("editHistory", [])

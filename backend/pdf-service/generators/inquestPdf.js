@@ -431,16 +431,7 @@ class InquestPdfBuilder {
   }
 
   drawFooter() {
-    this.needSpace(35);
-    this.y -= 8;
-    this.currentPage.drawLine({
-      start: { x: this.ML, y: this.y },
-      end: { x: this.PW - this.MR, y: this.y },
-      thickness: 0.75,
-      color: this.black
-    });
-    this.y -= 16;
-    this.drawCenteredBold('— ಕವಚ AI ಮೂಲಕ ಉತ್ಪಾದಿಸಲಾಗಿದೆ —', this.CX, this.y, 10, rgb(0.35, 0.35, 0.35));
+    // Official police format: no AI generation watermark/footer
   }
 }
 
@@ -500,8 +491,6 @@ async function generateInquestPdf(pdfDoc, kannadaFont, englishFont, englishBoldF
     builder.drawWrappedAnswer(answer, 12);
   }
 
-  // 3. Concluding footer stamp (no duplicate signature block!)
-  builder.drawFooter();
 }
 
 

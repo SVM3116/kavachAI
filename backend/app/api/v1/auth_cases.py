@@ -5,6 +5,7 @@ import json
 import uuid
 import io
 import logging
+import hashlib
 import httpx
 from datetime import datetime, timezone
 import urllib.parse
@@ -23,6 +24,11 @@ try:
     from app.core.database import AsyncSessionLocal
     from app.models.models import PoliceStation, User, Complaint, RolePermission, DashboardStatistics, AuditLog
     from app.core.reference_generator import generate_official_complaint_number
+    from app.core.station_isolation import (
+        resolve_user_station_context,
+        is_record_in_station,
+        build_station_query_filter,
+    )
     HAS_DB = True
 except ImportError:
     HAS_DB = False
@@ -145,6 +151,7 @@ async def api_login(payload: LoginPayload):
                         st_name = ""
                         st_code = ""
                         st_district = ""
+                        st_circle = ""
                         if user.station_id:
                             st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == user.station_id))
                             st_obj = st_res.scalar_one_or_none()
@@ -165,6 +172,7 @@ async def api_login(payload: LoginPayload):
                             "designationKn": user.designation,
                             "mobileNumber": user.mobile_number or "",
                             "isMobileVerified": user.is_mobile_verified if user.is_mobile_verified is not None else False,
+                            "station_id": str(user.station_id) if user.station_id else "",
                             "station": st_name,
                             "stationKn": st_name,
                             "stationCode": st_code,
@@ -246,17 +254,11 @@ async def api_get_cases(request: Request):
                 stmt = select(Complaint).order_by(Complaint.created_at.desc())
                 
                 # Strict station isolation (BUG-12): non-developers must fail closed if station is unassigned/unresolved
-                if user and user.get("role") != "developer":
-                    st_code = user.get("stationCode")
-                    if not st_code:
+                st_ctx = await resolve_user_station_context(user, session)
+                if not st_ctx.get("is_unscoped"):
+                    if not st_ctx.get("station_ids"):
                         return {"status": "success", "cases": []}
-                    st_res = await session.execute(
-                        select(PoliceStation).where(PoliceStation.station_code == st_code)
-                    )
-                    st_obj = st_res.scalar_one_or_none()
-                    if not st_obj:
-                        return {"status": "success", "cases": []}
-                    stmt = select(Complaint).where(Complaint.police_station_id == st_obj.station_id).order_by(Complaint.created_at.desc())
+                    stmt = select(Complaint).where(Complaint.police_station_id.in_(list(st_ctx["station_ids"]))).order_by(Complaint.created_at.desc())
                         
                 res = await session.execute(stmt)
                 complaints = res.scalars().all()
@@ -343,6 +345,9 @@ async def api_get_cases(request: Request):
                         "firContents": c.fir_contents or "",
                         "dateOfComplaint": format_display(c.created_at) if c.created_at else now_display(),
                         "status": c.complaint_status,
+                        "complaint_status": c.complaint_status,
+                        "isDraft": str(c.complaint_reference_number or "").startswith("DRAFT-") or (c.complaint_status or "").lower() != "registered",
+                        "is_draft": str(c.complaint_reference_number or "").startswith("DRAFT-") or (c.complaint_status or "").lower() != "registered",
                         "draftStep": c.draft_step or 1,
                         "cleanedAudioPath": c.cleaned_audio_path or "",
                         "rawTranscriptText": c.raw_transcript_text or "",
@@ -449,6 +454,14 @@ async def api_save_draft(request: Request):
                 existing = None
                 if ref_no:
                     existing = await find_complaint_by_ref(session, ref_no)
+
+                if existing:
+                    status_norm = (existing.complaint_status or "").strip().lower()
+                    if status_norm in ["registered", "under_investigation", "closed", "charge_sheeted"]:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Statutory Prohibition: Formally registered cases cannot be modified or demoted to draft under BNSS / Police Act."
+                        )
 
                 if existing and user.get("role") != "developer":
                     if not existing.police_station_id or not station or existing.police_station_id != station.station_id:
@@ -579,6 +592,8 @@ async def api_save_draft(request: Request):
                     "draftStep": existing.draft_step,
                     "case": saved_case
                 }
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error("Save draft DB error", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to save draft in database.")
@@ -732,6 +747,14 @@ async def api_create_case(request: Request):
                 target_complaint = None
                 if existing_ref:
                     target_complaint = await find_complaint_by_ref(session, existing_ref)
+
+                if target_complaint:
+                    status_norm = (target_complaint.complaint_status or "").strip().lower()
+                    if status_norm in ["registered", "under_investigation", "closed", "charge_sheeted"]:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Statutory Prohibition: Formally registered FIR/case cannot be re-registered or overwritten under BNSS / Police Act."
+                        )
 
                 if target_complaint and user.get("role") != "developer":
                     if not target_complaint.police_station_id or not station or target_complaint.police_station_id != station.station_id:
@@ -976,18 +999,9 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                     raise HTTPException(status_code=404, detail="Case record not found.")
 
                 # Station tenancy authorization (BUG-12 fail-closed)
-                if actor.get("role") != "developer":
-                    user_st_code = actor.get("stationCode")
-                    if not user_st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if not complaint.police_station_id:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
-                    st_obj = st_res.scalar_one_or_none()
-                    if not st_obj:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Inconsistent station record cannot be accessed.")
-                    if st_obj.station_code.strip().lower() != user_st_code.strip().lower():
-                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station audio access forbidden.")
+                st_ctx = await resolve_user_station_context(actor, session)
+                if not is_record_in_station(complaint.police_station_id, None, complaint.complaint_reference_number, st_ctx):
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station audio access forbidden.")
 
                 audio_path = None
                 if complaint:
@@ -1036,7 +1050,7 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                         try:
                             from google.cloud import storage as gcs_storage
                             try:
-                                from google.cloud.exceptions import NotFound as GCSNotFound
+                                from google.api_core.exceptions import NotFound as GCSNotFound
                             except ImportError:
                                 GCSNotFound = Exception
                             gcs_client = gcs_storage.Client()
@@ -1165,14 +1179,9 @@ async def api_get_case_letter_pdf(request: Request, case_ref_no: str):
                         place = st.district
 
                 # Station tenancy authorization check (BUG-01 & BUG-12 fail-closed)
-                if user.get("role") != "developer":
-                    user_st_code = user.get("stationCode")
-                    if not user_st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if not complaint.police_station_id or not station_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
-                    if station_code.strip().lower() != user_st_code.strip().lower():
-                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
+                st_ctx = await resolve_user_station_context(user, session)
+                if not is_record_in_station(complaint.police_station_id, None, complaint.complaint_reference_number, st_ctx):
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
 
                 letter_text = (
                     complaint.formal_complaint_letter or 
@@ -1254,14 +1263,9 @@ async def get_complaint_registration_pdf(request: Request, case_ref_no: str):
                         st_district = st.district
 
                 # Station tenancy authorization check (BUG-01 & BUG-12 fail-closed)
-                if user.get("role") != "developer":
-                    user_st_code = user.get("stationCode")
-                    if not user_st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if not c.police_station_id or not st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
-                    if st_code.strip().lower() != user_st_code.strip().lower():
-                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
+                st_ctx = await resolve_user_station_context(user, session)
+                if not is_record_in_station(c.police_station_id, None, c.complaint_reference_number, st_ctx):
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station access forbidden.")
 
                 off_name = ""
                 off_badge = ""
@@ -1426,14 +1430,9 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                         st_district = st_obj2.district or ""
 
                 # Station tenancy authorization check (BUG-06 IDOR & BUG-12 fail-closed)
-                if user.get("role") != "developer":
-                    user_st_code = user.get("stationCode")
-                    if not user_st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if not c.police_station_id or not st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
-                    if st_code.strip().lower() != user_st_code.strip().lower():
-                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station case lookup is forbidden.")
+                st_ctx = await resolve_user_station_context(user, session)
+                if not is_record_in_station(c.police_station_id, None, c.complaint_reference_number, st_ctx):
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station case lookup is forbidden.")
 
                 # Fetch officer details dynamically
                 off_name = ""
@@ -1540,18 +1539,25 @@ async def api_update_case(request: Request, case_ref_no: str, payload: dict = Bo
                     raise HTTPException(status_code=404, detail="Complaint record not found.")
 
                 # Station tenancy check (BUG-06 IDOR & BUG-12 fail-closed)
-                if user.get("role") != "developer":
-                    user_st_code = user.get("stationCode")
-                    if not user_st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if not complaint.police_station_id:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
-                    st_obj = st_res.scalar_one_or_none()
-                    if not st_obj:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Inconsistent station record cannot be accessed.")
-                    if st_obj.station_code.strip().lower() != user_st_code.strip().lower():
-                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station modification is forbidden.")
+                st_ctx = await resolve_user_station_context(user, session)
+                if not is_record_in_station(complaint.police_station_id, None, complaint.complaint_reference_number, st_ctx):
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station modification is forbidden.")
+
+                # Statutory Immutability Check (REM-02)
+                current_status = (complaint.complaint_status or "").strip().lower()
+                if current_status in ["registered", "under_investigation", "closed", "charge_sheeted"]:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Statutory Prohibition: Formally registered FIR records are legally immutable under BNSS / Police Act and cannot be modified."
+                    )
+
+                # Ensure status cannot be directly changed to registered via PUT draft endpoint
+                new_status = (payload.get("status") or payload.get("complaint_status") or "").strip().lower()
+                if new_status in ["registered", "under_investigation", "closed", "charge_sheeted"]:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Statutory Prohibition: Registration must be executed through the formal registration workflow."
+                    )
 
                 # Update allowable fields
                 if "complainantName" in payload:
@@ -1632,29 +1638,35 @@ async def api_delete_case(request: Request, case_ref_no: str):
                     return {"status": "success", "message": f"Case {decoded_ref_no} not found or already cancelled."}
 
                 # Station tenancy check (BUG-06 IDOR & BUG-12 fail-closed)
-                if actor.get("role") != "developer":
-                    user_st_code = actor.get("stationCode")
-                    if not user_st_code:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Officer has no assigned station.")
-                    if not complaint.police_station_id:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Unassigned station record cannot be accessed by station-scoped officer.")
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
-                    st_obj = st_res.scalar_one_or_none()
-                    if not st_obj:
-                        raise HTTPException(status_code=403, detail="Permission Denied: Inconsistent station record cannot be accessed.")
-                    if st_obj.station_code.strip().lower() != user_st_code.strip().lower():
-                        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
+                st_ctx = await resolve_user_station_context(actor, session)
+                if not is_record_in_station(complaint.police_station_id, None, complaint.complaint_reference_number, st_ctx):
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
-                # Statutory protection (BUG-07): Formally registered cases and evidence cannot be deleted under BNSS / Police Act
+                # Statutory protection: Formally registered cases and evidence cannot be deleted by standard officers under BNSS / Police Act
                 status_norm = (complaint.complaint_status or "").strip().lower()
-                if status_norm in ["registered", "under_investigation", "closed", "charge_sheeted"]:
+                is_admin = (actor.get("role") or "").lower() in ["developer", "system_admin", "admin"]
+                if status_norm in ["registered", "under_investigation", "closed", "charge_sheeted"] and not is_admin:
                     raise HTTPException(
                         status_code=400,
-                        detail="Statutory Prohibition: Formally registered cases and evidence cannot be deleted under BNSS / Police Act. Only draft complaints may be cancelled."
+                        detail="Statutory Prohibition: Formally registered cases and evidence cannot be deleted under BNSS / Police Act. Only Station System Administrators or Developers can purge records."
                     )
 
-                # Soft cancellation for draft cases; physical evidence files are preserved for forensic chain of custody
-                complaint.complaint_status = "Cancelled"
+                # Purge physical audio file (GCS Cloud + Local Disk)
+                if complaint.cleaned_audio_path:
+                    try:
+                        StorageManager.delete_file(complaint.cleaned_audio_path)
+                    except Exception as e_del:
+                        logger.warning(f"Failed to delete audio file {complaint.cleaned_audio_path}: {e_del}")
+
+                # Purge physical supporting document files (images, videos, PDFs, audio)
+                if complaint.supporting_documents and isinstance(complaint.supporting_documents, list):
+                    for doc in complaint.supporting_documents:
+                        doc_uri = (doc.get("uri") or doc.get("path") or doc.get("url") or doc.get("fileUrl")) if isinstance(doc, dict) else str(doc)
+                        if doc_uri:
+                            try:
+                                StorageManager.delete_file(doc_uri)
+                            except Exception as e_del:
+                                logger.warning(f"Failed to delete evidence file {doc_uri}: {e_del}")
 
                 # Immutable audit log entry
                 actor_uid = None
@@ -1674,7 +1686,7 @@ async def api_delete_case(request: Request, case_ref_no: str):
                 audit_entry = AuditLog(
                     station_id=complaint.police_station_id,
                     user_id=actor_uid,
-                    action="CASE_DRAFT_CANCELLED",
+                    action="CASE_RECORD_DELETED",
                     resource_type="complaint",
                     resource_id=complaint.complaint_reference_number,
                     details={
@@ -1686,10 +1698,13 @@ async def api_delete_case(request: Request, case_ref_no: str):
                     ip_address=request.client.host if request.client else None
                 )
                 session.add(audit_entry)
+
+                # Permanently delete database complaint row
+                await session.delete(complaint)
                 await session.commit()
 
-                logger.info("Case draft soft-cancelled and audit logged", extra={"case_ref": decoded_ref_no})
-                return {"status": "success", "message": f"Draft complaint {decoded_ref_no} successfully cancelled and logged to audit trail."}
+                logger.info("Case record and physical files purged and audit logged", extra={"case_ref": decoded_ref_no})
+                return {"status": "success", "message": f"Complaint {decoded_ref_no} and associated physical files successfully deleted."}
         except HTTPException:
             raise
         except Exception as e:
@@ -1712,15 +1727,11 @@ async def api_get_users(request: Request):
         try:
             async with AsyncSessionLocal() as session:
                 stmt = select(User).where(User.role == "officer")
-                if user.get("role") != "developer":
-                    st_code = user.get("stationCode")
-                    if not st_code:
+                st_ctx = await resolve_user_station_context(user, session)
+                if not st_ctx.get("is_unscoped"):
+                    if not st_ctx.get("station_ids"):
                         return {"status": "success", "users": []}
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == st_code))
-                    station = st_res.scalar_one_or_none()
-                    if not station:
-                        return {"status": "success", "users": []}
-                    stmt = stmt.where(User.station_id == station.station_id)
+                    stmt = stmt.where(User.station_id.in_(list(st_ctx["station_ids"])))
                         
                 res = await session.execute(stmt)
                 db_users = res.scalars().all()
@@ -2072,40 +2083,98 @@ async def api_update_developer_station(request: Request, station_code: str, payl
     raise HTTPException(status_code=500, detail="Database session not active.")
 
 
+async def verify_station_admin_scope(session, actor: dict, target_user: User):
+    """
+    Enforces REM-05 and REM-06:
+    1. Developers have global access across all stations.
+    2. System Admins can ONLY administer accounts in their own station.
+    3. System Admins CANNOT modify or administer developer accounts.
+    4. Fail-closed: if actor or target user lacks a verified station, access is rejected.
+    """
+    actor_role = actor.get("role")
+    if actor_role == "developer":
+        return
+
+    if target_user.role == "developer":
+        raise HTTPException(
+            status_code=403,
+            detail="Permission Denied: Station administrators cannot administer or modify developer accounts."
+        )
+
+    actor_st_code = actor.get("stationCode") or actor.get("station_code")
+    if not actor_st_code:
+        raise HTTPException(status_code=403, detail="Permission Denied: Administrator has no assigned station.")
+
+    if not target_user.station_id:
+        raise HTTPException(status_code=403, detail="Permission Denied: Target user has no assigned station.")
+
+    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == target_user.station_id))
+    target_station = st_res.scalar_one_or_none()
+    if not target_station or target_station.station_code.strip().lower() != actor_st_code.strip().lower():
+        raise HTTPException(status_code=403, detail="Permission Denied: Cross-station user administration is strictly forbidden.")
+
+
 @router.post("/api/auth/register")
 async def api_register_officer(request: Request, payload: dict):
     user = get_current_user_from_req(request)
     if not user or user.get("role") not in ("developer", "system_admin"):
         raise HTTPException(status_code=403, detail="Only System Admin or Developer can register officer accounts.")
+
+    caller_role = user.get("role")
+    requested_role = (payload.get("role") or "officer").strip().lower()
+
+    # REM-06: Prevent privilege escalation to developer
+    if requested_role == "developer" and caller_role != "developer":
+        raise HTTPException(
+            status_code=403,
+            detail="Privilege Escalation Blocked: Station administrators cannot register developer accounts."
+        )
+    if caller_role == "system_admin" and requested_role not in ("officer", "system_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Unauthorized Role: Station administrators cannot create accounts with role '{requested_role}'."
+        )
+
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                target_st_code = user.get("stationCode") if user else payload.get("stationCode")
-                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == target_st_code))
-                station = st_res.scalar_one_or_none()
-                if not station:
-                    st_res = await session.execute(select(PoliceStation).limit(1))
+                if caller_role == "developer":
+                    target_st_code = payload.get("stationCode") or user.get("stationCode")
+                else:
+                    # REM-05: Force station to caller's own station
+                    target_st_code = user.get("stationCode")
+                    if not target_st_code:
+                        raise HTTPException(status_code=403, detail="Permission Denied: Administrator has no assigned station.")
+
+                station = None
+                if target_st_code:
+                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == target_st_code))
                     station = st_res.scalar_one_or_none()
-                
+
+                if not station and caller_role != "developer":
+                    raise HTTPException(status_code=403, detail="Permission Denied: Police station record not found.")
+
                 from app.core.security import hash_password
                 raw_password = payload.get("password")
                 if not raw_password:
                     raise HTTPException(status_code=400, detail="Password is required for registration")
-                    
+
                 new_user = User(
                     station_id=station.station_id if station else None,
                     kgid_number=payload.get("kgidNumber"),
                     full_name=payload.get("fullName"),
-                    designation=payload.get("designation"),
+                    designation=payload.get("designation") or "Police Sub-Inspector",
                     mobile_number=payload.get("mobileNumber"),
                     password_hash=hash_password(raw_password),
-                    role=payload.get("role", "officer"),
+                    role=requested_role,
                     status="active",
                     is_mobile_verified=True
                 )
                 session.add(new_user)
                 await session.commit()
                 return {"status": "success", "message": "Officer account registered successfully."}
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error("Register officer DB error", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to register officer in database.")
@@ -2125,11 +2194,14 @@ async def api_update_user_status(kgid_number: str, payload: dict, request: Reque
             async with AsyncSessionLocal() as session:
                 res = await session.execute(select(User).where(User.kgid_number == kgid_number))
                 target_user = res.scalar_one_or_none()
-                if target_user:
-                    target_user.status = payload.get("status", "active")
-                    await session.commit()
-                    return {"status": "success", "message": f"User status updated to {target_user.status}."}
-                raise HTTPException(status_code=404, detail="User not found.")
+                if not target_user:
+                    raise HTTPException(status_code=404, detail="User not found.")
+
+                await verify_station_admin_scope(session, actor, target_user)
+
+                target_user.status = payload.get("status", "active")
+                await session.commit()
+                return {"status": "success", "message": f"User status updated to {target_user.status}."}
         except HTTPException:
             raise
         except Exception as e:
@@ -2138,12 +2210,13 @@ async def api_update_user_status(kgid_number: str, payload: dict, request: Reque
 
     raise HTTPException(status_code=500, detail="Database session not active.")
 
+
 @router.put("/api/users/{kgid_number}/password")
 async def api_reset_user_password(kgid_number: str, payload: dict, request: Request):
     actor = get_current_user_from_req(request)
     if not actor:
         raise HTTPException(status_code=401, detail="Unauthorized")
-    # Officers may only reset their own password; admins/developers can reset anyone's
+    # Officers may only reset their own password; admins/developers can reset anyone within scope
     if actor.get("role") not in ("developer", "system_admin") and actor.get("kgidNumber") != kgid_number:
         raise HTTPException(status_code=403, detail="You do not have permission to reset another officer's password.")
     if HAS_DB:
@@ -2151,12 +2224,19 @@ async def api_reset_user_password(kgid_number: str, payload: dict, request: Requ
             async with AsyncSessionLocal() as session:
                 res = await session.execute(select(User).where(User.kgid_number == kgid_number))
                 target_user = res.scalar_one_or_none()
-                if target_user and payload.get("password"):
-                    from app.core.security import hash_password
-                    target_user.password_hash = hash_password(payload["password"])
-                    await session.commit()
-                    return {"status": "success", "message": "User password reset successfully."}
-                raise HTTPException(status_code=404, detail="User not found or missing password.")
+                if not target_user:
+                    raise HTTPException(status_code=404, detail="User not found or missing password.")
+
+                if actor.get("role") != "officer":
+                    await verify_station_admin_scope(session, actor, target_user)
+
+                if not payload.get("password"):
+                    raise HTTPException(status_code=400, detail="Password is required.")
+
+                from app.core.security import hash_password
+                target_user.password_hash = hash_password(payload["password"])
+                await session.commit()
+                return {"status": "success", "message": "User password reset successfully."}
         except HTTPException:
             raise
         except Exception as e:
@@ -2164,6 +2244,7 @@ async def api_reset_user_password(kgid_number: str, payload: dict, request: Requ
             raise HTTPException(status_code=500, detail="Failed to reset password in database.")
 
     raise HTTPException(status_code=500, detail="Database session not active.")
+
 
 @router.delete("/api/users/{kgid_number}")
 async def api_delete_user(kgid_number: str, request: Request):
@@ -2177,19 +2258,26 @@ async def api_delete_user(kgid_number: str, request: Request):
             async with AsyncSessionLocal() as session:
                 res = await session.execute(select(User).where(User.kgid_number == kgid_number))
                 target_user = res.scalar_one_or_none()
-                deleted_name = target_user.full_name if target_user else kgid_number
+                if not target_user:
+                    raise HTTPException(status_code=404, detail="User not found.")
+
+                await verify_station_admin_scope(session, actor, target_user)
+
                 await session.execute(delete(User).where(User.kgid_number == kgid_number))
                 await session.commit()
                 return {"status": "success", "message": f"User {kgid_number} deleted."}
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error("Delete user DB error", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to delete user from database.")
 
     raise HTTPException(status_code=500, detail="Database session not active.")
 
+
 @router.put("/api/users/{kgid_number}")
 async def api_update_user_details(kgid_number: str, payload: dict, request: Request):
-    """Updates officer details (FullName, Designation, MobileNumber, and optional Password). Requires authorization."""
+    """Updates officer details (FullName, Designation, MobileNumber, Role, and optional Password). Requires authorization."""
     actor = get_current_user_from_req(request)
     if not actor:
         raise HTTPException(status_code=401, detail="Unauthorized.")
@@ -2202,7 +2290,20 @@ async def api_update_user_details(kgid_number: str, payload: dict, request: Requ
                 target_user = res.scalar_one_or_none()
                 if not target_user:
                     raise HTTPException(status_code=404, detail="Officer user not found.")
-                
+
+                if actor.get("role") != "officer":
+                    await verify_station_admin_scope(session, actor, target_user)
+
+                # Check for role escalation attempt
+                if "role" in payload:
+                    new_role = str(payload["role"]).strip().lower()
+                    if new_role == "developer" and actor.get("role") != "developer":
+                        raise HTTPException(status_code=403, detail="Privilege Escalation Blocked: Cannot assign developer role.")
+                    if actor.get("role") == "system_admin" and new_role not in ("officer", "system_admin"):
+                        raise HTTPException(status_code=403, detail=f"Unauthorized role: Cannot assign role '{new_role}'.")
+                    if actor.get("role") in ("developer", "system_admin"):
+                        target_user.role = new_role
+
                 if "fullName" in payload and payload["fullName"]:
                     target_user.full_name = payload["fullName"]
                 if "designation" in payload and payload["designation"]:
@@ -2212,7 +2313,7 @@ async def api_update_user_details(kgid_number: str, payload: dict, request: Requ
                 if "password" in payload and payload["password"]:
                     from app.core.security import hash_password
                     target_user.password_hash = hash_password(payload["password"])
-                
+
                 await session.commit()
                 return {"status": "success", "message": f"Officer {target_user.full_name} details updated successfully."}
         except HTTPException:
@@ -2309,16 +2410,8 @@ async def api_get_dashboard_stats(request: Request):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                # Get station if applicable
-                station = None
-                if user.get("stationCode"):
-                    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_code == user["stationCode"]))
-                    station = st_res.scalar_one_or_none()
-
-                station_id = station.station_id if station else None
-
-                # Strict station isolation (BUG-12): non-developers without assigned station fail closed
-                if role != "developer" and not station_id:
+                st_ctx = await resolve_user_station_context(user, session)
+                if role != "developer" and not st_ctx.get("station_ids"):
                     return {
                         "status": "success",
                         "stats": {
@@ -2330,15 +2423,15 @@ async def api_get_dashboard_stats(request: Request):
                         }
                     }
 
-                # Compute live stats from DB
-                base_filter = Complaint.police_station_id == station_id if station_id else True
+                # Compute live stats from DB strictly filtered by station
+                base_filter = Complaint.police_station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
                 total = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter))).scalar() or 0
                 pending = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Pending Review"))).scalar() or 0
                 registered = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Registered"))).scalar() or 0
                 draft = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Draft"))).scalar() or 0
 
                 # Officers at station
-                officer_filter = User.station_id == station_id if station_id else True
+                officer_filter = User.station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
                 officers = (await session.execute(select(func.count(User.user_id)).where(User.role == "officer").where(officer_filter))).scalar() or 0
 
                 # Upsert stats into dashboard_statistics table

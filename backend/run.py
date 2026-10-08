@@ -17,14 +17,24 @@ def start_pdf_service():
         print("[PDF Service] Directory not found — skipping.", flush=True)
         return
 
-    # Check if port is already in use (cross-platform)
+    # Check if port is already in use (cross-platform) and recycle stale process
     try:
         import socket
         s = socket.socket()
         s.settimeout(0.5)
         s.connect(("127.0.0.1", 3001))
         s.close()
-        print("[PDF Service] Port 3001 already in use — existing instance detected.", flush=True)
+        # Recycle stale process on port 3001 so latest PDF generator code is always loaded
+        if sys.platform == "win32":
+            try:
+                out = subprocess.check_output('netstat -ano | findstr :3001', shell=True, text=True)
+                for line in out.strip().splitlines():
+                    parts = line.strip().split()
+                    if len(parts) >= 5 and "LISTENING" in parts:
+                        pid = parts[-1]
+                        subprocess.run(f"taskkill /F /PID {pid}", shell=True, capture_output=True)
+            except Exception:
+                pass
     except OSError:
         pass  # Port is free, safe to start
 

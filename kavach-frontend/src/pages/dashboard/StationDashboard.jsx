@@ -77,9 +77,11 @@ export const StationDashboard = () => {
   const isDraftCase = (c) => {
     if (!c) return false;
     if (c.isDraft === true || c.is_draft === true) return true;
-    if (c.status === 'Draft' || c.complaint_status === 'Draft') return true;
-    if (c.caseRefNo && String(c.caseRefNo).startsWith('DRAFT-')) return true;
-    if (c.complaintReferenceNumber && String(c.complaintReferenceNumber).startsWith('DRAFT-')) return true;
+    const ref = String(c.caseRefNo || c.complaintReferenceNumber || c.case_reference_number || '');
+    if (ref.startsWith('DRAFT-') || !ref) return true;
+    const st = String(c.status || c.complaint_status || '').toLowerCase();
+    if (st === 'draft' || st === 'cancelled' || st === 'pending') return true;
+    if (st !== 'registered') return true;
     return false;
   };
 

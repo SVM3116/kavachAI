@@ -30,18 +30,20 @@ def strip_transcript_metadata(text: str) -> str:
 
 def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-flash", json_mode: bool = False, log_metrics: bool = False, system_instruction: str = None) -> str:
     """
-    Calls Gemini via Vertex AI SDK only (GCP Application Default Credentials).
-    Primary: asia-south1 (Mumbai). Fallback: us-central1.
-    No direct Gemini API key is used.
-    Supports static system_instruction for Vertex AI Implicit Prompt Caching (75% token discount).
+    Calls Gemini 3.5 Flash via Vertex AI SDK (GCP Application Default Credentials).
+    Strictly and compulsorily uses gemini-3.5-flash across regional failover sequence:
+      1. asia-south1 (Mumbai)
+      2. asia-northeast1 (Tokyo)
+      3. asia-southeast1 (Singapore)
+    Supports static system_instruction for Vertex AI Implicit Prompt Caching.
     """
     import time
     import random
     from google import genai
     from google.genai import types
 
-    if not model_name or "gemini" not in model_name:
-        model_name = "gemini-3.5-flash"
+    # Compulsory: Gemini 3.5 Flash only
+    model_name = "gemini-3.5-flash"
 
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
     cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=65536)
@@ -50,11 +52,12 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-f
     if json_mode:
         cfg.response_mime_type = "application/json"
 
-    # Primary: asia-south1 (Mumbai), Fallback: us-central1
-    regions = ["asia-south1", "us-central1"]
-    max_attempts = 2
+    # Compulsory regional failover sequence: asia-south1 -> asia-northeast1 -> asia-southeast1
+    regions = ["asia-south1", "asia-northeast1", "asia-southeast1"]
 
+    max_attempts = 3
     last_err = None
+
     for attempt in range(max_attempts):
         for reg in regions:
             try:
@@ -76,22 +79,22 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-f
                 last_err = reg_err
                 err_s = str(reg_err)
                 if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
-                    logger.warning(f"Vertex AI region {reg} rate limited (429), trying next region...")
+                    logger.warning(f"Vertex AI region {reg} model {model_name} rate limited (429), trying next region...")
                 elif "404" in err_s or "NOT_FOUND" in err_s:
-                    logger.warning(f"Vertex AI region {reg} model not available (404), skipping")
+                    logger.warning(f"Vertex AI region {reg} model {model_name} not available (404), skipping")
                 else:
-                    logger.warning(f"Vertex AI region {reg} error: {err_s[:150]}")
+                    logger.warning(f"Vertex AI region {reg} model {model_name} error: {err_s[:150]}")
 
         if attempt < max_attempts - 1:
             backoff = 2.0 * (attempt + 1) + random.uniform(0.5, 1.5)
-            logger.info(f"All regions busy, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
+            logger.info(f"All Vertex AI regions busy for {model_name}, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
             time.sleep(backoff)
 
-    # Fallback to direct Gemini API with GEMINI_API_KEY if Vertex AI fails
+    # Fallback to direct Gemini API with GEMINI_API_KEY (strictly gemini-3.5-flash)
     direct_key = (os.getenv("GEMINI_API_KEY", "")).strip()
     if direct_key:
         try:
-            logger.info("Attempting fallback to direct Gemini API with GEMINI_API_KEY")
+            logger.info(f"Attempting fallback to direct Gemini API with GEMINI_API_KEY model={model_name}")
             direct_client = genai.Client(api_key=direct_key)
             res = direct_client.models.generate_content(
                 model=model_name,
@@ -106,11 +109,11 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-f
             if txt and txt.strip():
                 return txt.strip()
         except Exception as direct_err:
-            logger.warning(f"Direct Gemini API fallback also failed: {direct_err}")
+            logger.warning(f"Direct Gemini API fallback ({model_name}) failed: {direct_err}")
 
     if last_err:
         raise last_err
-    raise RuntimeError(f"Vertex AI unavailable for model {model_name} after retries")
+    raise RuntimeError(f"Vertex AI unavailable for model {model_name} after regional retries (asia-south1, asia-northeast1, asia-southeast1)")
 
 
 

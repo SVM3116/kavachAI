@@ -239,7 +239,7 @@ export const ComplaintRegistryPage = () => {
         if (c) {
           setSelectedCase(c);
           setMode('view');
-          if (c.status === 'Draft' || c.complaint_status === 'Draft' || c.isDraft) {
+          if (isDraftCase(c)) {
             setActiveTab('drafts');
           }
 
@@ -251,8 +251,19 @@ export const ComplaintRegistryPage = () => {
     }
   }, [urlCaseRef, location.pathname]);
 
-  const registeredCases = allCases.filter(c => c.caseRefNo && c.status !== 'Draft' && c.complaint_status !== 'Draft' && !c.isDraft);
-  const draftCases = allCases.filter(c => !c.caseRefNo || c.status === 'Draft' || c.complaint_status === 'Draft' || c.isDraft);
+  const isDraftCase = (c) => {
+    if (!c) return false;
+    if (c.isDraft === true || c.is_draft === true) return true;
+    const ref = String(c.caseRefNo || c.complaintReferenceNumber || c.case_reference_number || '');
+    if (ref.startsWith('DRAFT-') || !ref) return true;
+    const st = String(c.status || c.complaint_status || '').toLowerCase();
+    if (st === 'draft' || st === 'cancelled' || st === 'pending') return true;
+    if (st !== 'registered') return true;
+    return false;
+  };
+
+  const registeredCases = allCases.filter(c => !isDraftCase(c));
+  const draftCases = allCases.filter(c => isDraftCase(c));
   const currentTabCases = activeTab === 'registered' ? registeredCases : draftCases;
 
   const filteredCases = currentTabCases.filter(c => {
@@ -392,7 +403,7 @@ export const ComplaintRegistryPage = () => {
       setAlertConfig({
         isOpen: true,
         title: language === 'kn' ? 'ದೂರು ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ' : 'Deletion Failed',
-        message: language === 'kn' ? 'ದೂರು ಧಾಖಲೆಯನ್ನು ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.' : 'Failed to delete complaint record.',
+        message: err.response?.data?.detail || (language === 'kn' ? 'ದೂರು ಧಾಖಲೆಯನ್ನು ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.' : 'Failed to delete complaint record.'),
         variant: 'danger'
       });
     } finally {

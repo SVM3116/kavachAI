@@ -152,57 +152,53 @@ const parseQ1ToPanchas = (q1Text) => {
   const [form145Data, setForm145Data] = useState(draftData?.form_145_data || {});
 
   const hasHydratedRef = useRef(false);
-  const lastLoadedIdRef = useRef(draftData?.id || null);
+  const lastLoadedIdRef = useRef(null);
 
-  // Sync incoming draftData into local state ONLY on initial load or if a different record ID is loaded
+  // Sync incoming draftData into local state on initial load, or when record ID changes, or when draftData receives fresh server data
   useEffect(() => {
     if (!draftData) return;
 
-    const isNewRecord = draftData.id && draftData.id !== lastLoadedIdRef.current;
-    const isInitialHydration =
-      !hasHydratedRef.current &&
-      Boolean(
-        draftData.deceased_name ||
-        (Array.isArray(draftData.panchas) && draftData.panchas.length > 0) ||
-        (draftData.form_145_data && Object.keys(draftData.form_145_data).length > 0)
-      );
+    const isNewRecord = Boolean(draftData.id && draftData.id !== lastLoadedIdRef.current);
+    const isUnloaded = !hasHydratedRef.current && Boolean(
+      draftData.id ||
+      draftData.deceased_name ||
+      draftData.udr_number ||
+      draftData.start_time ||
+      (Array.isArray(draftData.panchas) && draftData.panchas.length > 0) ||
+      (draftData.form_145_data && Object.keys(draftData.form_145_data).length > 0)
+    );
 
-    if (isNewRecord || isInitialHydration) {
+    if (isNewRecord || isUnloaded) {
       if (draftData.id) lastLoadedIdRef.current = draftData.id;
       hasHydratedRef.current = true;
 
-      setDocket(prev => {
-        let changed = false;
-        const next = { ...prev };
-        const fields = [
-          'crime_number', 'crime_year', 'police_station_name', 'district',
-          'sub_division', 'udr_number', 'sections_of_law', 'inspection_date',
-          'start_time', 'end_time', 'io_name', 'io_designation'
-        ];
-        for (const f of fields) {
-          if (draftData[f] !== undefined && draftData[f] !== null && draftData[f] !== prev[f]) {
-            next[f] = draftData[f];
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
+      const nextDocket = {
+        crime_number: draftData.crime_number !== undefined && draftData.crime_number !== null ? draftData.crime_number : (docket.crime_number || ''),
+        crime_year: draftData.crime_year || docket.crime_year || new Date().getFullYear(),
+        police_station_name: draftData.police_station_name || docket.police_station_name || user?.stationKn || user?.station || '',
+        district: draftData.district || docket.district || resolveDistrictKn(user?.districtKn || user?.district) || '',
+        sub_division: draftData.sub_division || docket.sub_division || user?.circleSubDivision || '',
+        udr_number: draftData.udr_number !== undefined && draftData.udr_number !== null ? draftData.udr_number : (docket.udr_number || ''),
+        sections_of_law: draftData.sections_of_law !== undefined && draftData.sections_of_law !== null ? draftData.sections_of_law : (docket.sections_of_law || ''),
+        inspection_date: draftData.inspection_date || docket.inspection_date || new Date().toLocaleDateString('en-GB').replace(/\//g, '-'),
+        start_time: draftData.start_time || docket.start_time || '10:00 AM',
+        end_time: draftData.end_time || docket.end_time || '12:30 PM',
+        io_name: draftData.io_name || docket.io_name || '',
+        io_designation: draftData.io_designation || docket.io_designation || ''
+      };
+      setDocket(nextDocket);
 
-      setDeceased(prev => {
-        let changed = false;
-        const next = { ...prev };
-        const fields = [
-          'deceased_name', 'deceased_gender', 'deceased_age', 'deceased_caste',
-          'deceased_father_husband', 'deceased_address', 'deceased_occupation', 'deceased_count'
-        ];
-        for (const f of fields) {
-          if (draftData[f] !== undefined && draftData[f] !== null && draftData[f] !== prev[f]) {
-            next[f] = draftData[f];
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
+      const nextDeceased = {
+        deceased_name: draftData.deceased_name !== undefined && draftData.deceased_name !== null ? draftData.deceased_name : (deceased.deceased_name || ''),
+        deceased_gender: draftData.deceased_gender !== undefined && draftData.deceased_gender !== null ? draftData.deceased_gender : (deceased.deceased_gender || ''),
+        deceased_age: draftData.deceased_age !== undefined && draftData.deceased_age !== null ? draftData.deceased_age : (deceased.deceased_age || ''),
+        deceased_caste: draftData.deceased_caste !== undefined && draftData.deceased_caste !== null ? draftData.deceased_caste : (deceased.deceased_caste || ''),
+        deceased_father_husband: draftData.deceased_father_husband !== undefined && draftData.deceased_father_husband !== null ? draftData.deceased_father_husband : (deceased.deceased_father_husband || ''),
+        deceased_address: draftData.deceased_address !== undefined && draftData.deceased_address !== null ? draftData.deceased_address : (deceased.deceased_address || ''),
+        deceased_occupation: draftData.deceased_occupation !== undefined && draftData.deceased_occupation !== null ? draftData.deceased_occupation : (deceased.deceased_occupation || ''),
+        deceased_count: draftData.deceased_count !== undefined && draftData.deceased_count !== null ? draftData.deceased_count : (deceased.deceased_count || 1)
+      };
+      setDeceased(nextDeceased);
 
       let incomingPanchas = draftData.panchas;
       const hasNamedPanch = Array.isArray(incomingPanchas) && incomingPanchas.some(p => p.full_name && p.full_name.trim());
@@ -216,15 +212,26 @@ const parseQ1ToPanchas = (q1Text) => {
         }
       }
 
-      if (incomingPanchas && Array.isArray(incomingPanchas) && incomingPanchas.length > 0) {
-        setPanchas(prev => (JSON.stringify(prev) !== JSON.stringify(incomingPanchas) ? incomingPanchas : prev));
-      }
+      const nextPanchas = (incomingPanchas && Array.isArray(incomingPanchas) && incomingPanchas.length > 0)
+        ? incomingPanchas
+        : panchas;
+      setPanchas(nextPanchas);
 
-      if (draftData.form_145_data && typeof draftData.form_145_data === 'object' && Object.keys(draftData.form_145_data).length > 0) {
-        setForm145Data(prev => (JSON.stringify(prev) !== JSON.stringify(draftData.form_145_data) ? draftData.form_145_data : prev));
-      }
+      const nextForm145 = (draftData.form_145_data && typeof draftData.form_145_data === 'object' && Object.keys(draftData.form_145_data).length > 0)
+        ? draftData.form_145_data
+        : form145Data;
+      setForm145Data(nextForm145);
+
+      // Crucial: Update lastSyncedSerializedRef so hydrating from server does NOT trigger an immediate auto-save!
+      lastSyncedSerializedRef.current = JSON.stringify({
+        ...nextDocket,
+        ...nextDeceased,
+        panchas: nextPanchas,
+        form_145_data: nextForm145,
+        draftStep: 4
+      });
     }
-  }, [draftData?.id, draftData?.deceased_name]);
+  }, [draftData?.id, draftData?.deceased_name, draftData?.udr_number, draftData?.start_time, draftData?.end_time, draftData?.updated_at]);
 
   // Sync to parent setDraftData and trigger debounced auto-save ONLY when local state actually changes
   const isFirstRender = useRef(true);
@@ -233,6 +240,11 @@ const parseQ1ToPanchas = (q1Text) => {
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
+      return;
+    }
+
+    // Do not trigger auto-save before initial hydration from server has completed
+    if (!hasHydratedRef.current && draftData?.id) {
       return;
     }
 
@@ -445,8 +457,17 @@ const parseQ1ToPanchas = (q1Text) => {
               <input
                 type="text"
                 className="panchanama-input"
-                value={`${docket.io_name || ''}${docket.io_designation ? ` (${docket.io_designation})` : ''}`}
-                onChange={e => handleDocketChange('io_name', e.target.value)}
+                value={docket.io_name ? `${docket.io_name}${docket.io_designation ? ` (${docket.io_designation})` : ''}` : ''}
+                onChange={e => {
+                  const val = e.target.value;
+                  const m = val.match(/^(.*?)(?:\s*\((.*?)\))?$/);
+                  if (m && m[2] !== undefined) {
+                    handleDocketChange('io_name', m[1].trim());
+                    handleDocketChange('io_designation', m[2].trim());
+                  } else {
+                    handleDocketChange('io_name', val);
+                  }
+                }}
                 placeholder={language === 'kn' ? 'ತನಿಖಾಧಿಕಾರಿ ಹೆಸರು & ಹುದ್ದೆ' : 'IO Name & Designation'}
               />
             </div>

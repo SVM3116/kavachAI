@@ -47,7 +47,7 @@ def prepare_uncompressed_pcm_audio(input_path: str) -> tuple[str, bool]:
 def _create_vertex_client(location: str = None, model_name: str = None):
     """
     Creates a Vertex AI GenAI client using GCP Application Default Credentials (ADC).
-    Uses asia-south1 (Mumbai) for gemini-3.5-flash, us-central1 for other models.
+    Uses asia-south1 (Mumbai) for gemini-3.5-flash, asia-southeast1 (Singapore) for fallback.
     """
     from google import genai
     gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
@@ -55,7 +55,7 @@ def _create_vertex_client(location: str = None, model_name: str = None):
         if model_name and "flash" in model_name.lower():
             location = "asia-south1"  # Mumbai region
         else:
-            location = os.getenv("GCP_LOCATION", "us-central1")
+            location = os.getenv("GCP_LOCATION", "asia-south1")
     logger.info("Creating Vertex AI client", extra={"project": gcp_project, "location": location, "model": model_name})
     return genai.Client(vertexai=True, project=gcp_project, location=location)
 
@@ -108,7 +108,7 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
 
         # Try locations in order. On 429 (rate-limit), retry the SAME region once
         # after a short backoff before moving on. On 404 (model not in region), skip immediately.
-        locations_to_try = ["asia-south1", "asia-northeast1", "us-central1"]
+        locations_to_try = ["asia-south1", "asia-northeast1", "asia-southeast1"]
 
         res = None
         last_err = None

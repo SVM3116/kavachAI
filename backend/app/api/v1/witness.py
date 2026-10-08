@@ -27,6 +27,11 @@ from app.core.database import AsyncSessionLocal
 from app.core.timezone import now_ist_naive
 from app.models.models import User, Complaint, PoliceStation
 from app.models.witness_models import WitnessStatement
+from app.core.station_isolation import (
+    resolve_user_station_context,
+    build_station_query_filter,
+    verify_record_station_access
+)
 from audio.processor import clean_audio_file, clean_audio_file_async, get_audio_duration_minutes
 from services.witness_service import generate_authentic_witness_statement
 
@@ -69,23 +74,17 @@ async def verify_witness_station_access(user: Optional[dict], witness: WitnessSt
     if not user:
         return False
     user_role = (user.get("role") or "officer").lower()
-    if user_role == "developer":
+    if user_role == "developer" and not user.get("stationCode") and not user.get("station"):
         return True
 
-    user_st_code = user.get("stationCode")
-    if not user_st_code:
-        return False
-
-    # Fail closed: unassigned witness records cannot be accessed by station-scoped officers
-    if not witness.station_id:
-        return False
-
-    st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == witness.station_id))
-    st_obj = st_res.scalar_one_or_none()
-    if not st_obj:
-        return False
-
-    return st_obj.station_code.strip().lower() == user_st_code.strip().lower()
+    return await verify_record_station_access(
+        user=user,
+        record_station_id=witness.station_id,
+        record_station_name=witness.police_station_name,
+        record_ref_no=witness.witness_ref_no or witness.case_ref_no,
+        record_io_id=witness.io_id,
+        session=session
+    )
 
 
 
@@ -104,40 +103,9 @@ async def get_witness_cases_lookup(request: Request):
         raise HTTPException(status_code=401, detail="Authentication required")
 
     async with AsyncSessionLocal() as session:
-        target_station_id = None
-        user_role = user.get("role", "officer") if user else "officer"
-
-        if user and user.get("stationCode"):
-            st_code = user["stationCode"]
-            st_res = await session.execute(
-                select(PoliceStation).where(
-                    (PoliceStation.station_code == st_code) |
-                    (PoliceStation.station_code.startswith(st_code))
-                )
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user and user.get("station"):
-            st_res = await session.execute(
-                select(PoliceStation).where(PoliceStation.station_name == user["station"])
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user and user.get("user_id"):
-            try:
-                valid_u_id = uuid.UUID(str(user["user_id"]))
-                u_res = await session.execute(
-                    select(User).where(User.user_id == valid_u_id)
-                )
-                u_obj = u_res.scalars().first()
-                if u_obj and u_obj.station_id:
-                    target_station_id = u_obj.station_id
-            except Exception:
-                pass
+        st_ctx = await resolve_user_station_context(user, session)
+        if not st_ctx.get("is_unscoped") and not st_ctx.get("station_ids") and not st_ctx.get("station_codes"):
+            return {"status": "success", "cases": []}
 
         filters = [
             or_(
@@ -147,11 +115,9 @@ async def get_witness_cases_lookup(request: Request):
             )
         ]
         # Strict station isolation (BUG-12 fail-closed)
-        if target_station_id:
-            filters.append(Complaint.police_station_id == target_station_id)
-        elif user_role != "developer":
-            # Non-developer officer without assigned station fails closed
-            return {"status": "success", "cases": []}
+        if not st_ctx.get("is_unscoped"):
+            st_filter = Complaint.police_station_id.in_(list(st_ctx["station_ids"]))
+            filters.append(st_filter)
 
         query = (
             select(Complaint)
@@ -163,17 +129,6 @@ async def get_witness_cases_lookup(request: Request):
 
         result = await session.execute(query)
         complaints = result.scalars().all()
-
-        if not complaints and target_station_id:
-            fallback_query = (
-                select(Complaint)
-                .options(selectinload(Complaint.station))
-                .where(Complaint.police_station_id == target_station_id)
-                .order_by(desc(Complaint.created_at))
-                .limit(50)
-            )
-            fb_res = await session.execute(fallback_query)
-            complaints = fb_res.scalars().all()
 
         cases_list = []
         for c in complaints:
@@ -710,6 +665,29 @@ async def generate_witness_draft(request: Request, payload: GenerateWitnessDraft
             )
             session.add(witness)
 
+        # Align station_id and io_id with linked case or officer
+        if not witness.station_id:
+            if payload.case_ref_no:
+                c_res = await session.execute(
+                    select(Complaint.police_station_id).where(
+                        Complaint.complaint_reference_number == payload.case_ref_no
+                    ).limit(1)
+                )
+                c_sid = c_res.scalar_one_or_none()
+                if c_sid:
+                    witness.station_id = c_sid
+            if not witness.station_id and user and user.get("station_id"):
+                try:
+                    witness.station_id = uuid.UUID(str(user["station_id"]))
+                except Exception:
+                    pass
+
+        if not witness.io_id and user and user.get("user_id"):
+            try:
+                witness.io_id = uuid.UUID(str(user["user_id"]))
+            except Exception:
+                pass
+
         # Populate demographics
         witness.witness_name = generated.get("witness_name") or ""
         witness.witness_relation_type = generated.get("witness_relation_type") or "ತಂದೆ"
@@ -792,7 +770,7 @@ async def generate_witness_draft(request: Request, payload: GenerateWitnessDraft
 # 7. POST /save-draft — Debounced Auto-Save Witness Statement Draft
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.post("/save-draft")
-
+@router.post("/draft")
 async def save_witness_draft(request: Request):
     user = get_current_user(request)
     if not user:
@@ -960,10 +938,37 @@ async def save_witness_draft(request: Request):
         if docs is not None:
             witness.supporting_documents = docs
 
-        # Resolve station_id
-        if not witness.station_id:
-            stn = witness.police_station_name or user.get("station")
-            if stn:
+        # Resolve and align station_id with linked FIR case or authenticated officer
+        target_station_id = None
+        if witness.case_ref_no:
+            c_res = await session.execute(
+                select(Complaint.police_station_id).where(
+                    Complaint.complaint_reference_number == witness.case_ref_no
+                ).limit(1)
+            )
+            target_station_id = c_res.scalar_one_or_none()
+
+        if not target_station_id and user and user.get("station_id"):
+            try:
+                target_station_id = uuid.UUID(str(user["station_id"]))
+            except Exception:
+                pass
+
+        if target_station_id:
+            witness.station_id = target_station_id
+        elif not witness.station_id:
+            st_code = user.get("stationCode") or user.get("station_code") if user else None
+            stn = witness.police_station_name or (user.get("station") if user else None)
+            st_obj = None
+            if st_code:
+                st_res = await session.execute(
+                    select(PoliceStation).where(
+                        (func.lower(PoliceStation.station_code) == func.lower(st_code.strip())) |
+                        (PoliceStation.station_code.ilike(f"%{st_code.strip()}%"))
+                    ).limit(1)
+                )
+                st_obj = st_res.scalars().first()
+            if not st_obj and stn and str(stn).strip() != "Police Station":
                 st_res = await session.execute(
                     select(PoliceStation).where(
                         (PoliceStation.station_name == stn) |
@@ -971,10 +976,11 @@ async def save_witness_draft(request: Request):
                     ).limit(1)
                 )
                 st_obj = st_res.scalars().first()
-                if st_obj:
-                    witness.station_id = st_obj.station_id
-                    if not witness.district and st_obj.district:
-                        witness.district = st_obj.district
+
+            if st_obj:
+                witness.station_id = st_obj.station_id
+                if not witness.district and st_obj.district:
+                    witness.district = st_obj.district
 
         if not witness.io_id and user.get("user_id"):
             try:
@@ -1020,44 +1026,39 @@ async def get_witness_registry(
     effective_status = status_filter or status or ""
 
     async with AsyncSessionLocal() as session:
-        # Station filtering
-        target_station_id = None
-        user_role = user.get("role", "officer")
-
-        if user.get("stationCode"):
-            st_res = await session.execute(
-                select(PoliceStation).where(
-                    PoliceStation.station_code == user["stationCode"]
-                )
-            )
-            st_obj = st_res.scalars().first()
-            if st_obj:
-                target_station_id = st_obj.station_id
-
-        if not target_station_id and user.get("user_id"):
-            u_res = await session.execute(
-                select(User).where(User.user_id == user["user_id"])
-            )
-            u_obj = u_res.scalars().first()
-            if u_obj and u_obj.station_id:
-                target_station_id = u_obj.station_id
+        # Station filtering: respective station details must be visible only to respective station accounts
+        st_ctx = await resolve_user_station_context(user, session)
+        if not st_ctx.get("is_unscoped") and not st_ctx.get("station_ids") and not st_ctx.get("station_codes"):
+            return {
+                "records": [],
+                "total": 0,
+                "page": page,
+                "page_size": page_size,
+                "stats": {
+                    "total": 0,
+                    "draft": 0,
+                    "finalized": 0,
+                    "today": 0
+                }
+            }
 
         filters = []
-        if user_role != "developer":
-            if not target_station_id:
-                return {
-                    "records": [],
-                    "total": 0,
-                    "page": page,
-                    "page_size": page_size,
-                    "stats": {
-                        "total": 0,
-                        "draft": 0,
-                        "finalized": 0,
-                        "today": 0
-                    }
-                }
-            filters.append(WitnessStatement.station_id == target_station_id)
+        st_filter = build_station_query_filter(
+            WitnessStatement.station_id,
+            WitnessStatement.police_station_name,
+            WitnessStatement.witness_ref_no,
+            st_ctx
+        )
+        if st_filter is False:
+            return {
+                "records": [],
+                "total": 0,
+                "page": page,
+                "page_size": page_size,
+                "stats": {"total": 0, "draft": 0, "finalized": 0, "today": 0}
+            }
+        elif st_filter is not None:
+            filters.append(st_filter)
 
         if effective_status and effective_status.lower() != "all":
             filters.append(func.lower(WitnessStatement.status) == effective_status.lower())
@@ -1094,8 +1095,8 @@ async def get_witness_registry(
         result = await session.execute(query)
         records = result.scalars().all()
 
-        # Stats counters
-        stats_base = [WitnessStatement.station_id == target_station_id] if target_station_id and user_role != "developer" else []
+        # Stats counters scoped strictly to current station
+        stats_base = [st_filter] if (st_filter is not None and st_filter is not False) else []
 
         finalized_count = (await session.execute(
             select(func.count(WitnessStatement.id)).where(
@@ -1165,6 +1166,7 @@ async def get_witness_registry(
 
         return {
             "items": items,
+            "records": items,
             "total": total_count,
             "page": page,
             "page_size": page_size,
@@ -1398,12 +1400,22 @@ def get_pdf_endpoint() -> str:
 # 9. POST /finalize — Finalize Witness Statement & Allocate Sequential Reference
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.post("/finalize")
-async def finalize_witness_statement(request: Request, payload: Dict[str, Any]):
+@router.post("/{witness_id_param}/finalize")
+async def finalize_witness_statement(request: Request, payload: Optional[Dict[str, Any]] = None, witness_id_param: Optional[str] = None):
     user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required")
 
-    witness_id_raw = payload.get("id") or payload.get("witness_id")
+    body_payload = {}
+    if payload:
+        body_payload = payload
+    else:
+        try:
+            body_payload = await request.json()
+        except Exception:
+            body_payload = {}
+
+    witness_id_raw = witness_id_param or body_payload.get("id") or body_payload.get("witness_id")
     if not witness_id_raw:
         raise HTTPException(status_code=400, detail="id is required")
 
@@ -1418,6 +1430,29 @@ async def finalize_witness_statement(request: Request, payload: Dict[str, Any]):
         if not witness:
             raise HTTPException(status_code=404, detail="Witness statement record not found")
 
+        # Verify station scoping
+        if not await verify_witness_station_access(user, witness, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station witness finalization is forbidden.")
+
+        # Reconcile station_id with linked FIR case or authenticated officer if needed
+        target_station_id = None
+        if witness.case_ref_no:
+            c_res = await session.execute(
+                select(Complaint.police_station_id).where(
+                    Complaint.complaint_reference_number == witness.case_ref_no
+                ).limit(1)
+            )
+            target_station_id = c_res.scalar_one_or_none()
+
+        if not target_station_id and user and user.get("station_id"):
+            try:
+                target_station_id = uuid.UUID(str(user["station_id"]))
+            except Exception:
+                pass
+
+        if target_station_id:
+            witness.station_id = target_station_id
+
         # Idempotent check: if already finalized with ref number, return directly
         if witness.status == "finalized" and witness.witness_ref_no:
             return {
@@ -1427,19 +1462,37 @@ async def finalize_witness_statement(request: Request, payload: Dict[str, Any]):
                 "message": f"Witness statement already finalized: {witness.witness_ref_no}"
             }
 
-        # Generate sequential reference number: WS/{crime_no}/{crime_year}/{seq:02d}
-        crime_no = witness.crime_number or "0"
-        crime_yr = witness.crime_year or datetime.now().year
+        raw_c_no = str(witness.crime_number).strip() if witness.crime_number else "0"
+        clean_c_no = raw_c_no.split("/")[0].strip() if "/" in raw_c_no else raw_c_no
+        clean_c_yr = int(witness.crime_year) if witness.crime_year else datetime.now().year
+
+        # Count scoped to station to keep intuitive per-station numbering (matching Panchanama & Inquest)
+        st_condition = (WitnessStatement.station_id == witness.station_id) if witness.station_id else True
         count_result = await session.execute(
             select(func.count(WitnessStatement.id)).where(
-                WitnessStatement.crime_number == crime_no,
-                WitnessStatement.crime_year == crime_yr,
+                WitnessStatement.crime_number == witness.crime_number,
+                WitnessStatement.crime_year == clean_c_yr,
+                st_condition,
                 WitnessStatement.status == "finalized"
             )
         )
         existing_count = count_result.scalar() or 0
         seq = existing_count + 1
-        ref_no = f"WS/{crime_no}/{crime_yr}/{seq:02d}"
+
+        # Official reference generation: WS/{crime_no}/{crime_year}/{seq:02d} (scoped to station)
+        candidate_ref = f"WS/{clean_c_no}/{clean_c_yr}/{seq:02d}"
+        while True:
+            existing_chk = await session.execute(
+                select(WitnessStatement.id).where(
+                    st_condition,
+                    WitnessStatement.witness_ref_no == candidate_ref
+                )
+            )
+            if not existing_chk.scalar_one_or_none():
+                break
+            seq += 1
+            candidate_ref = f"WS/{clean_c_no}/{clean_c_yr}/{seq:02d}"
+        ref_no = candidate_ref
 
         # Promote audio from TEMP_DIR to STORAGE_WITNESS_DIR for permanent storage
         if witness.audio_path:
@@ -1638,13 +1691,9 @@ async def delete_witness_record(request: Request, id: str):
         if not witness:
             raise HTTPException(status_code=404, detail="Witness statement record not found")
 
-        # Station isolation: non-developers can only delete records from their own station
-        if user.get("role") != "developer" and user.get("stationCode") and witness.station_id:
-            st_code = user["stationCode"]
-            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == witness.station_id))
-            st_obj = st_res.scalar_one_or_none()
-            if st_obj and not (st_obj.station_code == st_code or st_obj.station_code.startswith(st_code)):
-                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
+        # Station isolation: officers/admins can only delete records from their own station
+        if not await verify_witness_station_access(user, witness, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
         await session.delete(witness)
         await session.commit()
