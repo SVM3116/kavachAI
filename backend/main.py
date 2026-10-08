@@ -154,6 +154,68 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ── REM-20: Global Error Sanitization Handlers ──────────────────────────────
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+@app.exception_handler(Exception)
+async def global_unhandled_exception_handler(request: Request, exc: Exception):
+    """
+    REM-20: Global Fail-Closed Exception Sanitizer.
+    Logs full diagnostic traceback server-side in secure Cloud Logging,
+    while returning an opaque, safe error message to client with correlation ID.
+    Never exposes internal stack traces, DB strings, file paths, or cloud credentials.
+    """
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    logger.error(
+        f"Unhandled Internal Server Error [Request-ID: {request_id}] on {request.method} {request.url.path}: {exc}",
+        exc_info=True,
+        extra={"request_id": request_id, "path": request.url.path, "method": request.method}
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "An internal server error occurred. Please try again later.",
+            "request_id": request_id
+        },
+        headers={"X-Request-ID": request_id}
+    )
+
+@app.exception_handler(StarletteHTTPException)
+async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """
+    REM-20: Preserves semantic HTTP status codes (400, 401, 403, 404, 409, 413, 429, 500, 502, 503)
+    while sanitizing internal error details to prevent leaking database internals,
+    cloud API keys, local filesystem paths, or Python stack traces to clients.
+    """
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    status_code = exc.status_code
+    detail = exc.detail
+
+    if status_code >= 500:
+        leak_indicators = [
+            "psycopg2", "asyncpg", "sqlalchemy", "password", "secret", "gcs://",
+            "google.api_core", "google.auth", "gemini", "traceback", "syntaxerror",
+            "operationalerror", "programmingerror", "table \"", "column \"", "select ", "insert into",
+            "c:\\", "/usr/", "/app/", "line "
+        ]
+        detail_str = str(detail).lower()
+        if any(indicator in detail_str for indicator in leak_indicators):
+            logger.warning(
+                f"Sanitizing sensitive detail in {status_code} response: {detail}",
+                extra={"request_id": request_id, "path": request.url.path}
+            )
+            if status_code in (502, 503) or "gemini" in detail_str or "ai" in detail_str or "transcription" in detail_str:
+                detail = "AI processing or upstream microservice temporarily unavailable. Please retry."
+            else:
+                detail = "An internal processing error occurred. Please try again later."
+
+    return JSONResponse(
+        status_code=status_code,
+        content={"detail": detail},
+        headers={"X-Request-ID": request_id}
+    )
+
 # Include API Routers
 app.include_router(media_router)
 app.include_router(complaint_router)

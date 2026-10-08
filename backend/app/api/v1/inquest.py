@@ -31,7 +31,9 @@ from app.models.inquest_models import Inquest, InquestPanch
 from app.core.station_isolation import (
     resolve_user_station_context,
     build_station_query_filter,
-    verify_record_station_access
+    verify_record_station_access,
+    register_media_station_file,
+    verify_media_file_station_access
 )
 from app.api.v1.auth_cases import resolve_receiving_officer_id
 from services.inquest_service import (
@@ -103,13 +105,16 @@ def get_pdf_endpoint() -> str:
     return raw_url
 
 # ── Dynamic Auth Helper (No Hardcoding) ───────────────────────────────────────
-def get_current_user(request: Request) -> Optional[dict]:
+def get_current_user(request: Request, allow_query_token: bool = True) -> Optional[dict]:
     auth_header = request.headers.get("Authorization")
     token = None
     if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.split(" ")[1]
-    else:
-        token = request.query_params.get("token") or request.cookies.get("kavach_token") or request.cookies.get("token")
+        token = auth_header.split(" ")[1].strip()
+    elif request.cookies.get("kavach_token") or request.cookies.get("token"):
+        token = request.cookies.get("kavach_token") or request.cookies.get("token")
+    elif allow_query_token:
+        # Permitted for HTML5 <audio>, <img>, and media streaming elements
+        token = request.query_params.get("token") or request.query_params.get("access_token")
 
     if not token:
         return None
@@ -297,6 +302,21 @@ async def upload_inquest_media(
 
     logger.info(f"Inquest media saved: {local_path} (Hash: {sha256_hash[:16]}...)")
 
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import register_media_station_file
+    if user:
+        st_id = user.get("station_id") or user.get("stationId")
+        st_code = user.get("stationCode") or user.get("station_code")
+        u_id = user.get("id") or user.get("user_id") or user.get("sub")
+        async with AsyncSessionLocal() as session:
+            await register_media_station_file(
+                file_identifier=safe_filename,
+                session=session,
+                station_id=st_id,
+                station_code=st_code,
+                uploader_id=u_id
+            )
+
     return {
         "file_path": local_path,
         "filename": safe_filename,
@@ -349,6 +369,28 @@ async def preprocess_inquest_audio(
             ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
             _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
 
+            from app.core.database import AsyncSessionLocal
+            from app.core.station_isolation import register_media_station_file
+            if user:
+                st_id = user.get("station_id") or user.get("stationId")
+                st_code = user.get("stationCode") or user.get("station_code")
+                u_id = user.get("id") or user.get("user_id") or user.get("sub")
+                async with AsyncSessionLocal() as session:
+                    await register_media_station_file(
+                        file_identifier=wav_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
+                    await register_media_station_file(
+                        file_identifier=mp3_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
+
             wav_proxy = f"/api/v1/inquest/audio/{wav_filename}"
             mp3_proxy = f"/api/v1/inquest/audio/{mp3_filename}" if os.path.exists(mp3_local) else wav_proxy
 
@@ -370,6 +412,21 @@ async def preprocess_inquest_audio(
 
             if ffmpeg_res.returncode != 0 or not os.path.exists(mp3_local) or os.path.getsize(mp3_local) < 100:
                 shutil.copy2(temp_path, mp3_local)
+
+            from app.core.database import AsyncSessionLocal
+            from app.core.station_isolation import register_media_station_file
+            if user:
+                st_id = user.get("station_id") or user.get("stationId")
+                st_code = user.get("stationCode") or user.get("station_code")
+                u_id = user.get("id") or user.get("user_id") or user.get("sub")
+                async with AsyncSessionLocal() as session:
+                    await register_media_station_file(
+                        file_identifier=mp3_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
 
             mp3_proxy = f"/api/v1/inquest/audio/{mp3_filename}"
             return {
@@ -409,6 +466,16 @@ async def stream_inquest_audio(filename: str, request: Request):
         raise HTTPException(status_code=400, detail="Invalid audio file extension")
 
     media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
+
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import verify_media_file_station_access
+    async with AsyncSessionLocal() as session:
+        has_access = await verify_media_file_station_access(user, safe_filename, session)
+        if not has_access:
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Cross-station inquest audio access is strictly forbidden."
+            )
 
     candidate_paths = [
         os.path.join(STORAGE_INQUEST_DIR, safe_filename),
@@ -563,6 +630,21 @@ async def transcribe_inquest_audio(
             detail="No valid audio file or path provided for transcription."
         )
 
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import register_media_station_file
+    if user and target_path:
+        st_id = user.get("station_id") or user.get("stationId")
+        st_code = user.get("stationCode") or user.get("station_code")
+        u_id = user.get("id") or user.get("user_id") or user.get("userId")
+        async with AsyncSessionLocal() as session:
+            await register_media_station_file(
+                file_identifier=os.path.basename(target_path),
+                session=session,
+                station_id=st_id,
+                station_code=st_code,
+                uploader_id=u_id
+            )
+
     api_key = os.getenv("GEMINI_API_KEY", "")
     chosen_model = model_name or "gemini-3.5-flash"
     if not chosen_model or "gemini" not in chosen_model:
@@ -614,7 +696,7 @@ async def transcribe_inquest_audio(
         }
     except Exception as e:
         logger.error(f"Inquest transcription error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Inquest audio transcription temporarily unavailable. Please retry.")
     finally:
         if should_cleanup and temp_path and os.path.exists(temp_path):
             try:
@@ -667,7 +749,7 @@ async def generate_inquest_draft_endpoint(request: Request, payload: GenerateInq
         }
     except Exception as e:
         logger.error(f"Inquest draft generation failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Draft generation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Inquest draft generation temporarily unavailable. Please retry.")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -682,35 +764,54 @@ async def inquest_upload_evidence_file(
 ):
     user = get_current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail="Authentication required to upload inquest evidence")
 
-    contents = await file.read()
-    if not contents:
-        raise HTTPException(status_code=400, detail="Empty file uploaded")
+    from app.core.evidence_validator import read_and_validate_evidence_upload
+    contents, orig_name, raw_ext, detected_subfolder = await read_and_validate_evidence_upload(file)
 
-    sha256_hash = hashlib.sha256(contents).hexdigest()
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import (
+        resolve_user_station_context,
+        register_media_station_file
+    )
 
-    ext = os.path.splitext(file.filename)[1].lower() or ".bin"
-    safe_filename = f"inq_ev_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}{ext}"
-    local_path = os.path.join(STORAGE_INQUEST_DIR, safe_filename)
+    async with AsyncSessionLocal() as session:
+        user_st = await resolve_user_station_context(user, session)
+        if not user_st.get("station_id") and not user_st.get("is_statewide"):
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Unassigned officers cannot upload evidence."
+            )
 
-    with open(local_path, "wb") as f:
-        f.write(contents)
+        sha256_hash = hashlib.sha256(contents).hexdigest()
+        ext_dot = f".{raw_ext}" if raw_ext else ".bin"
+        safe_filename = f"inq_ev_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}{ext_dot}"
+        local_path = os.path.join(STORAGE_INQUEST_DIR, safe_filename)
 
-    return {
-        "status": "success",
-        "file": {
-            "name": file.filename,
-            "stored_name": safe_filename,
-            "path": f"/api/v1/inquest/evidence/{safe_filename}",
-            "local_path": local_path,
-            "hash_sha256": sha256_hash,
-            "size_bytes": len(contents),
-            "category": category,
-            "label": label or file.filename,
-            "uploaded_at": datetime.now().isoformat()
+        with open(local_path, "wb") as f:
+            f.write(contents)
+
+        # Register file with station registry (REM-10)
+        await register_media_station_file(
+            session=session,
+            file_identifier=safe_filename,
+            station_id=user_st.get("station_id")
+        )
+
+        return {
+            "status": "success",
+            "file": {
+                "name": file.filename,
+                "stored_name": safe_filename,
+                "path": f"/api/v1/inquest/evidence/{safe_filename}",
+                "local_path": local_path,
+                "hash_sha256": sha256_hash,
+                "size_bytes": len(contents),
+                "category": category,
+                "label": label or file.filename,
+                "uploaded_at": datetime.now().isoformat()
+            }
         }
-    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -722,6 +823,17 @@ async def serve_inquest_evidence(filename: str, request: Request):
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required to access inquest evidence")
     safe_filename = os.path.basename(filename)
+
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import verify_media_file_station_access
+    async with AsyncSessionLocal() as session:
+        has_access = await verify_media_file_station_access(user, filename, session)
+        if not has_access:
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Cross-station inquest evidence access is strictly forbidden."
+            )
+
     local_path = os.path.join(STORAGE_INQUEST_DIR, safe_filename)
     if not os.path.exists(local_path):
         from app.api.v1.media import sanitize_and_resolve_media_path
@@ -1016,6 +1128,20 @@ async def save_inquest_draft(request: Request):
         clean_audio = payload.get("audio_path") or payload.get("cleaned_audio_path") or payload.get("audio_url")
         if clean_audio and isinstance(clean_audio, str) and not clean_audio.startswith("blob:"):
             inquest.audio_path = clean_audio
+
+        if inquest.audio_path and not str(inquest.audio_path).startswith("blob:"):
+            from app.core.station_isolation import register_media_station_file
+            st_id = user.get("station_id") or user.get("stationId") if user else None
+            st_code = user.get("stationCode") or user.get("station_code") if user else None
+            u_id = user.get("id") or user.get("user_id") or user.get("userId") if user else None
+            await register_media_station_file(
+                file_identifier=os.path.basename(inquest.audio_path),
+                session=session,
+                station_id=st_id,
+                station_code=st_code,
+                uploader_id=u_id,
+                case_ref_no=inquest.case_ref_no
+            )
 
         if payload.get("draft_step") or payload.get("draftStep"):
             inquest.draft_step = payload.get("draft_step") or payload.get("draftStep")
@@ -1568,7 +1694,7 @@ async def stream_inquest_pdf(id: str, request: Request):
         raise HTTPException(status_code=503, detail="PDF service unavailable")
     except Exception as e:
         logger.error(f"PDF generation error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=502, detail="Inquest PDF rendering microservice temporarily unavailable. Please retry.")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

@@ -1,0 +1,36 @@
+{
+  "lifecycle": {
+    "rule": [
+      {
+        "action": {
+          "type": "SetStorageClass",
+          "storageClass": "COLDLINE"
+        },
+        "condition": {
+          "age": 30,
+          "isLive": false,
+          "matchesPrefix": ["media/", "audio/permanent/"]
+        }
+      },
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "numNewerVersions": 3,
+          "isLive": false,
+          "daysSinceNoncurrentTime": 90
+        }
+      },
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 7,
+          "matchesPrefix": ["audio/temp/", "tmp/"]
+        }
+      }
+    ]
+  }
+}

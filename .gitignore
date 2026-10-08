@@ -120,12 +120,18 @@ vtu/
 VTU*
 scratch/
 
-# 11. Root Markdown Reports & Inventories (Excluded from Git push)
-/*_REPORT.md
-/*_ANALYSIS.md
-/P0_REMEDIATION_REPORT.md
+# 11. Root Markdown Reports & Inventories (Excluded from Git push, only README.md kept)
+/*.md
+!/README.md
+!/readme.md
 /inventory.txt
 /data/
+
+# 12. Local Test Suites (Excluded from Git push)
+backend/test_p*.py
+backend/test_workflow*.py
+test_p*.py
+test_workflow*.py
 
 
 

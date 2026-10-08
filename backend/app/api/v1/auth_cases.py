@@ -40,13 +40,16 @@ router = APIRouter(tags=["Authentication & Case Management"])
 
 
 
-def get_current_user_from_req(request: Request) -> Optional[dict]:
+def get_current_user_from_req(request: Request, allow_query_token: bool = True) -> Optional[dict]:
     auth_header = request.headers.get("Authorization")
     token = None
     if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.split(" ")[1]
-    else:
-        token = request.query_params.get("token") or request.cookies.get("kavach_token") or request.cookies.get("token")
+        token = auth_header.split(" ")[1].strip()
+    elif request.cookies.get("kavach_token") or request.cookies.get("token"):
+        token = request.cookies.get("kavach_token") or request.cookies.get("token")
+    elif allow_query_token:
+        # Permitted for HTML5 <audio>, <img>, <video>, and browser media streaming elements
+        token = request.query_params.get("token") or request.query_params.get("access_token")
 
     if not token:
         return None
@@ -205,7 +208,7 @@ async def api_login(payload: LoginPayload):
 
 @router.get("/api/auth/me")
 async def api_me(request: Request):
-    user = get_current_user_from_req(request)
+    user = get_current_user_from_req(request, allow_query_token=False)
     if not user:
         raise HTTPException(status_code=401, detail="Unauthorized")
     return {"status": "success", "user": user}
@@ -221,7 +224,8 @@ async def api_logout(request: Request):
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1].strip()
     if not token:
-        token = request.cookies.get("kavach_token") or request.cookies.get("token") or request.query_params.get("token")
+        # REM-19: Query parameter tokens (?token=...) are rejected
+        token = request.cookies.get("kavach_token") or request.cookies.get("token")
 
     if token:
         try:
@@ -379,7 +383,7 @@ async def api_get_cases(request: Request):
 
         except Exception as e:
             logger.error("Cases fetch error", exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Failed to fetch cases: {str(e)}")
+            raise HTTPException(status_code=500, detail="Failed to retrieve cases. Please try again later.")
 
 
 @router.post("/api/cases/draft")
@@ -603,36 +607,61 @@ async def api_save_draft(request: Request):
 
 @router.post("/api/cases/upload-evidence")
 @router.post("/cases/upload-evidence")
-async def api_upload_evidence_file(file: UploadFile = File(...), category: Optional[str] = Form(None), request: Request = None):
+async def api_upload_evidence_file(file: UploadFile = File(...), category: Optional[str] = Form(None), case_ref_no: Optional[str] = Form(None), request: Request = None):
     """
     Saves an evidence file to disk (/storage/media/) immediately on selection
     and returns its permanent storage URI.
+    Enforces authentication, 50MB bounded streaming, magic-byte validation, and station scoping (REM-15, REM-10).
     """
-    try:
-        user = get_current_user_from_req(request)
-        ef_bytes = await file.read()
-        if not ef_bytes:
-            raise HTTPException(status_code=400, detail="Empty file bytes.")
-        
-        fname = file.filename or "uploaded_evidence.bin"
-        ext = os.path.splitext(fname)[1].lstrip(".").lower() or "bin"
-        
-        subfolder = "documents"
-        if ext in ["jpg", "jpeg", "png", "webp", "gif", "bmp"]:
-            subfolder = "images"
-        elif ext in ["mp4", "mkv", "avi", "mov", "webm"]:
-            subfolder = "videos"
-        elif ext in ["mp3", "wav", "m4a", "aac", "ogg", "flac"]:
-            subfolder = "audio"
-            
-        cat = category or subfolder
-        saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
-        
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to upload evidence.")
+
+    # 1. 50 MB bounded streaming & deep magic-byte validation (REM-15)
+    from app.core.evidence_validator import read_and_validate_evidence_upload
+    ef_bytes, fname, ext, detected_subfolder = await read_and_validate_evidence_upload(file)
+
+    # 2. Station-tenancy verification if case_ref_no is provided
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import (
+        resolve_user_station_context,
+        is_record_in_station,
+        register_media_station_file
+    )
+
+    async with AsyncSessionLocal() as session:
+        user_st = await resolve_user_station_context(user, session)
+        if not user_st.get("station_id") and not user_st.get("is_statewide"):
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Unassigned officers cannot upload case evidence."
+            )
+
+        if case_ref_no:
+            complaint = await find_complaint_by_ref(session, case_ref_no)
+            if complaint:
+                if not is_record_in_station(complaint.police_station_id, None, complaint.complaint_reference_number, user_st):
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Permission Denied: Cannot upload evidence to another station's case."
+                    )
+
+        cat = category or detected_subfolder
+        saved_uri = StorageManager.save_file(ef_bytes, subfolder=detected_subfolder, extension=ext)
         if not saved_uri:
             raise HTTPException(status_code=500, detail="Failed to write file to disk storage.")
-            
-        sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
+
         safe_name = os.path.basename(saved_uri)
+
+        # Register file with station registry (REM-10)
+        await register_media_station_file(
+            session=session,
+            file_identifier=safe_name,
+            station_id=user_st.get("station_id"),
+            case_ref_no=case_ref_no
+        )
+
+        sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
         file_info = {
             "name": fname,
             "filename": fname,
@@ -641,19 +670,16 @@ async def api_upload_evidence_file(file: UploadFile = File(...), category: Optio
             "uri": saved_uri,
             "url": f"/api/cases/evidence/{safe_name}",
             "category": cat,
-            "type": subfolder,
+            "type": detected_subfolder,
             "size": len(ef_bytes),
             "sha256_hash": sha256_hash,
             "sha256": sha256_hash
         }
-        
+
         return {
             "status": "success",
             "file": file_info
         }
-    except Exception as e:
-        logger.error("Error in upload_evidence_file", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/api/cases")
@@ -969,7 +995,7 @@ async def api_create_case(request: Request):
             raise
         except Exception as e:
             logger.error("Create case DB error", exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Database insertion failed: {str(e)}")
+            raise HTTPException(status_code=500, detail="Database operation failed. Please try again later.")
 
     raise HTTPException(status_code=500, detail="Database session not active.")
 
@@ -978,15 +1004,7 @@ async def api_create_case(request: Request):
 async def api_get_case_audio(request: Request, case_ref_no: str):
     """Streams cleaned compressed audio for a registered case."""
     actor = get_current_user_from_req(request)
-    if not actor:
-        token_param = request.query_params.get("token")
-        if token_param:
-            try:
-                from app.core.security import verify_jwt_token
-                actor = verify_jwt_token(token_param)
-            except Exception:
-                pass
-
+    # REM-19: Query parameter tokens (?token=...) are strictly rejected
     if not actor:
         raise HTTPException(status_code=401, detail="Authentication required to stream case audio")
 
@@ -1133,16 +1151,8 @@ async def api_get_case_audio(request: Request, case_ref_no: str):
                             media_type = "audio/mpeg" if resolved_path.endswith(".mp3") else "audio/wav"
                             return FileResponse(resolved_path, media_type=media_type, headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
 
-                # â”€â”€ 4. Fallback to latest audio file in AUDIO_UPLOAD_DIR if available â”€â”€â”€â”€â”€â”€
-                from app.core.config import settings as _s
-                if os.path.exists(_s.AUDIO_UPLOAD_DIR):
-                    audio_files = [
-                        os.path.join(_s.AUDIO_UPLOAD_DIR, f) for f in os.listdir(_s.AUDIO_UPLOAD_DIR)
-                        if f.lower().endswith(('.mp3', '.wav', '.mp4', '.m4a', '.ogg'))
-                    ]
-                    if audio_files:
-                        audio_files.sort(key=os.path.getmtime, reverse=True)
-                        return FileResponse(audio_files[0], media_type="audio/mpeg" if audio_files[0].endswith(".mp3") else "audio/wav", headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600"})
+                # No audio file found for this case
+                pass
 
         except Exception as e:
             logger.error("Audio streaming DB error", exc_info=True)

@@ -28,6 +28,13 @@ from audio import (
     get_audio_duration_minutes
 )
 from app.api.v1.auth_cases import get_current_user_from_req, find_complaint_by_ref
+from app.core.station_isolation import (
+    resolve_user_station_context,
+    build_station_query_filter,
+    verify_record_station_access,
+    register_media_station_file,
+    verify_media_file_station_access
+)
 
 router = APIRouter(prefix="/api/v1/complaint", tags=["Complaint AI Model"])
 
@@ -151,6 +158,29 @@ async def preprocess_audio_endpoint(
                 if preview_mp3_ok:
                     shutil.copy2(mp3_preview_path, os.path.join(STORAGE_COMPLAINT_DIR, mp3_filename))
 
+            from app.core.database import AsyncSessionLocal
+            from app.core.station_isolation import register_media_station_file
+            if user:
+                st_id = user.get("station_id") or user.get("stationId")
+                st_code = user.get("stationCode") or user.get("station_code")
+                u_id = user.get("id") or user.get("user_id") or user.get("sub")
+                async with AsyncSessionLocal() as session:
+                    await register_media_station_file(
+                        file_identifier=wav_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
+                    if preview_mp3_ok:
+                        await register_media_station_file(
+                            file_identifier=mp3_filename,
+                            session=session,
+                            station_id=st_id,
+                            station_code=st_code,
+                            uploader_id=u_id
+                        )
+
             wav_proxy = f"/api/v1/complaint/audio/{wav_filename}"
             mp3_proxy = f"/api/v1/complaint/audio/{mp3_filename}" if preview_mp3_ok else wav_proxy
             return {
@@ -188,6 +218,21 @@ async def preprocess_audio_endpoint(
                     logger.warning("GCS upload of original MP3 failed", extra={"error": str(gcs_err)})
             else:
                 shutil.copy2(mp3_preview_path, os.path.join(STORAGE_COMPLAINT_DIR, mp3_filename))
+
+            from app.core.database import AsyncSessionLocal
+            from app.core.station_isolation import register_media_station_file
+            if user:
+                st_id = user.get("station_id") or user.get("stationId")
+                st_code = user.get("stationCode") or user.get("station_code")
+                u_id = user.get("id") or user.get("user_id") or user.get("sub")
+                async with AsyncSessionLocal() as session:
+                    await register_media_station_file(
+                        file_identifier=mp3_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
 
             mp3_proxy = f"/api/v1/complaint/audio/{mp3_filename}"
             return {
@@ -244,6 +289,16 @@ async def serve_cleaned_audio(filename: str, request: Request):
     alt_filename = f"{base_no_ext}{alt_ext}"
     sha_prefix = base_no_ext[:2] if len(base_no_ext) >= 2 else ""
 
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import verify_media_file_station_access
+    async with AsyncSessionLocal() as session:
+        has_access = await verify_media_file_station_access(user, safe_filename, session)
+        if not has_access:
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Cross-station complaint audio access is strictly forbidden."
+            )
+
     # ── Production: Stream from GCS ──────────────────────────────────────────
     if settings.GCS_BUCKET_NAME:
         try:
@@ -296,9 +351,13 @@ async def serve_cleaned_audio(filename: str, request: Request):
     # ── Dev / Fallback: Serve from local disk with FileResponse (Range Requests for seeking) ──
     candidate_paths = [
         os.path.join(STORAGE_COMPLAINT_DIR, safe_filename),
+        os.path.join(STORAGE_COMPLAINT_DIR, alt_filename),
         os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename),
+        os.path.join(settings.AUDIO_UPLOAD_DIR, alt_filename),
         os.path.join(TEMP_DIR, safe_filename),
+        os.path.join(TEMP_DIR, alt_filename),
         StorageManager.resolve_file_path(safe_filename),
+        StorageManager.resolve_file_path(alt_filename),
         StorageManager.resolve_file_path(filename)
     ]
     local_path = None
@@ -306,21 +365,6 @@ async def serve_cleaned_audio(filename: str, request: Request):
         if cp and os.path.exists(cp) and os.path.getsize(cp) > 100:
             local_path = cp
             break
-
-    # Search recursively for audio files if exact filename is not found
-    if not local_path or not os.path.exists(local_path):
-        search_dirs = [STORAGE_COMPLAINT_DIR, settings.AUDIO_UPLOAD_DIR, os.path.join(settings.UPLOAD_DIR, "audio"), TEMP_DIR]
-        for sdir in search_dirs:
-            if os.path.exists(sdir):
-                found = []
-                for root, _, files in os.walk(sdir):
-                    for f in files:
-                        if f.lower().endswith(('.mp3', '.wav', '.mp4', '.m4a', '.ogg')):
-                            found.append(os.path.join(root, f))
-                if found:
-                    found.sort(key=os.path.getmtime, reverse=True)
-                    local_path = found[0]
-                    break
 
     if local_path and os.path.exists(local_path):
         return FileResponse(
@@ -443,6 +487,21 @@ async def transcribe_audio_endpoint(
         if not target_path or not os.path.exists(target_path):
             raise HTTPException(status_code=400,
                                 detail="No valid audio file or path provided for transcription.")
+
+        from app.core.database import AsyncSessionLocal
+        from app.core.station_isolation import register_media_station_file
+        if user and target_path:
+            st_id = user.get("station_id") or user.get("stationId")
+            st_code = user.get("stationCode") or user.get("station_code")
+            u_id = user.get("id") or user.get("user_id") or user.get("userId")
+            async with AsyncSessionLocal() as session:
+                await register_media_station_file(
+                    file_identifier=os.path.basename(target_path),
+                    session=session,
+                    station_id=st_id,
+                    station_code=st_code,
+                    uploader_id=u_id
+                )
 
         file_size_mb = round(os.path.getsize(target_path) / (1024 * 1024), 2)
         print_job_start("Audio Transcription (Speech-to-Text ASR)", {
@@ -656,7 +715,7 @@ async def generate_letter_endpoint(payload: LetterRequestPayload):
         }
     except Exception as e:
         logger.error("Letter generation failed", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Complaint letter generation temporarily unavailable. Please retry.")
 
 @router.post("/extract_fields")
 async def extract_fields_endpoint(payload: ExtractionPayload):
@@ -698,7 +757,7 @@ async def extract_fields_endpoint(payload: ExtractionPayload):
         raise
     except Exception as e:
         logger.error("Field extraction failed", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Metadata extraction temporarily unavailable. Please retry.")
 
 
 @router.post("/amend_letter")
@@ -763,7 +822,7 @@ async def amend_letter_endpoint(payload: AmendLetterPayload):
         raise
     except Exception as e:
         logger.error("Amend letter failed", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Complaint amendment temporarily unavailable. Please retry.")
 
 async def ensure_pdf_service_running():
     """Auto-heal: ensure Node.js PDF microservice is active on configured port."""
@@ -871,7 +930,7 @@ async def generate_pdf_letter_endpoint(request: Request, payload: dict):
             )
     except Exception as e:
         logger.error("Letter PDF generation failed", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=502, detail="Complaint letter PDF rendering service temporarily unavailable. Please retry.")
 
 @router.post("/pdf/registration")
 async def generate_pdf_registration_endpoint(request: Request, payload: dict):
@@ -1094,6 +1153,6 @@ async def generate_pdf_registration_endpoint(request: Request, payload: dict):
         raise
     except Exception as e:
         logger.error("Registration PDF generation failed", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=502, detail="Complaint registration PDF rendering service temporarily unavailable. Please retry.")
 
 

@@ -68,8 +68,20 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         if not self.CORS_ORIGINS or self.CORS_ORIGINS.strip() == "*":
+            if self.is_production:
+                # REM-16: Disallow wildcard CORS in production to prevent credential leakage
+                logger.warning(
+                    "[SECURITY] Wildcard CORS requested in production. "
+                    "Restricting to default authorized Cloud Run domain."
+                )
+                return ["https://kavachai-909207859646.asia-south1.run.app"]
             return ["*"]
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        origins = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        if self.is_production:
+            origins = [o for o in origins if o != "*"]
+            if not origins:
+                return ["https://kavachai-909207859646.asia-south1.run.app"]
+        return origins
 
     @property
     def pdf_service_url(self) -> str:

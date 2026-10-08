@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '../../config';
 import { fmtIST } from '../../utils/istTime';
+import { openAuthenticatedPdf } from '../../utils/audioUtils';
 
 export const Step6_InquestFinalize = ({
   inquestId,
@@ -43,9 +44,8 @@ export const Step6_InquestFinalize = ({
   const handlePrintPdf = () => {
     const targetId = inquestId || inquestRecord?.id;
     if (!targetId) return;
-    const token = localStorage.getItem('kavach_token');
-    const pdfUrl = `${API_BASE_URL}/api/v1/inquest/${encodeURIComponent(targetId)}/pdf${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    window.open(pdfUrl, '_blank');
+    const pdfUrl = `${API_BASE_URL}/api/v1/inquest/${encodeURIComponent(targetId)}/pdf`;
+    openAuthenticatedPdf(pdfUrl, `Inquest_${targetId}`);
   };
 
   const handleRegisterNew = () => {

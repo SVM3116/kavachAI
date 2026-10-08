@@ -221,3 +221,19 @@ class RevokedToken(Base):
     revoked_at = Column(DateTime, default=now_ist_naive)
 
 
+class MediaStationRegistry(Base):
+    """
+    Station-Scoped Media & Digital Evidence Registry (REM-10).
+    Maps every uploaded/generated media file (audio, document, image, video)
+    to its originating police station, ensuring fail-closed cross-station isolation.
+    """
+    __tablename__ = "media_station_registry"
+
+    file_key     = Column(String(255), primary_key=True)
+    station_id   = Column(UUID(as_uuid=True), ForeignKey("policestations.station_id", ondelete="CASCADE"), nullable=True, index=True)
+    station_code = Column(String(50), nullable=True, index=True)
+    uploader_id  = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
+    created_at   = Column(DateTime, default=now_ist_naive)
+
+
+

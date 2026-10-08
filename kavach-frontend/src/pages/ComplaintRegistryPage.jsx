@@ -18,7 +18,7 @@ import {
 import { fetchMetaLookup, FALLBACK_SENIOR_DESIGNATIONS, formatIncidentNature } from '../utils/metaService';
 import { CustomSelect } from '../components/common/CustomSelect';
 import { PoliceModal } from '../components/common/PoliceModal';
-import { resolveAuthenticatedMediaUrl } from '../utils/audioUtils';
+import { resolveAuthenticatedMediaUrl, openAuthenticatedPdf } from '../utils/audioUtils';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -414,16 +414,14 @@ export const ComplaintRegistryPage = () => {
 
   const handlePrintRegistrationPdf = () => {
     if (!selectedCase) return;
-    const authToken = token || localStorage.getItem('kavach_token');
-    const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/registration-pdf?token=${encodeURIComponent(authToken)}`;
-    window.open(pdfUrl, '_blank');
+    const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/registration-pdf`;
+    openAuthenticatedPdf(pdfUrl, `FIR_Registration_${selectedCase.caseRefNo}`);
   };
 
   const handlePrintLetterPdf = () => {
     if (!selectedCase) return;
-    const authToken = token || localStorage.getItem('kavach_token');
-    const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/letter-pdf?token=${encodeURIComponent(authToken)}`;
-    window.open(pdfUrl, '_blank');
+    const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(selectedCase.caseRefNo)}/letter-pdf`;
+    openAuthenticatedPdf(pdfUrl, `Complaint_Letter_${selectedCase.caseRefNo}`);
   };
 
   // ─── Detail Page (View Mode) ──────────────────────────────────────────────────
@@ -435,10 +433,7 @@ export const ComplaintRegistryPage = () => {
     let pathPart = c.cleanedAudioPath || c.audioUrl || '';
     let primaryAudioSrc = pathPart ? resolveAuthenticatedMediaUrl(pathPart) : '';
 
-    const authToken = token || localStorage.getItem('kavach_token');
-    const fallbackAudioSrc = authToken
-      ? `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio?token=${encodeURIComponent(authToken)}`
-      : `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`;
+    const fallbackAudioSrc = `${API_BASE_URL}/api/cases/${encodeURIComponent(c.caseRefNo)}/audio`;
 
     const audioSrc = primaryAudioSrc || fallbackAudioSrc;
 

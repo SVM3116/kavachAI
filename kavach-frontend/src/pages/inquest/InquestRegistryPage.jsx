@@ -43,9 +43,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { API_BASE_URL } from '../../config';
 import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
-import { resolveAuthenticatedMediaUrl } from '../../utils/audioUtils';
+import { resolveAuthenticatedMediaUrl, formatAudioDisplayName, openAuthenticatedPdf } from '../../utils/audioUtils';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
-import { formatAudioDisplayName } from '../../utils/audioUtils';
 
 // ─── Seniority / Authorization Helper (Matches Panchanama & Complaint Registries) ─
 const isSenior = (user) => {
@@ -526,8 +525,8 @@ export const InquestRegistryPage = () => {
   const handlePrintPdf = (id) => {
     const targetId = id || selectedRecord?.id;
     if (!targetId) return;
-    const pdfUrl = `${API_BASE_URL}/api/v1/inquest/${encodeURIComponent(targetId)}/pdf${authToken ? `?token=${encodeURIComponent(authToken)}` : ''}`;
-    window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+    const pdfUrl = `${API_BASE_URL}/api/v1/inquest/${encodeURIComponent(targetId)}/pdf`;
+    openAuthenticatedPdf(pdfUrl, `Inquest_${targetId}`);
   };
 
   const handleResumeDraft = (rec) => {

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '../../config';
 import { fmtIST } from '../../utils/istTime';
+import { openAuthenticatedPdf } from '../../utils/audioUtils';
 
 export const Step6_WitnessFinalizePrint = ({
   witnessId,
@@ -57,9 +58,8 @@ export const Step6_WitnessFinalizePrint = ({
   const handlePrintPdf = () => {
     const targetId = witnessId || witnessRecord?.id;
     if (!targetId) return;
-    const token = localStorage.getItem('kavach_token');
-    const pdfUrl = `${API_BASE_URL}/api/v1/witness/${encodeURIComponent(targetId)}/pdf${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    window.open(pdfUrl, '_blank');
+    const pdfUrl = `${API_BASE_URL}/api/v1/witness/${encodeURIComponent(targetId)}/pdf`;
+    openAuthenticatedPdf(pdfUrl, `Witness_Statement_${targetId}`);
   };
 
   const handleRegisterNew = () => {

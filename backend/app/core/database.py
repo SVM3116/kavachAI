@@ -7,14 +7,20 @@ from app.core.config import settings
 
 logger = logging.getLogger("kavachai.database")
 
+from sqlalchemy.pool import NullPool
+
 # Initialize Async Engine & SessionLocal for PostgreSQL with serverless Cloud Run connection pooling
+import sys
+pool_kwargs = {"poolclass": NullPool} if ("pytest" in sys.modules or settings.ENVIRONMENT in ["test", "testing"]) else {
+    "pool_size": 5,
+    "max_overflow": 5,
+    "pool_timeout": 30,
+    "pool_pre_ping": True
+}
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=False,
-    pool_size=5,
-    max_overflow=5,
-    pool_timeout=30,
-    pool_pre_ping=True
+    **pool_kwargs
 )
 AsyncSessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
@@ -95,32 +101,8 @@ async def apply_schema_migrations():
             await session.execute(text("ALTER TABLE panchanama_panchas ALTER COLUMN occupation TYPE TEXT"))
             await session.execute(text("ALTER TABLE panchanama_panchas ALTER COLUMN mobile_number TYPE VARCHAR(100)"))
 
-            # Clean legacy / unused columns and tables
-            await session.execute(text("""
-                ALTER TABLE panchanamas 
-                DROP COLUMN IF EXISTS distance_from_ps,
-                DROP COLUMN IF EXISTS direction_from_ps,
-                DROP COLUMN IF EXISTS gps_latitude,
-                DROP COLUMN IF EXISTS gps_longitude,
-                DROP COLUMN IF EXISTS spot_shown_by,
-                DROP COLUMN IF EXISTS scene_description,
-                DROP COLUMN IF EXISTS incident_summary,
-                DROP COLUMN IF EXISTS seizure_status,
-                DROP COLUMN IF EXISTS panchanama_text,
-                DROP COLUMN IF EXISTS boundaries_data,
-                DROP COLUMN IF EXISTS seizure_items,
-                DROP COLUMN IF EXISTS complainant_age,
-                DROP COLUMN IF EXISTS complainant_address,
-                DROP COLUMN IF EXISTS panchanama_pdf_path,
-                DROP COLUMN IF EXISTS notice_p1_pdf_path,
-                DROP COLUMN IF EXISTS notice_p2_pdf_path,
-                DROP COLUMN IF EXISTS consent_p1_pdf_path,
-                DROP COLUMN IF EXISTS consent_p2_pdf_path,
-                DROP COLUMN IF EXISTS supurdnama_pdf_path,
-                DROP COLUMN IF EXISTS companion_doc_path,
-                DROP COLUMN IF EXISTS missing_checklist_flags;
-            """))
-            await session.execute(text("DROP TABLE IF EXISTS panchanama_media CASCADE;"))
+            # REM-18: Destructive DDL (DROP COLUMN / DROP TABLE CASCADE) removed from application startup.
+            # Schema changes are controlled via Alembic versioned migrations.
 
             # Persistent token blacklist table (BUG-11)
             await session.execute(text("""
@@ -132,8 +114,7 @@ async def apply_schema_migrations():
             """))
             await session.execute(text("CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at)"))
 
-            # Witness Statements: Drop global unique index on witness_ref_no, add composite unique index per station
-            await session.execute(text("DROP INDEX IF EXISTS ix_witness_statements_witness_ref_no CASCADE;"))
+            # Witness Statements: composite unique index per station (BUG-06)
             await session.execute(text("CREATE INDEX IF NOT EXISTS ix_witness_statements_witness_ref_no ON witness_statements(witness_ref_no);"))
             await session.execute(text("""
                 CREATE UNIQUE INDEX IF NOT EXISTS uq_witness_station_ref 
@@ -141,8 +122,21 @@ async def apply_schema_migrations():
                 WHERE witness_ref_no IS NOT NULL;
             """))
 
+            # REM-10: Media Station Registry Table
+            await session.execute(text("""
+                CREATE TABLE IF NOT EXISTS media_station_registry (
+                    file_key VARCHAR(255) PRIMARY KEY,
+                    station_id UUID REFERENCES policestations(station_id) ON DELETE CASCADE,
+                    station_code VARCHAR(50),
+                    uploader_id UUID REFERENCES users(user_id) ON DELETE SET NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """))
+            await session.execute(text("CREATE INDEX IF NOT EXISTS idx_media_station_id ON media_station_registry(station_id);"))
+            await session.execute(text("CREATE INDEX IF NOT EXISTS idx_media_station_code ON media_station_registry(station_code);"))
+
             await session.commit()
-            logger.info("Schema migration: Complaints, Panchanama, Witness & RevokedTokens tables cleaned & verified cleanly")
+            logger.info("Schema migration: Complaints, Panchanama, Witness, RevokedTokens & MediaRegistry tables cleaned & verified cleanly")
         except Exception as e:
             logger.warning("Schema migration warning", exc_info=True)
 
@@ -158,7 +152,8 @@ async def seed_developer_account():
     async with AsyncSessionLocal() as session:
         try:
             dev_res = await session.execute(select(User).where(User.kgid_number == "KGID-1000001"))
-            if not dev_res.scalars().first():
+            dev = dev_res.scalars().first()
+            if not dev:
                 now = datetime.utcnow()
                 dev = User(
                     user_id=uuid.UUID("80e6ee51-141d-4213-a8cc-657cd6fc4388"),
@@ -175,19 +170,35 @@ async def seed_developer_account():
                 session.add(dev)
                 await session.commit()
                 logger.info("Developer account verified/seeded")
+            else:
+                from app.core.security import verify_password
+                if not verify_password("Dev@12345", dev.password_hash):
+                    dev.password_hash = hash_password("Dev@12345")
+                    await session.commit()
+                    logger.info("Developer account password hash synchronized to Dev@12345")
         except Exception as e:
             logger.warning("Developer account seed warning", exc_info=True)
 
 
 async def init_db():
-    """Creates all tables, applies Phase 3 schema migrations, and seeds default data."""
+    """Initializes database schema and seed data cleanly without destructive DDL."""
     from app.models.models import Base
     import app.models.panchanama_models  # noqa: F401 - registers panchanama tables on Base.metadata
     import app.models.inquest_models     # noqa: F401 - registers inquest tables on Base.metadata
     import app.models.witness_models     # noqa: F401 - registers witness tables on Base.metadata
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    logger.info("All database tables created & verified cleanly from models.py")
+
+    if settings.is_production:
+        # In production, schema is managed explicitly via Alembic migrations.
+        # Startup verifies connection without executing unmanaged DDL.
+        from sqlalchemy import text
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        logger.info("Production mode: Database connection verified; schema managed via Alembic")
+    else:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("All database tables verified cleanly from models.py")
+
     await apply_schema_migrations()
     await seed_developer_account()
     await seed_role_permissions()

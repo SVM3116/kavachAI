@@ -93,11 +93,16 @@ class StorageManager:
                     }
                     content_type = content_types.get(ext, "application/octet-stream")
                     blob.upload_from_string(file_bytes, content_type=content_type)
-
-                logger.info(
-                    "File saved to GCS",
-                    extra={"bucket": settings.GCS_BUCKET_NAME, "blob": blob_path, "size_bytes": len(file_bytes)}
-                )
+                    logger.info(
+                        "File saved to GCS (WORM evidence object created)",
+                        extra={"bucket": settings.GCS_BUCKET_NAME, "blob": blob_path, "size_bytes": len(file_bytes)}
+                    )
+                else:
+                    # REM-17: WORM Write-Once Protection — existing blob is preserved without overwrite
+                    logger.info(
+                        "GCS evidence blob already exists; write-once WORM retained without overwrite",
+                        extra={"bucket": settings.GCS_BUCKET_NAME, "blob": blob_path}
+                    )
                 return f"gs://{settings.GCS_BUCKET_NAME}/{blob_path}"
 
             except Exception as e:
@@ -196,13 +201,44 @@ class StorageManager:
         return b""
 
     @classmethod
-    def delete_file(cls, uri: str) -> bool:
+    def is_permanent_evidence(cls, uri: str) -> bool:
+        """
+        Determines whether a URI represents permanent police evidence.
+        Permanent evidence includes content-addressable SHA256 objects,
+        finalized case media, documents, and permanent audio.
+        Temporary scratch files (e.g. in /tmp, temp/, audio/temp/) are not permanent.
+        """
+        if not uri:
+            return False
+        clean = uri.replace("\\", "/").lower()
+        if "/temp/" in clean or "/tmp/" in clean or "df_warmup" in clean:
+            return False
+        if "audio/permanent/" in clean or "/sha256/" in clean:
+            return True
+        if "/media/audio/" in clean or "/media/documents/" in clean or "/media/images/" in clean or "/media/videos/" in clean:
+            return True
+        if "storage/media/" in clean:
+            return True
+        return False
+
+    @classmethod
+    def delete_file(cls, uri: str, allow_permanent: bool = False) -> bool:
         """
         Deletes a file from GCS or local storage.
-        Returns True if successfully deleted or did not exist, False on error.
+        Under REM-17 (WORM Evidence Retention), deletion of permanent police evidence
+        is strictly prevented unless explicitly authorized (allow_permanent=True).
+        Temporary scratch files and intermediate audio artifacts are cleaned up safely.
         """
         if not uri:
             return True
+
+        # REM-17: WORM Retention Guard
+        if not allow_permanent and cls.is_permanent_evidence(uri):
+            logger.warning(
+                "[WORM RETENTION] Deletion blocked for permanent evidence artifact",
+                extra={"uri": uri}
+            )
+            return False
 
         # ── GCS Storage Deletion (Explicit gs:// URIs) ─────────────────────
         if uri.startswith("gs://"):

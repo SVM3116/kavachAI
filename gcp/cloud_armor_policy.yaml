@@ -1,0 +1,124 @@
+# ==============================================================================
+# Google Cloud Armor Security Policy Specification for Kavach AI (REM-16)
+# Target Service: Kavach AI Backend & Workstation (Karnataka State Police)
+# Enforcement: Google Cloud HTTP(S) Load Balancer & Serverless NEG
+# ==============================================================================
+
+name: kavachai-cloud-armor-policy
+description: Production WAF, Rate Limiting, and Threat Mitigation for Karnataka State Police Workstation
+
+adaptiveProtectionConfig:
+  layer7DdosDefenseConfig:
+    enable: true
+    ruleVisibility: STANDARD
+
+rules:
+  # ── 1. PRECONFIGURED WAF RULES (OWASP TOP 10) ────────────────────────────────
+
+  # SQL Injection Protection
+  - priority: 1000
+    description: "Block SQL injection attack patterns (OWASP Top 10)"
+    match:
+      expr:
+        expression: "evaluatePreconfiguredExpr('sqli-v33-stable')"
+    action: "deny(403)"
+
+  # Cross-Site Scripting (XSS) Protection
+  - priority: 1010
+    description: "Block Cross-Site Scripting (XSS) attack vectors"
+    match:
+      expr:
+        expression: "evaluatePreconfiguredExpr('xss-v33-stable')"
+    action: "deny(403)"
+
+  # Local File Inclusion (LFI) Protection
+  - priority: 1020
+    description: "Block Local File Inclusion traversal attacks"
+    match:
+      expr:
+        expression: "evaluatePreconfiguredExpr('lfi-v33-stable')"
+    action: "deny(403)"
+
+  # Remote File Inclusion (RFI) Protection
+  - priority: 1030
+    description: "Block Remote File Inclusion attacks"
+    match:
+      expr:
+        expression: "evaluatePreconfiguredExpr('rfi-v33-stable')"
+    action: "deny(403)"
+
+  # Remote Code Execution (RCE) Protection
+  - priority: 1040
+    description: "Block Remote Code Execution attempts"
+    match:
+      expr:
+        expression: "evaluatePreconfiguredExpr('rce-v33-stable')"
+    action: "deny(403)"
+
+  # Automated Security Scanner & Probe Detection
+  - priority: 1050
+    description: "Block automated exploit scanners and vulnerability probes"
+    match:
+      expr:
+        expression: "evaluatePreconfiguredExpr('scannerdetection-v33-stable')"
+    action: "deny(403)"
+
+  # Protocol Attack Protection (HTTP Desync, Request Smuggling)
+  - priority: 1060
+    description: "Block protocol attacks and malformed HTTP request smuggling"
+    match:
+      expr:
+        expression: "evaluatePreconfiguredExpr('protocolattack-v33-stable')"
+    action: "deny(403)"
+
+  # ── 2. RATE LIMITING POLICIES ────────────────────────────────────────────────
+
+  # Brute Force Mitigation: Authentication Endpoints (Login / Password Reset)
+  - priority: 2000
+    description: "Rate limit authentication endpoints to prevent credential stuffing"
+    match:
+      expr:
+        expression: "request.path.matches('^/api/auth/login') || request.path.matches('^/api/users/.*/reset-password')"
+    action: "throttle"
+    rateLimitOptions:
+      conformAction: "allow"
+      exceedAction: "deny(429)"
+      rateLimitThreshold:
+        count: 20
+        intervalSec: 60
+      enforceOnKey: "IP"
+
+  # General API Rate Limiting: Prevent DoS & Resource Exhaustion
+  - priority: 2010
+    description: "Rate limit general API routes to 120 requests per minute per IP"
+    match:
+      expr:
+        expression: "request.path.matches('^/api/.*')"
+    action: "throttle"
+    rateLimitOptions:
+      conformAction: "allow"
+      exceedAction: "deny(429)"
+      rateLimitThreshold:
+        count: 120
+        intervalSec: 60
+      enforceOnKey: "IP"
+
+  # ── 3. GEOLOCATION FILTERING ─────────────────────────────────────────────────
+
+  # Law Enforcement Boundary: Allow legitimate Indian IP address space
+  - priority: 3000
+    description: "Allow legitimate traffic originating within India (IN)"
+    match:
+      expr:
+        expression: "origin.region_code == 'IN'"
+    action: "allow"
+
+  # ── 4. DEFAULT RULE ──────────────────────────────────────────────────────────
+  - priority: 2147483647
+    description: "Default fallback rule (Deny foreign unauthenticated traffic or monitor)"
+    match:
+      versionedExpr: "SRC_IPS_V1"
+      config:
+        srcIpRanges:
+          - "*"
+    action: "deny(403)"

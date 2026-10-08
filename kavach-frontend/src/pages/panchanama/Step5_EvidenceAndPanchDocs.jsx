@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
+import { openAuthenticatedPdf } from '../../utils/audioUtils';
 import {
   FileCheck,
   FileText,
@@ -360,8 +361,8 @@ export const Step5_EvidenceAndPanchDocs = ({
     }
 
     if (targetId) {
-      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}?token=${encodeURIComponent(token || '')}&_t=${Date.now()}`;
-      window.open(pdfUrl, '_blank');
+      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}?_t=${Date.now()}`;
+      openAuthenticatedPdf(pdfUrl, `Panchanama_Notice_${targetId}_Panch${panchOrder}`);
     } else {
       // Direct live preview
       previewPdfDirect('notice', {
@@ -408,8 +409,8 @@ export const Step5_EvidenceAndPanchDocs = ({
     }
 
     if (targetId) {
-      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}?token=${encodeURIComponent(token || '')}&_t=${Date.now()}`;
-      window.open(pdfUrl, '_blank');
+      const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}?_t=${Date.now()}`;
+      openAuthenticatedPdf(pdfUrl, `Panchanama_Consent_${targetId}_Panch${panchOrder}`);
     } else {
       previewPdfDirect('consent', {
         police_station: docket.police_station_name,

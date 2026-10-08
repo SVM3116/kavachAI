@@ -16,7 +16,7 @@ import { API_BASE_URL } from '../../config';
 import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
-import { resolveAuthenticatedMediaUrl } from '../../utils/audioUtils';
+import { resolveAuthenticatedMediaUrl, openAuthenticatedPdf } from '../../utils/audioUtils';
 
 // ─── Statutory Panchanama Types Configuration (BNSS / BSA Canonical) ──────────
 const PANCHANAMA_TYPE_CONFIG = {
@@ -476,22 +476,22 @@ export const PanchanamaRegistryPage = () => {
   const handlePrintPdf = (id) => {
     const targetId = id || selectedRecord?.id;
     if (!targetId) return;
-    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/${targetId}${authToken ? `?token=${encodeURIComponent(authToken)}` : ''}`;
-    window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/${targetId}`;
+    openAuthenticatedPdf(pdfUrl, `Panchanama_${targetId}`);
   };
 
   const handlePrintNoticePdf = (id, panchOrder = 1) => {
     const targetId = id || selectedRecord?.id;
     if (!targetId) return;
-    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}${authToken ? `?token=${encodeURIComponent(authToken)}` : ''}`;
-    window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}`;
+    openAuthenticatedPdf(pdfUrl, `Panchanama_Notice_${targetId}_Panch${panchOrder}`);
   };
 
   const handlePrintConsentPdf = (id, panchOrder = 1) => {
     const targetId = id || selectedRecord?.id;
     if (!targetId) return;
-    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}${authToken ? `?token=${encodeURIComponent(authToken)}` : ''}`;
-    window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}`;
+    openAuthenticatedPdf(pdfUrl, `Panchanama_Consent_${targetId}_Panch${panchOrder}`);
   };
 
   const handleDeletePrompt = (r) => {

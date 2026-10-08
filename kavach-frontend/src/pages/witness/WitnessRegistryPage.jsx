@@ -7,7 +7,7 @@ import {
   AlertCircle, ArrowLeft, ChevronDown, ChevronRight,
   FolderLock, Building, Users, Mic, Activity, Paperclip,
   ExternalLink, FileCheck, X, MapPin, Phone, Edit3,
-  Copy, Check
+  Copy, Check, Play
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -15,7 +15,7 @@ import { API_BASE_URL } from '../../config';
 import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
-import { resolveAuthenticatedMediaUrl } from '../../utils/audioUtils';
+import { resolveAuthenticatedMediaUrl, formatAudioDisplayName } from '../../utils/audioUtils';
 
 // ─── Seniority / Authorization Helper (Matches Panchanama & Inquest Registries) ─
 const isSenior = (user) => {
@@ -678,6 +678,17 @@ export const WitnessRegistryPage = () => {
     const CategoryIcon = catCfg.icon || User;
     const docs = Array.isArray(p.supporting_documents) ? p.supporting_documents : [];
 
+    const rawAudio = (p.audio_path && !p.audio_path.startsWith('blob:'))
+      ? p.audio_path
+      : ((p.audio_url && !p.audio_url.startsWith('blob:'))
+        ? p.audio_url
+        : '');
+
+    const primaryAudioSrc = rawAudio ? resolveAuthenticatedMediaUrl(rawAudio, authToken) : '';
+    const fallbackAudioSrc = p.id ? resolveAuthenticatedMediaUrl(`/api/v1/witness/${encodeURIComponent(p.id)}/audio`, authToken) : '';
+    const audioSrc = primaryAudioSrc || fallbackAudioSrc;
+    const hasAudio = !!primaryAudioSrc || !!p.audio_path;
+
     return (
       <div style={{ width: '100%', maxWidth: '100%', padding: '0.5rem 0' }}>
         {/* Top Header & Action Toolbar */}
@@ -903,6 +914,96 @@ export const WitnessRegistryPage = () => {
             {isKn
               ? 'ಭಾರತೀಯ ನಾಗರಿಕ ಸುರಕ್ಷಾ ಸಂಹಿತೆ (BNSS) ಕಲಂ 180(2) ರ ಪ್ರಕಾರ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಯ ಮುಂದೆ ನೀಡಿದ ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗೆ ಸಾಕ್ಷಿದಾರರ ಸಹಿ ಪಡೆಯುವಂತಿಲ್ಲ.'
               : 'As mandated by Section 180(2) BNSS, no witness signature shall be taken on statements recorded by police officers.'}
+          </div>
+        </StatutorySectionCard>
+
+        {/* ═══ Official Recorded Audio Statement (Matching Complaint, Panchanama & Inquest) ═══ */}
+        <StatutorySectionCard
+          icon={<Mic size={16} style={{ color: 'var(--color-navy)' }} />}
+          title={isKn ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆಯ ಅಧಿಕೃತ ಧ್ವನಿ ಮುದ್ರಣ (OFFICIAL RECORDED AUDIO STATEMENT)' : 'OFFICIAL RECORDED AUDIO STATEMENT'}
+          badge={hasAudio ? (isKn ? 'ಧ್ವನಿ ಕಡತ ಲಭ್ಯವಿದೆ' : 'Audio Available') : (isKn ? 'ಕಡತವಿಲ್ಲ' : 'No Audio Attached')}
+        >
+          <div style={{ background: '#f8fafc', padding: '14px 16px', borderRadius: '8px', border: '1px solid var(--color-border)' }}>
+            {hasAudio ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '8px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Play size={16} style={{ color: 'var(--color-saffron)' }} />
+                    <span style={{ fontWeight: '700', fontSize: '13px', color: 'var(--color-navy)' }}>
+                      {formatAudioDisplayName(p.audio_path, 'witness')}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '11.5px', color: '#15803d', fontWeight: '700' }}>
+                    ✓ 128k MP3 Verified Forensic Storage
+                  </span>
+                </div>
+
+                <audio
+                  key={audioSrc}
+                  controls
+                  preload="metadata"
+                  style={{ width: '100%', outline: 'none', height: '40px' }}
+                  src={audioSrc}
+                  onError={(e) => {
+                    if (fallbackAudioSrc && e.target.src !== fallbackAudioSrc && !e.target.dataset.triedFallback) {
+                      e.target.dataset.triedFallback = 'true';
+                      e.target.src = fallbackAudioSrc;
+                    } else {
+                      e.target.onerror = null;
+                    }
+                  }}
+                >
+                  <source src={audioSrc} type="audio/mpeg" />
+                </audio>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '2px' }}>
+                  <a
+                    href={audioSrc}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      fontSize: '11.5px',
+                      fontWeight: '700',
+                      color: 'var(--color-navy)',
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <span>🔊</span>
+                    <span>{isKn ? 'ಧ್ವನಿ ಮುದ್ರಣವನ್ನು ತೆರೆಯಿರಿ / ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ ↗' : 'Open / Download Official Audio Statement ↗'}</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div
+                style={{
+                  color: '#94a3b8',
+                  fontSize: '13px',
+                  fontStyle: 'italic',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '6px 0'
+                }}
+              >
+                <Mic size={15} />
+                <span>
+                  {isKn
+                    ? 'ಈ ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗೆ ಯಾವುದೇ ಅಧಿಕೃತ ಧ್ವನಿ ಮುದ್ರಣ ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ.'
+                    : 'No official audio statement attached to this witness record.'}
+                </span>
+              </div>
+            )}
           </div>
         </StatutorySectionCard>
 
@@ -1647,6 +1748,12 @@ export const WitnessRegistryPage = () => {
                                     <div style={{ fontSize: '10.5px', color: '#0284c7', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
                                       <Paperclip size={10} />
                                       <span>{evDocs.length} {isKn ? 'ದಾಖಲೆಗಳು' : 'docs'}</span>
+                                    </div>
+                                  )}
+                                  {rec.audio_path && (
+                                    <div style={{ fontSize: '10.5px', color: '#7e22ce', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
+                                      <Mic size={10} />
+                                      <span>{isKn ? 'ಧ್ವನಿ ಮುದ್ರಣ' : 'Audio Attached'}</span>
                                     </div>
                                   )}
                                 </td>

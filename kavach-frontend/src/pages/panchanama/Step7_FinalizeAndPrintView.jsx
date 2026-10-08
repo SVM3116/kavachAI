@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '../../config';
 import { fmtIST } from '../../utils/istTime';
+import { openAuthenticatedPdf } from '../../utils/audioUtils';
 
 export const Step7_FinalizeAndPrintView = ({
   panchanamaId,
@@ -63,25 +64,22 @@ export const Step7_FinalizeAndPrintView = ({
   const handlePrintPdf = () => {
     const targetId = panchanamaId || panchanamaRecord?.id;
     if (!targetId) return;
-    const token = localStorage.getItem('kavach_token');
-    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/${targetId}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    window.open(pdfUrl, '_blank');
+    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/${targetId}`;
+    openAuthenticatedPdf(pdfUrl, `Panchanama_${targetId}`);
   };
 
   const handlePrintNotice = (panchOrder) => {
     const targetId = panchanamaId || panchanamaRecord?.id;
     if (!targetId) return;
-    const token = localStorage.getItem('kavach_token');
-    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    window.open(pdfUrl, '_blank');
+    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/notice/${targetId}/${panchOrder}`;
+    openAuthenticatedPdf(pdfUrl, `Panchanama_Notice_${targetId}_Panch${panchOrder}`);
   };
 
   const handlePrintConsent = (panchOrder) => {
     const targetId = panchanamaId || panchanamaRecord?.id;
     if (!targetId) return;
-    const token = localStorage.getItem('kavach_token');
-    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    window.open(pdfUrl, '_blank');
+    const pdfUrl = `${API_BASE_URL}/api/v1/panchanama/pdf/consent/${targetId}/${panchOrder}`;
+    openAuthenticatedPdf(pdfUrl, `Panchanama_Consent_${targetId}_Panch${panchOrder}`);
   };
 
   const handleRegisterNew = () => {

@@ -12,6 +12,7 @@ import axios from 'axios';
 import { useComplaints } from '../../context/ComplaintContext';
 import { PoliceWorkstationLoading } from '../common/PoliceWorkstationLoading';
 import { PoliceModal } from '../common/PoliceModal';
+import { openAuthenticatedPdf } from '../../utils/audioUtils';
 
 export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }) => {
   const { language } = useLanguage();
@@ -148,9 +149,8 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         });
         return;
       }
-      const authToken = localStorage.getItem('kavach_token');
-      const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(refToUse)}/letter-pdf?token=${encodeURIComponent(authToken)}`;
-      window.open(pdfUrl, '_blank');
+      const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(refToUse)}/letter-pdf`;
+      openAuthenticatedPdf(pdfUrl, `Complaint_Letter_${refToUse}`);
     } catch (err) {
       console.error("PDF letter failed:", err);
       setAlertModalConfig({
@@ -174,9 +174,8 @@ export const RegistrationDraftView = ({ onBack, regDetails, onReset, audioFile }
         });
         return;
       }
-      const authToken = localStorage.getItem('kavach_token');
-      const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(refToUse)}/registration-pdf?token=${encodeURIComponent(authToken)}`;
-      window.open(pdfUrl, '_blank');
+      const pdfUrl = `${API_BASE_URL}/api/cases/${encodeURIComponent(refToUse)}/registration-pdf`;
+      openAuthenticatedPdf(pdfUrl, `FIR_Registration_${refToUse}`);
     } catch (err) {
       console.error("PDF registration failed:", err);
       setAlertModalConfig({

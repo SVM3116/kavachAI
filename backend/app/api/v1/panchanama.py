@@ -31,7 +31,9 @@ from app.models.panchanama_models import Panchanama, PanchanamaPanch
 from app.core.station_isolation import (
     resolve_user_station_context,
     build_station_query_filter,
-    verify_record_station_access
+    verify_record_station_access,
+    register_media_station_file,
+    verify_media_file_station_access
 )
 from app.api.v1.auth_cases import resolve_receiving_officer_id
 from services.panchanama_service import (
@@ -63,13 +65,16 @@ STORAGE_PANCHANAMA_DIR = os.path.join(settings.UPLOAD_DIR, "panchanama")
 os.makedirs(STORAGE_PANCHANAMA_DIR, exist_ok=True)
 
 # ── Auth Helper ───────────────────────────────────────────────────────────────
-def get_current_user(request: Request) -> Optional[dict]:
+def get_current_user(request: Request, allow_query_token: bool = True) -> Optional[dict]:
     auth_header = request.headers.get("Authorization")
     token = None
     if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.split(" ")[1]
-    else:
-        token = request.query_params.get("token") or request.cookies.get("kavach_token") or request.cookies.get("token")
+        token = auth_header.split(" ")[1].strip()
+    elif request.cookies.get("kavach_token") or request.cookies.get("token"):
+        token = request.cookies.get("kavach_token") or request.cookies.get("token")
+    elif allow_query_token:
+        # Permitted for HTML5 <audio>, <img>, and media streaming elements
+        token = request.query_params.get("token") or request.query_params.get("access_token")
 
     if not token:
         return None
@@ -306,6 +311,21 @@ async def upload_panchanama_media(
 
     logger.info(f"Panchanama media saved: {local_path} (Hash: {sha256_hash[:16]}...)")
 
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import register_media_station_file
+    if user:
+        st_id = user.get("station_id") or user.get("stationId")
+        st_code = user.get("stationCode") or user.get("station_code")
+        u_id = user.get("id") or user.get("user_id") or user.get("sub")
+        async with AsyncSessionLocal() as session:
+            await register_media_station_file(
+                file_identifier=safe_filename,
+                session=session,
+                station_id=st_id,
+                station_code=st_code,
+                uploader_id=u_id
+            )
+
     return {
         "file_path": local_path,
         "filename": safe_filename,
@@ -362,6 +382,28 @@ async def preprocess_panchanama_audio(
             ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
             _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
 
+            from app.core.database import AsyncSessionLocal
+            from app.core.station_isolation import register_media_station_file
+            if user:
+                st_id = user.get("station_id") or user.get("stationId")
+                st_code = user.get("stationCode") or user.get("station_code")
+                u_id = user.get("id") or user.get("user_id") or user.get("sub")
+                async with AsyncSessionLocal() as session:
+                    await register_media_station_file(
+                        file_identifier=wav_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
+                    await register_media_station_file(
+                        file_identifier=mp3_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
+
             wav_proxy = f"/api/v1/panchanama/audio/{wav_filename}"
             mp3_proxy = f"/api/v1/panchanama/audio/{mp3_filename}" if os.path.exists(mp3_local) else wav_proxy
 
@@ -384,6 +426,21 @@ async def preprocess_panchanama_audio(
 
             if ffmpeg_res.returncode != 0 or not os.path.exists(mp3_local) or os.path.getsize(mp3_local) < 100:
                 shutil.copy2(temp_path, mp3_local)
+
+            from app.core.database import AsyncSessionLocal
+            from app.core.station_isolation import register_media_station_file
+            if user:
+                st_id = user.get("station_id") or user.get("stationId")
+                st_code = user.get("stationCode") or user.get("station_code")
+                u_id = user.get("id") or user.get("user_id") or user.get("sub")
+                async with AsyncSessionLocal() as session:
+                    await register_media_station_file(
+                        file_identifier=mp3_filename,
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
 
             mp3_proxy = f"/api/v1/panchanama/audio/{mp3_filename}"
             return {
@@ -423,6 +480,16 @@ async def stream_panchanama_audio(filename: str, request: Request):
         raise HTTPException(status_code=400, detail="Invalid audio file extension")
 
     media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
+
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import verify_media_file_station_access
+    async with AsyncSessionLocal() as session:
+        has_access = await verify_media_file_station_access(user, safe_filename, session)
+        if not has_access:
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Cross-station panchanama audio access is strictly forbidden."
+            )
 
     candidate_paths = [
         os.path.join(STORAGE_PANCHANAMA_DIR, safe_filename),
@@ -580,6 +647,21 @@ async def transcribe_panchanama_audio(
             detail="No valid audio file or path provided for transcription."
         )
 
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import register_media_station_file
+    if user and target_path:
+        st_id = user.get("station_id") or user.get("stationId")
+        st_code = user.get("stationCode") or user.get("station_code")
+        u_id = user.get("id") or user.get("user_id") or user.get("userId")
+        async with AsyncSessionLocal() as session:
+            await register_media_station_file(
+                file_identifier=os.path.basename(target_path),
+                session=session,
+                station_id=st_id,
+                station_code=st_code,
+                uploader_id=u_id
+            )
+
     api_key = os.getenv("GEMINI_API_KEY", "")
     chosen_model = model_name or "gemini-3.5-flash"
     if not chosen_model or "gemini" not in chosen_model:
@@ -630,7 +712,7 @@ async def transcribe_panchanama_audio(
         }
     except Exception as e:
         logger.error(f"Panchanama transcription error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Panchanama audio transcription temporarily unavailable. Please retry.")
     finally:
         if should_cleanup and temp_path and os.path.exists(temp_path):
             try:
@@ -672,8 +754,8 @@ async def generate_draft_endpoint(request: Request, payload: GenerateDraftReques
         )
         return {"status": "success", "draft": draft}
     except Exception as e:
-        logger.error(f"Error generating panchanama draft: {e}")
-        raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
+        logger.error(f"Error generating panchanama draft: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Panchanama draft generation temporarily unavailable. Please retry.")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -694,8 +776,8 @@ async def extract_panchanama(request: Request, payload: ExtractRequest):
         )
         return {"status": "success", "data": result}
     except Exception as e:
-        logger.error(f"Panchanama Tri-Input extraction error: {e}")
-        raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
+        logger.error(f"Panchanama Tri-Input extraction error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Panchanama structured extraction temporarily unavailable. Please retry.")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -711,31 +793,42 @@ async def panchanama_upload_evidence_file(
     Saves an evidence file to disk (/storage/media/) immediately on selection
     and returns its permanent storage URI, category, size, and SHA-256 hash.
     """
-    try:
-        ef_bytes = await file.read()
-        if not ef_bytes:
-            raise HTTPException(status_code=400, detail="Empty file bytes.")
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to upload panchanama evidence")
 
-        fname = file.filename or "uploaded_evidence.bin"
-        ext = os.path.splitext(fname)[1].lstrip(".").lower() or "bin"
+    from app.core.evidence_validator import read_and_validate_evidence_upload
+    ef_bytes, fname, ext, detected_subfolder = await read_and_validate_evidence_upload(file)
 
-        subfolder = "documents"
-        if ext in ["jpg", "jpeg", "png", "webp", "gif", "bmp"]:
-            subfolder = "images"
-        elif ext in ["mp4", "mkv", "avi", "mov", "webm"]:
-            subfolder = "videos"
-        elif ext in ["mp3", "wav", "m4a", "aac", "ogg", "flac"]:
-            subfolder = "audio"
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import (
+        resolve_user_station_context,
+        register_media_station_file
+    )
 
-        cat = category or subfolder
-        saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
+    async with AsyncSessionLocal() as session:
+        user_st = await resolve_user_station_context(user, session)
+        if not user_st.get("station_id") and not user_st.get("is_statewide"):
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Unassigned officers cannot upload evidence."
+            )
 
+        cat = category or detected_subfolder
+        saved_uri = StorageManager.save_file(ef_bytes, subfolder=detected_subfolder, extension=ext)
         if not saved_uri:
             raise HTTPException(status_code=500, detail="Failed to write file to disk storage.")
 
-        sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
         safe_name = os.path.basename(saved_uri)
 
+        # Register file with station registry (REM-10)
+        await register_media_station_file(
+            session=session,
+            file_identifier=safe_name,
+            station_id=user_st.get("station_id")
+        )
+
+        sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
         file_info = {
             "name": fname,
             "filename": fname,
@@ -745,7 +838,7 @@ async def panchanama_upload_evidence_file(
             "uri": saved_uri,
             "url": f"/api/v1/panchanama/evidence/{safe_name}",
             "category": cat,
-            "type": subfolder,
+            "type": detected_subfolder,
             "size": len(ef_bytes),
             "sha256_hash": sha256_hash,
             "sha256": sha256_hash
@@ -755,9 +848,6 @@ async def panchanama_upload_evidence_file(
             "status": "success",
             "file": file_info
         }
-    except Exception as e:
-        logger.error("Error in panchanama_upload_evidence_file", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -774,6 +864,16 @@ async def serve_panchanama_evidence(filename: str, request: Request):
         raise HTTPException(status_code=401, detail="Authentication required to access panchanama evidence")
 
     from app.api.v1.media import sanitize_and_resolve_media_path, get_media_mime_type
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import verify_media_file_station_access
+    async with AsyncSessionLocal() as session:
+        has_access = await verify_media_file_station_access(user, filename, session)
+        if not has_access:
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Cross-station panchanama evidence access is strictly forbidden."
+            )
+
     local_path = sanitize_and_resolve_media_path(filename)
     if local_path and os.path.exists(local_path):
         media_type = get_media_mime_type(local_path)
@@ -824,8 +924,8 @@ async def api_generate_companion_docs(request: Request, payload: Dict[str, Any])
         )
         return {"status": "success", "companion_docs": companion}
     except Exception as e:
-        logger.error(f"Companion docs generation failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate companion documents: {str(e)}")
+        logger.error(f"Companion docs generation failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to generate companion documents. Please retry.")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1132,6 +1232,19 @@ async def save_panchanama_draft(request: Request):
             t_data["audio_url"] = panchanama.audio_path
         elif t_data.get("audio_url") and str(t_data["audio_url"]).startswith("blob:"):
             t_data.pop("audio_url", None)
+
+        if panchanama.audio_path and not str(panchanama.audio_path).startswith("blob:"):
+            st_id = user.get("station_id") or user.get("stationId") if user else None
+            st_code = user.get("stationCode") or user.get("station_code") if user else None
+            u_id = user.get("id") or user.get("user_id") or user.get("userId") if user else None
+            await register_media_station_file(
+                file_identifier=os.path.basename(panchanama.audio_path),
+                session=session,
+                station_id=st_id,
+                station_code=st_code,
+                uploader_id=u_id,
+                case_ref_no=panchanama.case_ref_no
+            )
 
         panchanama.type_specific_data = t_data
 
@@ -1618,7 +1731,8 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
             async with httpx.AsyncClient(timeout=60.0) as client:
                 resp = await client.post(target_pdf_url, json=pdf_payload, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY})
                 if resp.status_code != 200:
-                    raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+                    logger.error(f"PDF service returned error: {resp.status_code} - {resp.text}")
+                    raise HTTPException(status_code=502, detail="PDF rendering microservice temporarily unavailable. Please retry.")
 
                 import io
                 return StreamingResponse(
@@ -1647,7 +1761,8 @@ async def preview_panch_notice_pdf(request: Request, payload: Dict[str, Any]):
         async with httpx.AsyncClient(timeout=60.0) as client:
             resp = await client.post(target_pdf_url, json=pdf_payload, headers={"X-Internal-Key": settings.PDF_INTERNAL_KEY})
             if resp.status_code != 200:
-                raise HTTPException(status_code=502, detail=f"PDF service error: {resp.text}")
+                logger.error(f"PDF service returned error: {resp.status_code} - {resp.text}")
+                raise HTTPException(status_code=502, detail="PDF rendering microservice temporarily unavailable. Please retry.")
 
             import io
             return StreamingResponse(

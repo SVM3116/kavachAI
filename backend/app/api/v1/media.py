@@ -38,13 +38,13 @@ def get_authenticated_user_for_media(request: Request) -> Optional[dict]:
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1].strip()
 
-    # 2. Query Parameter
-    if not token:
-        token = request.query_params.get("token")
-
-    # 3. Cookies
+    # 2. Cookies (Automatic browser session fallback)
     if not token:
         token = request.cookies.get("kavach_token") or request.cookies.get("token")
+
+    # 3. Query parameter for HTML <audio>, <img>, <video>, <iframe> streaming
+    if not token:
+        token = request.query_params.get("token") or request.query_params.get("access_token")
 
     if not token:
         return None
@@ -168,7 +168,7 @@ def sanitize_and_resolve_media_path(file_path: str) -> Optional[str]:
 # ── Unified Authenticated Media Streaming Handler ────────────────────────────
 async def _stream_media_core(request: Request, file_path: str):
     """
-    Enforces authentication and securely streams the media file with HTTP Range support.
+    Enforces authentication and strict station-scoping (REM-10) before streaming media files.
     """
     user = get_authenticated_user_for_media(request)
     if not user:
@@ -177,13 +177,61 @@ async def _stream_media_core(request: Request, file_path: str):
             detail="Authentication required to stream media evidence. Provide Bearer token or ?token= query parameter."
         )
 
-    # 1. Check local disk storage
+    # 1. Resolve physical media availability first (safe failure if missing)
     local_path = sanitize_and_resolve_media_path(file_path)
-    if local_path and os.path.exists(local_path):
+    file_exists = local_path and os.path.exists(local_path)
+    gcs_exists = False
+    gcs_blob_cand = None
+
+    if not file_exists and settings.GCS_BUCKET_NAME:
+        try:
+            from google.cloud import storage as gcs_storage
+            gcs_client = gcs_storage.Client()
+            bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
+            clean_rel = file_path.lstrip("/\\")
+            fname = os.path.basename(clean_rel)
+            base_no_ext, current_ext = os.path.splitext(fname)
+            alt_ext = ".mp3" if current_ext.lower() == ".wav" else (".wav" if current_ext.lower() == ".mp3" else current_ext)
+            alt_filename = f"{base_no_ext}{alt_ext}"
+            sha_prefix = base_no_ext[:2] if len(base_no_ext) >= 2 else ""
+
+            gcs_candidates = [
+                clean_rel, f"media/{clean_rel}",
+                f"audio/permanent/{fname}", f"audio/permanent/{alt_filename}",
+                f"audio/temp/{fname}", f"audio/temp/{alt_filename}",
+                f"media/audio/sha256/{sha_prefix}/{fname}", f"media/audio/sha256/{sha_prefix}/{alt_filename}",
+                f"media/documents/sha256/{sha_prefix}/{fname}", f"media/images/sha256/{sha_prefix}/{fname}",
+                f"media/videos/sha256/{sha_prefix}/{fname}", f"media/audio/{fname}", f"media/audio/{alt_filename}",
+            ]
+            for cand in gcs_candidates:
+                blob = bucket.blob(cand)
+                if blob.exists():
+                    gcs_exists = True
+                    gcs_blob_cand = blob
+                    break
+        except Exception as e:
+            logger.debug(f"GCS existence probe failed: {e}")
+
+    if not file_exists and not gcs_exists:
+        raise HTTPException(status_code=404, detail=f"Media evidence file not found: {file_path}")
+
+    # 2. Strict Station-Tenancy Enforcement (REM-10)
+    from app.core.database import AsyncSessionLocal
+    from app.core.station_isolation import verify_media_file_station_access
+    async with AsyncSessionLocal() as session:
+        has_access = await verify_media_file_station_access(user, file_path, session)
+        if not has_access:
+            raise HTTPException(
+                status_code=403,
+                detail="Permission Denied: Cross-station media evidence access is strictly forbidden."
+            )
+
+    # 3. Stream from Local Disk
+    if file_exists:
         media_type = get_media_mime_type(local_path)
         file_name = os.path.basename(local_path)
         logger.info(
-            f"Serving authenticated media: {file_name} (User: {user.get('kgidNumber') or user.get('name')})"
+            f"Serving authenticated station-scoped media: {file_name} (User: {user.get('kgidNumber') or user.get('name')})"
         )
         return FileResponse(
             local_path,
@@ -195,61 +243,24 @@ async def _stream_media_core(request: Request, file_path: str):
             }
         )
 
-    # 2. Check Google Cloud Storage (Production GCS)
-    if settings.GCS_BUCKET_NAME:
+    # 4. Stream from Google Cloud Storage (Production GCS)
+    if gcs_exists and gcs_blob_cand:
         try:
-            from google.cloud import storage as gcs_storage
-            try:
-                from google.api_core.exceptions import NotFound as GCSNotFound
-            except ImportError:
-                GCSNotFound = Exception
-
-            gcs_client = gcs_storage.Client()
-            bucket = gcs_client.bucket(settings.GCS_BUCKET_NAME)
-
-            clean_rel = file_path.lstrip("/\\")
-            fname = os.path.basename(clean_rel)
-            base_no_ext, current_ext = os.path.splitext(fname)
-            alt_ext = ".mp3" if current_ext.lower() == ".wav" else (".wav" if current_ext.lower() == ".mp3" else current_ext)
-            alt_filename = f"{base_no_ext}{alt_ext}"
-            sha_prefix = base_no_ext[:2] if len(base_no_ext) >= 2 else ""
-
-            gcs_candidates = [
-                clean_rel,
-                f"media/{clean_rel}",
-                f"audio/permanent/{fname}",
-                f"audio/permanent/{alt_filename}",
-                f"audio/temp/{fname}",
-                f"audio/temp/{alt_filename}",
-                f"media/audio/sha256/{sha_prefix}/{fname}",
-                f"media/audio/sha256/{sha_prefix}/{alt_filename}",
-                f"media/documents/sha256/{sha_prefix}/{fname}",
-                f"media/images/sha256/{sha_prefix}/{fname}",
-                f"media/videos/sha256/{sha_prefix}/{fname}",
-                f"media/audio/{fname}",
-                f"media/audio/{alt_filename}",
-            ]
-
-            for cand in gcs_candidates:
-                blob = bucket.blob(cand)
-                try:
-                    data = blob.download_as_bytes()
-                    media_type = get_media_mime_type(cand)
-                    logger.info(f"Serving authenticated media from GCS: {cand}")
-                    return StreamingResponse(
-                        io.BytesIO(data),
-                        media_type=media_type,
-                        headers={
-                            "Content-Disposition": f'inline; filename="{os.path.basename(cand)}"',
-                            "Content-Length": str(len(data)),
-                            "Accept-Ranges": "bytes",
-                            "Cache-Control": "private, max-age=3600"
-                        }
-                    )
-                except GCSNotFound:
-                    continue
+            data = gcs_blob_cand.download_as_bytes()
+            media_type = get_media_mime_type(gcs_blob_cand.name)
+            return StreamingResponse(
+                io.BytesIO(data),
+                media_type=media_type,
+                headers={
+                    "Content-Disposition": f'inline; filename="{os.path.basename(gcs_blob_cand.name)}"',
+                    "Content-Length": str(len(data)),
+                    "Accept-Ranges": "bytes",
+                    "Cache-Control": "private, max-age=3600"
+                }
+            )
         except Exception as gcs_err:
-            logger.warning(f"GCS media lookup error: {gcs_err}")
+            logger.warning(f"GCS media streaming error: {gcs_err}")
+            raise HTTPException(status_code=500, detail="Failed to stream cloud media.")
 
     raise HTTPException(status_code=404, detail=f"Media evidence file not found: {file_path}")
 
@@ -281,11 +292,47 @@ async def get_cases_evidence(request: Request, file_path: str):
     return await _stream_media_core(request, file_path)
 
 
+@router.get("/cases/evidence/{file_path:path}")
+async def get_cases_evidence_alias(request: Request, file_path: str):
+    return await _stream_media_core(request, file_path)
+
+
 @router.get("/api/v1/complaint/evidence/{file_path:path}")
 async def get_complaint_evidence(request: Request, file_path: str):
+    return await _stream_media_core(request, file_path)
+
+
+@router.get("/complaint/evidence/{file_path:path}")
+async def get_complaint_evidence_alias(request: Request, file_path: str):
     return await _stream_media_core(request, file_path)
 
 
 @router.get("/api/v1/panchanama/evidence/{file_path:path}")
 async def get_panchanama_evidence(request: Request, file_path: str):
     return await _stream_media_core(request, file_path)
+
+
+@router.get("/panchanama/evidence/{file_path:path}")
+async def get_panchanama_evidence_alias(request: Request, file_path: str):
+    return await _stream_media_core(request, file_path)
+
+
+@router.get("/api/v1/inquest/evidence/{file_path:path}")
+async def get_inquest_evidence(request: Request, file_path: str):
+    return await _stream_media_core(request, file_path)
+
+
+@router.get("/inquest/evidence/{file_path:path}")
+async def get_inquest_evidence_alias(request: Request, file_path: str):
+    return await _stream_media_core(request, file_path)
+
+
+@router.get("/api/v1/witness/evidence/{file_path:path}")
+async def get_witness_evidence(request: Request, file_path: str):
+    return await _stream_media_core(request, file_path)
+
+
+@router.get("/witness/evidence/{file_path:path}")
+async def get_witness_evidence_alias(request: Request, file_path: str):
+    return await _stream_media_core(request, file_path)
+

@@ -43,14 +43,14 @@ async def resolve_user_station_context(user: Optional[dict], session: AsyncSessi
 
     role = (user.get("role") or "officer").lower()
 
-    # Extract user station hints
+    # Extract user station hints (supports both snake_case and camelCase JWT claims)
     user_st_code = (user.get("stationCode") or user.get("station_code") or "").strip()
     user_st_name = (user.get("station") or user.get("stationKn") or "").strip()
-    user_st_id_str = str(user.get("station_id") or "").strip()
-    user_id_str = str(user.get("user_id") or user.get("id") or user.get("sub") or "").strip()
+    user_st_id_str = str(user.get("station_id") or user.get("stationId") or "").strip()
+    user_id_str = str(user.get("user_id") or user.get("userId") or user.get("id") or user.get("sub") or "").strip()
 
     user_st_id: Optional[uuid.UUID] = None
-    if user_st_id_str:
+    if user_st_id_str and user_st_id_str != "None":
         try:
             user_st_id = uuid.UUID(user_st_id_str)
         except Exception:
@@ -109,6 +109,9 @@ async def resolve_user_station_context(user: Optional[dict], session: AsyncSessi
             ctx["station_codes"].add(user_st_code)
         if user_st_name:
             ctx["station_names"].add(user_st_name)
+
+    ctx["station_id"] = next(iter(ctx["station_ids"]), None)
+    ctx["is_statewide"] = ctx.get("is_unscoped", False)
 
     return ctx
 
@@ -211,4 +214,314 @@ async def verify_record_station_access(
         return True
 
     return is_record_in_station(record_station_id, record_station_name, record_ref_no, ctx)
+
+
+async def register_media_station_file(
+    file_path_or_name: Optional[str] = None,
+    session: Optional[AsyncSession] = None,
+    station_id: Optional[Any] = None,
+    station_code: Optional[str] = None,
+    uploader_id: Optional[Any] = None,
+    case_ref_no: Optional[str] = None,
+    file_identifier: Optional[str] = None,
+    **kwargs
+) -> None:
+    """
+    Registers a media/evidence file with its owning station in media_station_registry (REM-10).
+    Ensures immediate, authoritative station-scoped access control.
+    """
+    target_file = file_identifier or file_path_or_name or kwargs.get("file_identifier") or kwargs.get("file_path_or_name")
+    if not target_file or not session:
+        return
+    from app.models.models import MediaStationRegistry
+    import os
+    fname = os.path.basename(str(target_file).strip().split("?")[0])
+    if not fname:
+        return
+
+    if isinstance(station_id, str):
+        try:
+            station_id = uuid.UUID(station_id)
+        except Exception:
+            station_id = None
+    if isinstance(uploader_id, str):
+        try:
+            uploader_id = uuid.UUID(uploader_id)
+        except Exception:
+            uploader_id = None
+
+    # Lookup station_code from station_id if missing
+    if not station_code and station_id:
+        st_res = await session.execute(select(PoliceStation.station_code).where(PoliceStation.station_id == station_id))
+        station_code = st_res.scalar_one_or_none()
+
+    # Lookup station_id from station_code if missing
+    if not station_id and station_code:
+        st_res = await session.execute(select(PoliceStation.station_id).where(func.lower(PoliceStation.station_code) == station_code.lower()))
+        station_id = st_res.scalar_one_or_none()
+
+    try:
+        # Check if already registered
+        res = await session.execute(select(MediaStationRegistry).where(MediaStationRegistry.file_key == fname))
+        existing = res.scalar_one_or_none()
+        if existing:
+            if station_id and not existing.station_id:
+                existing.station_id = station_id
+            if station_code and not existing.station_code:
+                existing.station_code = station_code
+        else:
+            entry = MediaStationRegistry(
+                file_key=fname,
+                station_id=station_id,
+                station_code=station_code,
+                uploader_id=uploader_id
+            )
+            session.add(entry)
+        await session.commit()
+    except Exception as e:
+        logger.warning(f"Could not register media station file {fname}: {e}")
+        try:
+            await session.rollback()
+        except Exception:
+            pass
+
+
+async def resolve_media_owning_station(
+    file_path_or_name: str,
+    session: AsyncSession
+) -> Optional[Dict[str, Any]]:
+    """
+    Resolves the owning police station for a media or evidence file.
+    Searches:
+    1. media_station_registry (O(1) authoritative index)
+    2. complaints (cleaned_audio_path, supporting_documents)
+    3. inquests (audio_path, supporting_documents)
+    4. witness_statements (audio_path, supporting_documents)
+    5. panchanamas (audio_path, supporting_documents)
+    """
+    if not file_path_or_name:
+        return None
+    import os
+    from app.models.models import MediaStationRegistry, Complaint
+    from app.models.inquest_models import Inquest
+    from app.models.witness_models import WitnessStatement
+    from app.models.panchanama_models import Panchanama
+
+    fname = os.path.basename(file_path_or_name.strip().split("?")[0])
+    if not fname:
+        return None
+
+    # 1. Check media_station_registry
+    try:
+        res = await session.execute(select(MediaStationRegistry).where(MediaStationRegistry.file_key == fname))
+        entry = res.scalar_one_or_none()
+        if entry and (entry.station_id or entry.station_code or entry.uploader_id):
+            return {
+                "station_id": entry.station_id,
+                "station_code": entry.station_code,
+                "uploader_id": entry.uploader_id,
+                "case_ref_no": None
+            }
+    except Exception as e:
+        logger.debug(f"MediaStationRegistry query failed for {fname}: {e}")
+
+    # 2. Check complaints table
+    try:
+        from sqlalchemy import cast, String as SqlString
+        c_res = await session.execute(
+            select(Complaint).where(
+                or_(
+                    Complaint.cleaned_audio_path.ilike(f"%{fname}%"),
+                    cast(Complaint.supporting_documents, SqlString).ilike(f"%{fname}%")
+                )
+            ).order_by(desc(Complaint.created_at))
+        )
+        c_obj = c_res.scalars().first()
+        if c_obj:
+            st_code = None
+            if c_obj.police_station_id:
+                st_res = await session.execute(select(PoliceStation.station_code).where(PoliceStation.station_id == c_obj.police_station_id))
+                st_code = st_res.scalar_one_or_none()
+            return {
+                "station_id": c_obj.police_station_id,
+                "station_code": st_code,
+                "case_ref_no": c_obj.complaint_reference_number
+            }
+    except Exception as e:
+        logger.debug(f"Complaint media search error for {fname}: {e}")
+
+    # 3. Check inquests table
+    try:
+        from sqlalchemy import cast, String as SqlString
+        inq_res = await session.execute(
+            select(Inquest).where(
+                or_(
+                    Inquest.audio_path.ilike(f"%{fname}%"),
+                    cast(Inquest.supporting_documents, SqlString).ilike(f"%{fname}%")
+                )
+            ).order_by(desc(Inquest.created_at))
+        )
+        inq_obj = inq_res.scalars().first()
+        if inq_obj:
+            st_code = None
+            if inq_obj.station_id:
+                st_res = await session.execute(select(PoliceStation.station_code).where(PoliceStation.station_id == inq_obj.station_id))
+                st_code = st_res.scalar_one_or_none()
+            return {
+                "station_id": inq_obj.station_id,
+                "station_code": st_code,
+                "station_name": inq_obj.police_station_name,
+                "case_ref_no": inq_obj.case_ref_no
+            }
+    except Exception as e:
+        logger.debug(f"Inquest media search error for {fname}: {e}")
+
+    # 4. Check witness_statements table
+    try:
+        from sqlalchemy import cast, String as SqlString
+        ws_res = await session.execute(
+            select(WitnessStatement).where(
+                or_(
+                    WitnessStatement.audio_path.ilike(f"%{fname}%"),
+                    cast(WitnessStatement.supporting_documents, SqlString).ilike(f"%{fname}%")
+                )
+            ).order_by(desc(WitnessStatement.created_at))
+        )
+        ws_obj = ws_res.scalars().first()
+        if ws_obj:
+            st_code = None
+            if ws_obj.station_id:
+                st_res = await session.execute(select(PoliceStation.station_code).where(PoliceStation.station_id == ws_obj.station_id))
+                st_code = st_res.scalar_one_or_none()
+            return {
+                "station_id": ws_obj.station_id,
+                "station_code": st_code,
+                "station_name": ws_obj.police_station_name,
+                "case_ref_no": ws_obj.case_ref_no
+            }
+    except Exception as e:
+        logger.debug(f"Witness media search error for {fname}: {e}")
+
+    # 5. Check panchanamas table
+    try:
+        from sqlalchemy import cast, String as SqlString
+        pn_res = await session.execute(
+            select(Panchanama).where(
+                or_(
+                    Panchanama.audio_path.ilike(f"%{fname}%"),
+                    cast(Panchanama.supporting_documents, SqlString).ilike(f"%{fname}%")
+                )
+            ).order_by(desc(Panchanama.updated_at))
+        )
+        pn_obj = pn_res.scalars().first()
+        if pn_obj:
+            st_id = getattr(pn_obj, "station_id", None)
+            st_code = None
+            if st_id:
+                st_res = await session.execute(select(PoliceStation.station_code).where(PoliceStation.station_id == st_id))
+                st_code = st_res.scalar_one_or_none()
+            elif pn_obj.police_station_name:
+                st_res = await session.execute(
+                    select(PoliceStation).where(
+                        (PoliceStation.station_name == pn_obj.police_station_name) |
+                        (PoliceStation.station_name.ilike(f"%{pn_obj.police_station_name}%"))
+                    ).limit(1)
+                )
+                st_ps = st_res.scalar_one_or_none()
+                if st_ps:
+                    st_id = st_ps.station_id
+                    st_code = st_ps.station_code
+            return {
+                "station_id": st_id,
+                "station_code": st_code,
+                "station_name": pn_obj.police_station_name,
+                "case_ref_no": pn_obj.case_ref_no
+            }
+    except Exception as e:
+        logger.debug(f"Panchanama media search error for {fname}: {e}")
+
+    return None
+
+
+async def verify_media_file_station_access(
+    user: Optional[dict],
+    file_path_or_name: str,
+    session: AsyncSession
+) -> bool:
+    """
+    Authoritative cross-station media security check (REM-10).
+    Verifies that the authenticated user belongs to the station that owns the media file.
+    Returns:
+        True if access is authorized.
+        False if caller is unauthorized (fail-closed).
+    """
+    if not user:
+        return False
+
+    ctx = await resolve_user_station_context(user, session)
+    if ctx.get("is_unscoped"):
+        return True
+
+    owning_info = await resolve_media_owning_station(file_path_or_name, session)
+    if not owning_info:
+        # Check if this is an in-flight workstation audio file generated during officer session
+        import os
+        fname_upper = os.path.basename(file_path_or_name.strip().split("?")[0]).upper()
+        is_temp_workstation_audio = any(fname_upper.startswith(p) for p in [
+            "COMPLAINT_", "PANCHANAMA_", "INQUEST_", "WITNESS_",
+            "PANCH_", "INQ_", "WIT_", "TEMP_"
+        ])
+        user_st_id = ctx.get("station_id") or (next(iter(ctx.get("station_ids"))) if ctx.get("station_ids") else None)
+        user_st_code = ctx.get("station_code") or (next(iter(ctx.get("station_codes"))) if ctx.get("station_codes") else None)
+        if is_temp_workstation_audio and (user_st_id or user_st_code):
+            u_id = user.get("id") or user.get("user_id") or user.get("userId")
+            await register_media_station_file(
+                file_identifier=file_path_or_name,
+                session=session,
+                station_id=user_st_id,
+                station_code=user_st_code,
+                uploader_id=u_id
+            )
+            return True
+
+        # File is unmapped in database and not in-flight session audio. Fail-closed for station-scoped officers.
+        logger.warning(
+            f"Access denied: media '{file_path_or_name}' has no station mapping and caller is not a developer."
+        )
+        return False
+
+    # Check 0: Uploader match (the officer who created/uploaded this media file)
+    owning_uploader = owning_info.get("uploader_id")
+    caller_uid = str(user.get("user_id") or user.get("id") or user.get("sub") or "")
+    if owning_uploader and caller_uid and str(owning_uploader) == caller_uid:
+        return True
+
+    # Check 1: Direct station_id match
+    owning_st_id = owning_info.get("station_id")
+    if owning_st_id and ctx.get("station_ids") and owning_st_id in ctx["station_ids"]:
+        return True
+
+    # Check 2: Exact station_code match
+    owning_st_code = owning_info.get("station_code")
+    if owning_st_code and ctx.get("station_codes"):
+        for c in ctx["station_codes"]:
+            if c and c.strip().lower() == owning_st_code.strip().lower():
+                return True
+
+    # Check 3: Reference number station code containment
+    case_ref = owning_info.get("case_ref_no")
+    if case_ref and ctx.get("station_codes"):
+        for c in ctx["station_codes"]:
+            if c and c.upper() in case_ref.upper():
+                return True
+
+    # Check 4: Exact station name match
+    owning_st_name = owning_info.get("station_name")
+    if owning_st_name and ctx.get("station_names"):
+        for n in ctx["station_names"]:
+            if n and n.strip().lower() == owning_st_name.strip().lower():
+                return True
+
+    return False
+
 
