@@ -42,6 +42,18 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage }
       titleKn: "ಅಧಿಕೃತ ಕಾನೂನುಬದ್ಧ ಪಂಚನಾಮೆ ರಚಿಸಲಾಗುತ್ತಿದೆ",
       subEn: "Structuring case facts, scene observations, and statutory evidence records...",
       subKn: "ಪ್ರಕರಣದ ವಾಸ್ತವಾಂಶಗಳು, ಸ್ಥಳ ಪರಿಶೀಲನೆ ಮತ್ತು ಶಾಸನಬದ್ಧ ಸಾಕ್ಷ್ಯಗಳನ್ನು ಜೋಡಿಸಲಾಗುತ್ತಿದೆ..."
+    },
+    pdf: {
+      titleEn: "Generating Official Document PDF",
+      titleKn: "ಅಧಿಕೃತ PDF ದಾಖಲೆ ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ",
+      subEn: "Formatting official Karnataka Police PDF document...",
+      subKn: "ಶಾಸನಬದ್ಧ ಮುದ್ರಣ ಪ್ರತಿ ಮತ್ತು ದಾಖಲೆಗಳನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ..."
+    },
+    draft: {
+      titleEn: "Loading Record Draft",
+      titleKn: "ದಾಖಲೆ ಕರಡನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ",
+      subEn: "Retrieving case facts and statutory records...",
+      subKn: "ಪ್ರಕರಣದ ವಿವರಗಳು ಮತ್ತು ಶಾಸನಬದ್ಧ ದಾಖಲೆಗಳನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ..."
     }
   };
 
@@ -58,6 +70,8 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage }
 
     return () => clearInterval(timer);
   }, [mode]);
+
+  const isKn = language === 'kn';
 
   return (
     <div className="processing-overlay" style={{
@@ -93,17 +107,17 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage }
           <KspLogo size={52} style={{ filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.15))' }} />
         </div>
 
-        {/* 2. Project Title */}
+        {/* 2. Project Title - Strictly Single Language */}
         <div style={{ fontSize: '18px', fontWeight: '800', color: 'var(--color-navy)', letterSpacing: '-0.02em', marginBottom: '2px' }}>
-          KavachAI <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-saffron)' }}>(ಕವಚ AI)</span>
+          {isKn ? 'ಕವಚ AI' : 'KavachAI'}
         </div>
         <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '1.75rem' }}>
-          AI-Based Police Documentation System
+          {isKn ? 'ಎಐ-ಆಧಾರಿತ ಪೊಲೀಸ್ ದಾಖಲೀಕರಣ ವ್ಯವಸ್ಥೆ' : 'AI-Based Police Documentation System'}
         </div>
 
         {/* 3. Current Processing Title */}
         <div style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '1.25rem' }}>
-          {message || (language === 'kn' ? currentConfig.titleKn : currentConfig.titleEn)}
+          {message || (isKn ? currentConfig.titleKn : currentConfig.titleEn)}
         </div>
 
         {/* 4 & 5. Progress Bar & Percentage */}
@@ -127,9 +141,9 @@ export const PoliceWorkstationLoading = ({ mode = 'audio', message, subMessage }
           <div style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', fontWeight: '500' }}>
             {subMessage}
           </div>
-        ) : (!message && (language === 'kn' ? currentConfig.subKn : currentConfig.subEn)) ? (
+        ) : (isKn ? currentConfig.subKn : currentConfig.subEn) ? (
           <div style={{ fontSize: '12.5px', color: 'var(--color-text-secondary)', fontWeight: '500' }}>
-            {language === 'kn' ? currentConfig.subKn : currentConfig.subEn}
+            {isKn ? currentConfig.subKn : currentConfig.subEn}
           </div>
         ) : null}
       </div>

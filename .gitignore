@@ -128,10 +128,11 @@ scratch/
 /data/
 
 # 12. Local Test Suites (Excluded from Git push)
-backend/test_p*.py
-backend/test_workflow*.py
-test_p*.py
-test_workflow*.py
+/backend/test_p*.py
+/backend/test_workflow*.py
+/test_p*.py
+/test_workflow*.py
+!backend/tests/**
 
 
 

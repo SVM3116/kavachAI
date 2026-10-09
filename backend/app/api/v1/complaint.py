@@ -948,7 +948,7 @@ async def generate_pdf_letter_endpoint(request: Request, payload: dict):
             return StreamingResponse(
                 io.BytesIO(response.content),
                 media_type="application/pdf",
-                headers={"Content-Disposition": "attachment; filename=complaint_letter.pdf"}
+                headers={"Content-Disposition": "inline; filename=complaint_letter.pdf"}
             )
     except Exception as e:
         logger.error("Letter PDF generation failed", exc_info=True)

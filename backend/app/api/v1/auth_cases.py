@@ -684,7 +684,9 @@ async def api_upload_evidence_file(file: UploadFile = File(...), category: Optio
 
 @router.post("/api/cases")
 async def api_create_case(request: Request):
-    user = get_current_user_from_req(request)
+    user = get_current_user_from_req(request, allow_query_token=False)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to register complaints.")
     content_type = request.headers.get("content-type", "")
     
     if "multipart/form-data" in content_type:
@@ -744,8 +746,26 @@ async def api_create_case(request: Request):
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
-                user_st = user.get("stationCode") if user else None
-                station_code = user_st or case_payload.get("stationCode")
+                user_role = (user.get("role") or "officer").lower()
+                user_st = (user.get("stationCode") or user.get("station_code") or "").strip()
+
+                # Derive station code from trusted authenticated identity (unless developer/admin)
+                if user_role not in ("developer", "admin"):
+                    if not user_st:
+                        raise HTTPException(
+                            status_code=403,
+                            detail="Permission Denied: Officer must belong to a registered police station to register cases."
+                        )
+                    payload_st = (case_payload.get("stationCode") or "").strip()
+                    if payload_st and payload_st != user_st:
+                        raise HTTPException(
+                            status_code=403,
+                            detail="Permission Denied: Cross-station registration is forbidden."
+                        )
+                    station_code = user_st
+                else:
+                    station_code = user_st or case_payload.get("stationCode")
+
                 station = None
                 if station_code:
                     st_res = await session.execute(
@@ -753,8 +773,11 @@ async def api_create_case(request: Request):
                     )
                     station = st_res.scalar_one_or_none()
                 
-                if not station and user.get("role") != "developer":
-                    raise HTTPException(status_code=403, detail="Permission Denied: Officer must belong to a registered police station to register cases.")
+                if not station and user_role != "developer":
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Permission Denied: Officer must belong to a registered police station to register cases."
+                    )
 
                 st_code = station.station_code if (station and station.station_code) else "BGM-UDY-001"
                 # Generate Official KSP Complaint Reference Number via atomic Option B Sequence Generator
@@ -2444,18 +2467,21 @@ async def api_get_dashboard_stats(request: Request):
                 officer_filter = User.station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
                 officers = (await session.execute(select(func.count(User.user_id)).where(User.role == "officer").where(officer_filter))).scalar() or 0
 
-                # Upsert stats into dashboard_statistics table
-                stats_res = await session.execute(select(DashboardStatistics).where(DashboardStatistics.station_id == station_id))
-                stats_row = stats_res.scalar_one_or_none()
-                if not stats_row:
-                    stats_row = DashboardStatistics(station_id=station_id)
-                    session.add(stats_row)
-                stats_row.total_complaints      = total
-                stats_row.pending_complaints     = pending
-                stats_row.registered_complaints  = registered
-                stats_row.draft_complaints       = draft
-                stats_row.total_officers         = officers
-                await session.commit()
+                # Upsert stats into dashboard_statistics table (if assigned to a specific station)
+                st_ids = list(st_ctx.get("station_ids") or [])
+                target_station_id = st_ids[0] if st_ids else None
+                if target_station_id:
+                    stats_res = await session.execute(select(DashboardStatistics).where(DashboardStatistics.station_id == target_station_id))
+                    stats_row = stats_res.scalar_one_or_none()
+                    if not stats_row:
+                        stats_row = DashboardStatistics(station_id=target_station_id)
+                        session.add(stats_row)
+                    stats_row.total_complaints      = total
+                    stats_row.pending_complaints     = pending
+                    stats_row.registered_complaints  = registered
+                    stats_row.draft_complaints       = draft
+                    stats_row.total_officers         = officers
+                    await session.commit()
 
                 return {
                     "status": "success",

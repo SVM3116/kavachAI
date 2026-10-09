@@ -15,7 +15,7 @@ import { API_BASE_URL } from '../../config';
 import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
-import { resolveAuthenticatedMediaUrl, formatAudioDisplayName } from '../../utils/audioUtils';
+import { resolveAuthenticatedMediaUrl, formatAudioDisplayName, openAuthenticatedPdf } from '../../utils/audioUtils';
 
 // ─── Seniority / Authorization Helper (Matches Panchanama & Inquest Registries) ─
 const isSenior = (user) => {
@@ -374,24 +374,10 @@ export const WitnessRegistryPage = () => {
   };
 
   // ── 5. Actions: PDF Generation, Resume, Delete ─────────────────────────────
-  const handlePrintPdf = async (idOrRef) => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/v1/witness/${idOrRef}/pdf`, {
-        responseType: 'blob',
-        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
-      });
-      const fileBlob = new Blob([res.data], { type: 'application/pdf' });
-      const fileUrl = window.URL.createObjectURL(fileBlob);
-      window.open(fileUrl, '_blank');
-    } catch (err) {
-      console.error('Failed to stream witness statement PDF:', err);
-      setAlertConfig({
-        isOpen: true,
-        title: isKn ? 'PDF ಮುದ್ರಣ ವಿಫಲವಾಗಿದೆ' : 'PDF Generation Failed',
-        message: isKn ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆಯ ಅಧಿಕೃತ PDF ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಸರ್ವರ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ.' : 'Unable to generate official witness PDF. Please verify backend status.',
-        variant: 'danger'
-      });
-    }
+  const handlePrintPdf = (idOrRef) => {
+    if (!idOrRef) return;
+    const pdfUrl = `${API_BASE_URL}/api/v1/witness/${encodeURIComponent(idOrRef)}/pdf`;
+    openAuthenticatedPdf(pdfUrl, `Witness_Statement_${idOrRef}`);
   };
 
   const handleResumeDraft = (row) => {

@@ -1,3 +1,4 @@
+import os
 import logging
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
@@ -143,7 +144,22 @@ async def apply_schema_migrations():
 
 
 async def seed_developer_account():
-    """Seeds root developer account if not present (developer is station-unscoped)."""
+    """Bootstrap routine for developer account.
+    CRITICAL SECURITY (P0-02):
+    1. NEVER resets or overwrites existing user passwords on startup.
+    2. NEVER runs in production mode (settings.is_production).
+    3. In non-production, only provisions if BOOTSTRAP_DEV_PASSWORD is explicitly set in environment.
+    """
+    from app.core.config import settings
+    if settings.is_production:
+        logger.info("Production mode: Privileged account auto-seed is strictly disabled.")
+        return
+
+    bootstrap_pw = os.getenv("BOOTSTRAP_DEV_PASSWORD")
+    if not bootstrap_pw:
+        logger.info("Startup: No BOOTSTRAP_DEV_PASSWORD configured; skipping developer account auto-seed.")
+        return
+
     import uuid
     from datetime import datetime
     from app.models.models import User
@@ -162,20 +178,17 @@ async def seed_developer_account():
                     full_name="Manoj Kumar V",
                     designation="Lead AI Developer / System Architect",
                     role="developer",
-                    password_hash=hash_password("Dev@12345"),
+                    password_hash=hash_password(bootstrap_pw),
                     is_mobile_verified=True,
                     status="active",
                     created_at=now
                 )
                 session.add(dev)
                 await session.commit()
-                logger.info("Developer account verified/seeded")
+                logger.info("Developer account provisioned via explicit BOOTSTRAP_DEV_PASSWORD.")
             else:
-                from app.core.security import verify_password
-                if not verify_password("Dev@12345", dev.password_hash):
-                    dev.password_hash = hash_password("Dev@12345")
-                    await session.commit()
-                    logger.info("Developer account password hash synchronized to Dev@12345")
+                # Existing account: Never overwrite credentials
+                logger.info("Developer account KGID-1000001 already provisioned; preserving credentials.")
         except Exception as e:
             logger.warning("Developer account seed warning", exc_info=True)
 
