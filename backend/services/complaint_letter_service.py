@@ -45,7 +45,13 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-f
     # Compulsory: Gemini 3.5 Flash only
     model_name = "gemini-3.5-flash"
 
-    gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
+    env = os.getenv("ENVIRONMENT") or getattr(config, "ENVIRONMENT", "development")
+    is_prod = str(env).lower() == "production"
+    gcp_project = (os.getenv("GCP_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT") or getattr(config, "GCP_PROJECT_ID", None) or "").strip()
+    if is_prod and not gcp_project:
+        raise ValueError(
+            "[VERTEX_AI] Missing GCP_PROJECT_ID. Configure GCP_PROJECT_ID or GOOGLE_CLOUD_PROJECT in environment or Secret Manager."
+        )
     cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=65536)
     if system_instruction:
         cfg.system_instruction = system_instruction

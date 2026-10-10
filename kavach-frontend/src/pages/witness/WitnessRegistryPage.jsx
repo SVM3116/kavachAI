@@ -381,8 +381,20 @@ export const WitnessRegistryPage = () => {
   };
 
   const handleResumeDraft = (row) => {
+    if (!row || !row.id) return;
     localStorage.setItem('kavach_active_witness_id', row.id);
-    navigate(`/witness?draft_id=${encodeURIComponent(row.id)}`);
+    const step = Number(row.draft_step) || (
+      row.witness_name && row.statement_body_1 ? 4 :
+      row.raw_transcript_text ? 3 :
+      row.audio_path ? 2 : 1
+    );
+    const stepSlug =
+      step === 2 ? 'audio' :
+      step === 3 ? 'transcription' :
+      step === 4 ? 'editor' :
+      step === 5 ? 'evidence' :
+      step === 6 ? 'final' : 'new';
+    navigate(`/witness/${stepSlug}/${encodeURIComponent(row.id)}`);
   };
 
   const confirmDelete = async () => {
@@ -736,6 +748,29 @@ export const WitnessRegistryPage = () => {
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
+            {p.status !== 'finalized' && (
+              <button
+                type="button"
+                onClick={() => handleResumeDraft(p)}
+                className="btn btn-outline"
+                style={{
+                  padding: '7px 16px',
+                  fontSize: '13px',
+                  fontWeight: '700',
+                  color: '#d97706',
+                  borderColor: '#fde68a',
+                  background: '#fffbeb',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+                title="Resume drafting this statement"
+              >
+                <Edit3 size={15} />
+                <span>{isKn ? 'ಕರಡು ಮುಂದುವರಿಸಿ' : 'Resume Draft'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => handlePrintPdf(p.id)}

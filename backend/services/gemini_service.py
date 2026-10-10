@@ -50,7 +50,14 @@ def _create_vertex_client(location: str = None, model_name: str = None):
     Uses asia-south1 (Mumbai) for gemini-3.5-flash, asia-southeast1 (Singapore) for fallback.
     """
     from google import genai
-    gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
+    from app.core.config import settings
+    env = os.getenv("ENVIRONMENT") or getattr(settings, "ENVIRONMENT", "development")
+    is_prod = str(env).lower() == "production"
+    gcp_project = (os.getenv("GCP_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT") or getattr(settings, "GCP_PROJECT_ID", None) or "").strip()
+    if is_prod and not gcp_project:
+        raise ValueError(
+            "[VERTEX_AI] Missing GCP_PROJECT_ID. Configure GCP_PROJECT_ID or GOOGLE_CLOUD_PROJECT in environment or Secret Manager."
+        )
     if not location:
         if model_name and "flash" in model_name.lower():
             location = "asia-south1"  # Mumbai region
@@ -58,6 +65,7 @@ def _create_vertex_client(location: str = None, model_name: str = None):
             location = os.getenv("GCP_LOCATION", "asia-south1")
     logger.info("Creating Vertex AI client", extra={"project": gcp_project, "location": location, "model": model_name})
     return genai.Client(vertexai=True, project=gcp_project, location=location)
+
 
 
 def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str = "gemini-3.5-flash", language: str = "kn") -> tuple[str, float]:

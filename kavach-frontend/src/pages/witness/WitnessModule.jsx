@@ -55,11 +55,12 @@ export const WitnessModule = () => {
     if (path.includes('/witness/editor')) return 4;
     if (path.includes('/witness/evidence')) return 5;
     if (path.includes('/witness/final')) return 6;
-    return 1;
+    if (path.includes('/witness/new')) return 1;
+    return null;
   }, [location.pathname, location.search]);
 
   // Active step: 1 to 6
-  const [step, setStep] = useState(() => getStepFromUrl());
+  const [step, setStep] = useState(() => getStepFromUrl() || 1);
   const [globalLoading, setGlobalLoading] = useState(() => Boolean(effectiveId));
   const [globalLoadingMessage, setGlobalLoadingMessage] = useState(() =>
     effectiveId ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆ ಕರಡನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...' : ''
@@ -205,6 +206,17 @@ export const WitnessModule = () => {
         if (isCancelled) return;
         if (res.data) {
           const d = res.data;
+
+          if (d.status === 'finalized') {
+            localStorage.removeItem('kavach_active_witness_id');
+            setWitnessRecord(d);
+            setWitnessId(d.id);
+            draftRefLock.current = null;
+            setStep(6);
+            navigate(`/witness/final/${d.id}`, { replace: true });
+            return;
+          }
+
           setWitnessRecord(d);
           setWitnessId(d.id);
           localStorage.setItem('kavach_active_witness_id', d.id);
@@ -218,6 +230,17 @@ export const WitnessModule = () => {
             setAudioUrl(fullUrl);
           }
           if (d.letter_language) setStatementLanguage(d.letter_language);
+          if (d.case_ref_no) {
+            setSelectedCase({
+              case_ref_no: d.case_ref_no,
+              crime_number: d.crime_number || '',
+              crime_year: d.crime_year || new Date().getFullYear(),
+              police_station: d.police_station_name || '',
+              sections_of_law: d.sections_of_law || '',
+              complainant_name: d.complainant_name || '',
+              district: d.district || ''
+            });
+          }
           const fullData = {
             ...formData,
             ...d,
@@ -233,6 +256,26 @@ export const WitnessModule = () => {
             draft_step: d.draft_step || formData.draft_step
           };
           setFormData(fullData);
+
+          // Route to step: explicit URL step takes priority, then d.draft_step, fallback 1
+          const urlStep = getStepFromUrl();
+          const targetStep = urlStep || Number(d.draft_step) || (
+            d.witness_name && d.statement_body_1 ? 4 :
+            d.raw_transcript_text ? 3 :
+            d.audio_path ? 2 : 1
+          );
+          setStep(targetStep);
+
+          const stepSlug =
+            targetStep === 2 ? 'audio' :
+            targetStep === 3 ? 'transcription' :
+            targetStep === 4 ? 'editor' :
+            targetStep === 5 ? 'evidence' :
+            targetStep === 6 ? 'final' : 'new';
+
+          if (!location.pathname.includes(d.id) || !location.pathname.includes(stepSlug)) {
+            navigate(`/witness/${stepSlug}/${d.id}`, { replace: true });
+          }
 
           // Initialize fingerprint so loading existing record never triggers a duplicate auto-save
           lastSavedPayloadHashRef.current = getPayloadFingerprint(fullData);
@@ -267,13 +310,19 @@ export const WitnessModule = () => {
             if (latestDraft.letter_language) setStatementLanguage(latestDraft.letter_language);
             setFormData(prev => ({ ...prev, ...latestDraft }));
 
-            const curStep = getStepFromUrl();
+            const urlStep = getStepFromUrl();
+            const targetStep = urlStep || Number(latestDraft.draft_step) || (
+              latestDraft.witness_name && latestDraft.statement_body_1 ? 4 :
+              latestDraft.raw_transcript_text ? 3 :
+              latestDraft.audio_path ? 2 : 1
+            );
+            setStep(targetStep);
             const stepSlug =
-              curStep === 2 ? 'audio' :
-              curStep === 3 ? 'transcription' :
-              curStep === 4 ? 'editor' :
-              curStep === 5 ? 'evidence' :
-              curStep === 6 ? 'final' : 'new';
+              targetStep === 2 ? 'audio' :
+              targetStep === 3 ? 'transcription' :
+              targetStep === 4 ? 'editor' :
+              targetStep === 5 ? 'evidence' :
+              targetStep === 6 ? 'final' : 'new';
             navigate(`/witness/${stepSlug}/${latestDraft.id}`, { replace: true });
           } else {
             localStorage.removeItem('kavach_active_witness_id');
@@ -618,10 +667,6 @@ export const WitnessModule = () => {
             }
           }}
           isGenerating={isGenerating}
-          statementLanguage={statementLanguage}
-          setStatementLanguage={setStatementLanguage}
-          isSavingDraft={isSavingDraft}
-          onSaveDraft={handleSaveDraft}
         />
       )}
 
@@ -675,7 +720,7 @@ export const WitnessModule = () => {
             );
             try {
               // Ensure latest formData is saved first
-              await handleSaveDraft(5, false);
+              await handleSaveDraft({ draftStep: 5 }, false);
 
               const token = localStorage.getItem('kavach_token');
               const res = await axios.post(`${API_BASE_URL}/api/v1/witness/finalize`, {

@@ -121,20 +121,34 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
+        default_dev_origins = [
+            "http://localhost:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:5173",
+            "http://localhost:8080",
+        ]
         if not self.CORS_ORIGINS or self.CORS_ORIGINS.strip() == "*":
             if self.is_production:
-                # REM-16: Disallow wildcard CORS in production to prevent credential leakage
                 logger.warning(
                     "[SECURITY] Wildcard CORS requested in production. "
-                    "Restricting to default authorized Cloud Run domain."
+                    "Wildcard CORS is disallowed with credentials. "
+                    "Restricting to configured Cloud Run project domain."
                 )
-                return ["https://kavachai-909207859646.asia-south1.run.app"]
-            return ["*"]
-        origins = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
-        if self.is_production:
-            origins = [o for o in origins if o != "*"]
-            if not origins:
-                return ["https://kavachai-909207859646.asia-south1.run.app"]
+                proj = (self.GCP_PROJECT_ID or os.getenv("GOOGLE_CLOUD_PROJECT") or "kavachai").strip()
+                return [f"https://kavachai-{proj}.asia-south1.run.app"]
+            logger.warning(
+                "[SECURITY] Wildcard CORS requested with credentials in development. "
+                "Restricting to explicit local development origins."
+            )
+            return default_dev_origins
+
+        raw_origins = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        origins = [o for o in raw_origins if o != "*"]
+        if not origins:
+            if self.is_production:
+                proj = (self.GCP_PROJECT_ID or os.getenv("GOOGLE_CLOUD_PROJECT") or "kavachai").strip()
+                return [f"https://kavachai-{proj}.asia-south1.run.app"]
+            return default_dev_origins
         return origins
 
     @property

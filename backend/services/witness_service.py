@@ -103,7 +103,14 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
 
     # Compulsory: Gemini 3.5 Flash only
     model_name = "gemini-3.5-flash"
-    gcp_project = (os.getenv("GCP_PROJECT_ID", "project-53514c28-0ee9-4581-a4a") or "").strip()
+    from app.core.config import settings
+    env = os.getenv("ENVIRONMENT") or getattr(settings, "ENVIRONMENT", "development")
+    is_prod = str(env).lower() == "production"
+    gcp_project = (os.getenv("GCP_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT") or getattr(settings, "GCP_PROJECT_ID", None) or "").strip()
+    if is_prod and not gcp_project:
+        raise ValueError(
+            "[VERTEX_AI] Missing GCP_PROJECT_ID. Configure GCP_PROJECT_ID or GOOGLE_CLOUD_PROJECT in environment or Secret Manager."
+        )
 
     cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=65536)
     if system_instruction:

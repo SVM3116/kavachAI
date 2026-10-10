@@ -11,7 +11,10 @@
 
 set -euo pipefail
 
-PROJECT_ID="${PROJECT_ID:-project-53514c28-0ee9-4581-a4a}"
+if [ -z "${PROJECT_ID:-}" ]; then
+    echo "[ERROR] PROJECT_ID environment variable is required. Example: export PROJECT_ID=\"your-gcp-project-id\"" >&2
+    exit 1
+fi
 REGION="${REGION:-asia-south1}"
 SERVICE_NAME="${SERVICE_NAME:-kavachai}"
 VPC_NAME="${VPC_NAME:-kavach-vpc}"

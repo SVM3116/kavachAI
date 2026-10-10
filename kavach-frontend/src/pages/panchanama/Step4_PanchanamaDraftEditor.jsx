@@ -811,7 +811,7 @@ export const Step4_PanchanamaDraftEditor = ({
                   type="text"
                   value={docket.crime_number}
                   onChange={(e) => setDocket(p => ({ ...p, crime_number: e.target.value }))}
-                  style={{ width: '100%', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '48px', minHeight: '48px', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -820,7 +820,7 @@ export const Step4_PanchanamaDraftEditor = ({
                   value={docket.inspection_date}
                   onChange={(val) => setDocket(p => ({ ...p, inspection_date: val }))}
                   placeholder="ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ"
-                  buttonStyle={{ height: '36px', minHeight: '36px', padding: '4px 8px', fontSize: '12.5px' }}
+                  buttonStyle={{ height: '48px', minHeight: '48px', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
             </div>
@@ -831,7 +831,7 @@ export const Step4_PanchanamaDraftEditor = ({
                 type="text"
                 value={docket.sections_of_law}
                 onChange={(e) => setDocket(p => ({ ...p, sections_of_law: e.target.value }))}
-                style={{ width: '100%', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                style={{ width: '100%', height: '48px', minHeight: '48px', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
               />
             </div>
 
@@ -843,7 +843,7 @@ export const Step4_PanchanamaDraftEditor = ({
                   format="12h"
                   placeholder="10:00 AM"
                   onChange={(val) => setDocket(p => ({ ...p, start_time: val }))}
-                  buttonStyle={{ height: '36px', minHeight: '36px', padding: '4px 8px', fontSize: '12.5px' }}
+                  buttonStyle={{ height: '48px', minHeight: '48px', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -853,7 +853,7 @@ export const Step4_PanchanamaDraftEditor = ({
                   format="12h"
                   placeholder="11:30 AM"
                   onChange={(val) => setDocket(p => ({ ...p, end_time: val }))}
-                  buttonStyle={{ height: '36px', minHeight: '36px', padding: '4px 8px', fontSize: '12.5px' }}
+                  buttonStyle={{ height: '48px', minHeight: '48px', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
             </div>
@@ -867,7 +867,7 @@ export const Step4_PanchanamaDraftEditor = ({
                   value={ioName}
                   placeholder="ಉದಾ: ನಿರಂಜನ್ ಎಂ"
                   onChange={(e) => handleIoNameChange(e.target.value)}
-                  style={{ width: '100%', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '48px', minHeight: '48px', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -878,7 +878,7 @@ export const Step4_PanchanamaDraftEditor = ({
                   value={ioDesignation}
                   placeholder="ಉದಾ: ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)"
                   onChange={(e) => handleIoDesignationChange(e.target.value)}
-                  style={{ width: '100%', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '48px', minHeight: '48px', padding: '6px 10px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
                 />
               </div>
             </div>
