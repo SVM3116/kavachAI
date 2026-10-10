@@ -158,29 +158,9 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
 
 
         if not res or not res.text or len(res.text.strip()) <= 10:
-            direct_key = (api_key or os.getenv("GEMINI_API_KEY", "")).strip()
-            if direct_key:
-                try:
-                    logger.info("Attempting fallback to direct Gemini API with GEMINI_API_KEY")
-                    from google import genai
-                    direct_client = genai.Client(api_key=direct_key)
-                    cfg = types.GenerateContentConfig(
-                        system_instruction=prompt,
-                        temperature=0.0,
-                        max_output_tokens=65536,
-                    )
-                    res = direct_client.models.generate_content(
-                        model=model_name,
-                        contents=[part, prompt],
-                        config=cfg
-                    )
-                except Exception as direct_err:
-                    logger.warning(f"Direct Gemini API fallback also failed: {direct_err}")
-
-        if not res or not res.text or len(res.text.strip()) <= 10:
             if last_err:
                 raise last_err
-            raise RuntimeError("Vertex AI returned empty or invalid response for transcription")
+            raise RuntimeError("Vertex AI returned empty or invalid response for transcription across configured regions")
 
         if hasattr(res, 'usage_metadata') and res.usage_metadata:
             in_tok = getattr(res.usage_metadata, 'prompt_token_count', 0) or 0

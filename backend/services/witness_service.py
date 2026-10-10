@@ -150,24 +150,7 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
             logger.info(f"All regions busy for {model_name}, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
             time.sleep(backoff)
 
-    # Direct API key fallback (strictly gemini-3.5-flash)
-    api_key = os.getenv("GEMINI_API_KEY", "")
-    if api_key:
-        try:
-            logger.info(f"Falling back to direct Gemini API key for witness statement model={model_name}")
-            client = genai.Client(api_key=api_key)
-            res = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=cfg
-            )
-            txt = getattr(res, 'text', '') or ''
-            if txt and txt.strip():
-                return txt.strip()
-        except Exception as api_err:
-            logger.warning(f"Direct API key fallback ({model_name}) failed: {api_err}")
-
-    raise RuntimeError(f"Gemini 3.5 Flash witness statement extraction failed across all regional endpoints: {last_err}")
+    raise RuntimeError(f"Gemini 3.5 Flash witness statement extraction failed across all regional Vertex AI endpoints: {last_err}")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

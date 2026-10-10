@@ -77,8 +77,8 @@ async def get_audio_task_status(task_id: str, request: Request):
     manager = AudioTaskManager.get_instance()
     task = await manager.get_task_for_user(task_id=task_id, user=user)
     if not task:
-        # Check if task exists but belongs to another station
-        raw_task = manager._tasks.get(task_id)
+        # Check if task exists but belongs to another station (durable across Cloud Run instances)
+        raw_task = await manager.get_raw_task(task_id)
         if raw_task:
             raise HTTPException(
                 status_code=403,

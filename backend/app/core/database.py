@@ -123,6 +123,14 @@ async def apply_schema_migrations():
                 WHERE witness_ref_no IS NOT NULL;
             """))
 
+            # Inquests: composite unique index per station (Defect A)
+            await session.execute(text("CREATE INDEX IF NOT EXISTS ix_inquests_inquest_ref_no ON inquests(inquest_ref_no);"))
+            await session.execute(text("""
+                CREATE UNIQUE INDEX IF NOT EXISTS uq_inquests_station_ref
+                ON inquests(station_id, inquest_ref_no)
+                WHERE inquest_ref_no IS NOT NULL AND inquest_ref_no != '';
+            """))
+
             # REM-10: Media Station Registry Table
             await session.execute(text("""
                 CREATE TABLE IF NOT EXISTS media_station_registry (
@@ -136,8 +144,30 @@ async def apply_schema_migrations():
             await session.execute(text("CREATE INDEX IF NOT EXISTS idx_media_station_id ON media_station_registry(station_id);"))
             await session.execute(text("CREATE INDEX IF NOT EXISTS idx_media_station_code ON media_station_registry(station_code);"))
 
+            # P1-04: Persistent Audio Task Queue Table
+            await session.execute(text("""
+                CREATE TABLE IF NOT EXISTS audio_tasks (
+                    task_id VARCHAR(64) PRIMARY KEY,
+                    workstation VARCHAR(50) NOT NULL,
+                    status VARCHAR(50) NOT NULL,
+                    filename VARCHAR(255) NOT NULL,
+                    apply_cleaning BOOLEAN NOT NULL DEFAULT TRUE,
+                    station_id VARCHAR(64),
+                    station_code VARCHAR(50),
+                    uploader_id VARCHAR(64),
+                    created_at DOUBLE PRECISION NOT NULL,
+                    started_at DOUBLE PRECISION,
+                    completed_at DOUBLE PRECISION,
+                    result JSONB,
+                    error TEXT
+                );
+            """))
+            await session.execute(text("CREATE INDEX IF NOT EXISTS idx_audio_tasks_station_id ON audio_tasks(station_id);"))
+            await session.execute(text("CREATE INDEX IF NOT EXISTS idx_audio_tasks_station_code ON audio_tasks(station_code);"))
+            await session.execute(text("CREATE INDEX IF NOT EXISTS idx_audio_tasks_uploader_id ON audio_tasks(uploader_id);"))
+
             await session.commit()
-            logger.info("Schema migration: Complaints, Panchanama, Witness, RevokedTokens & MediaRegistry tables cleaned & verified cleanly")
+            logger.info("Schema migration: Complaints, Panchanama, Witness, RevokedTokens, MediaRegistry & AudioTasks tables verified cleanly")
         except Exception as e:
             logger.warning("Schema migration warning", exc_info=True)
 

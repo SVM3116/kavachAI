@@ -2200,6 +2200,13 @@ async def delete_panchanama_record(request: Request, id: str):
         if not await verify_panchanama_station_access(user, p, session):
             raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
+        # Statutory immutability: Finalized statutory records cannot be deleted under BNSS / Police Act
+        if (p.status or "").strip().lower() == "finalized":
+            raise HTTPException(
+                status_code=403,
+                detail="Statutory Prohibition: Finalized Panchanama records cannot be deleted under BNSS / Police Act."
+            )
+
         await session.delete(p)
         await session.commit()
         return {"status": "success", "message": "Panchanama record deleted successfully", "id": id}

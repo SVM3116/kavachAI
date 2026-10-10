@@ -11,9 +11,10 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form, Depends
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, desc, or_, and_, func
+from sqlalchemy import select, desc, or_, and_, func, text
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 
 import shutil
 import tempfile
@@ -499,6 +500,72 @@ async def stream_inquest_audio(filename: str, request: Request):
     raise HTTPException(status_code=404, detail=f"Inquest audio file not found: {safe_filename}")
 
 
+async def _resolve_inquest_record(
+    identifier: str,
+    session: AsyncSession,
+    user: dict,
+    load_panchas: bool = False
+) -> Optional[Inquest]:
+    """
+    Safely resolves an Inquest record by UUID or inquest_ref_no.
+    If multiple records share a reference number across different stations,
+    prioritizes the record belonging to the authenticated officer's station.
+    """
+    clean_id = (identifier or "").strip()
+    rec_id = None
+    try:
+        rec_id = uuid.UUID(clean_id)
+    except Exception:
+        pass
+
+    if rec_id:
+        stmt = select(Inquest).where(Inquest.id == rec_id)
+        if load_panchas:
+            stmt = stmt.options(selectinload(Inquest.panchas))
+        res = await session.execute(stmt)
+        return res.scalar_one_or_none()
+
+    # Query by inquest_ref_no
+    stmt = select(Inquest).where(Inquest.inquest_ref_no == clean_id)
+    if load_panchas:
+        stmt = stmt.options(selectinload(Inquest.panchas))
+    res = await session.execute(stmt)
+    records = []
+    if hasattr(res, "scalars"):
+        try:
+            records = res.scalars().all()
+        except Exception:
+            records = []
+    if not records and hasattr(res, "scalar_one_or_none"):
+        try:
+            single = res.scalar_one_or_none()
+            if single:
+                records = [single]
+        except Exception:
+            pass
+
+    if not records:
+        return None
+    if len(records) == 1:
+        return records[0]
+
+    user_st_ctx = await resolve_user_station_context(user, session)
+    caller_st_ids = set()
+    if user_st_ctx and user_st_ctx.get("station_ids"):
+        caller_st_ids.update(user_st_ctx["station_ids"])
+    user_raw_st = user.get("station_id") or user.get("stationId")
+    if user_raw_st:
+        try:
+            caller_st_ids.add(uuid.UUID(str(user_raw_st)))
+        except Exception:
+            pass
+        caller_st_ids.add(str(user_raw_st))
+
+    station_str_set = {str(s) for s in caller_st_ids}
+    station_matches = [r for r in records if r.station_id in caller_st_ids or str(getattr(r, "station_id", "")) in station_str_set]
+    return station_matches[0] if station_matches else records[0]
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # 2.9 GET /{id}/audio — Stream Inquest Audio by Record ID
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -507,18 +574,9 @@ async def stream_inquest_record_audio(id: str, request: Request):
     user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required to stream inquest audio")
-    rec_id = None
-    try:
-        rec_id = uuid.UUID(id)
-    except Exception:
-        pass
 
     async with AsyncSessionLocal() as session:
-        if rec_id:
-            res = await session.execute(select(Inquest).where(Inquest.id == rec_id))
-        else:
-            res = await session.execute(select(Inquest).where(Inquest.inquest_ref_no == id))
-        p = res.scalar_one_or_none()
+        p = await _resolve_inquest_record(id, session, user, load_panchas=False)
         if not p:
             raise HTTPException(status_code=404, detail="Inquest record not found")
         if not await verify_inquest_station_access(user, p, session):
@@ -875,10 +933,14 @@ async def generate_inquest_ref_no(
     crime_yr = payload.get("crime_year", datetime.now().year)
 
     async with AsyncSessionLocal() as session:
+        user_st_ctx = await resolve_user_station_context(user, session)
+        st_id = user_st_ctx.get("station_id") if user_st_ctx else None
+        st_condition = (Inquest.station_id == st_id) if st_id else True
         count_result = await session.execute(
             select(func.count(Inquest.id)).where(
                 Inquest.crime_number == str(crime_no),
                 Inquest.crime_year == int(crime_yr),
+                st_condition,
                 Inquest.status == "finalized"
             )
         )
@@ -917,11 +979,14 @@ async def save_inquest_draft(request: Request):
             res = await session.execute(select(Inquest).where(Inquest.id == record_id))
             inquest = res.scalar_one_or_none()
 
-        if inquest and inquest.status == "finalized":
-            raise HTTPException(
-                status_code=403,
-                detail="This inquest report has been finalized and registered. It cannot be modified."
-            )
+        if inquest:
+            if not await verify_inquest_station_access(user, inquest, session):
+                raise HTTPException(status_code=403, detail="Permission Denied: Cross-station inquest access is forbidden.")
+            if inquest.status == "finalized":
+                raise HTTPException(
+                    status_code=403,
+                    detail="This inquest report has been finalized and registered. It cannot be modified."
+                )
 
         case_ref = payload.get("case_ref_no") or payload.get("caseRefNo")
         if not inquest and case_ref:
@@ -932,6 +997,14 @@ async def save_inquest_draft(request: Request):
                 ).order_by(desc(Inquest.updated_at))
             )
             inquest = res.scalars().first()
+            if inquest:
+                if not await verify_inquest_station_access(user, inquest, session):
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station inquest access is forbidden.")
+                if inquest.status == "finalized":
+                    raise HTTPException(
+                        status_code=403,
+                        detail="This inquest report has been finalized and registered. It cannot be modified."
+                    )
 
         if not inquest:
             new_id = record_id if record_id else uuid.uuid4()
@@ -1499,6 +1572,10 @@ async def finalize_inquest(request: Request, payload: Dict[str, Any]):
         if not inquest:
             raise HTTPException(status_code=404, detail="Inquest record not found")
 
+        # Station tenancy check (BUG-06 IDOR fix & P1-02)
+        if not await verify_inquest_station_access(user, inquest, session):
+            raise HTTPException(status_code=403, detail="Permission Denied: Cross-station inquest finalization is forbidden.")
+
         # Idempotent check: if already finalized with ref number, return directly
         if inquest.status == "finalized" and inquest.inquest_ref_no:
             return {
@@ -1507,20 +1584,6 @@ async def finalize_inquest(request: Request, payload: Dict[str, Any]):
                 "id": str(inquest.id),
                 "message": f"Inquest report finalized: {inquest.inquest_ref_no}"
             }
-
-        # Generate reference number
-        crime_no = inquest.crime_number or "0"
-        crime_yr = inquest.crime_year or datetime.now().year
-        count_result = await session.execute(
-            select(func.count(Inquest.id)).where(
-                Inquest.crime_number == crime_no,
-                Inquest.crime_year == crime_yr,
-                Inquest.status == "finalized"
-            )
-        )
-        existing_count = count_result.scalar() or 0
-        seq = existing_count + 1
-        ref_no = f"INQ/{crime_no}/{crime_yr}/{seq}"
 
         # Promote audio from TEMP_DIR to STORAGE_INQUEST_DIR for permanent storage
         if inquest.audio_path:
@@ -1549,13 +1612,147 @@ async def finalize_inquest(request: Request, payload: Dict[str, Any]):
                 except Exception:
                     pass
 
-        inquest.inquest_ref_no = ref_no
-        inquest.status = "finalized"
-        inquest.draft_step = 6
-        inquest.updated_at = now_ist_naive()
+        # Concurrency-safe reference number allocation scoped to station tenancy
+        crime_no = inquest.crime_number or "0"
+        crime_yr = inquest.crime_year or datetime.now().year
+        st_condition = (Inquest.station_id == inquest.station_id) if inquest.station_id else (
+            (Inquest.police_station_name == inquest.police_station_name) if inquest.police_station_name else True
+        )
 
-        await session.commit()
-        await session.refresh(inquest)
+        # Detect PostgreSQL dialect for advisory transaction locking (fail-safe)
+        is_postgres = False
+        try:
+            bind = getattr(session, "bind", None)
+            if bind is None and hasattr(session, "get_bind"):
+                get_bind_fn = getattr(session, "get_bind")
+                if callable(get_bind_fn):
+                    raw_bind = get_bind_fn()
+                    if asyncio.iscoroutine(raw_bind):
+                        raw_bind.close()
+                    else:
+                        bind = raw_bind
+            if bind is not None and getattr(bind, "dialect", None) is not None:
+                dialect_name = getattr(bind.dialect, "name", "")
+                if dialect_name == "postgresql":
+                    is_postgres = True
+                elif settings.is_production:
+                    logger.error(
+                        "Non-PostgreSQL dialect '%s' encountered during inquest finalization in production",
+                        dialect_name
+                    )
+                    await session.rollback()
+                    raise HTTPException(
+                        status_code=500,
+                        detail="Database configuration error: invalid database engine in production environment."
+                    )
+                else:
+                    is_postgres = False
+            elif settings.is_production:
+                is_postgres = True
+        except HTTPException:
+            raise
+        except Exception as dialect_err:
+            logger.error(
+                "Failed to identify database dialect for inquest concurrency lock: %s",
+                dialect_err,
+                exc_info=True
+            )
+            await session.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail="Database configuration error: unable to establish secure transaction context."
+            )
+
+        lock_station_key = str(inquest.station_id or inquest.police_station_name or "global")
+        lock_identifier = f"inquest_finalization:{lock_station_key}:{crime_no}:{crime_yr}"
+
+        ref_no = None
+        max_attempts = 5
+        for attempt in range(max_attempts):
+            # Reacquire PostgreSQL transaction-level advisory lock on every attempt/transaction (fail-safe)
+            if is_postgres:
+                try:
+                    await session.execute(
+                        text("SELECT pg_advisory_xact_lock(hashtext(:lock_id))"),
+                        {"lock_id": lock_identifier}
+                    )
+                except Exception as lock_err:
+                    logger.error(
+                        "Failed to acquire PostgreSQL advisory transaction lock for inquest finalization: %s",
+                        lock_err,
+                        extra={
+                            "inquest_id": str(inquest_id),
+                            "lock_identifier": lock_identifier,
+                            "attempt": attempt,
+                        },
+                        exc_info=True
+                    )
+                    await session.rollback()
+                    inquest.inquest_ref_no = None
+                    inquest.status = "draft"
+                    raise HTTPException(
+                        status_code=500,
+                        detail="Unable to secure lock for inquest finalization. Please retry."
+                    )
+            count_result = await session.execute(
+                select(func.count(Inquest.id)).where(
+                    Inquest.crime_number == crime_no,
+                    Inquest.crime_year == crime_yr,
+                    st_condition,
+                    Inquest.status == "finalized"
+                )
+            )
+            existing_count = count_result.scalar() or 0
+            seq = existing_count + 1
+            candidate_ref = f"INQ/{crime_no}/{crime_yr}/{seq}"
+            while True:
+                existing_chk = await session.execute(
+                    select(Inquest.id).where(
+                        st_condition,
+                        Inquest.inquest_ref_no == candidate_ref
+                    )
+                )
+                if not existing_chk.scalar_one_or_none():
+                    break
+                seq += 1
+                candidate_ref = f"INQ/{crime_no}/{crime_yr}/{seq}"
+
+            ref_no = candidate_ref
+            inquest.inquest_ref_no = ref_no
+            inquest.status = "finalized"
+            inquest.draft_step = 6
+            inquest.updated_at = now_ist_naive()
+
+            try:
+                await session.commit()
+                await session.refresh(inquest)
+                break
+            except IntegrityError:
+                await session.rollback()
+                inquest.inquest_ref_no = None
+                inquest.status = "draft"
+                inquest.draft_step = 5
+                if attempt == max_attempts - 1:
+                    logger.error(
+                        "Inquest finalization failed after max retries due to reference collision",
+                        extra={"inquest_id": str(inquest_id), "ref_no": ref_no}
+                    )
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Conflict: Concurrent finalization detected. Please retry finalization."
+                    )
+                res = await session.execute(select(Inquest).where(Inquest.id == inquest_id))
+                inquest = res.scalar_one_or_none()
+                if not inquest:
+                    raise HTTPException(status_code=404, detail="Inquest record not found")
+                if inquest.status == "finalized" and inquest.inquest_ref_no:
+                    return {
+                        "status": "success",
+                        "inquest_ref_no": inquest.inquest_ref_no,
+                        "id": str(inquest.id),
+                        "message": f"Inquest report finalized: {inquest.inquest_ref_no}"
+                    }
+                await asyncio.sleep(0.05 * (attempt + 1))
 
         return {
             "status": "success",
@@ -1584,19 +1781,7 @@ async def stream_inquest_pdf(id: str, request: Request):
         pass
 
     async with AsyncSessionLocal() as session:
-        inquest = None
-        if rec_id:
-            res = await session.execute(
-                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.id == rec_id)
-            )
-            inquest = res.scalar_one_or_none()
-        
-        if not inquest:
-            res = await session.execute(
-                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.inquest_ref_no == id_clean)
-            )
-            inquest = res.scalar_one_or_none()
-
+        inquest = await _resolve_inquest_record(id_clean, session, user, load_panchas=True)
         if not inquest:
             raise HTTPException(status_code=404, detail="Inquest record not found")
 
@@ -1713,15 +1898,7 @@ async def get_inquest_record(request: Request, id: str):
         pass
 
     async with AsyncSessionLocal() as session:
-        if rec_id:
-            res = await session.execute(
-                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.id == rec_id)
-            )
-        else:
-            res = await session.execute(
-                select(Inquest).options(selectinload(Inquest.panchas)).where(Inquest.inquest_ref_no == id)
-            )
-        r = res.scalar_one_or_none()
+        r = await _resolve_inquest_record(id, session, user, load_panchas=True)
         if not r:
             raise HTTPException(status_code=404, detail="Inquest record not found")
 
@@ -1848,17 +2025,20 @@ async def delete_inquest_record(request: Request, id: str):
         pass
 
     async with AsyncSessionLocal() as session:
-        if rec_id:
-            res = await session.execute(select(Inquest).where(Inquest.id == rec_id))
-        else:
-            res = await session.execute(select(Inquest).where(Inquest.inquest_ref_no == id.strip()))
-        inquest = res.scalar_one_or_none()
+        inquest = await _resolve_inquest_record(id.strip(), session, user, load_panchas=False)
         if not inquest:
             raise HTTPException(status_code=404, detail="Inquest record not found")
 
         # Station isolation: officers/admins can only delete records from their own station
         if not await verify_inquest_station_access(user, inquest, session):
             raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
+
+        # Statutory immutability: Finalized statutory records cannot be deleted under BNSS / Police Act
+        if (inquest.status or "").strip().lower() == "finalized":
+            raise HTTPException(
+                status_code=403,
+                detail="Statutory Prohibition: Finalized Inquest reports cannot be deleted under BNSS / Police Act."
+            )
 
         await session.delete(inquest)
         await session.commit()

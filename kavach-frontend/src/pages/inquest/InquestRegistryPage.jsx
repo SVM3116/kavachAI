@@ -985,11 +985,11 @@ export const InquestRegistryPage = () => {
           />
         </FirSectionCard>
 
-        {/* ═══ SECTION 4: Form 145 Statutory Findings & 28 Questions (A - J) ═══ */}
+        {/* ═══ SECTION 4: Form 145 Statutory Findings & 28 Questions ═══ */}
         <FirSectionCard
           num="4"
-          titleKn="ನಮೂನೆ 145 ಶಾಸನಬದ್ಧ 28 ಪ್ರಶ್ನೋತ್ತರಗಳು (ವಿಭಾಗ ಎ ಇಂದ ಜೆ)"
-          titleEn="Form 145 Statutory Findings & Questionnaires (Sections A - J)"
+          titleKn="ನಮೂನೆ 145 ಶಾಸನಬದ್ಧ 28 ಪ್ರಶ್ನೋತ್ತರಗಳು"
+          titleEn="Form 145 Statutory Findings & Questionnaires (Questions 1 - 28)"
           badge={
             <span
               style={{
@@ -1005,173 +1005,194 @@ export const InquestRegistryPage = () => {
             </span>
           }
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* ವಿಭಾಗ - A :- ಪಂಚಾಯಿತಿದಾರರ ವಿವರ ಹಾಗೂ ಶವ ಪತ್ತೆ (Questions 1 to 4) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - A :-  ಸಾಮಾನ್ಯ ಮಾಹಿತಿ & ಶವ ಪತ್ತೆ (ಪ್ರಶ್ನೆ 1 ರಿಂದ 4)' : 'SECTION - A :-  GENERAL INFO & BODY DISCOVERY (QUESTIONS 1 TO 4)'}
-              </div>
-              <FieldGrid cols={2}>
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 3: ಹೆಣ ಮೊದಲು ಕಂಡವರು' : 'Q3: WHO FIRST FOUND BODY'}
-                  value={fData.q3}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 4: ಜೀವಂತವಾಗಿ ಅಂತಿಮವಾಗಿ ಕಂಡವರು' : 'Q4: WHO LAST SAW ALIVE'}
-                  value={fData.q4}
-                />
-              </FieldGrid>
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Q1 */}
+            <Field
+              fullWidth
+              label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 1) ಪಂಚಾಯಿತಿಗೆ ಸೇರಿದ ವ್ಯಕ್ತಿಗಳ ಹೆಸರು, ಜಾತಿ, ವೃತ್ತಿ, ಮತ್ತು ವಾಸ ಸ್ಥಳ:' : 'Q1: Names, caste, occupation, and residence of panch witnesses:'}
+              value={fData.q1 || (panchas.length > 0 ? panchas.map((pc, idx) => `${idx + 1}) ${pc.full_name || `ಪಂಚ ${idx + 1}`}${pc.father_name ? ` (ತಂದೆ: ${pc.father_name})` : ''}${pc.age ? `, ವಯಸ್ಸು: ${pc.age} ವರ್ಷ` : ''}${pc.caste ? `, ಜಾತಿ: ${pc.caste}` : ''}${pc.occupation ? `, ವೃತ್ತಿ: ${pc.occupation}` : ''}${pc.address ? `, ವಾಸಸ್ಥಳ: ${pc.address}` : ''}${pc.mobile_number ? `, ಮೊಬೈಲ್: ${pc.mobile_number}` : ''}.`).join(' ') : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ')}
+            />
 
-            {/* ವಿಭಾಗ - B :- ಮೃತ ವ್ಯಕ್ತಿಯ ಶಾರೀರಿಕ ಲಕ್ಷಣಗಳು, ಬಟ್ಟೆ & ಆಭರಣಗಳು (Questions 5 to 7) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - B :-  ವೈವಾಹಿಕ ಸ್ಥಿತಿ & ಶಾರೀರಿಕ ಲಕ್ಷಣಗಳು (ಪ್ರಶ್ನೆ 5 ರಿಂದ 7)' : 'SECTION - B :-  MARITAL STATUS & FEATURES (QUESTIONS 5 TO 7)'}
-              </div>
-              <FieldGrid cols={2}>
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 5: ಎತ್ತರ, ಬಣ್ಣ ಹಾಗೂ ಚಹರೆ ಗುರುತುಗಳು' : 'Q5: HEIGHT, COMPLEXION & ID MARKS'}
-                  value={fData.q5}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 7: ಶವದ ಸ್ಥಿತಿ, ಬಟ್ಟೆ ಮತ್ತು ಒಡವೆಗಳ ವಿವರ' : 'Q7: BODY CONDITION, CLOTHES & ORNAMENTS'}
-                  value={fData.q7}
-                />
-              </FieldGrid>
-            </div>
+            {/* Q2 */}
+            <Field
+              fullWidth
+              label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 2) ಮೃತನ/ಳ ಹೆಸರು, ಪುರುಷ/ಸ್ತ್ರೀ, ವಯಸ್ಸು, ಜಾತಿ, ವ್ಯಕ್ತಿಯ ತಂದೆಯ/ಗಂಡನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ:' : "Q2: Deceased's name, gender, age, caste, father/husband's name, and address:"}
+              value={fData.q2 || (rec.deceased_name ? `ಹೆಸರು: ${rec.deceased_name}, ಲಿಂಗ: ${rec.deceased_gender || '—'}, ವಯಸ್ಸು: ${rec.deceased_age || '—'} ವರ್ಷ, ಜಾತಿ: ${rec.deceased_caste || '—'}, ತಂದೆ/ಗಂಡ: ${rec.deceased_father_husband || '—'}, ಕಸುಬು: ${rec.deceased_occupation || '—'}, ವಾಸಸ್ಥಳ: ${rec.deceased_address || '—'}.` : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ')}
+            />
 
-            {/* ವಿಭಾಗ - C :- ಸ್ಥಳ ಹಾಗೂ ಪರಿಸರ ವಿವರ (Question 8) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - C :-  ಶವ ಮತ್ತು ಸ್ಥಳದ ವಿವರ (ಪ್ರಶ್ನೆ 8)' : 'SECTION - C :-  SCENE & SURROUNDINGS (QUESTION 8)'}
-              </div>
+            {/* Q3 & Q4 */}
+            <FieldGrid cols={2}>
               <Field
-                fullWidth
-                label={isKn ? 'ಪ್ರಶ್ನೆ 8: ಹೆಣ ದೊರೆತ ನಿಖರ ಸ್ಥಳ, ಪರಿಸರ ಹಾಗೂ ಹೋರಾಟದ ಗುರುತುಗಳು' : 'Q8: EXACT SCENE OF DISCOVERY & STRUGGLE MARKS'}
-                value={fData.q8}
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 3) ಹೆಣವನ್ನು ಮೊದಲು ಕಂಡವರು ಯಾರು, ಯಾವಾಗ ಮತ್ತು ಎಲ್ಲಿ?' : 'Q3: Who first found the body, when and where?'}
+                value={fData.q3}
               />
-            </div>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 4) ಜೀವಂತ ಇದ್ದಾಗ ಅಂತಿಮವಾಗಿ ಕಂಡವರು ಯಾರು, ಎಲ್ಲಿ, ಮತ್ತು ಯಾವಾಗ ಮತ್ತು ಯಾರ ಜೊತೆಯಲ್ಲಿ?' : 'Q4: Who last saw the person alive, where, when, and with whom?'}
+                value={fData.q4}
+              />
+            </FieldGrid>
 
-            {/* ವಿಭಾಗ - D :- ಸಂಬಂಧಿಕರು ಹಾಗೂ ಸಾಕ್ಷಿಗಳ ವಿಚಾರಣೆ (Questions 9 & 10) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - D :-  ಗುರುತು ಮತ್ತು ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗಳು (ಪ್ರಶ್ನೆ 9 & 10)' : 'SECTION - D :-  RELATIVE & WITNESS STATEMENTS (QUESTIONS 9 & 10)'}
-              </div>
-              <FieldGrid cols={2}>
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 9: ಶವವನ್ನು ಗುರುತಿಸಿದ ಸಂಬಂಧಿಗಳು' : 'Q9: RELATIVES WHO IDENTIFIED BODY'}
-                  value={fData.q9}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 10: ಇತರ ಸಾಕ್ಷಿಗಳ ವಿಚಾರಣೆ ಮತ್ತು ಹೇಳಿಕೆಗಳು' : 'Q10: OTHER WITNESS STATEMENTS'}
-                  value={fData.q10}
-                />
-              </FieldGrid>
-            </div>
+            {/* Q5 & Q6 */}
+            <FieldGrid cols={2}>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 5) ಎತ್ತರ, ಬಣ್ಣ, ಮತ್ತು ಚಹರೆ ಗುರುತುಗಳು:' : 'Q5: Height, complexion, and identification marks:'}
+                value={fData.q5}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 6) ವಿವಾಹಿತರೆ ಅಥವಾ ಅವಿವಾಹಿತರೆ? ಹೆಂಗಸಾಗಿದ್ದರೆ ಅವಳೊಬ್ಬಳೆ ಹೆಂಡತಿಯೇ?' : 'Q6: Married or unmarried? If female, is she the only wife?'}
+                value={fData.q6}
+              />
+            </FieldGrid>
 
-            {/* ವಿಭಾಗ - E :- ಗಾಯಗಳು, ಸಾವಿನ ಕಾರಣ & ಸಂಶಯಗಳು (Questions 11 to 13) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - E :-  ಹಿಂಸೆ / ಸಂದೇಹ (ಪ್ರಶ್ನೆ 11 ರಿಂದ 13)' : 'SECTION - E :-  CAUSE OF DEATH, WEAPONS & SUSPICION (QUESTIONS 11 TO 13)'}
-              </div>
-              <FieldGrid cols={3}>
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 11: ಸಾವು ಸಂಭವಿಸಲು ಸ್ಪಷ್ಟ ಕಾರಣ' : 'Q11: APPARENT CAUSE OF DEATH'}
-                  value={fData.q11}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 12: ಹಿಂಸೆಗೆ ಬಳಸಿದ ಆಯುಧ' : 'Q12: WEAPON USED IF VIOLENCE'}
-                  value={fData.q12 || (isKn ? 'ನಿಲ್ (Nil)' : 'Nil')}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 13(a): ಯಾರ ಮೇಲಾದರೂ ಸಂದೇಹವಿದ್ದರೆ ಕಾರಣ' : 'Q13(a): SUSPICION ON ANYONE & REASONS'}
-                  value={fData.q13a || (isKn ? 'ಯಾರ ಮೇಲೂ ಸಂಶಯವಿಲ್ಲ' : 'No suspicion')}
-                />
-              </FieldGrid>
-            </div>
+            {/* Q7 */}
+            <Field
+              fullWidth
+              label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 7) ಶವವು ಯಾವ ಸ್ಥಿತಿಯಲ್ಲಿದೆ? ದೇಹದ ಮೇಲೆ ಗಾಯಗಳೇನಾದರೂ ಇವೆಯೇ? ಅದರ ವಿವರ ಮತ್ತು ಹೆಣದ ಮೈಮೇಲೆ ಸಿಕ್ಕ ವಸ್ತುಗಳ ಪಟ್ಟಿ:' : 'Q7: Body condition — any injuries? Details & articles found on body:'}
+              value={fData.q7}
+            />
 
-            {/* ವಿಭಾಗ - F & G :- ಶವಪರೀಕ್ಷೆ ರವಾನೆ & ಶವ ಹಸ್ತಾಂತರ ಆದೇಶ (Questions 14 to 16) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - F & G :-  ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆ ಮತ್ತು ಹಸ್ತಾಂತರ ಆದೇಶ (ಪ್ರಶ್ನೆ 14 ರಿಂದ 16)' : 'SECTION - F & G :-  POST-MORTEM & HANDOVER ORDER (QUESTIONS 14 TO 16)'}
-              </div>
-              <FieldGrid cols={3}>
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 14: ಶವಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲು ಕಾರಣ' : 'Q14: REASON FOR POST-MORTEM'}
-                  value={fData.q14 || (isKn ? 'ಸಾವಿನ ನಿಖರ ಕಾರಣ ತಿಳಿಯಲು' : 'To ascertain cause of death')}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 15: ಮರಣೋತ್ತರ ಪರೀಕ್ಷೆ ರವಾನೆ ವಿವರ & ಕಾವಲು ಸಿಬ್ಬಂದಿ' : 'Q15: PM REQUISITION & ESCORT'}
-                  value={fData.q15}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 16: ಶವ ಹಸ್ತಾಂತರ / ವಿಲೇವಾರಿ ಆದೇಶ' : 'Q16: HANDOVER / DISPOSAL ORDER'}
-                  value={fData.q16 || (isKn ? 'ವಾರಸುದಾರರಿಗೆ ಹಸ್ತಾಂತರಿಸಲಾಯಿತು' : 'Handed over to legal heirs')}
-                />
-              </FieldGrid>
-            </div>
+            {/* Q8 */}
+            <Field
+              fullWidth
+              label={
+                isKn ? (
+                  <div>
+                    <div style={{ fontWeight: 600 }}>ಪ್ರಶ್ನೆ ನಂ: 8) ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನಲ್ಲಾಗಿದ್ದರೆ ನೀರಿನ ಆಳ ಎಷ್ಟು? ಬಾವಿಯಾಗಿದ್ದ ಪಕ್ಷದಲ್ಲಿ:</div>
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px', paddingLeft: '8px' }}>
+                      <div>ಅ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ಬಾವಿಯೇ ಅಥವಾ ಖಾಸಗಿ ಸ್ವತ್ತೇ, ಖಾಸಗಿ ಆಗಿದ್ದರೆ ಯಾರಿಗೆ ಸೇರಿದ್ದು?</div>
+                      <div>ಬ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ? ಅಥವಾ ಕಾಲುದಾರಿಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ?</div>
+                      <div>ಕ) ಬಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಅಥವಾ ಗಾಡಿ ಇದೆಯೇ?</div>
+                    </div>
+                  </div>
+                ) : 'Q8: Exact location where body was found, water depth if in water; well details (a, b, c):'
+              }
+              value={fData.q8 || ((fData.q8a || fData.q8b || fData.q8c) ? [
+                fData.q8a && !fData.q8a.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') ? `ಅ) ${fData.q8a}` : '',
+                fData.q8b && !fData.q8b.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') ? `ಬ) ${fData.q8b}` : '',
+                fData.q8c && !fData.q8c.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') ? `ಕ) ${fData.q8c}` : ''
+              ].filter(Boolean).join('; ') : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ')}
+            />
 
-            {/* ವಿಭಾಗ - H & I :- ಪಂಚರ ಅಭಿಪ್ರಾಯ ಮತ್ತು ತನಿಖಾಧಿಕಾರಿಯ ತೀರ್ಮಾನ (Questions 17 to 19) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - H & I :-  ಪಂಚರ ಅಂತಿಮ ಅಭಿಪ್ರಾಯ & ತನಿಖಾಧಿಕಾರಿಯ ತೀರ್ಮಾನ (ಪ್ರಶ್ನೆ 17 ರಿಂದ 19)' : 'SECTION - H & I :-  PANCH OPINION & I.O. CONCLUSION (QUESTIONS 17 TO 19)'}
-              </div>
-              <FieldGrid cols={2}>
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 17: ಸಾವಿನ ಸ್ವರೂಪದ ಬಗ್ಗೆ ಪಂಚಾಯಿತಿದಾರರ ಅಂತಿಮ ಅಭಿಪ್ರಾಯ' : 'Q17: PANCHAYAT FINAL OPINION ON DEATH'}
-                  value={fData.q17}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 19: ತನಿಖಾಧಿಕಾರಿಯ ಅಂತಿಮ ತೀರ್ಮಾನ ಮತ್ತು ಸಹಿ' : 'Q19: INVESTIGATING OFFICER CONCLUSION'}
-                  value={fData.q19 || `${rec.io_name || 'Investigating Officer'} (${rec.io_designation || 'PSI'}), ${rec.police_station_name || ''}`}
-                />
-              </FieldGrid>
-            </div>
+            {/* Q9 & Q10 */}
+            <FieldGrid cols={2}>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 9) ಮೃತ ದೇಹವನ್ನು ಯಾವ ಸಂಬಂಧಿಗಳು ಗುರುತಿಸಿದರು ಮತ್ತು ಅವರ ಹೇಳಿಕೆ:' : 'Q9: Relatives who identified the body & their statements:'}
+                value={fData.q9}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 10) ಸಾಕ್ಷಿ ನೀಡಬಹುದಾದ ಅಥವಾ ಮಾಹಿತಿ ನೀಡಲು ಅರ್ಹರೆಂದು ಕಂಡುಬರಬಹುದಾದ ಇತರ ಎಲ್ಲ ವ್ಯಕ್ತಿಗಳ ಹೇಳಿಕೆಗಳು:' : 'Q10: Statements of all other witnesses / persons qualified to give evidence:'}
+                value={fData.q10}
+              />
+            </FieldGrid>
 
-            {/* ವಿಭಾಗ - J :- ಅನುಬಂಧಗಳು ಮತ್ತು ವೈದ್ಯಕೀಯ ಪ್ರಶ್ನಾವಳಿ (Questions 20 to 28) */}
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px 14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--color-navy)', marginBottom: '8px', textTransform: 'uppercase' }}>
-                {isKn ? 'ವಿಭಾಗ - J :-  ಅನುಬಂಧಗಳು ಮತ್ತು ವೈದ್ಯಕೀಯ ಪ್ರಶ್ನಾವಳಿ (ಪ್ರಶ್ನೆ 20 ರಿಂದ 28)' : 'SECTION - J :-  STATUTORY FORENSIC & MEDICAL INQUIRIES (QUESTIONS 20 TO 28)'}
-              </div>
-              <FieldGrid cols={3}>
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 20: ಗುರುತು ಖಚಿತತೆ ಕ್ರಮಗಳು' : 'Q20: IDENTITY CONFIRMATION MEASURES'}
-                  value={fData.q20}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 21: ಶವ ಬಿಸಿಯಿತ್ತೆ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೆ' : 'Q21: BODY WARM OR COLD'}
-                  value={fData.q21 || (isKn ? 'ತಣ್ಣಗಾಗಿತ್ತು' : 'Cold')}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 22: ಕಣ್ಣುಗಳು ಮತ್ತು ಕಣ್ಣುಗುಡ್ಡೆಗಳ ಸ್ಥಿತಿ' : 'Q22: EYES & PUPILS'}
-                  value={fData.q22}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 23: ಬಾಯಿ, ತುಟಿಗಳು ಹಾಗೂ ನಾಲಿಗೆ ಸ್ಥಿತಿ' : 'Q23: MOUTH, LIPS & TONGUE'}
-                  value={fData.q23}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 24: ರಕ್ತಸ್ರಾವ ಅಥವಾ ದ್ರವ ಸೋರಿಕೆ' : 'Q24: BLEEDING / DISCHARGE'}
-                  value={fData.q24 || (isKn ? 'ಯಾವುದೂ ಇಲ್ಲ (Nil)' : 'Nil')}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 25: ಕತ್ತಿನ ಮೇಲಿನ ಗುರುತುಗಳು / ನೇಣು' : 'Q25: LIGATURE MARKS / STRANGULATION'}
-                  value={fData.q25 || (isKn ? 'ಯಾವುದೂ ಇಲ್ಲ (Nil)' : 'Nil')}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 26: ಗಾಯಗಳು, ಛೇದನಗಳು ಅಥವಾ ಬಾಸುಂಡೆಗಳು' : 'Q26: WOUNDS & CUTS'}
-                  value={fData.q26}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 27: ದುಷ್ಕೃತ್ಯ ಶಂಕಿಸಲು ಇತರ ಕಾರಣ' : 'Q27: OTHER REASONS FOR FOUL PLAY'}
-                  value={fData.q27 || (isKn ? 'ಯಾವುದೇ ಇತರ ಶಂಕೆಗಳಿಲ್ಲ (Nil)' : 'No other suspicion')}
-                />
-                <Field
-                  label={isKn ? 'ಪ್ರಶ್ನೆ 28: ಇನ್‌ಕ್ವೆಸ್ಟ್ ತನಿಖೆಯ ಆರಂಭ-ಮುಕ್ತಾಯ' : 'Q28: COMMENCEMENT & CONCLUSION'}
-                  value={`${rec.start_time || fData.q28_start || '10:00 AM'} to ${rec.end_time || fData.q28_end || '01:30 PM'}`}
-                />
-              </FieldGrid>
-            </div>
+            {/* Q11 & Q12 */}
+            <FieldGrid cols={2}>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 11) ಸಾವು ಸಂಭವಿಸಲು ಸ್ಪಷ್ಟ ಕಾರಣಗಳು:' : 'Q11: Apparent / clear reasons for death:'}
+                value={fData.q11}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 12) ಹಿಂಸೆಯಿಂದ ಸತ್ತಿದ್ದೆಂದು ಕಂಡು ಬಂದರೆ ಬಳಸಿದ ಆಯುಧ ಯಾವುದು?' : 'Q12: If death by violence, weapon used?'}
+                value={fData.q12 || (isKn ? 'ನಿಲ್ (Nil)' : 'Nil')}
+              />
+            </FieldGrid>
+
+            {/* Q13 */}
+            <Field
+              fullWidth
+              label={
+                isKn ? (
+                  <div>
+                    <div style={{ fontWeight: 600 }}>ಪ್ರಶ್ನೆ ನಂ: 13) ಸಂದೇಹ ಹಾಗೂ ವಿಮಾ ವಿಚಾರಣೆ:</div>
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px', paddingLeft: '8px' }}>
+                      <div>ಎ) ಯಾರೇ ವ್ಯಕ್ತಿಗಳ ಮೇಲೆ ಸಂದೇಹವಿದ್ದರೆ, ಆ ವ್ಯಕ್ತಿಗಳು ಯಾರು? ಮತ್ತು ಆ ಬಗೆಯ ಸಂದೇಹಕ್ಕೆ ಕಾರಣವೇನು?</div>
+                      <div>ಬಿ) ಮೃತ ವ್ಯಕ್ತಿಯು ಯಾವುದೇ ವಿಮಾ ಕಂಪನಿಯಲ್ಲಿ ವಿಮೆ ಮಾಡಿಸಿದ್ದಾರೆಯೇ?</div>
+                    </div>
+                  </div>
+                ) : 'Q13: Suspicion on persons & Life Insurance Inquiries (a, b):'
+              }
+              value={fData.q13 || ((fData.q13a || fData.q13b) ? [
+                fData.q13a ? `ಎ) ${fData.q13a}` : '',
+                fData.q13b ? `ಬಿ) ${fData.q13b}` : ''
+              ].filter(Boolean).join('; ') : (isKn ? 'ಯಾರ ಮೇಲೂ ಸಂದೇಹವಿಲ್ಲ / ಯಾವುದೇ ವಿಮೆ ಮಾಡಿಸಿಲ್ಲ' : 'No suspicion / no insurance'))}
+            />
+
+            {/* Q14, Q15, Q16 */}
+            <FieldGrid cols={3}>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 14) ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸದೇ ಇದ್ದಲ್ಲಿ ಕಾರಣ:' : 'Q14: If not sent for PM, reasons thereof:'}
+                value={fData.q14 || (isKn ? 'ಸಾವಿನ ನಿಖರ ಕಾರಣ ತಿಳಿಯಲು ಶವಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ' : 'Sent for post-mortem to determine cause')}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 15) ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆ ರವಾನೆ ವಿವರ & ಕಾವಲು ಸಿಬ್ಬಂದಿ:' : 'Q15: PM dispatch details & escorting constables:'}
+                value={fData.q15}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 16) ಶವ ಹಸ್ತಾಂತರ / ದಫನ ಆದೇಶ:' : 'Q16: Body burial / cremation order:'}
+                value={fData.q16 || (isKn ? 'ಪಿ.ಎಂ. ಪರೀಕ್ಷೆಯ ನಂತರ ವಾರಸುದಾರರಿಗೆ ಹಸ್ತಾಂತರಿಸಲಾಯಿತು' : 'Handed over to legal heirs')}
+              />
+            </FieldGrid>
+
+            {/* Q17, Q18, Q19 */}
+            <Field
+              fullWidth
+              label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 17) ಸಾವಿನ ಕಾರಣ ಮತ್ತು ಸಾವಿನ ರೀತಿಯ ಸಂಬಂಧದಲ್ಲಿ ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ:' : "Q17: Panch witnesses' opinion regarding cause and manner of death:"}
+              value={fData.q17}
+            />
+
+            <FieldGrid cols={2}>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 18) ಈ ಮೇಲಿನ ಅಭಿಪ್ರಾಯವನ್ನು ಅನುಮೋದಿಸಿದ ಪಂಚಾಯಿತಿದಾರರ ಸಹಿ:' : 'Q18: Signatures of approving panch witnesses:'}
+                value={panchas.length > 0 ? panchas.map(p => `${p.full_name || 'ಪಂಚ'}${p.mobile_number ? ` (${p.mobile_number})` : ''}`).join(', ') : (isKn ? 'ಪಂಚರ ಸಹಿಗಳು ದಾಖಲಾಗಿವೆ' : 'Panch signatures recorded')}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 19) ತನಿಖಾಧಿಕಾರಿಯ ಸಹಿ:' : "Q19: Investigating Officer's Signature:"}
+                value={fData.q19 || `${rec.io_name || 'ತನಿಖಾಧಿಕಾರಿ'} (${rec.io_designation || 'PSI'}), ${rec.police_station_name || ''}`}
+              />
+            </FieldGrid>
+
+            {/* Q20 & Q21 */}
+            <FieldGrid cols={2}>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 20) ಮೃತನ ಗುರುತು ನಿರ್ಧರಿಸಲು ಕೈಗೊಂಡ ಕ್ರಮಗಳು & ಠಾಣೆಗಳು:' : 'Q20: Steps taken to determine identity & stations notified:'}
+                value={fData.q20}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 21) ಶವ ಮೊದಲು ಕಂಡಾಗ ಬಿಸಿಯಿತ್ತೇ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೇ?' : 'Q21: Body warm or cold when first found?'}
+                value={fData.q21 || (isKn ? 'ತಣ್ಣಗಾಗಿತ್ತು' : 'Cold')}
+              />
+            </FieldGrid>
+
+            {/* Q22 - Q26: Railway Block */}
+            <Field
+              fullWidth
+              label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 22 ರಿಂದ 26) ರೈಲ್ವೆ ಪೊಲೀಸರಿಗೆ ಸಂಬಂಧಿಸಿದ ಪ್ರಶ್ನಾವಳಿ:' : 'Q22 - Q26: Railway Police Questionnaires:'}
+              value={
+                [fData.q22, fData.q23, fData.q24, fData.q25, fData.q26].some(v => v && String(v).trim().length > 0 && !String(v).includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') && String(v) !== '—') ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}>
+                    <div>• 22. ರೈಲು ವಿವರ: {fData.q22 || '—'}</div>
+                    <div>• 23. ಸ್ಥಳ: {fData.q23 || '—'}</div>
+                    <div>• 24. ದಿಕ್ಕು: {fData.q24 || '—'}</div>
+                    <div>• 25. ವ್ಯಕ್ತಿ ಹಳಿ ಮೇಲಿದ್ದ ಬಗ್ಗೆ: {fData.q25 || '—'}</div>
+                    <div>• 26. ಸಿಗ್ನಲ್/ಗೇಟ್: {fData.q26 || '—'}</div>
+                  </div>
+                ) : (
+                  isKn ? 'ರೈಲ್ವೆ ಪೊಲೀಸರಿಗೆ ಸಂಭವಿಸಿದವುಗಳು ಇರುತ್ತವೆ (ಈ ಪ್ರಕರಣದಲ್ಲಿ ಅನ್ವಯಿಸುವುದಿಲ್ಲ).' : 'Applicable to Railway Police (Not applicable in this case).'
+                )
+              }
+            />
+
+            {/* Q27 & Q28 */}
+            <FieldGrid cols={2}>
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 27) ದುಷ್ಕೃತ್ಯ ನಡೆಯಿತೆಂದು ಶಂಕಿಸಲು ಇನ್ನೂ ಏನಾದರೂ ಕಾರಣಗಳು ಇವೆಯೇ?' : 'Q27: Any other reasons to suspect foul play?'}
+                value={fData.q27 || (isKn ? 'ಯಾವುದೇ ಇತರ ಶಂಕೆಗಳಿಲ್ಲ (Nil)' : 'No other suspicion')}
+              />
+              <Field
+                label={isKn ? 'ಪ್ರಶ್ನೆ ನಂ: 28) ತನಿಖೆ ನಡೆಸಿದ ಕಾಲಾವಧಿ (ಆರಂಭ - ಮುಕ್ತಾಯ):' : 'Q28: Investigation duration (Commencement - Conclusion):'}
+                value={`${rec.start_time || fData.q28_start || '10:00 AM'} to ${rec.end_time || fData.q28_end || '01:30 PM'}`}
+              />
+            </FieldGrid>
           </div>
         </FirSectionCard>
 

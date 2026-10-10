@@ -6,7 +6,7 @@ Production validations enforce secure defaults.
 import os
 import logging
 from pathlib import Path
-from pydantic import Field, validator
+from pydantic import Field, validator, root_validator
 
 try:
     from pydantic_settings import BaseSettings
@@ -23,6 +23,56 @@ env_path = Path(__file__).resolve().parent.parent.parent.parent / '.env'
 
 # Application version — single source of truth
 APP_VERSION = "2.2.0"
+
+# Disallowed development patterns and minimum secret bytes for HMAC-SHA256 (Defect B)
+DISALLOWED_SECRET_PATTERNS = (
+    "static_dev_secret_key",
+    "changeme",
+    "your_secret_key",
+    "replace_with_secure_key",
+    "default_jwt_secret",
+)
+MIN_JWT_SECRET_BYTES = 32
+
+
+def validate_jwt_secret_strength(secret: Optional[str], is_production: bool = True) -> None:
+    """
+    Validates JWT signing secret strength (Defect B).
+    Enforces fail-closed validation in production:
+    - Rejects missing, empty, or whitespace-only keys.
+    - Rejects keys shorter than 32 bytes (256 bits) of UTF-8 encoded key material.
+    - Rejects known development defaults and generic placeholder values.
+    Preserves security by never echoing or leaking secret key values in exception messages.
+    """
+    if not is_production:
+        return
+
+    raw = (secret or "").strip()
+    if not raw:
+        raise ValueError(
+            "[SECURITY] Production environment requires a non-empty, cryptographically secure SECRET_KEY. "
+            "Configure a secure SECRET_KEY via GCP Secret Manager."
+        )
+
+    byte_len = len(raw.encode("utf-8"))
+    if byte_len < MIN_JWT_SECRET_BYTES:
+        raise ValueError(
+            f"[SECURITY] Production SECRET_KEY is too short ({byte_len} bytes). "
+            f"A minimum of {MIN_JWT_SECRET_BYTES} bytes (256 bits) is required for HMAC-SHA256 signing. "
+            "Configure a secure random key via GCP Secret Manager."
+        )
+
+    lower_raw = raw.lower()
+    is_disallowed = (
+        any(pat in lower_raw for pat in DISALLOWED_SECRET_PATTERNS)
+        or lower_raw in {"secret", "placeholder", "password"}
+        or lower_raw.startswith("placeholder_")
+    )
+    if is_disallowed:
+        raise ValueError(
+            "[SECURITY] Production environment detected with known development default or disallowed placeholder SECRET_KEY. "
+            "Configure a cryptographically random SECRET_KEY via GCP Secret Manager."
+        )
 
 
 class Settings(BaseSettings):
@@ -46,7 +96,11 @@ class Settings(BaseSettings):
     # ── Storage (GCS for production, local disk for development) ────────────
     GCS_BUCKET_NAME: str = Field(default="")
 
-    @validator("GCS_BUCKET_NAME", "GEMINI_API_KEY", "SECRET_KEY", "DATABASE_URL", pre=True, always=True)
+    # ── Vertex AI Configuration (Exclusively used for Gemini AI integration) ──
+    GCP_PROJECT_ID: str = Field(default_factory=lambda: os.getenv("GCP_PROJECT_ID", os.getenv("GOOGLE_CLOUD_PROJECT", "")))
+    GCP_LOCATION: str = Field(default_factory=lambda: os.getenv("GCP_LOCATION", os.getenv("VERTEX_AI_LOCATION", "asia-south1")))
+
+    @validator("GCS_BUCKET_NAME", "GEMINI_API_KEY", "SECRET_KEY", "DATABASE_URL", "GCP_PROJECT_ID", "GCP_LOCATION", pre=True, always=True)
     @classmethod
     def strip_secret_values(cls, v):
         """Strip trailing whitespace/newlines that Secret Manager may inject."""
@@ -91,6 +145,26 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         return self.ENVIRONMENT.lower() == "production"
 
+    @root_validator(skip_on_failure=True)
+    def validate_production_settings(cls, values):
+        env = values.get("ENVIRONMENT", "")
+        if env and str(env).lower() == "production":
+            secret = values.get("SECRET_KEY", "")
+            validate_jwt_secret_strength(secret, is_production=True)
+            if not values.get("GCS_BUCKET_NAME"):
+                raise ValueError(
+                    "[STORAGE] Production environment requires GCS_BUCKET_NAME. "
+                    "Cloud Run containers are ephemeral — local file storage will lose data. "
+                    "Create a GCS bucket and set GCS_BUCKET_NAME in Secret Manager."
+                )
+            gcp_proj = values.get("GCP_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
+            if not gcp_proj:
+                raise ValueError(
+                    "[VERTEX_AI] Production environment requires GCP_PROJECT_ID or GOOGLE_CLOUD_PROJECT for Vertex AI. "
+                    "Configure GCP_PROJECT_ID in environment or Secret Manager."
+                )
+        return values
+
     class Config:
         env_file = str(env_path)
         env_file_encoding = 'utf-8'
@@ -101,12 +175,9 @@ settings = Settings()
 
 # ── Production Security Validations ─────────────────────────────────────────
 
-# 1. Secret key must not be the development default
-if settings.is_production and "static_dev_secret_key" in settings.SECRET_KEY:
-    raise ValueError(
-        "[SECURITY] Production environment detected with default SECRET_KEY. "
-        "Set a secure SECRET_KEY via GCP Secret Manager."
-    )
+# 1. Secret key must not be empty, short, or development default in production
+if settings.is_production:
+    validate_jwt_secret_strength(settings.SECRET_KEY, is_production=True)
 
 # 2. GCS must be configured in production (ephemeral Cloud Run containers lose local files)
 if settings.is_production and not settings.GCS_BUCKET_NAME:
@@ -123,11 +194,11 @@ if settings.is_production and "localhost" in settings.CORS_ORIGINS:
         "This should be replaced with the actual production domain."
     )
 
-# 4. Gemini API key must be configured
-if settings.is_production and (not settings.GEMINI_API_KEY or "YOUR" in settings.GEMINI_API_KEY):
+# 4. Vertex AI project configuration check (Production ADC mode)
+if settings.is_production and not (settings.GCP_PROJECT_ID or os.getenv("GOOGLE_CLOUD_PROJECT")):
     raise ValueError(
-        "[API] Production environment requires a valid GEMINI_API_KEY. "
-        "Set GEMINI_API_KEY via GCP Secret Manager."
+        "[VERTEX_AI] Production environment requires GCP_PROJECT_ID or GOOGLE_CLOUD_PROJECT for Vertex AI. "
+        "Configure GCP_PROJECT_ID in environment or Secret Manager."
     )
 
 # ── Ensure storage directories exist (for local development) ────────────────

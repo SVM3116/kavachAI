@@ -297,9 +297,26 @@ async def health_check():
             checks["storage_warning"] = "GCS not configured in production"
             is_healthy = False
 
-    # 4. Required secrets check
-    checks["gemini_api"] = "configured" if settings.GEMINI_API_KEY and "YOUR" not in settings.GEMINI_API_KEY else "missing"
-    checks["jwt_secret"] = "configured" if "static_dev_secret_key" not in settings.SECRET_KEY else "using_default"
+    # 4. Required secrets check (Vertex AI ADC mode & JWT strength)
+    checks["gemini_api"] = "vertex_ai_configured" if (getattr(settings, "GCP_PROJECT_ID", None) or settings.GEMINI_API_KEY) else "missing"
+    raw_sec = (settings.SECRET_KEY or "").strip()
+    sec_bytes = len(raw_sec.encode("utf-8"))
+    lower_sec = raw_sec.lower()
+    is_disallowed = (
+        any(p in lower_sec for p in ("static_dev_secret_key", "changeme", "your_secret_key", "replace_with_secure_key", "default_jwt_secret"))
+        or lower_sec in {"secret", "placeholder", "password"}
+        or lower_sec.startswith("placeholder_")
+    )
+    if sec_bytes >= 32 and not is_disallowed:
+        checks["jwt_secret"] = "configured"
+    elif "static_dev_secret_key" in lower_sec:
+        checks["jwt_secret"] = "using_default"
+        if settings.is_production:
+            is_healthy = False
+    else:
+        checks["jwt_secret"] = "insecure_or_empty"
+        if settings.is_production:
+            is_healthy = False
 
     status_code = 200 if is_healthy else 503
     return JSONResponse(

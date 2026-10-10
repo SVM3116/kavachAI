@@ -693,8 +693,12 @@ async def transcribe_audio_endpoint(
                 pass
 
 @router.post("/generate_letter")
-async def generate_letter_endpoint(payload: LetterRequestPayload):
+async def generate_letter_endpoint(request: Request, payload: LetterRequestPayload):
     """Generates Chronological Fact List and Formal Petition Letter."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to generate complaint letter.")
+
     try:
         start_time = time.time()
         resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
@@ -740,8 +744,12 @@ async def generate_letter_endpoint(payload: LetterRequestPayload):
         raise HTTPException(status_code=500, detail="Complaint letter generation temporarily unavailable. Please retry.")
 
 @router.post("/extract_fields")
-async def extract_fields_endpoint(payload: ExtractionPayload):
+async def extract_fields_endpoint(request: Request, payload: ExtractionPayload):
     """Extracts structured metadata fields from the approved complaint letter (NOT from transcript)."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to extract complaint fields.")
+
     try:
         start_time = time.time()
         resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
@@ -783,8 +791,27 @@ async def extract_fields_endpoint(payload: ExtractionPayload):
 
 
 @router.post("/amend_letter")
-async def amend_letter_endpoint(payload: AmendLetterPayload):
+async def amend_letter_endpoint(request: Request, payload: AmendLetterPayload):
     """Updates an existing formal Complaint Letter by merging a new supplementary transcript into it."""
+    user = get_current_user_from_req(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required to amend complaint letter.")
+
+    if payload.case_ref_no and user.get("role") != "developer":
+        from app.core.database import AsyncSessionLocal
+        from app.models.models import PoliceStation
+        from sqlalchemy import select
+        async with AsyncSessionLocal() as session:
+            complaint = await find_complaint_by_ref(session, payload.case_ref_no)
+            if complaint:
+                user_st_code = user.get("stationCode")
+                if not user_st_code or not complaint.police_station_id:
+                    raise HTTPException(status_code=403, detail="Permission Denied: Station authorization failed.")
+                st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == complaint.police_station_id))
+                st_obj = st_res.scalar_one_or_none()
+                if not st_obj or st_obj.station_code.strip().lower() != user_st_code.strip().lower():
+                    raise HTTPException(status_code=403, detail="Permission Denied: Cross-station complaint access is strictly forbidden.")
+
     try:
         start_time = time.time()
         resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"

@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Float, Date, Time, DateTime, Text, ForeignKey, JSON
+from sqlalchemy import Column, String, Integer, Float, Date, Time, DateTime, Text, ForeignKey, JSON, Index, text
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from app.models.models import Base
@@ -65,6 +65,19 @@ class Inquest(Base):
 
     # Panch Witnesses (Form 145 Q1 — mandatory 2 independent panchas)
     panchas = relationship("InquestPanch", back_populates="inquest", cascade="all, delete-orphan", order_by="InquestPanch.panch_order")
+
+    __table_args__ = (
+        Index("idx_inquest_crime_yr", "crime_number", "crime_year"),
+        Index("idx_inquest_station_status", "station_id", "status"),
+        Index(
+            "uq_inquests_station_ref",
+            "station_id",
+            "inquest_ref_no",
+            unique=True,
+            postgresql_where=text("inquest_ref_no IS NOT NULL AND inquest_ref_no != ''"),
+            sqlite_where=text("inquest_ref_no IS NOT NULL AND inquest_ref_no != ''"),
+        ),
+    )
 
 
 class InquestPanch(Base):

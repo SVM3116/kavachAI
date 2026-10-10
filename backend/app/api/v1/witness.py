@@ -1806,6 +1806,13 @@ async def delete_witness_record(request: Request, id: str):
         if not await verify_witness_station_access(user, witness, session):
             raise HTTPException(status_code=403, detail="Permission Denied: Cross-station deletion is forbidden.")
 
+        # Statutory immutability: Finalized statutory records cannot be deleted under BNSS / Police Act
+        if (witness.status or "").strip().lower() == "finalized":
+            raise HTTPException(
+                status_code=403,
+                detail="Statutory Prohibition: Finalized Witness Statements cannot be deleted under BNSS / Police Act."
+            )
+
         await session.delete(witness)
         await session.commit()
 

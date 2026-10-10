@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey, Integer, Boolean, BigInteger
+from sqlalchemy import Column, String, Text, DateTime, ForeignKey, Integer, Boolean, BigInteger, Float
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship, declarative_base
 from app.core.timezone import now_ist_naive
@@ -236,4 +236,24 @@ class MediaStationRegistry(Base):
     created_at   = Column(DateTime, default=now_ist_naive)
 
 
+class AudioTaskRecord(Base):
+    """
+    Durable Audio Processing Task State (P1-04).
+    Persists audio preprocessing task lifecycle and results to PostgreSQL,
+    enabling safe Cloud Run multi-instance scaling and process restarts.
+    """
+    __tablename__ = "audio_tasks"
 
+    task_id        = Column(String(64), primary_key=True, index=True)
+    workstation    = Column(String(50), nullable=False)
+    status         = Column(String(50), nullable=False, default="PENDING")
+    filename       = Column(String(255), nullable=False)
+    apply_cleaning = Column(Boolean, default=True)
+    station_id     = Column(String(64), nullable=True, index=True)
+    station_code   = Column(String(50), nullable=True, index=True)
+    uploader_id    = Column(String(64), nullable=True, index=True)
+    created_at     = Column(Float, nullable=False)
+    started_at     = Column(Float, nullable=True)
+    completed_at   = Column(Float, nullable=True)
+    result         = Column(JSONB, nullable=True)
+    error          = Column(Text, nullable=True)

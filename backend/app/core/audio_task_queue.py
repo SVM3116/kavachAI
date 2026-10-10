@@ -80,6 +80,29 @@ class AudioTask:
             "error": self.error,
         }
 
+    @classmethod
+    def from_record(cls, record: Any) -> "AudioTask":
+        task = cls(
+            task_id=record.task_id,
+            workstation=record.workstation,
+            filename=record.filename,
+            temp_input_path="",
+            apply_cleaning=record.apply_cleaning,
+            station_id=record.station_id,
+            station_code=record.station_code,
+            uploader_id=record.uploader_id,
+        )
+        try:
+            task.status = TaskStatus(record.status)
+        except Exception:
+            task.status = TaskStatus.PENDING
+        task.created_at = record.created_at
+        task.started_at = record.started_at
+        task.completed_at = record.completed_at
+        task.result = record.result
+        task.error = record.error
+        return task
+
 
 class AudioTaskManager:
     _instance = None
@@ -137,15 +160,59 @@ class AudioTaskManager:
         async with self._lock:
             self._tasks[task_id] = task
 
+        # Persist task in PostgreSQL (P1-04)
+        try:
+            from app.core.database import AsyncSessionLocal
+            from app.models.models import AudioTaskRecord
+            async with AsyncSessionLocal() as session:
+                rec = AudioTaskRecord(
+                    task_id=task.task_id,
+                    workstation=task.workstation,
+                    status=task.status.value,
+                    filename=task.filename,
+                    apply_cleaning=task.apply_cleaning,
+                    station_id=task.station_id,
+                    station_code=task.station_code,
+                    uploader_id=task.uploader_id,
+                    created_at=task.created_at,
+                    started_at=task.started_at,
+                    completed_at=task.completed_at,
+                    result=task.result,
+                    error=task.error
+                )
+                session.add(rec)
+                await session.commit()
+        except Exception as e:
+            logger.warning(f"Failed to persist initial audio task to DB: {e}")
+
         # Launch background processing worker
         asyncio.create_task(self._process_worker(task))
         return task
+
+    async def _update_db_task(self, task: AudioTask):
+        try:
+            from app.core.database import AsyncSessionLocal
+            from app.models.models import AudioTaskRecord
+            from sqlalchemy import select
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(AudioTaskRecord).where(AudioTaskRecord.task_id == task.task_id))
+                rec = res.scalar_one_or_none()
+                if rec:
+                    rec.status = task.status.value
+                    rec.started_at = task.started_at
+                    rec.completed_at = task.completed_at
+                    rec.result = task.result
+                    rec.error = task.error
+                    await session.commit()
+        except Exception as e:
+            logger.warning(f"Failed to update audio task {task.task_id} in DB: {e}")
 
     async def _process_worker(self, task: AudioTask):
         """Worker executing DeepFilterNet denoising, MP3 compression, and station registration."""
         async with self._semaphore:
             task.status = TaskStatus.PROCESSING
             task.started_at = time.time()
+            await self._update_db_task(task)
             unique_id = uuid.uuid4().hex
             wav_local = None
             mp3_preview_path = None
@@ -229,6 +296,7 @@ class AudioTaskManager:
                         "filename": wav_filename,
                         "latency": round(task.completed_at - task.started_at, 2),
                     }
+                    await self._update_db_task(task)
                 else:
                     # PATH B: Direct MP3 conversion (no denoise)
                     mp3_filename = f"{task.workstation.upper()}_ORIGINAL_{unique_id}.mp3"
@@ -279,12 +347,14 @@ class AudioTaskManager:
                         "filename": mp3_filename,
                         "latency": round(task.completed_at - task.started_at, 2),
                     }
+                    await self._update_db_task(task)
 
             except Exception as e:
                 logger.error(f"Async audio task {task.task_id} failed: {e}", exc_info=True)
                 task.status = TaskStatus.FAILED
                 task.completed_at = time.time()
                 task.error = "Audio processing failed. Please verify the audio file and retry."
+                await self._update_db_task(task)
             finally:
                 # Cleanup raw temporary input file
                 if task.temp_input_path and os.path.exists(task.temp_input_path):
@@ -293,11 +363,34 @@ class AudioTaskManager:
                     except Exception:
                         pass
 
-    async def get_task_for_user(self, task_id: str, user: Dict[str, Any]) -> Optional[AudioTask]:
-        """Retrieves task ensuring strict station isolation (cross-station inspection blocked)."""
+    async def get_raw_task(self, task_id: str) -> Optional[AudioTask]:
+        """Retrieves raw task state from memory or PostgreSQL without authorization checks."""
         async with self._lock:
             task = self._tasks.get(task_id)
+        if task and task.status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+            return task
 
+        # Query PostgreSQL DB (P1-04 cross-worker / scaling support)
+        try:
+            from app.core.database import AsyncSessionLocal
+            from app.models.models import AudioTaskRecord
+            from sqlalchemy import select
+            async with AsyncSessionLocal() as session:
+                res = await session.execute(select(AudioTaskRecord).where(AudioTaskRecord.task_id == task_id))
+                rec = res.scalar_one_or_none()
+                if rec:
+                    db_task = AudioTask.from_record(rec)
+                    async with self._lock:
+                        self._tasks[task_id] = db_task
+                    return db_task
+        except Exception as e:
+            logger.warning(f"Error querying AudioTask {task_id} from DB: {e}")
+
+        return task
+
+    async def get_task_for_user(self, task_id: str, user: Dict[str, Any]) -> Optional[AudioTask]:
+        """Retrieves task ensuring strict station isolation across workers (cross-station inspection blocked)."""
+        task = await self.get_raw_task(task_id)
         if not task:
             return None
 
@@ -308,18 +401,50 @@ class AudioTaskManager:
 
         user_st_id = str(user.get("station_id") or user.get("stationId") or "")
         user_st_code = str(user.get("stationCode") or user.get("station_code") or "").upper()
+        user_id = str(user.get("id") or user.get("user_id") or user.get("sub") or "")
 
-        if task.station_id and user_st_id and task.station_id == user_st_id:
+        if task.station_id and user_st_id and str(task.station_id) == user_st_id:
             return task
-        if task.station_code and user_st_code and task.station_code.upper() == user_st_code:
+        if task.station_code and user_st_code and str(task.station_code).upper() == user_st_code:
             return task
-        if task.uploader_id and str(task.uploader_id) == str(user.get("id") or user.get("user_id") or user.get("sub") or ""):
+        if task.uploader_id and str(task.uploader_id) == user_id:
             return task
 
         return None
 
     async def list_tasks_for_user(self, user: Dict[str, Any]) -> List[AudioTask]:
-        """Lists recent tasks scoped to the authenticated officer's station."""
+        """Lists recent tasks scoped to the authenticated officer's station across workers."""
+        try:
+            from app.core.database import AsyncSessionLocal
+            from app.models.models import AudioTaskRecord
+            from sqlalchemy import select, desc, or_
+            user_role = (user.get("role") or "officer").lower()
+            user_st_id = str(user.get("station_id") or user.get("stationId") or "")
+            user_st_code = str(user.get("stationCode") or user.get("station_code") or "").upper()
+            user_id = str(user.get("id") or user.get("user_id") or user.get("sub") or "")
+
+            async with AsyncSessionLocal() as session:
+                stmt = select(AudioTaskRecord).order_by(desc(AudioTaskRecord.created_at)).limit(50)
+                if user_role != "developer":
+                    filters = []
+                    if user_st_id:
+                        filters.append(AudioTaskRecord.station_id == user_st_id)
+                    if user_st_code:
+                        filters.append(AudioTaskRecord.station_code == user_st_code)
+                    if user_id:
+                        filters.append(AudioTaskRecord.uploader_id == user_id)
+                    if filters:
+                        stmt = stmt.where(or_(*filters))
+                    else:
+                        return []
+                res = await session.execute(stmt)
+                records = res.scalars().all()
+                if records:
+                    return [AudioTask.from_record(r) for r in records]
+        except Exception as e:
+            logger.warning(f"Error querying task list from DB, falling back to memory: {e}")
+
+        # Fallback to local memory
         async with self._lock:
             all_tasks = list(self._tasks.values())
 
@@ -329,11 +454,12 @@ class AudioTaskManager:
 
         user_st_id = str(user.get("station_id") or user.get("stationId") or "")
         user_st_code = str(user.get("stationCode") or user.get("station_code") or "").upper()
+        user_id = str(user.get("id") or user.get("user_id") or user.get("sub") or "")
 
         scoped_tasks = [
             t for t in all_tasks
-            if (t.station_id and t.station_id == user_st_id)
-            or (t.station_code and t.station_code.upper() == user_st_code)
-            or (t.uploader_id and str(t.uploader_id) == str(user.get("id") or user.get("user_id") or user.get("sub") or ""))
+            if (t.station_id and str(t.station_id) == user_st_id)
+            or (t.station_code and str(t.station_code).upper() == user_st_code)
+            or (t.uploader_id and str(t.uploader_id) == user_id)
         ]
         return sorted(scoped_tasks, key=lambda t: t.created_at, reverse=True)[:50]

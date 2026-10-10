@@ -149,7 +149,29 @@ const parseQ1ToPanchas = (q1Text) => {
   });
 
   // 4. Form 145 Statutory Q&A State (28 Questions)
-  const [form145Data, setForm145Data] = useState(draftData?.form_145_data || {});
+  const [form145Data, setForm145Data] = useState(() => {
+    const raw = draftData?.form_145_data || {};
+    let u8 = raw.q8 || '';
+    if (!u8 && (raw.q8a || raw.q8b || raw.q8c)) {
+      const parts = [];
+      if (raw.q8a && !raw.q8a.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ')) parts.push(`ಅ) ${raw.q8a}`);
+      if (raw.q8b && !raw.q8b.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ')) parts.push(`ಬ) ${raw.q8b}`);
+      if (raw.q8c && !raw.q8c.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ')) parts.push(`ಕ) ${raw.q8c}`);
+      if (parts.length > 0) u8 = parts.join('; ');
+    }
+    let u13 = raw.q13 || '';
+    if (!u13 && (raw.q13a || raw.q13b)) {
+      const parts = [];
+      if (raw.q13a) parts.push(`ಎ) ${raw.q13a}`);
+      if (raw.q13b) parts.push(`ಬಿ) ${raw.q13b}`);
+      if (parts.length > 0) u13 = parts.join('; ');
+    }
+    return {
+      ...raw,
+      ...(u8 ? { q8: u8 } : {}),
+      ...(u13 ? { q13: u13 } : {})
+    };
+  });
 
   const hasHydratedRef = useRef(false);
   const lastLoadedIdRef = useRef(null);
@@ -217,9 +239,29 @@ const parseQ1ToPanchas = (q1Text) => {
         : panchas;
       setPanchas(nextPanchas);
 
-      const nextForm145 = (draftData.form_145_data && typeof draftData.form_145_data === 'object' && Object.keys(draftData.form_145_data).length > 0)
+      const rawForm = (draftData.form_145_data && typeof draftData.form_145_data === 'object' && Object.keys(draftData.form_145_data).length > 0)
         ? draftData.form_145_data
         : form145Data;
+      let u8 = rawForm.q8 || '';
+      if (!u8 && (rawForm.q8a || rawForm.q8b || rawForm.q8c)) {
+        const parts = [];
+        if (rawForm.q8a && !rawForm.q8a.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ')) parts.push(`ಅ) ${rawForm.q8a}`);
+        if (rawForm.q8b && !rawForm.q8b.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ')) parts.push(`ಬ) ${rawForm.q8b}`);
+        if (rawForm.q8c && !rawForm.q8c.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ')) parts.push(`ಕ) ${rawForm.q8c}`);
+        if (parts.length > 0) u8 = parts.join('; ');
+      }
+      let u13 = rawForm.q13 || '';
+      if (!u13 && (rawForm.q13a || rawForm.q13b)) {
+        const parts = [];
+        if (rawForm.q13a) parts.push(`ಎ) ${rawForm.q13a}`);
+        if (rawForm.q13b) parts.push(`ಬಿ) ${rawForm.q13b}`);
+        if (parts.length > 0) u13 = parts.join('; ');
+      }
+      const nextForm145 = {
+        ...rawForm,
+        ...(u8 ? { q8: u8 } : {}),
+        ...(u13 ? { q13: u13 } : {})
+      };
       setForm145Data(nextForm145);
 
       // Crucial: Update lastSyncedSerializedRef so hydrating from server does NOT trigger an immediate auto-save!
@@ -794,10 +836,10 @@ const parseQ1ToPanchas = (q1Text) => {
             </div>
             <div>
               <h3 className="panchanama-header-title">
-                {language === 'kn' ? '5. ಶವದ ಸ್ಥಿತಿ ಹಾಗೂ ನೀರಿನ ಮೂಲದ ವಿವರ (ಪ್ರಶ್ನೆಗಳು 7 - 8c)' : '5. Body Condition & Waterbody/Well Forensics (Q7 - Q8c)'}
+                {language === 'kn' ? '5. ಶವದ ಸ್ಥಿತಿ ಹಾಗೂ ನೀರಿನ ಮೂಲದ ವಿವರ (ಪ್ರಶ್ನೆಗಳು 7 - 8)' : '5. Body Condition & Waterbody/Well Forensics (Q7 - Q8)'}
               </h3>
               <p className="panchanama-header-subtitle">
-                {language === 'kn' ? 'ಗಾಯಗಳು, ಮೈಮೇಲಿನ ವಸ್ತುಗಳು, ಭಾವಿ/ನೀರಿನ ಆಳ ಹಾಗೂ ಗೋಡೆಯ ವಿವರ' : 'Injuries, objects found on body, exact location and well particulars'}
+                {language === 'kn' ? 'ಗಾಯಗಳು, ಮೈಮೇಲಿನ ವಸ್ತುಗಳು, ಬಾವಿ/ನೀರಿನ ಆಳ ಹಾಗೂ ಗೋಡೆಯ ವಿವರ' : 'Injuries, objects found on body, exact location and well particulars'}
               </p>
             </div>
           </div>
@@ -818,57 +860,37 @@ const parseQ1ToPanchas = (q1Text) => {
           </div>
 
           <div className="panchanama-field">
-            <label className="panchanama-label">
-              <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 8: ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನ ಆಳ' : 'Q8: Exact location of body, water depth if applicable'}</span>
-            </label>
+            <div style={{ textAlign: 'left', width: '100%' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '5px', textAlign: 'left' }}>
+                {language === 'kn'
+                  ? 'ಪ್ರಶ್ನೆ 8: ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನಲ್ಲಾಗಿದ್ದರೆ ನೀರಿನ ಆಳ ಎಷ್ಟು? ಬಾವಿಯಾಗಿದ್ದ ಪಕ್ಷದಲ್ಲಿ:'
+                  : 'Q8: Exact location where body was found; if in water, depth of water? If in a well:'}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', paddingLeft: '10px', marginBottom: '6px', textAlign: 'left', alignItems: 'flex-start' }}>
+                <span style={{ fontSize: '12px', fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                  {language === 'kn'
+                    ? 'ಅ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ಬಾವಿಯೇ ಅಥವಾ ಖಾಸಗಿ ಸ್ವತ್ತೇ, ಖಾಸಗಿ ಆಗಿದ್ದರೆ ಯಾರಿಗೆ ಸೇರಿದ್ದು?'
+                    : 'a) Is the well public or private property? If private, who owns it?'}
+                </span>
+                <span style={{ fontSize: '12px', fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                  {language === 'kn'
+                    ? 'ಬ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ? ಅಥವಾ ಕಾಲುದಾರಿಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ?'
+                    : 'b) Is the well near a public road or footpath?'}
+                </span>
+                <span style={{ fontSize: '12px', fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                  {language === 'kn'
+                    ? 'ಕ) ಬಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಅಥವಾ ಗಾಡಿ ಇದೆಯೇ?'
+                    : 'c) Does the well have a parapet wall or cover?'}
+                </span>
+              </div>
+            </div>
             <textarea
               className="panchanama-textarea"
-              rows={2}
+              rows={3}
               value={form145Data.q8 || ''}
               onChange={e => handleForm145Change('q8', e.target.value)}
               placeholder={language === 'kn' ? 'ಶವ ದೊರೆತ ನಿರ್ದಿಷ್ಟ ಜಾಗ ಹಾಗೂ ನೀರಿನ ಆಳ...' : 'Exact location where body was found and water depth...'}
             />
-          </div>
-
-          <div className="panchanama-grid-3">
-            <div className="panchanama-field">
-              <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 8(a): ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ಅಥವಾ ಖಾನಗಿ?' : 'Q8(a): Well public or private?'}</span>
-              </label>
-              <input
-                type="text"
-                className="panchanama-input"
-                value={form145Data.q8a || ''}
-                onChange={e => handleForm145Change('q8a', e.target.value)}
-                placeholder={language === 'kn' ? 'ಸಾರ್ವಜನಿಕ / ಖಾಸಗಿ ಭಾವಿ / ಅನ್ವಯಿಸುವುದಿಲ್ಲ' : 'Public / Private Well / NA'}
-              />
-            </div>
-
-            <div className="panchanama-field">
-              <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 8(b): ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ?' : 'Q8(b): Well near public road?'}</span>
-              </label>
-              <input
-                type="text"
-                className="panchanama-input"
-                value={form145Data.q8b || ''}
-                onChange={e => handleForm145Change('q8b', e.target.value)}
-                placeholder={language === 'kn' ? 'ಹೌದು / ಇಲ್ಲ / ಅನ್ವಯಿಸುವುದಿಲ್ಲ' : 'Yes / No / NA'}
-              />
-            </div>
-
-            <div className="panchanama-field">
-              <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 8(c): ಭಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಇದೆಯೇ?' : 'Q8(c): Well has parapet wall?'}</span>
-              </label>
-              <input
-                type="text"
-                className="panchanama-input"
-                value={form145Data.q8c || ''}
-                onChange={e => handleForm145Change('q8c', e.target.value)}
-                placeholder={language === 'kn' ? 'ಕೈಪಿಡಿ ಗೋಡೆ ಇದೆ / ಇಲ್ಲ / ಅನ್ವಯಿಸುವುದಿಲ್ಲ' : 'Parapet wall present / Not present / NA'}
-              />
-            </div>
           </div>
         </div>
       </div>
@@ -965,32 +987,33 @@ const parseQ1ToPanchas = (q1Text) => {
             />
           </div>
 
-          <div className="panchanama-grid-2">
-            <div className="panchanama-field">
-              <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 13(a): ಯಾರ ಮೇಲಾದರೂ ಸಂದೇಹವಿದ್ದರೆ, ಕಾರಣ' : 'Q13(a): Suspicion on anyone? State grounds / reasons'}</span>
-              </label>
-              <textarea
-                className="panchanama-textarea"
-                rows={2}
-                value={form145Data.q13a || ''}
-                onChange={e => handleForm145Change('q13a', e.target.value)}
-                placeholder={language === 'kn' ? 'ಸಂಶಯವಿದ್ದರೆ ವ್ಯಕ್ತಿಯ ಹೆಸರು ಹಾಗೂ ಶಂಕೆಗೆ ಕಾರಣ...' : 'Suspect names and grounds/reasons for suspicion...'}
-              />
+          <div className="panchanama-field">
+            <div style={{ textAlign: 'left', width: '100%' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '5px', textAlign: 'left' }}>
+                {language === 'kn'
+                  ? 'ಪ್ರಶ್ನೆ 13: ಸಂದೇಹ ಹಾಗೂ ಜೀವವಿಮೆ ವಿಚಾರಣೆ:'
+                  : 'Q13: Suspicion & Life Insurance Inquiries:'}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', paddingLeft: '10px', marginBottom: '6px', textAlign: 'left', alignItems: 'flex-start' }}>
+                <span style={{ fontSize: '12px', fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                  {language === 'kn'
+                    ? 'ಎ) ಯಾರೇ ವ್ಯಕ್ತಿಗಳ ಮೇಲೆ ಸಂದೇಹವಿದ್ದರೆ, ಆ ವ್ಯಕ್ತಿಗಳು ಯಾರು? ಮತ್ತು ಆ ಬಗೆಯ ಸಂದೇಹಕ್ಕೆ ಕಾರಣವೇನು?'
+                    : 'a) If suspicion on any persons, who are they and reasons for suspicion?'}
+                </span>
+                <span style={{ fontSize: '12px', fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                  {language === 'kn'
+                    ? 'ಬಿ) ಮೃತ ವ್ಯಕ್ತಿಯು ಯಾವುದೇ ವಿಮಾ ಕಂಪನಿಯಲ್ಲಿ ವಿಮೆ ಮಾಡಿಸಿದ್ದಾರೆಯೇ?'
+                    : 'b) Had the deceased insured their life with any company?'}
+                </span>
+              </div>
             </div>
-
-            <div className="panchanama-field">
-              <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 13(b): ಮೃತ ವ್ಯಕ್ತಿಯ ವಿಮಾ ವಿವರ' : 'Q13(b): Insurance policies / benefits on deceased'}</span>
-              </label>
-              <textarea
-                className="panchanama-textarea"
-                rows={2}
-                value={form145Data.q13b || ''}
-                onChange={e => handleForm145Change('q13b', e.target.value)}
-                placeholder={language === 'kn' ? 'ಮೃತರ ಹೆಸರಿನಲ್ಲಿರುವ ಜೀವವಿಮೆ ಪಾಲಿಸಿ ವಿವರ, ಇದ್ದರೆ...' : 'Life insurance policies or death benefits if any...'}
-              />
-            </div>
+            <textarea
+              className="panchanama-textarea"
+              rows={3}
+              value={form145Data.q13 || ''}
+              onChange={e => handleForm145Change('q13', e.target.value)}
+              placeholder={language === 'kn' ? 'ಉತ್ತರ 13: ಸಂಶಯವಿರುವ ವ್ಯಕ್ತಿಗಳು, ಶಂಕೆಯ ಕಾರಣ ಹಾಗೂ ಮೃತನ ಜೀವವಿಮೆ ವಿವರಗಳು (ಎ, ಬಿ)...' : 'Answer 13: Suspect particulars, grounds for suspicion, and insurance details (a, b)...'}
+            />
           </div>
         </div>
       </div>
@@ -1017,7 +1040,7 @@ const parseQ1ToPanchas = (q1Text) => {
           <div className="panchanama-grid-2">
             <div className="panchanama-field">
               <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 14: ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ದೇಹ ಕಳುಹಿಸಿದರೂ ಕಾರಣ' : 'Q14: Body sent for medical examination? Reason?'}</span>
+                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 14: ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸದೇ ಇದ್ದಲ್ಲಿ, ಅದಕ್ಕೆ ಕಾರಣವೇನು?' : 'Q14: If body not sent for medical examination, reason thereof?'}</span>
               </label>
               <textarea
                 className="panchanama-textarea"
@@ -1044,7 +1067,7 @@ const parseQ1ToPanchas = (q1Text) => {
 
           <div className="panchanama-field">
             <label className="panchanama-label">
-              <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 16: ಯಾರ ಆದೇಶದ ಮೇಲೆ ಹೂಳಲಾಯಿತು / ದಹನ ಮಾಡಲಾಯಿತು' : 'Q16: On whose order was the body buried / cremated?'}</span>
+              <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 16: ಯಾರ ಆದೇಶದ ಮೇಲೆ ಮೃತ ದೇಹವನ್ನು ಹೂಳಲಾಯಿತು ಅಥವಾ ದಫನ ಮಾಡಲಾಯಿತು?' : 'Q16: On whose order was the body buried / cremated?'}</span>
             </label>
             <input
               type="text"
@@ -1113,7 +1136,7 @@ const parseQ1ToPanchas = (q1Text) => {
           <div className="panchanama-grid-2">
             <div className="panchanama-field">
               <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 20: ಗುರುತು ಖಚಿತಪಡಿಸಲು ಕೈಗೊಂಡ ಕ್ರಮಗಳು' : 'Q20: Steps taken to confirm identity'}</span>
+                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 20: ಮೃತನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ ಗೊತ್ತಾಗದಿದ್ದಲ್ಲಿ, ಗುರುತಿಸಲು ಕ್ರಮಗಳು & ಠಾಣೆಗಳು:' : 'Q20: Steps taken to confirm identity & police stations notified'}</span>
               </label>
               <textarea
                 className="panchanama-textarea"
@@ -1126,7 +1149,7 @@ const parseQ1ToPanchas = (q1Text) => {
 
             <div className="panchanama-field">
               <label className="panchanama-label">
-                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 21: ಮೃತ ದೇಹ ಬಿಸಿಯಿತ್ತೆ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೆ?' : 'Q21: Was the body warm or cold?'}</span>
+                <span>{language === 'kn' ? 'ಪ್ರಶ್ನೆ 21: ಮೃತ ದೇಹವನ್ನು ಮೊದಲು ಕಂಡಾಗ ಆ ಮೃತ ದೇಹ ಬಿಸಿಯಿತ್ತೇ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೇ?' : 'Q21: Was the body warm or cold when first found?'}</span>
               </label>
               <input
                 type="text"

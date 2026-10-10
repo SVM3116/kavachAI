@@ -10,29 +10,25 @@ from config.config import config
 
 def initialize_clients() -> dict:
     """
-    Initializes configured Google Gemini engine.
-    Returns a dictionary of configured engines.
+    Initializes configured Vertex AI Gemini engine using GCP Application Default Credentials (ADC).
+    Kavach AI exclusively uses Google Cloud Vertex AI (asia-south1 / asia-southeast1).
     """
-    engines = {}
-    gemini_key = config.GEMINI_API_KEY
-    
-    if gemini_key:
-        engines["google-gemini"] = {
-            "client": gemini_key,
+    gcp_project = getattr(config, "GCP_PROJECT_ID", os.getenv("GCP_PROJECT_ID", os.getenv("GOOGLE_CLOUD_PROJECT", "project-53514c28-0ee9-4581-a4a")))
+    gcp_location = getattr(config, "GCP_LOCATION", os.getenv("GCP_LOCATION", "asia-south1"))
+
+    engines = {
+        "google-gemini-vertex": {
+            "mode": "vertexai",
+            "project": gcp_project,
+            "location": gcp_location,
             "model": "gemini-3.5-flash",
-            "name": "Google Gemini"
+            "name": "Google Vertex AI Gemini"
         }
-        
-    if not engines:
-        import logging
-        logging.getLogger("kavachai.config").critical("GEMINI_API_KEY is not set. Configure it in your .env file.")
-        sys.exit(1)
-        
+    }
     return engines
 
 def initialize_client() -> tuple[str, str]:
     """
-    Client initialization returning Gemini configuration.
+    Client initialization returning Gemini configuration (Vertex AI).
     """
-    engines = initialize_clients()
-    return engines["google-gemini"]["client"], engines["google-gemini"]["model"]
+    return "vertexai", "gemini-3.5-flash"

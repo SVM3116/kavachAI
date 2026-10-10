@@ -847,18 +847,18 @@ export const Step5_InquestEvidencePreview = ({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: '1.1fr 1fr',
+                gridTemplateColumns: '1fr 1fr',
                 gap: '8px 24px',
                 borderTop: '1.2px solid #000000',
                 borderBottom: '1.2px solid #000000',
                 padding: '10px 0',
-                marginBottom: '1.25rem',
-                fontSize: '13.5px',
+                marginBottom: '1rem',
+                fontSize: '13px',
                 color: '#000000'
               }}
             >
               <div>
-                <strong>ಗುನ್ನಾ ನಂ:</strong> {draftData?.crime_number || inquestRecord?.crime_number || '—'} / {draftData?.crime_year || inquestRecord?.crime_year || new Date().getFullYear()}
+                <strong>ಗುನ್ನಾ ನಂ / ವರ್ಷ:</strong> {draftData?.crime_number || inquestRecord?.crime_number || '—'} / {draftData?.crime_year || inquestRecord?.crime_year || new Date().getFullYear()}
               </div>
               <div>
                 <strong>ಯು.ಡಿ.ಆರ್ ನಂ:</strong> {draftData?.udr_number || inquestRecord?.udr_number || '—'}
@@ -867,46 +867,51 @@ export const Step5_InquestEvidencePreview = ({
                 <strong>ಪೊಲೀಸ್ ಠಾಣೆ:</strong> {draftData?.police_station_name || inquestRecord?.police_station_name || '—'}
               </div>
               <div>
+                <strong>ಉಪವಿಭಾಗ:</strong> {draftData?.sub_division || inquestRecord?.sub_division || '—'}
+              </div>
+              <div>
                 <strong>ಜಿಲ್ಲೆ:</strong> {draftData?.district || inquestRecord?.district || resolveDistrictKn(user?.districtKn || user?.district) || '—'}
               </div>
               <div>
-                <strong>ಕಲಂ:</strong> {draftData?.sections_of_law || inquestRecord?.sections_of_law || '194 ಬಿ.ಎನ್.ಎಸ್.ಎಸ್.'}
+                <strong>ಪರಿಶೀಲನಾ ದಿನಾಂಕ:</strong> {draftData?.inspection_date || inquestRecord?.inspection_date || '—'}
               </div>
               <div>
-                <strong>ದಿನಾಂಕ:</strong> {draftData?.inspection_date || inquestRecord?.inspection_date || '—'}
+                <strong>ಪರಿಶೀಲನಾ ಸಮಯ:</strong> {draftData?.start_time && draftData?.end_time ? `${draftData.start_time} - ${draftData.end_time}` : (draftData?.start_time || draftData?.end_time || '—')}
+              </div>
+              <div>
+                <strong>ಕಾನೂನು ಕಲಂ:</strong> {draftData?.sections_of_law || inquestRecord?.sections_of_law || 'Section 194 BNSS'}
               </div>
               <div style={{ gridColumn: 'span 2' }}>
-                <strong>ಸಮಯ:</strong> {draftData?.start_time && draftData?.end_time ? `${draftData.start_time} - ${draftData.end_time}` : (draftData?.start_time || draftData?.end_time || '—')}
-              </div>
-              <div style={{ gridColumn: 'span 2' }}>
-                <strong>ತನಿಖಾಧಿಕಾರಿ:</strong> {draftData?.io_name || inquestRecord?.io_name || '—'}, {draftData?.io_designation || inquestRecord?.io_designation || '—'}
+                <strong>ತನಿಖಾಧಿಕಾರಿ (I.O.):</strong> {draftData?.io_name || inquestRecord?.io_name || '—'}{draftData?.io_designation || inquestRecord?.io_designation ? `, ${draftData?.io_designation || inquestRecord?.io_designation}` : ''}{draftData?.police_station_name || inquestRecord?.police_station_name ? ` (${draftData?.police_station_name || inquestRecord?.police_station_name})` : ''}
               </div>
             </div>
 
-            {/* 3. Sections & 28 Questions (100% Identical to PDF Generation) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', color: '#000000' }}>
+            {/* Preamble Intimation */}
+            <div style={{ marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid #000000', fontSize: '13px', lineHeight: '1.7', color: '#000000' }}>
+              ಬಿ ಎನ್ ಎಸ್ ಎಸ್ 194 ನೇಯ ಪ್ರಕರಣದ ಮೇರೆಗೆ ದಿನಾಂಕ: {draftData?.inspection_date || inquestRecord?.inspection_date || '—'} ರಂದು {draftData?.deceased_name ? draftData.deceased_name + ' ರವರ' : 'ಮೃತರ'} ಮೃತ ದೇಹದ ಬಗ್ಗೆ ನಡೆಸಲಾದ ಶವ ಪರಿಶೀಲನಾ ಹಾಗೂ ಇನ್‌ಕ್ವೆಸ್ಟ್ ತನಿಖಾ ವರದಿ.
+            </div>
 
-              {/* Section A: ಸಾಮಾನ್ಯ ಮಾಹಿತಿ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - A :-  ಸಾಮಾನ್ಯ ಮಾಹಿತಿ
-              </div>
+            {/* 3. All 28 Statutory Questions (Consecutive flow matching INQUEST PANCANAMA.docx & PDF) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', color: '#000000' }}>
 
               {/* Q1 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  1. ಪಂಚಾಯಿತಿಗೆ ಸೇರಿದ ವ್ಯಕ್ತಿಗಳ ಹೆಸರು, ಜಾತಿ, ವೃತ್ತಿ, ಮತ್ತು ವಾಸ ಸ್ಥಳ
+                  ಪ್ರಶ್ನೆ ನಂ: 1) ಪಂಚಾಯಿತಿಗೆ ಸೇರಿದ ವ್ಯಕ್ತಿಗಳ ಹೆಸರು, ಜಾತಿ, ವೃತ್ತಿ, ಮತ್ತು ವಾಸ ಸ್ಥಳ:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
+                  <strong>ಉತ್ತರ: 1) </strong>
                   {fData.q1 ? fData.q1 : (
                     panchas.length > 0 ? (
                       panchas.map((pc, idx) => (
-                        <div key={idx} style={{ marginBottom: '4px' }}>
-                          <strong>{idx + 1}) {pc.full_name || `ಪಂಚ ${idx + 1}`}</strong>
+                        <div key={idx} style={{ marginBottom: '2px', display: 'inline' }}>
+                          {idx + 1}) {pc.full_name || `ಪಂಚ ${idx + 1}`}
+                          {pc.father_name ? ` ತಂದೆ: ${pc.father_name}` : ''}
                           {pc.age ? `, ವಯಸ್ಸು: ${pc.age} ವರ್ಷ` : ''}
                           {pc.caste ? `, ಜಾತಿ: ${pc.caste}` : ''}
                           {pc.occupation ? `, ವೃತ್ತಿ: ${pc.occupation}` : ''}
                           {pc.address ? `, ವಾಸಸ್ಥಳ: ${pc.address}` : ''}
-                          {pc.mobile_number ? `, ಮೊಬೈಲ್: ${pc.mobile_number}` : ''}.
+                          {pc.mobile_number ? `, ಮೊಬೈಲ್: ${pc.mobile_number}` : ''}.{' '}
                         </div>
                       ))
                     ) : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'
@@ -917,9 +922,10 @@ export const Step5_InquestEvidencePreview = ({
               {/* Q2 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  2. ಮೃತನ/ಳ ಹೆಸರು, ಪುರುಷ/ಸ್ತ್ರೀ, ವಯಸ್ಸು, ಜಾತಿ, ವ್ಯಕ್ತಿಯ ತಂದೆಯ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ
+                  ಪ್ರಶ್ನೆ ನಂ: 2) ಮೃತನ/ಳ ಹೆಸರು, ಪುರುಷ/ಸ್ತ್ರೀ, ವಯಸ್ಸು, ಜಾತಿ, ವ್ಯಕ್ತಿಯ ತಂದೆಯ/ಗಂಡನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
+                  <strong>ಉತ್ತರ: 2) </strong>
                   {fData.q2 || (draftData?.deceased_name ? (
                     `ಹೆಸರು: ${draftData.deceased_name}, ಲಿಂಗ: ${draftData.deceased_gender || '—'}, ವಯಸ್ಸು: ${draftData.deceased_age || '—'} ವರ್ಷ, ಜಾತಿ: ${draftData.deceased_caste || '—'}, ತಂದೆ/ಗಂಡ: ${draftData.deceased_father_husband || '—'}, ಕಸುಬು: ${draftData.deceased_occupation || '—'}, ವಾಸಸ್ಥಳ: ${draftData.deceased_address || '—'}.`
                   ) : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ')}
@@ -929,227 +935,175 @@ export const Step5_InquestEvidencePreview = ({
               {/* Q3 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  3. ಹೆಣವನ್ನು ಮೊದಲು ಕಂಡವರು ಯಾರು, ಯಾವಾಗ ಮತ್ತು ಎಲ್ಲಿ?
+                  ಪ್ರಶ್ನೆ ನಂ: 3) ಹೆಣವನ್ನು ಮೊದಲು ಕಂಡವರು ಯಾರು, ಯಾವಾಗ ಮತ್ತು ಎಲ್ಲಿ?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q3 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 3) </strong>{fData.q3 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q4 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  4. ಜೀವಂತ ಇದ್ದಾಗ ಅಂತಿಮವಾಗಿ ಕಂಡವರು ಯಾರು, ಎಲ್ಲಿ, ಮತ್ತು ಯಾವಾಗ ಮತ್ತು ಯಾರ ಜೊತೆಯಲ್ಲಿ?
+                  ಪ್ರಶ್ನೆ ನಂ: 4) ಜೀವಂತ ಇದ್ದಾಗ ಅಂತಿಮವಾಗಿ ಕಂಡವರು ಯಾರು, ಎಲ್ಲಿ, ಮತ್ತು ಯಾವಾಗ ಮತ್ತು ಯಾರ ಜೊತೆಯಲ್ಲಿ?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q4 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 4) </strong>{fData.q4 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q5 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  5. ಎತ್ತರ, ಬಣ್ಣ, ಮತ್ತು ಚಹರೆ ಗುರ್ತುಗಳು
+                  ಪ್ರಶ್ನೆ ನಂ: 5) ಎತ್ತರ, ಬಣ್ಣ, ಮತ್ತು ಚಹರೆ ಗುರುತುಗಳು:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q5 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 5) </strong>{fData.q5 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
-              </div>
-
-              {/* Section B: ವೈವಾಹಿಕ ಸ್ಥಿತಿ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - B :-  ವೈವಾಹಿಕ ಸ್ಥಿತಿ
               </div>
 
               {/* Q6 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  6. ವಿವಾಹಿತರೆ ಅಥವಾ ಅವಿವಾಹಿತರೆ? ಹೆಂಗಸಾಗಿದ್ದರೆ ಅವಳೋಟ್ಟಲ ಹೆಂಡತಿಯೇ?
+                  ಪ್ರಶ್ನೆ ನಂ: 6) ವಿವಾಹಿತರೆ ಅಥವಾ ಅವಿವಾಹಿತರೆ? ಹೆಂಗಸಾಗಿದ್ದರೆ ಅವಳೊಬ್ಬಳೆ ಹೆಂಡತಿಯೇ?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q6 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 6) </strong>{fData.q6 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
-              </div>
-
-              {/* Section C: ಶವ ಮತ್ತು ಸ್ಥಳದ ವಿವರ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - C :-  ಶವ ಮತ್ತು ಸ್ಥಳದ ವಿವರ
               </div>
 
               {/* Q7 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  7. ಶವವು ಯಾವ ಸ್ಥಿತಿಯಲ್ಲಿದೆ? ದೇಹದ ಮೇಲೆ ಗಾಯಗಳೇನಾದರೂ ಇವೆಯೇ? ಅದರ ವಿವರ ಮತ್ತು ಹೆಣದ ಮೈಮೇಲೆ ಸಿಕ್ಕ ವಸ್ತುಗಳ ಪಟ್ಟಿ
+                  ಪ್ರಶ್ನೆ ನಂ: 7) ಶವವು ಯಾವ ಸ್ಥಿತಿಯಲ್ಲಿದೆ? ದೇಹದ ಮೇಲೆ ಗಾಯಗಳೇನಾದರೂ ಇವೆಯೇ? ಅದರ ವಿವರ ಮತ್ತು ಹೆಣದ ಮೈಮೇಲೆ ಸಿಕ್ಕ ವಸ್ತುಗಳ ಪಟ್ಟಿ:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q7 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 7) </strong>{fData.q7 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q8 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  8. ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನಲ್ಲಾಗಿದ್ದರೆ ನೀರಿನ ಆಳ ಎಷ್ಟು?
+                  ಪ್ರಶ್ನೆ ನಂ: 8) ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನಲ್ಲಾಗಿದ್ದರೆ ನೀರಿನ ಆಳ ಎಷ್ಟು? ಬಾವಿಯಾಗಿದ್ದ ಪಕ್ಷದಲ್ಲಿ:
+                </div>
+                <div style={{ paddingLeft: '16px', fontSize: '12.5px', marginBottom: '4px', color: '#334155' }}>
+                  <div>ಅ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ಬಾವಿಯೇ ಅಥವಾ ಖಾಸಗಿ ಸ್ವತ್ತೇ, ಖಾಸಗಿ ಆಗಿದ್ದರೆ ಯಾರಿಗೆ ಸೇರಿದ್ದು?</div>
+                  <div>ಬ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ? ಅಥವಾ ಕಾಲುದಾರಿಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ?</div>
+                  <div>ಕ) ಬಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಅಥವಾ ಗಾಡಿ ಇದೆಯೇ?</div>
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q8 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 8) </strong>
+                  {fData.q8 || ((fData.q8a || fData.q8b || fData.q8c) ? [
+                    fData.q8a && !fData.q8a.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') ? `ಅ) ${fData.q8a}` : '',
+                    fData.q8b && !fData.q8b.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') ? `ಬ) ${fData.q8b}` : '',
+                    fData.q8c && !fData.q8c.includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') ? `ಕ) ${fData.q8c}` : ''
+                  ].filter(Boolean).join('; ') : 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ')}
                 </div>
-              </div>
-
-              {/* Q8a */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  8(a). ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ಭಾವಿಯೇ ಅಥವಾ ಖಾನಗಿ?
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q8a || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
-                </div>
-              </div>
-
-              {/* Q8b */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  8(b). ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ?
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q8b || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
-                </div>
-              </div>
-
-              {/* Q8c */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  8(c). ಭಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಅಥವಾ ಗಾಡಿ ಇದೆಯೇ?
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q8c || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
-                </div>
-              </div>
-
-              {/* Section D: ಗುರುತು ಮತ್ತು ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗಳು */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - D :-  ಗುರುತು ಮತ್ತು ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗಳು
               </div>
 
               {/* Q9 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  9. ಮೃತ ದೇಹವನ್ನು ಯಾವ ಸಂಬಂಧಿಗಳು ಗುರುತಿಸಿದರು
+                  ಪ್ರಶ್ನೆ ನಂ: 9) ಮೃತ ದೇಹವನ್ನು ಯಾವ ಸಂಬಂಧಿಗಳು ಗುರುತಿಸಿದರು ಮತ್ತು ಅವರ ಹೇಳಿಕೆ, ರಕ್ತ ಸಂಬಂಧಿಗಳು ಯಾರಾದರೂ ಇದ್ದರೆ ಅವರ ವಿಚಾರಣೆಯನ್ನು ಅಗತ್ಯವಾಗಿ ಮಾಡಬೇಕು:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q9 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 9) </strong>{fData.q9 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q10 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  10. ಸಾಕ್ಷಿ ನೀಡಬಹುದಾದ ಅಥವಾ ಮಾಹಿತಿ ನೀಡಲು ಅರ್ಹರೆಂದು ಕಂಡುಬರಬಹುದಾದ ಇತರ ಎಲ್ಲ ವ್ಯಕ್ತಿಗಳ ಹೇಳಿಕೆಗಳು
+                  ಪ್ರಶ್ನೆ ನಂ: 10) ಸಾಕ್ಷಿ ನೀಡಬಹುದಾದ ಅಥವಾ ಮಾಹಿತಿ ನೀಡಲು ಅರ್ಹರೆಂದು ಕಂಡುಬರಬಹುದಾದ ಇತರ ಎಲ್ಲ ವ್ಯಕ್ತಿಗಳ ಹೇಳಿಕೆಗಳು:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q10 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 10) </strong>{fData.q10 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q11 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  11. ಸಾವು ಸಂಭವಿಸಲು ಸ್ಪಷ್ಟ ಕಾರಣಗಳು
+                  ಪ್ರಶ್ನೆ ನಂ: 11) ಸಾವು ಸಂಭವಿಸಲು ಸ್ಪಷ್ಟ ಕಾರಣಗಳು:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q11 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 11) </strong>{fData.q11 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
-              </div>
-
-              {/* Section E: ಹಿಂಸೆ / ಸಂದೇಹ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - E :-  ಹಿಂಸೆ / ಸಂದೇಹ
               </div>
 
               {/* Q12 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  12. ಹಿಂಸೆಯಿಂದ ಸತ್ತಿದ್ದೆಂದು ಕಂಡು ಬಂದರೆ ಬಳಸಿದ ಆಯುಧ ಯಾವುದು?
+                  ಪ್ರಶ್ನೆ ನಂ: 12) ಹಿಂಸೆಯಿಂದ ಸತ್ತಿದ್ದೆಂದು ಕಂಡು ಬಂದರೆ ಬಳಸಿದ ಆಯುಧ ಯಾವುದು?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q12 || 'ಯಾವುದೇ ಆಯುಧ ಬಳಕೆಯಾಗಿಲ್ಲ (Nil)'}
+                  <strong>ಉತ್ತರ: 12) </strong>{fData.q12 || 'ಯಾವುದೇ ಆಯುಧ ಬಳಕೆಯಾಗಿಲ್ಲ (Nil)'}
                 </div>
               </div>
 
-              {/* Q13a */}
+              {/* Q13 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  13(a). ಯಾರೇ ವ್ಯಕ್ತಿಗಳ ಮೇಲೆ ಸಂದೇಹವಿದ್ದರೆ, ಆ ವ್ಯಕ್ತಿಗಳು ಯಾರು? ಸಂದೇಹಕ್ಕೆ ಕಾರಣವೇನು?
+                  ಪ್ರಶ್ನೆ ನಂ: 13)
+                </div>
+                <div style={{ paddingLeft: '16px', fontSize: '12.5px', marginBottom: '4px', color: '#334155' }}>
+                  <div>ಎ) ಯಾರೇ ವ್ಯಕ್ತಿಗಳ ಮೇಲೆ ಸಂದೇಹವಿದ್ದರೆ, ಆ ವ್ಯಕ್ತಿಗಳು ಯಾರು? ಮತ್ತು ಆ ಬಗೆಯ ಸಂದೇಹಕ್ಕೆ ಕಾರಣವೇನು?</div>
+                  <div>ಬಿ) ಮೃತ ವ್ಯಕ್ತಿಯು ಯಾವುದೇ ವಿಮಾ ಕಂಪನಿಯಲ್ಲಿ ವಿಮೆ ಮಾಡಿಸಿದ್ದಾರೆಯೇ?</div>
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q13a || 'ಯಾರ ಮೇಲೂ ಸಂಶಯವಿಲ್ಲ (Nil)'}
+                  <strong>ಉತ್ತರ: 13) </strong>
+                  {fData.q13 || ((fData.q13a || fData.q13b) ? [
+                    fData.q13a ? `ಎ) ${fData.q13a}` : '',
+                    fData.q13b ? `ಬಿ) ${fData.q13b}` : ''
+                  ].filter(Boolean).join('; ') : 'ಯಾರ ಮೇಲೂ ಸಂದೇಹವಿಲ್ಲ / ಯಾವುದೇ ವಿಮೆ ಮಾಡಿಸಿಲ್ಲ')}
                 </div>
-              </div>
-
-              {/* Q13b */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  13(b). ಮೃತ ವ್ಯಕ್ತಿಯ ಯಾವುದೇ ವಿಮಾ ಕಂಪನಿಯಲ್ಲಿ ವಿಮೆ ಮಾಡಿಸಿದ್ದರೆ?
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q13b || 'ಲಭ್ಯವಿಲ್ಲ / ನಿಲ್'}
-                </div>
-              </div>
-
-              {/* Section F: ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆ ಮತ್ತು ಅಂತ್ಯಕ್ರಿಯೆ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - F :-  ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆ ಮತ್ತು ಅಂತ್ಯಕ್ರಿಯೆ
               </div>
 
               {/* Q14 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  14. ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸಿದರೂ ಇದ್ದಲ್ಲಿ, ಕಾರಣವೇನು?
+                  ಪ್ರಶ್ನೆ ನಂ: 14) ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸದೇ ಇದ್ದಲ್ಲಿ, ಅದಕ್ಕೆ ಕಾರಣವೇನು?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q14 || 'ಸಾವಿನ ನಿಖರ ಕಾರಣ ತಿಳಿಯಲು ಶವಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ'}
+                  <strong>ಉತ್ತರ: 14) </strong>{fData.q14 || 'ಸಾವಿನ ನಿಖರ ಕಾರಣ ತಿಳಿಯಲು ಶವಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ'}
                 </div>
               </div>
 
               {/* Q15 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  15. ಮೃತ ದೇಹವನ್ನು ವೈದ್ಯೋಕೀಯ ಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲಾಗಿದ್ದರೆ, ಯಾವ ಉದ್ದೇಶಕ್ಕಾಗಿ, ಯಾರ ಆದೇಶದ ಮೇಲೆ
+                  ಪ್ರಶ್ನೆ ನಂ: 15) ಮೃತ ದೇಹವನ್ನು ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲಾಗಿದ್ದರೆ, ಯಾವ ಉದ್ದೇಶಕ್ಕಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ ಮತ್ತು ಯಾರ ಆದೇಶದ ಮೇಲೆ ಕಳಿಸಲಾಗಿದೆ, ಮೃತ ದೇಹದ ಜೊತೆಗೆ ಕಳಿಸಲಾದ ಕಾನ್‌ಸ್ಟೇಬಲ್‌ಗಳ ಸಂಖ್ಯೆ (ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯವನ್ನು ಸಹ ಇಲ್ಲಿ ನಮೂದಿಸಬೇಕು):
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q15 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 15) </strong>{fData.q15 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q16 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  16. ಯಾರ ಆದೇಶದ ಮೇಲೆ ಮೃತ ದೇಹವನ್ನು ಹೂಳಲಾಯಿತು ಅಥವಾ ದಹನ ಮಾಡಲಾಯಿತು?
+                  ಪ್ರಶ್ನೆ ನಂ: 16) ಯಾರ ಆದೇಶದ ಮೇಲೆ ಮೃತ ದೇಹವನ್ನು ಹೂಳಲಾಯಿತು ಅಥವಾ ದಫನ ಮಾಡಲಾಯಿತು?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q16 || 'ಪಿ.ಎಂ. ಪರೀಕ್ಷೆಯ ನಂತರ ತನಿಖಾಧಿಕಾರಿಯ ಅನುಮತಿಯೊಂದಿಗೆ ವಾರಸುದಾರರಿಗೆ ಹಸ್ತಾಂತರಿಸಲಾಯಿತು'}
+                  <strong>ಉತ್ತರ: 16) </strong>{fData.q16 || 'ಪಿ.ಎಂ. ಪರೀಕ್ಷೆಯ ನಂತರ ತನಿಖಾಧಿಕಾರಿಯ ಅನುಮತಿಯೊಂದಿಗೆ ವಾರಸುದಾರರಿಗೆ ಹಸ್ತಾಂತರಿಸಲಾಯಿತು'}
                 </div>
-              </div>
-
-              {/* Section G: ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ ಮತ್ತು ಸಹಿ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - G :-  ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ ಮತ್ತು ಸಹಿ
               </div>
 
               {/* Q17 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  17. ಸಾವಿನ ಕಾರಣ ಮತ್ತು ಸಾವಿನ ರೀತಿಯ ಸಂಬಂಧದಲ್ಲಿ ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ
+                  ಪ್ರಶ್ನೆ ನಂ: 17) ಸಾವಿನ ಕಾರಣ ಮತ್ತು ಸಾವಿನ ರೀತಿಯ ಸಂಬಂಧದಲ್ಲಿ ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q17 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 17) </strong>{fData.q17 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q18: In-place Panch Signatures */}
               <div style={{ background: '#fafafa', padding: '12px 14px', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
                 <div style={{ fontWeight: '800', marginBottom: '14px' }}>
-                  18. ಈ ಮೇಲಿನ ಅಭಿಪ್ರಾಯವನ್ನು ಅನುಮೋದಿಸಿದ ಪಂಚಾಯಿತಿದಾರರ ಸಹಿ
+                  ಪ್ರಶ್ನೆ ನಂ: 18) ಈ ಮೇಲಿನ ಅಭಿಪ್ರಾಯವನ್ನು ಅನುಮೋದಿಸಿದ ಪಂಚಾಯಿತಿದಾರರ ಸಹಿ:
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingLeft: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
@@ -1178,136 +1132,85 @@ export const Step5_InquestEvidencePreview = ({
               {/* Q19: In-place IO Signature */}
               <div style={{ background: '#fafafa', padding: '12px 14px', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
                 <div style={{ fontWeight: '800', marginBottom: '14px' }}>
-                  19. ತನಿಖಾಧಿಕಾರಿಯ ಸಹಿ
+                  ಪ್ರಶ್ನೆ ನಂ: 19) ತನಿಖಾಧಿಕಾರಿಯ ಸಹಿ:
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingLeft: '8px', flexWrap: 'wrap', gap: '14px' }}>
-                  <div style={{ lineHeight: '1.8', fontSize: '13.5px' }}>
-                    <div><strong>ಹೆಸರು:</strong> {draftData?.io_name || inquestRecord?.io_name || '—'}</div>
-                    <div><strong>ಹುದ್ದೆ:</strong> {draftData?.io_designation || inquestRecord?.io_designation || '—'}</div>
-                    <div><strong>ಠಾಣೆ:</strong> {draftData?.police_station_name || inquestRecord?.police_station_name || '—'}</div>
-                  </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', paddingRight: '8px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '220px' }}>
-                    <div style={{ height: '35px' }}></div>
+                    <div style={{ height: '32px' }}></div>
                     <div style={{ width: '100%', borderBottom: '1.2px solid #000000' }}></div>
-                    <div style={{ fontSize: '12px', color: '#000000', marginTop: '4px', textAlign: 'center', fontWeight: '600' }}>
-                      ಸಹಿ ({draftData?.io_name || inquestRecord?.io_name || 'ತನಿಖಾಧಿಕಾರಿ'})
+                    <div style={{ fontSize: '12.5px', color: '#000000', marginTop: '4px', textAlign: 'center', fontWeight: '700' }}>
+                      ತನಿಖಾಧಿಕಾರಿ
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Section H: ಗುರುತು ಖಚಿತಪಡಿಸುವಿಕೆ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - H :-  ಗುರುತು ಖಚಿತಪಡಿಸುವಿಕೆ
-              </div>
-
               {/* Q20 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  20. ಮೃತನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ ಗೊತ್ತಾಗಿದ್ದಲ್ಲಿ, ಗುರುತಿಸಲು ಕೈಗೊಂಡ ಕ್ರಮಗಳೇನು?
+                  ಪ್ರಶ್ನೆ ನಂ: 20) ಮೃತನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ ಗೊತ್ತಾಗದಿದ್ದಲ್ಲಿ, ಮೃತ ದೇಹವನ್ನು ಇಂಥವನದೇ ಎಂದು ನಿರ್ಧರಿಸಲು ಕೈಗೊಂಡ ಕ್ರಮಗಳೇನು? ಅದಕ್ಕಾಗಿ ಯಾವ ಯಾವ ಠಾಣೆಗಳಿಗೆ ಸಮಾಚಾರ ಕಳಿಸಲಾಯಿತು?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q20 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
+                  <strong>ಉತ್ತರ: 20) </strong>{fData.q20 || 'ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ'}
                 </div>
               </div>
 
               {/* Q21 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  21. ಮೃತ ದೇಹವನ್ನು ಮೊದಲು ಕಂಡಾಗ ಆ ಮೃತ ದೇಹ ಬಿಸಿಯುತ್ತ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೆ?
+                  ಪ್ರಶ್ನೆ ನಂ: 21) ಮೃತ ದೇಹವನ್ನು ಮೊದಲು ಕಂಡಾಗ ಆ ಮೃತ ದೇಹ ಬಿಸಿಯಿತ್ತೇ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೇ?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q21 || 'ತಣ್ಣಗಾಗಿತ್ತು'}
+                  <strong>ಉತ್ತರ: 21) </strong>{fData.q21 || 'ತಣ್ಣಗಾಗಿತ್ತು'}
                 </div>
               </div>
 
-              {/* Section I: ರೈಲ್ವೆ / ವಾಹನ ಸಂಬಂಧಿತ ಮಾಹಿತಿ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - I :-  ರೈಲ್ವೆ / ವಾಹನ ಸಂಬಂಧಿತ ಮಾಹಿತಿ
-              </div>
-
-              {/* Q22 */}
+              {/* Q22 - Q26: Railway Block */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  22. ಸಂಬಂಧಿಸಿದ ರೈಲಿನ ವಿವರ (ರೈಲು ಸಂಖ್ಯೆ, ಹೆಸರು, ಹೊರಟ ಸ್ಥಳ, ತಲುಪುವ ಸ್ಥಳ, ಸಮಯ)
+                  ಪ್ರಶ್ನೆ ನಂ: 22 ರಿಂದ 26) ರೈಲ್ವೆ ಪೊಲೀಸರಿಗೆ ಸಂಬಂಧಿಸಿದ ಪ್ರಶ್ನಾವಳಿ:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q22 || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
+                  {[fData.q22, fData.q23, fData.q24, fData.q25, fData.q26].some(v => v && String(v).trim().length > 0 && !String(v).includes('ಅನ್ವಯಿಸುವುದಿಲ್ಲ') && String(v) !== '—') ? (
+                    <div>
+                      <div>• 22. ರೈಲಿನ ವಿವರ: {fData.q22 || '—'}</div>
+                      <div>• 23. ಹೆಣ ದೊರೆತ ಸ್ಥಳ: {fData.q23 || '—'}</div>
+                      <div>• 24. ರೈಲು ಸಂಚರಿಸಿದ ದಿಕ್ಕು: {fData.q24 || '—'}</div>
+                      <div>• 25. ವ್ಯಕ್ತಿ ಹಳಿಯ ಮೇಲೆ ಇದ್ದ ಬಗ್ಗೆ: {fData.q25 || '—'}</div>
+                      <div>• 26. ಸಿಗ್ನಲ್ ಅಥವಾ ಗೇಟ್ ದೋಷ: {fData.q26 || '—'}</div>
+                    </div>
+                  ) : (
+                    <div><strong>ಉತ್ತರ: 22 ರಿಂದ 26) </strong>ರೈಲ್ವೆ ಪೊಲೀಸರಿಗೆ ಸಂಭವಿಸಿದವುಗಳು ಇರುತ್ತವೆ (ಈ ಪ್ರಕರಣದಲ್ಲಿ ಅನ್ವಯಿಸುವುದಿಲ್ಲ).</div>
+                  )}
                 </div>
-              </div>
-
-              {/* Q23 */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  23. ಹೆಣ ದೊರೆತ ನಿಖರ ಸ್ಥಳ (ಹಳಿಯ ಮೇಲೆ / ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ / ಲೆವೆಲ್ ಕ್ರಾಸಿಂಗ್)
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q23 || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
-                </div>
-              </div>
-
-              {/* Q24 */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  24. ರೈಲು ಹೊರಟ ದಿಕ್ಕು ಮತ್ತು ಬಂದ ದಿಕ್ಕು
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q24 || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
-                </div>
-              </div>
-
-              {/* Q25 */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  25. ಮೃತ ವ್ಯಕ್ತಿಯು ಹಳಿಯ ಮೇಲೆ ಇದ್ದನೇ / ಕ್ರಾಸಿಂಗ್ ದಾಟುತ್ತಿದ್ದನೇ / ಪ್ರಯಾಣಿಕನೇ?
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q25 || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
-                </div>
-              </div>
-
-              {/* Q26 */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  26. ಯಾವುದೇ ಸಿಗ್ನಲ್ / ಗೇಟ್ ದೋಷ ವರದಿಯಾಗಿದೆಯೇ?
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q26 || 'ಅನ್ವಯಿಸುವುದಿಲ್ಲ'}
-                </div>
-              </div>
-
-              {/* Section J: ಇತರ / ಮುಕ್ತಾಯ */}
-              <div style={{ background: '#f1f5f9', padding: '6px 12px', fontWeight: '800', fontSize: '13.5px', borderLeft: '4px solid #0f172a', margin: '4px 0' }}>
-                ವಿಭಾಗ - J :-  ಇತರ / ಮುಕ್ತಾಯ
               </div>
 
               {/* Q27 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  27. ದುಷ್ಕೃತ್ಯ ನಡೆಯಿತೆಂದು ಶಂಕಿಸಲು ಇನ್ನೂ ಏನಾದರೂ ಕಾರಣಗಳು ಇವೆಯೇ?
+                  ಪ್ರಶ್ನೆ ನಂ: 27) ದುಷ್ಕೃತ್ಯ ನಡೆಯಿತೆಂದು ಶಂಕಿಸಲು ಇನ್ನೂ ಏನಾದರೂ ಕಾರಣಗಳು ಇವೆಯೇ?
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q27 || 'ಯಾವುದೇ ಇತರ ಶಂಕೆಗಳಿಲ್ಲ (Nil)'}
+                  <strong>ಉತ್ತರ: 27) </strong>{fData.q27 || 'ಯಾವುದೇ ಇತರ ಶಂಕೆಗಳಿಲ್ಲ (Nil)'}
                 </div>
               </div>
 
-              {/* Q28(a) */}
+              {/* Q28 */}
               <div>
                 <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  28(a). ತನಿಖೆ ಆರಂಭಿಸಿದ್ದು
+                  ಪ್ರಶ್ನೆ ನಂ: 28) ತನಿಖೆ ನಡೆಸಿದ ಕಾಲಾವಧಿ:
                 </div>
                 <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q28_start || `${draftData?.inspection_date || ''} ${draftData?.start_time || ''}`}
+                  <strong>ಉತ್ತರ: 28) </strong>
+                  <div>ತನಿಖೆ ಆರಂಭಿಸಿದ್ದು: ದಿನಾಂಕ: {draftData?.inspection_date || inquestRecord?.inspection_date || '—'} ಸಮಯ: {draftData?.start_time || fData.q28_start || '10:00 AM'}</div>
+                  <div>ತನಿಖೆ ಪೂರ್ತಿಗೊಳಿಸಿದ್ದು: ದಿನಾಂಕ: {draftData?.inspection_date || inquestRecord?.inspection_date || '—'} ಸಮಯ: {draftData?.end_time || fData.q28_end || '01:30 PM'}</div>
                 </div>
               </div>
 
-              {/* Q28(b) */}
-              <div>
-                <div style={{ fontWeight: '800', marginBottom: '4px' }}>
-                  28(b). ತನಿಖೆ ಪೂರ್ತಿಗೊಳಿಸಿದ್ದು
-                </div>
-                <div style={{ paddingLeft: '8px', lineHeight: '1.7', textAlign: 'justify' }}>
-                  {fData.q28_end || `${draftData?.inspection_date || ''} ${draftData?.end_time || ''}`}
+              {/* Concluding Seal */}
+              <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #000000', display: 'flex', justifyContent: 'flex-end' }}>
+                <div style={{ fontWeight: '800', fontSize: '13.5px', color: '#000000' }}>
+                  ತನಿಖಾಧಿಕಾರಿ ರುಜು
                 </div>
               </div>
 

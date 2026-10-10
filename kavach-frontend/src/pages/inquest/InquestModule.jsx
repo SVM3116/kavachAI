@@ -550,10 +550,10 @@ export const InquestModule = () => {
           form_145_data: {
             ...(draftData.form_145_data || {}),
             q1: draft.q1, q2: draft.q2, q3: draft.q3, q4: draft.q4,
-            q5: draft.q5, q6: draft.q6, q7: draft.q7, q8: draft.q8,
-            q8a: draft.q8a, q8b: draft.q8b, q8c: draft.q8c,
+            q5: draft.q5, q6: draft.q6, q7: draft.q7,
+            q8: draft.q8 || (draft.q8a ? [draft.q8a, draft.q8b, draft.q8c].filter(Boolean).join('; ') : ''),
             q9: draft.q9, q10: draft.q10, q11: draft.q11, q12: draft.q12,
-            q13a: draft.q13a, q13b: draft.q13b,
+            q13: draft.q13 || (draft.q13a ? [draft.q13a, draft.q13b].filter(Boolean).join('; ') : ''),
             q14: draft.q14, q15: draft.q15, q16: draft.q16, q17: draft.q17,
             q18: draft.q18, q19: draft.q19,
             q20: draft.q20, q21: draft.q21,

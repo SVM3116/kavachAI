@@ -6,12 +6,12 @@
 # GCP Secret Manager Secrets Configured:
 #   - kavachai-db-url          → DATABASE_URL
 #   - kavachai-jwt-secret      → SECRET_KEY
-#   - kavachai-gemini-key      → GEMINI_API_KEY
 #   - kavachai-gcp-project     → GCP_PROJECT_ID
 #   - kavachai-gcs-bucket      → GCS_BUCKET_NAME
 #   - kavachai-smtp-user       → SMTP_USER (kavachai.official.ksp@gmail.com)
 #   - kavachai-smtp-pass       → SMTP_PASSWORD (Gmail App Password)
 #   - kavachai-pdf-key         → PDF_INTERNAL_KEY (Internal authentication for PDF microservice)
+# Note: Vertex AI Gemini uses Cloud Run service account Application Default Credentials (ADC)
 # ─────────────────────────────────────────────────────────────────────────────
 
 substitutions:
@@ -79,8 +79,8 @@ steps:
       - "--concurrency=40"
       - "--execution-environment=gen2"
       - "--timeout=300"
-      # Secrets injected from GCP Secret Manager
-      - "--set-secrets=DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest,PDF_INTERNAL_KEY=kavachai-pdf-key:latest"
+      # Secrets injected from GCP Secret Manager (Vertex AI uses runtime SA Application Default Credentials)
+      - "--set-secrets=DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest,PDF_INTERNAL_KEY=kavachai-pdf-key:latest"
       # Attach Cloud SQL Instance
       - "--add-cloudsql-instances=${PROJECT_ID}:${_REGION}:kavachai-db-instance"
       # Non-secret environment variables (REM-16: Wildcard CORS eliminated)

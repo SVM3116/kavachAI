@@ -249,25 +249,7 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
             logger.info(f"All regions busy for {model_name}, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
             time.sleep(backoff)
 
-    # Direct API key fallback (strictly gemini-3.5-flash)
-    api_key = os.getenv("GEMINI_API_KEY", "")
-    if api_key:
-        try:
-            logger.info("Falling back to direct Gemini API key with gemini-3.5-flash")
-            client = genai.Client(api_key=api_key)
-            res = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=cfg
-            )
-            txt = getattr(res, 'text', '') or ''
-            if txt and txt.strip():
-                return txt.strip()
-        except Exception as e:
-            last_err = e
-            logger.warning(f"Direct API key fallback failed: {e}")
-
-    raise RuntimeError(f"All Gemini 3.5 Flash attempts exhausted across regional endpoints: {last_err}")
+    raise RuntimeError(f"All Gemini 3.5 Flash attempts exhausted across regional Vertex AI endpoints: {last_err}")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -374,7 +356,6 @@ def generate_inquest_draft(
         skeleton = {key: no_info for key in FORM_145_QUESTION_KEYS}
         skeleton.update({
             "q22": na_text, "q23": na_text, "q24": na_text, "q25": na_text, "q26": na_text,
-            "q8a": na_text, "q8b": na_text, "q8c": na_text,
             "deceased_name": "", "deceased_gender": "", "deceased_age": None,
             "deceased_caste": "", "deceased_father_husband": "", "deceased_address": "",
             "deceased_occupation": "", "deceased_count": 1,

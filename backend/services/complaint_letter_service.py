@@ -90,27 +90,6 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-f
             logger.info(f"All Vertex AI regions busy for {model_name}, backing off {backoff:.2f}s (attempt {attempt+1}/{max_attempts})")
             time.sleep(backoff)
 
-    # Fallback to direct Gemini API with GEMINI_API_KEY (strictly gemini-3.5-flash)
-    direct_key = (os.getenv("GEMINI_API_KEY", "")).strip()
-    if direct_key:
-        try:
-            logger.info(f"Attempting fallback to direct Gemini API with GEMINI_API_KEY model={model_name}")
-            direct_client = genai.Client(api_key=direct_key)
-            res = direct_client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=cfg
-            )
-            txt = getattr(res, 'text', '') or ''
-            if not txt and hasattr(res, 'candidates') and res.candidates:
-                cand = res.candidates[0]
-                if hasattr(cand, 'content') and cand.content and hasattr(cand.content, 'parts') and cand.content.parts:
-                    txt = "".join([p.text for p in cand.content.parts if hasattr(p, 'text') and p.text])
-            if txt and txt.strip():
-                return txt.strip()
-        except Exception as direct_err:
-            logger.warning(f"Direct Gemini API fallback ({model_name}) failed: {direct_err}")
-
     if last_err:
         raise last_err
     raise RuntimeError(f"Vertex AI unavailable for model {model_name} after regional retries (asia-south1, asia-northeast1, asia-southeast1)")

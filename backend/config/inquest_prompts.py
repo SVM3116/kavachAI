@@ -19,23 +19,23 @@ import json
 FORM_145_QUESTIONS = {
     "q1": {
         "number": 1,
-        "section": "A",
-        "question_kn": "ಪಂಚಾಯಿತಿಗೆ ಸೇರಿದ ವ್ಯಕ್ತಿಗಳ ಹೆಸರು, ಜಾತಿ, ವೃತ್ತಿ, ಮತ್ತು ವಾಸ ಸ್ಥಳ",
+        "section": "",
+        "question_kn": "ಪಂಚಾಯಿತಿಗೆ ಸೇರಿದ ವ್ಯಕ್ತಿಗಳ ಹೆಸರು, ಜಾತಿ, ವೃತ್ತಿ, ಮತ್ತು ವಾಸ ಸ್ಥಳ:",
         "question_en": "Names, caste, occupation, and residence of panch witnesses",
         "data_type": "structured",
         "ai_fillable": True
     },
     "q2": {
         "number": 2,
-        "section": "A",
-        "question_kn": "ಮೃತನ/ಳ ಹೆಸರು, ಪುರುಷ/ಸ್ತ್ರೀ, ವಯಸ್ಸು, ಜಾತಿ, ವ್ಯಕ್ತಿಯ ತಂದೆಯ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ",
-        "question_en": "Deceased's name, gender, age, caste, father's name, and address",
+        "section": "",
+        "question_kn": "ಮೃತನ/ಳ ಹೆಸರು, ಪುರುಷ/ಸ್ತ್ರೀ, ವಯಸ್ಸು, ಜಾತಿ, ವ್ಯಕ್ತಿಯ ತಂದೆಯ/ಗಂಡನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ:",
+        "question_en": "Deceased's name, gender, age, caste, father/husband's name, and address",
         "data_type": "structured",
         "ai_fillable": True
     },
     "q3": {
         "number": 3,
-        "section": "A",
+        "section": "",
         "question_kn": "ಹೆಣವನ್ನು ಮೊದಲು ಕಂಡವರು ಯಾರು, ಯಾವಾಗ ಮತ್ತು ಎಲ್ಲಿ?",
         "question_en": "Who first found the body, when and where?",
         "data_type": "long_text",
@@ -43,7 +43,7 @@ FORM_145_QUESTIONS = {
     },
     "q4": {
         "number": 4,
-        "section": "A",
+        "section": "",
         "question_kn": "ಜೀವಂತ ಇದ್ದಾಗ ಅಂತಿಮವಾಗಿ ಕಂಡವರು ಯಾರು, ಎಲ್ಲಿ, ಮತ್ತು ಯಾವಾಗ ಮತ್ತು ಯಾರ ಜೊತೆಯಲ್ಲಿ?",
         "question_en": "Who last saw the person alive, where, when, and with whom?",
         "data_type": "long_text",
@@ -51,218 +51,183 @@ FORM_145_QUESTIONS = {
     },
     "q5": {
         "number": 5,
-        "section": "A",
-        "question_kn": "ಎತ್ತರ, ಬಣ್ಣ, ಮತ್ತು ಚಹರೆ ಗುರ್ತುಗಳು",
+        "section": "",
+        "question_kn": "ಎತ್ತರ, ಬಣ್ಣ, ಮತ್ತು ಚಹರೆ ಗುರುತುಗಳು:",
         "question_en": "Height, complexion, and identification marks",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q6": {
         "number": 6,
-        "section": "B",
-        "question_kn": "ವಿವಾಹಿತರೆ ಅಥವಾ ಅವಿವಾಹಿತರೆ? ಹೆಂಗಸಾಗಿದ್ದರೆ ಅವಳೋಟ್ಟಲ ಹೆಂಡತಿಯೇ?",
-        "question_en": "Married or unmarried? If female, whose wife?",
+        "section": "",
+        "question_kn": "ವಿವಾಹಿತರೆ ಅಥವಾ ಅವಿವಾಹಿತರೆ? ಹೆಂಗಸಾಗಿದ್ದರೆ ಅವಳೊಬ್ಬಳೆ ಹೆಂಡತಿಯೇ?",
+        "question_en": "Married or unmarried? If female, is she the only wife?",
         "data_type": "short_text",
         "ai_fillable": True
     },
     "q7": {
         "number": 7,
-        "section": "C",
-        "question_kn": "ಶವವು ಯಾವ ಸ್ಥಿತಿಯಲ್ಲಿದೆ? ದೇಹದ ಮೇಲೆ ಗಾಯಗಳೇನಾದರೂ ಇವೆಯೇ? ಅದರ ವಿವರ ಮತ್ತು ಹೆಣದ ಮೈಮೇಲೆ ಸಿಕ್ಕ ವಸ್ತುಗಳ ಪಟ್ಟಿ",
-        "question_en": "Body condition — any injuries? Their details, and list of objects found on body",
+        "section": "",
+        "question_kn": "ಶವವು ಯಾವ ಸ್ಥಿತಿಯಲ್ಲಿದೆ? ದೇಹದ ಮೇಲೆ ಗಾಯಗಳೇನಾದರೂ ಇವೆಯೇ? ಅದರ ವಿವರ ಮತ್ತು ಹೆಣದ ಮೈಮೇಲೆ ಸಿಕ್ಕ ವಸ್ತುಗಳ ಪಟ್ಟಿ:",
+        "question_en": "Body condition — any injuries? Their details, and list of articles found on body",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q8": {
         "number": 8,
-        "section": "C",
-        "question_kn": "ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನಲ್ಲಾಗಿದ್ದರೆ ನೀರಿನ ಆಳ ಎಷ್ಟು?",
-        "question_en": "Exact location where body was found. If in water, depth?",
+        "section": "",
+        "question_kn": "ಹೆಣ ದೊರೆತ ಖಚಿತ ಸ್ಥಳ, ನೀರಿನಲ್ಲಾಗಿದ್ದರೆ ನೀರಿನ ಆಳ ಎಷ್ಟು? ಬಾವಿಯಾಗಿದ್ದ ಪಕ್ಷದಲ್ಲಿ:\nಅ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ಬಾವಿಯೇ ಅಥವಾ ಖಾಸಗಿ ಸ್ವತ್ತೇ, ಖಾಸಗಿ ಆಗಿದ್ದರೆ ಯಾರಿಗೆ ಸೇರಿದ್ದು?\nಬ) ಆ ಬಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ? ಅಥವಾ ಕಾಲುದಾರಿಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ?\nಕ) ಬಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಅಥವಾ ಗಾಡಿ ಇದೆಯೇ?",
+        "question_en": "Exact location where body was found; if in water, depth of water? If in a well: (a) Is the well public or private property? If private, who owns it? (b) Is the well near a public road or footpath? (c) Does the well have a parapet wall or cover?",
         "data_type": "long_text",
         "ai_fillable": True
     },
-    "q8a": {
-        "number": "8a",
-        "section": "C",
-        "question_kn": "ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ಭಾವಿಯೇ ಅಥವಾ ಖಾನಗಿ?",
-        "question_en": "Is the well public or private? If private, who owns it?",
-        "data_type": "short_text",
-        "ai_fillable": True,
-        "conditional": True
-    },
-    "q8b": {
-        "number": "8b",
-        "section": "C",
-        "question_kn": "ಆ ಭಾವಿಯು ಸಾರ್ವಜನಿಕ ರಸ್ತೆಗೆ ಹತ್ತಿರವಾಗಿದೆಯೇ?",
-        "question_en": "Is the well near a public road or footpath?",
-        "data_type": "short_text",
-        "ai_fillable": True,
-        "conditional": True
-    },
-    "q8c": {
-        "number": "8c",
-        "section": "C",
-        "question_kn": "ಭಾವಿಗೆ ಕೈಪಿಡಿ ಗೋಡೆ ಅಥವಾ ಗಾಡಿ ಇದೆಯೇ?",
-        "question_en": "Does the well have a parapet wall or cover?",
-        "data_type": "short_text",
-        "ai_fillable": True,
-        "conditional": True
-    },
     "q9": {
         "number": 9,
-        "section": "D",
-        "question_kn": "ಮೃತ ದೇಹವನ್ನು ಯಾವ ಸಂಬಂಧಿಗಳು ಗುರುತಿಸಿದರು. ರಕ್ತ ಸಂಬಂಧಿಗಳು ಇದ್ದರೆ ಅವರ ವಿಚಾರಣೆಯನ್ನು ಅಗತ್ಯವಾಗಿ ಮಾಡಬೇಕು",
-        "question_en": "Which relatives identified the body? Blood relatives must be questioned.",
+        "section": "",
+        "question_kn": "ಮೃತ ದೇಹವನ್ನು ಯಾವ ಸಂಬಂಧಿಗಳು ಗುರುತಿಸಿದರು ಮತ್ತು ಅವರ ಹೇಳಿಕೆ, ರಕ್ತ ಸಂಬಂಧಿಗಳು ಯಾರಾದರೂ ಇದ್ದರೆ ಅವರ ವಿಚಾರಣೆಯನ್ನು ಅಗತ್ಯವಾಗಿ ಮಾಡಬೇಕು:",
+        "question_en": "Which relatives identified the body and their statement; blood relatives must be questioned",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q10": {
         "number": 10,
-        "section": "D",
-        "question_kn": "ಸಾಕ್ಷಿ ನೀಡಬಹುದಾದ ಅಥವಾ ಮಾಹಿತಿ ನೀಡಲು ಅರ್ಹರೆಂದು ಕಂಡುಬರಬಹುದಾದ ಇತರ ಎಲ್ಲ ವ್ಯಕ್ತಿಗಳ ಹೇಳಿಕೆಗಳು",
-        "question_en": "Statements of all other witnesses who can give evidence",
+        "section": "",
+        "question_kn": "ಸಾಕ್ಷಿ ನೀಡಬಹುದಾದ ಅಥವಾ ಮಾಹಿತಿ ನೀಡಲು ಅರ್ಹರೆಂದು ಕಂಡುಬರಬಹುದಾದ ಇತರ ಎಲ್ಲ ವ್ಯಕ್ತಿಗಳ ಹೇಳಿಕೆಗಳು:",
+        "question_en": "Statements of all other persons qualified or likely to give evidence",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q11": {
         "number": 11,
-        "section": "D",
-        "question_kn": "ಸಾವು ಸಂಭವಿಸಲು ಸ್ಪಷ್ಟ ಕಾರಣಗಳು",
-        "question_en": "Clear/apparent reasons for death",
+        "section": "",
+        "question_kn": "ಸಾವು ಸಂಭವಿಸಲು ಸ್ಪಷ್ಟ ಕಾರಣಗಳು:",
+        "question_en": "Apparent/clear cause of death",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q12": {
         "number": 12,
-        "section": "E",
+        "section": "",
         "question_kn": "ಹಿಂಸೆಯಿಂದ ಸತ್ತಿದ್ದೆಂದು ಕಂಡು ಬಂದರೆ ಬಳಸಿದ ಆಯುಧ ಯಾವುದು?",
-        "question_en": "If death by violence, what weapon was used?",
+        "question_en": "If death by violence, weapon used?",
         "data_type": "short_text",
         "ai_fillable": True
     },
-    "q13a": {
-        "number": "13a",
-        "section": "E",
-        "question_kn": "ಯಾರೇ ವ್ಯಕ್ತಿಗಳ ಮೇಲೆ ಸಂದೇಹವಿದ್ದರೆ, ಆ ವ್ಯಕ್ತಿಗಳು ಯಾರು? ಸಂದೇಹಕ್ಕೆ ಕಾರಣವೇನು?",
-        "question_en": "If suspicion on anyone, who? Reason for suspicion?",
+    "q13": {
+        "number": 13,
+        "section": "",
+        "question_kn": "ಎ) ಯಾರೇ ವ್ಯಕ್ತಿಗಳ ಮೇಲೆ ಸಂದೇಹವಿದ್ದರೆ, ಆ ವ್ಯಕ್ತಿಗಳು ಯಾರು? ಮತ್ತು ಆ ಬಗೆಯ ಸಂದೇಹಕ್ಕೆ ಕಾರಣವೇನು?\nಬಿ) ಮೃತ ವ್ಯಕ್ತಿಯು ಯಾವುದೇ ವಿಮಾ ಕಂಪನಿಯಲ್ಲಿ ವಿಮೆ ಮಾಡಿಸಿದ್ದಾರೆಯೇ?",
+        "question_en": "(a) If there is suspicion on any persons, who are they and what is the reason for such suspicion? (b) Did the deceased take life insurance with any insurance company?",
         "data_type": "long_text",
-        "ai_fillable": True
-    },
-    "q13b": {
-        "number": "13b",
-        "section": "E",
-        "question_kn": "ಮೃತ ವ್ಯಕ್ತಿಯ ಯಾವುದೇ ವಿಮಾ ಕಂಪನಿಯಲ್ಲಿ ವಿಮೆ ಮಾಡಿಸಿದ್ದರೆ?",
-        "question_en": "Did the deceased have any insurance?",
-        "data_type": "short_text",
         "ai_fillable": True
     },
     "q14": {
         "number": 14,
-        "section": "F",
-        "question_kn": "ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸಿದರೂ ಇದ್ದಲ್ಲಿ, ಕಾರಣವೇನು?",
-        "question_en": "If body sent for medical examination, reason?",
+        "section": "",
+        "question_kn": "ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸದೇ ಇದ್ದಲ್ಲಿ, ಅದಕ್ಕೆ ಕಾರಣವೇನು?",
+        "question_en": "If body not sent for medical examination, reason thereof?",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q15": {
         "number": 15,
-        "section": "F",
-        "question_kn": "ಮೃತ ದೇಹವನ್ನು ವೈದ್ಯೋಕೀಯ ಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲಾಗಿದ್ದರೆ, ಯಾವ ಉದ್ದೇಶಕ್ಕಾಗಿ, ಯಾರ ಆದೇಶದ ಮೇಲೆ, ಕಾನ್‌ಸ್ಟೇಬಲಗಳ ಸಂಖ್ಯೆ, ದಿನಾಂಕ ಮತ್ತು ಸಮಯ",
-        "question_en": "PM details: purpose, whose order, constable count, date/time of body dispatch",
+        "section": "",
+        "question_kn": "ಮೃತ ದೇಹವನ್ನು ವೈದ್ಯಕೀಯ ಪರೀಕ್ಷೆಗೆ ಕಳುಹಿಸಲಾಗಿದ್ದರೆ, ಯಾವ ಉದ್ದೇಶಕ್ಕಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ ಮತ್ತು ಯಾರ ಆದೇಶದ ಮೇಲೆ ಕಳಿಸಲಾಗಿದೆ, ಮೃತ ದೇಹದ ಜೊತೆಗೆ ಕಳಿಸಲಾದ ಕಾನ್‌ಸ್ಟೇಬಲ್‌ಗಳ ಸಂಖ್ಯೆ (ಮೃತ ದೇಹವನ್ನು ಕಳುಹಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯವನ್ನು ಸಹ ಇಲ್ಲಿ ನಮೂದಿಸಬೇಕು):",
+        "question_en": "If body sent for post-mortem, purpose, whose order, escorting constables count, dispatch date and time",
         "data_type": "long_text",
         "ai_fillable": False
     },
     "q16": {
         "number": 16,
-        "section": "F",
-        "question_kn": "ಯಾರ ಆದೇಶದ ಮೇಲೆ ಮೃತ ದೇಹವನ್ನು ಹೂಳಲಾಯಿತು ಅಥವಾ ದಹನ ಮಾಡಲಾಯಿತು?",
-        "question_en": "On whose order was the body buried or cremated?",
+        "section": "",
+        "question_kn": "ಯಾರ ಆದೇಶದ ಮೇಲೆ ಮೃತ ದೇಹವನ್ನು ಹೂಳಲಾಯಿತು ಅಥವಾ ದಫನ ಮಾಡಲಾಯಿತು?",
+        "question_en": "On whose order was the dead body buried or cremated?",
         "data_type": "short_text",
         "ai_fillable": False
     },
     "q17": {
         "number": 17,
-        "section": "G",
-        "question_kn": "ಸಾವಿನ ಕಾರಣ ಮತ್ತು ಸಾವಿನ ರೀತಿಯ ಸಂಬಂಧದಲ್ಲಿ ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ",
-        "question_en": "Panch witnesses' opinion on cause and manner of death",
+        "section": "",
+        "question_kn": "ಸಾವಿನ ಕಾರಣ ಮತ್ತು ಸಾವಿನ ರೀತಿಯ ಸಂಬಂಧದಲ್ಲಿ ಪಂಚಾಯಿತಿದಾರರ ಅಭಿಪ್ರಾಯ:",
+        "question_en": "Panch witnesses' opinion regarding cause and manner of death",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q18": {
         "number": 18,
-        "section": "G",
-        "question_kn": "ಈ ಮೇಲಿನ ಅಭಿಪ್ರಾಯವನ್ನು ಅನುಮೋದಿಸಿದ ಪಂಚಾಯಿತಿದಾರರ ಸಹಿ",
-        "question_en": "Signatures of panch witnesses who approved above",
+        "section": "",
+        "question_kn": "ಈ ಮೇಲಿನ ಅಭಿಪ್ರಾಯವನ್ನು ಅನುಮೋದಿಸಿದ ಪಂಚಾಯಿತಿದಾರರ ಸಹಿ:",
+        "question_en": "Signatures of panch witnesses approving the above opinion",
         "data_type": "signature",
         "ai_fillable": False
     },
     "q19": {
         "number": 19,
-        "section": "G",
-        "question_kn": "ತನಿಖಾಧಿಕಾರಿಯ ಸಹಿ",
-        "question_en": "Investigating Officer's signature",
+        "section": "",
+        "question_kn": "ತನಿಖಾಧಿಕಾರಿಯ ಸಹಿ:",
+        "question_en": "Investigating Officer's Signature:",
         "data_type": "signature",
         "ai_fillable": False
     },
     "q20": {
         "number": 20,
-        "section": "H",
-        "question_kn": "ಮೃತನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ ಗೊತ್ತಾಗಿದ್ದಲ್ಲಿ, ಮೃತ ದೇಹವನ್ನು ಇಂಥವನದೇ ಎಂದು ನಿರ್ಧರಿಸಲು ಕೈಗೊಂಡ ಕ್ರಮಗಳೇನು? ಯಾವ ಶಾಖೆಗಳಿಗೆ ಸಮಾಚಾರ ಕಳಸಲಾಯಿತು?",
-        "question_en": "Steps taken to confirm identity. Which branches informed?",
+        "section": "",
+        "question_kn": "ಮೃತನ ಹೆಸರು ಮತ್ತು ವಾಸಸ್ಥಳ ಗೊತ್ತಾಗದಿದ್ದಲ್ಲಿ, ಮೃತ ದೇಹವನ್ನು ಇಂಥವನದೇ ಎಂದು ನಿರ್ಧರಿಸಲು ಕೈಗೊಂಡ ಕ್ರಮಗಳೇನು? ಅದಕ್ಕಾಗಿ ಯಾವ ಯಾವ ಠಾಣೆಗಳಿಗೆ ಸಮಾಚಾರ ಕಳಿಸಲಾಯಿತು?",
+        "question_en": "If identity unknown, steps taken to ascertain identity and police stations notified?",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q21": {
         "number": 21,
-        "section": "H",
-        "question_kn": "ಮೃತ ದೇಹವನ್ನು ಮೊದಲು ಕಂಡಾಗ ಆ ಮೃತ ದೇಹ ಬಿಸಿಯುತ್ತ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೆ?",
-        "question_en": "When body first found, was it warm or cold?",
+        "section": "",
+        "question_kn": "ಮೃತ ದೇಹವನ್ನು ಮೊದಲು ಕಂಡಾಗ ಆ ಮೃತ ದೇಹ ಬಿಸಿಯಿತ್ತೇ ಅಥವಾ ತಣ್ಣಗಾಗಿತ್ತೇ?",
+        "question_en": "When the body was first found, was it warm or cold?",
         "data_type": "short_text",
         "ai_fillable": True
     },
     "q22": {
         "number": 22,
-        "section": "I",
-        "question_kn": "ಸಂಬಂಧಿಸಿದ ರೈಲಿನ ವಿವರ (ರೈಲು ಸಂಖ್ಯೆ, ಹೆಸರು, ಹೊರಟ ಸ್ಥಳ, ತಲುಪುವ ಸ್ಥಳ, ಸಮಯ)",
-        "question_en": "Details of the train involved (train number, name, origin, destination, time)",
+        "section": "",
+        "question_kn": "ರೈಲಿನ ವಿವರ (ರೈಲು ಸಂಖ್ಯೆ, ಹೆಸರು, ಹೊರಟ ಸ್ಥಳ, ತಲುಪುವ ಸ್ಥಳ, ಸಮಯ):",
+        "question_en": "Details of train involved (number, name, origin, destination, time)",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q23": {
         "number": 23,
-        "section": "I",
-        "question_kn": "ಹೆಣ ದೊರೆತ ನಿಖರ ಸ್ಥಳ (ಹಳಿಯ ಮೇಲೆ / ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ / ಲೆವೆಲ್ ಕ್ರಾಸಿಂಗ್ / ಕಿ.ಮೀ ಗುರುತು)",
-        "question_en": "Exact location on track/platform/level crossing/km mark where body found",
+        "section": "",
+        "question_kn": "ಹೆಣ ದೊರೆತ ಸ್ಥಳ (ಹಳಿಯ ಮೇಲೆ / ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ / ಲೆವೆಲ್ ಕ್ರಾಸಿಂಗ್ / ಕಿ.ಮೀ ಗುರುತು):",
+        "question_en": "Exact location where body found (track, platform, level crossing, km marker)",
         "data_type": "long_text",
         "ai_fillable": True
     },
     "q24": {
         "number": 24,
-        "section": "I",
-        "question_kn": "ರೈಲು ಹೊರಟ ದಿಕ್ಕು ಮತ್ತು ಬಂದ ದಿಕ್ಕು",
-        "question_en": "Direction the train was heading and came from",
+        "section": "",
+        "question_kn": "ರೈಲು ಸಂಚರಿಸಿದ ದಿಕ್ಕು (ಹೊರಟ ದಿಕ್ಕು ಮತ್ತು ಬಂದ ದಿಕ್ಕು):",
+        "question_en": "Direction the train was moving (originating and bound direction)",
         "data_type": "short_text",
         "ai_fillable": True
     },
     "q25": {
         "number": 25,
-        "section": "I",
+        "section": "",
         "question_kn": "ಮೃತ ವ್ಯಕ್ತಿಯು ಹಳಿಯ ಮೇಲೆ ಇದ್ದನೇ / ಕ್ರಾಸಿಂಗ್ ದಾಟುತ್ತಿದ್ದನೇ / ಪ್ರಯಾಣಿಕನೇ?",
-        "question_en": "Was the person on the track/crossing the track/a passenger?",
+        "question_en": "Was deceased on tracks, crossing tracks, or a passenger?",
         "data_type": "short_text",
         "ai_fillable": True
     },
     "q26": {
         "number": 26,
-        "section": "I",
-        "question_kn": "ಯಾವುದೇ ಸಿಗ್ನಲ್ / ಗೇಟ್ ದೋಷ ವರದಿಯಾಗಿದೆಯೇ?",
-        "question_en": "Any signal/gate malfunction reported?",
+        "section": "",
+        "question_kn": "ಯಾವುದೇ ಸಿಗ್ನಲ್ ಅಥವಾ ಗೇಟ್ ದೋಷ ವರದಿಯಾಗಿದೆಯೇ?",
+        "question_en": "Any signal or level crossing gate defect reported?",
         "data_type": "short_text",
         "ai_fillable": True
     },
     "q27": {
         "number": 27,
-        "section": "J",
+        "section": "",
         "question_kn": "ದುಷ್ಕೃತ್ಯ ನಡೆಯಿತೆಂದು ಶಂಕಿಸಲು ಇನ್ನೂ ಏನಾದರೂ ಕಾರಣಗಳು ಇವೆಯೇ?",
         "question_en": "Any other reasons to suspect foul play?",
         "data_type": "long_text",
@@ -270,17 +235,17 @@ FORM_145_QUESTIONS = {
     },
     "q28_start": {
         "number": "28a",
-        "section": "J",
-        "question_kn": "ತನಿಖೆ ಆರಂಭಿಸಿದ್ದು",
-        "question_en": "Investigation started at",
+        "section": "",
+        "question_kn": "ತನಿಖೆ ಆರಂಭಿಸಿದ್ದು (ದಿನಾಂಕ & ಸಮಯ)",
+        "question_en": "Investigation started at (date & time)",
         "data_type": "datetime",
         "ai_fillable": False
     },
     "q28_end": {
         "number": "28b",
-        "section": "J",
-        "question_kn": "ತನಿಖೆ ಪೂರ್ತಿಗೊಳಿಸಿದ್ದು",
-        "question_en": "Investigation completed at",
+        "section": "",
+        "question_kn": "ತನಿಖೆ ಪೂರ್ತಿಗೊಳಿಸಿದ್ದು (ದಿನಾಂಕ & ಸಮಯ)",
+        "question_en": "Investigation completed at (date & time)",
         "data_type": "datetime",
         "ai_fillable": False
     },
@@ -289,8 +254,7 @@ FORM_145_QUESTIONS = {
 # All question keys in order for iteration
 FORM_145_QUESTION_KEYS = [
     "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8",
-    "q8a", "q8b", "q8c",
-    "q9", "q10", "q11", "q12", "q13a", "q13b",
+    "q9", "q10", "q11", "q12", "q13",
     "q14", "q15", "q16", "q17", "q18", "q19",
     "q20", "q21",
     "q22", "q23", "q24", "q25", "q26",
@@ -328,7 +292,8 @@ RULES:
   NEVER leave full_name empty if panch witnesses were introduced or interviewed in the narration!
 - For Q2 (deceased), extract all demographic details: name, gender, age, caste, father/husband, address, occupation.
 - For Q7 (body condition), provide maximum detail about injuries, clothing, objects on body.
-- For Q8 (location), provide precise location with landmarks.
+- For Q8 (location & well details): Provide exact location with landmarks, depth of water if in water, and well details (public/private ownership, distance to road/path, parapet wall) all together in a single unified answer under "q8".
+- For Q13 (suspicion & insurance): Provide details of any suspected persons and grounds for suspicion, together with life insurance details of the deceased, all together in a single unified answer under "q13".
 - For Q18-Q19 (signatures), always output "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ" since signatures are manual.
 - For Q28 (timestamps), extract from transcript or use metadata times.
 """
@@ -456,16 +421,12 @@ Extract answers for ALL 28 questions of Form 145. Return a SINGLE valid JSON obj
   "q5": "Height, complexion, identification marks",
   "q6": "Married or unmarried?",
   "q7": "Body condition, injuries, objects found",
-  "q8": "Exact location of body, water depth if applicable",
-  "q8a": "Well public/private? (or '{na_text}')",
-  "q8b": "Well near public road? (or '{na_text}')",
-  "q8c": "Well has parapet wall? (or '{na_text}')",
+  "q8": "Unified answer for Q8: Exact location where body was found, water depth if in water; if in a well: public/private, near public road/path, parapet wall details",
   "q9": "Relatives who identified the body",
   "q10": "Statements of other witnesses",
   "q11": "Apparent reasons for death",
   "q12": "Weapon used if violence",
-  "q13a": "Suspicion on anyone?",
-  "q13b": "Insurance details",
+  "q13": "Unified answer for Q13: (a) Any suspects and reasons for suspicion, (b) Life insurance details on deceased",
   "q14": "Body sent for medical examination?",
   "q15": "PM dispatch details",
   "q16": "Body burial/cremation order",
