@@ -216,6 +216,7 @@ class AudioTaskManager:
             unique_id = uuid.uuid4().hex
             wav_local = None
             mp3_preview_path = None
+            cleaned_path = None
 
             try:
                 loop = asyncio.get_running_loop()
@@ -229,6 +230,11 @@ class AudioTaskManager:
                     wav_local = os.path.join(TEMP_DIR, wav_filename)
                     src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else task.temp_input_path
                     shutil.copy2(src, wav_local)
+                    if cleaned_path and cleaned_path != task.temp_input_path and os.path.exists(cleaned_path):
+                        try:
+                            os.remove(cleaned_path)
+                        except Exception:
+                            pass
 
                     # MP3 conversion
                     mp3_filename = f"{task.workstation.upper()}_ENHANCED_{unique_id}.mp3"
@@ -362,6 +368,22 @@ class AudioTaskManager:
                         os.remove(task.temp_input_path)
                     except Exception:
                         pass
+                if cleaned_path and cleaned_path != task.temp_input_path and os.path.exists(cleaned_path):
+                    try:
+                        os.remove(cleaned_path)
+                    except Exception:
+                        pass
+                if task.status == TaskStatus.FAILED:
+                    if wav_local and os.path.exists(wav_local):
+                        try:
+                            os.remove(wav_local)
+                        except Exception:
+                            pass
+                    if mp3_preview_path and os.path.exists(mp3_preview_path):
+                        try:
+                            os.remove(mp3_preview_path)
+                        except Exception:
+                            pass
 
     async def get_raw_task(self, task_id: str) -> Optional[AudioTask]:
         """Retrieves raw task state from memory or PostgreSQL without authorization checks."""

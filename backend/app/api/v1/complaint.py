@@ -148,6 +148,11 @@ async def preprocess_audio_endpoint(
             wav_local = os.path.join(TEMP_DIR, wav_filename)
             src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else temp_path
             shutil.copy2(src, wav_local)
+            if cleaned_path and cleaned_path != temp_path and os.path.exists(cleaned_path):
+                try:
+                    os.remove(cleaned_path)
+                except Exception:
+                    pass
 
             # Compress WAV → MP3 for fast preview (kept in GCS temp or local STORAGE_COMPLAINT_DIR)
             mp3_filename = f"COMPLAINT_ENHANCED_{unique_id}.mp3"
@@ -273,7 +278,7 @@ async def preprocess_audio_endpoint(
         logger.error("Audio preprocessing failed", exc_info=True)
         raise HTTPException(status_code=500, detail="Audio preprocessing failed on server.")
     finally:
-        for p in [temp_path, mp3_preview_path]:
+        for p in [temp_path, mp3_preview_path, cleaned_path]:
             if p and os.path.exists(p):
                 try:
                     os.remove(p)

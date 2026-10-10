@@ -2,6 +2,7 @@ import os
 import time
 import logging
 import wave
+from typing import Optional, Tuple
 import numpy as np
 from config.prompts import ASR_TRANSCRIBE_GEMINI_DIRECT, get_asr_prompt
 from app.core.json_utils import clean_json_wrapping
@@ -9,7 +10,7 @@ from app.core.json_utils import clean_json_wrapping
 logger = logging.getLogger("kavachai.gemini")
 
 
-def prepare_uncompressed_pcm_audio(input_path: str) -> tuple[str, bool]:
+def prepare_uncompressed_pcm_audio(input_path: str) -> Tuple[str, bool]:
     """
     Ensures 100% uncompressed PCM audio fidelity for maximum AI transcription precision.
     Zero lossy compression is applied.
@@ -44,7 +45,7 @@ def prepare_uncompressed_pcm_audio(input_path: str) -> tuple[str, bool]:
         return input_path, False
 
 
-def _create_vertex_client(location: str = None, model_name: str = None):
+def _create_vertex_client(location: Optional[str] = None, model_name: Optional[str] = None):
     """
     Creates a Vertex AI GenAI client using GCP Application Default Credentials (ADC).
     Uses asia-south1 (Mumbai) for gemini-3.5-flash, asia-southeast1 (Singapore) for fallback.
@@ -68,7 +69,7 @@ def _create_vertex_client(location: str = None, model_name: str = None):
 
 
 
-def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str = "gemini-3.5-flash", language: str = "kn") -> tuple[str, float]:
+def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str = "gemini-3.5-flash", language: str = "kn") -> Tuple[str, float]:
     """
     Transcribes an audio file using Google Gemini via Vertex AI SDK (GCP credits).
     Uses asia-south1 (Mumbai) for gemini-3.5-flash.

@@ -12,6 +12,7 @@ import logging
 import threading
 import asyncio
 import functools
+from typing import Optional, List
 from concurrent.futures import ThreadPoolExecutor
 
 from config import config
@@ -62,7 +63,7 @@ def get_audio_duration_minutes(file_path: str) -> float:
         return 0.0
 
 
-def chunk_audio(file_path: str, max_size_mb: float = 24.0, output_dir: str = None) -> list[str]:
+def chunk_audio(file_path: str, max_size_mb: float = 24.0, output_dir: Optional[str] = None) -> List[str]:
     """
     Splits audio files exceeding max_size_mb into smaller chunks.
     Returns list of file paths (original if no splitting needed).
@@ -118,7 +119,7 @@ def chunk_audio(file_path: str, max_size_mb: float = 24.0, output_dir: str = Non
     return chunk_paths
 
 
-def cleanup_chunks(chunk_paths: list[str], original_file_path: str):
+def cleanup_chunks(chunk_paths: List[str], original_file_path: str) -> None:
     """Deletes temporary chunk files from disk."""
     abs_orig = os.path.abspath(original_file_path)
     for path in chunk_paths:
@@ -246,12 +247,18 @@ def clean_audio_file(file_path: str, timeout_seconds: float = 120.0) -> str:
         if os.path.exists(df_out_dir):
             shutil.rmtree(df_out_dir, ignore_errors=True)
         # If input_wav was decoded by ffmpeg, return it so caller gets a valid WAV (not raw MP4/video)
-        if os.path.exists(input_wav) and os.path.getsize(input_wav) > 1000:
-            try:
-                shutil.move(input_wav, enhanced_final)
-                return enhanced_final
-            except Exception:
-                return input_wav
+        if os.path.exists(input_wav):
+            if os.path.getsize(input_wav) > 1000:
+                try:
+                    shutil.move(input_wav, enhanced_final)
+                    return enhanced_final
+                except Exception:
+                    return input_wav
+            else:
+                try:
+                    os.remove(input_wav)
+                except Exception:
+                    pass
         return abs_path
 
     finally:
@@ -270,7 +277,7 @@ async def clean_audio_file_async(file_path: str, timeout_seconds: float = 120.0)
     )
 
 
-def convert_to_mp3(input_path: str, output_path: str = None) -> str:
+def convert_to_mp3(input_path: str, output_path: Optional[str] = None) -> str:
     """
     Converts any audio/video container (MP4, M4A, WAV, WEBM, OGG, etc.) to 128kbps MP3.
     Ensures video streams are stripped (-vn) so that Gemini or web players receive pure audio.
@@ -292,6 +299,11 @@ def convert_to_mp3(input_path: str, output_path: str = None) -> str:
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     if res.returncode != 0 or not os.path.exists(output_path) or os.path.getsize(output_path) < 100:
+        if os.path.exists(output_path):
+            try:
+                os.remove(output_path)
+            except Exception:
+                pass
         raise RuntimeError(f"FFmpeg MP3 conversion failed: {res.stderr[:300]}")
 
     return output_path

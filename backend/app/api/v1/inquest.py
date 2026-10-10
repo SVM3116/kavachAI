@@ -344,6 +344,10 @@ async def preprocess_inquest_audio(
     start_ts = time.time()
     unique_id = uuid.uuid4().hex
     temp_path = None
+    cleaned_path = None
+    wav_local = None
+    mp3_local = None
+    success = False
 
     try:
         ext = os.path.splitext(file.filename)[1].lower() or ".wav"
@@ -364,6 +368,11 @@ async def preprocess_inquest_audio(
             wav_local = os.path.join(TEMP_DIR, wav_filename)
             src = cleaned_path if (cleaned_path and os.path.exists(cleaned_path)) else temp_path
             shutil.copy2(src, wav_local)
+            if cleaned_path and cleaned_path != temp_path and os.path.exists(cleaned_path):
+                try:
+                    os.remove(cleaned_path)
+                except Exception:
+                    pass
 
             mp3_filename = f"INQUEST_ENHANCED_{unique_id}.mp3"
             mp3_local = os.path.join(TEMP_DIR, mp3_filename)
@@ -394,6 +403,7 @@ async def preprocess_inquest_audio(
 
             wav_proxy = f"/api/v1/inquest/audio/{wav_filename}"
             mp3_proxy = f"/api/v1/inquest/audio/{mp3_filename}" if os.path.exists(mp3_local) else wav_proxy
+            success = True
 
             return {
                 "status": "success",
@@ -430,6 +440,7 @@ async def preprocess_inquest_audio(
                     )
 
             mp3_proxy = f"/api/v1/inquest/audio/{mp3_filename}"
+            success = True
             return {
                 "status": "success",
                 "message": "Inquest audio converted to seekable MP3.",
@@ -450,6 +461,22 @@ async def preprocess_inquest_audio(
                 os.remove(temp_path)
             except Exception:
                 pass
+        if cleaned_path and cleaned_path != temp_path and os.path.exists(cleaned_path):
+            try:
+                os.remove(cleaned_path)
+            except Exception:
+                pass
+        if not success:
+            if wav_local and os.path.exists(wav_local):
+                try:
+                    os.remove(wav_local)
+                except Exception:
+                    pass
+            if mp3_local and os.path.exists(mp3_local):
+                try:
+                    os.remove(mp3_local)
+                except Exception:
+                    pass
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -626,6 +653,7 @@ async def transcribe_inquest_audio(
 
     target_path = None
     temp_path = None
+    temp_input = None
     should_cleanup = False
 
     # 1. Check if JSON payload was passed (backward compatibility)
@@ -678,7 +706,15 @@ async def transcribe_inquest_audio(
                 mp3_temp = os.path.join(TEMP_DIR, mp3_name)
                 ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_input, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
                 _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
-                target_path = mp3_temp if os.path.exists(mp3_temp) else temp_input
+                if os.path.exists(mp3_temp) and os.path.getsize(mp3_temp) > 100:
+                    target_path = mp3_temp
+                    if os.path.exists(temp_input):
+                        try:
+                            os.remove(temp_input)
+                        except Exception:
+                            pass
+                else:
+                    target_path = temp_input
                 cleaned_audio_path = f"/api/v1/inquest/audio/{os.path.basename(target_path)}"
             should_cleanup = False
 
@@ -756,6 +792,11 @@ async def transcribe_inquest_audio(
         logger.error(f"Inquest transcription error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Inquest audio transcription temporarily unavailable. Please retry.")
     finally:
+        if temp_input and temp_input != target_path and os.path.exists(temp_input):
+            try:
+                os.remove(temp_input)
+            except Exception:
+                pass
         if should_cleanup and temp_path and os.path.exists(temp_path):
             try:
                 os.remove(temp_path)
