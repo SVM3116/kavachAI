@@ -239,10 +239,61 @@ def get_authentic_panchanama_draft_prompt(
     beat_name = fir_metadata.get("beat_name") or ""
     occ_date = fir_metadata.get("occurrence_from_date") or fir_metadata.get("occurrence_date") or ""
     occ_time = fir_metadata.get("occurrence_from_time") or fir_metadata.get("occurrence_time") or ""
+    occ_to_date = fir_metadata.get("occurrence_to_date") or ""
+    occ_to_time = fir_metadata.get("occurrence_to_time") or ""
+    occ_span = f" to {occ_to_date} {occ_to_time}".strip() if (occ_to_date or occ_to_time) else ""
+    delay_reason = fir_metadata.get("delay_reason") or ""
+    inquest_ud = fir_metadata.get("inquest_ud_case_no") or ""
 
     # Stolen / Involved Property Particulars
     prop_stolen = fir_metadata.get("property_stolen_details") or ""
     prop_val = fir_metadata.get("property_total_value") or ""
+
+    # Accused Particulars (Crucial for Recovery Panchanama / Sec 23 BSA 2023 / former Sec 27 Evidence Act)
+    accused_raw = fir_metadata.get("accused_details") or []
+    accused_str = ""
+    if isinstance(accused_raw, list) and len(accused_raw) > 0:
+        acc_list = []
+        for a in accused_raw:
+            if isinstance(a, dict) and a.get("name"):
+                aname = a.get("name")
+                afn = a.get("fatherName")
+                aage = a.get("age")
+                aaddr = a.get("address")
+                acc_list.append(f"{aname}{f' (S/o {afn})' if afn else ''}{f', Age: {aage}' if aage else ''}{f', Addr: {aaddr}' if aaddr else ''}")
+            elif isinstance(a, str) and a.strip():
+                acc_list.append(a.strip())
+        if acc_list:
+            accused_str = "; ".join(acc_list)
+    elif isinstance(accused_raw, str) and accused_raw.strip():
+        accused_str = accused_raw.strip()
+
+    # Victim Particulars (Crucial for Accident / Assault Spot Panchanamas)
+    victim_raw = fir_metadata.get("victim_details") or []
+    victim_str = ""
+    if isinstance(victim_raw, list) and len(victim_raw) > 0:
+        vic_list = []
+        for v in victim_raw:
+            if isinstance(v, dict) and v.get("name"):
+                vname = v.get("name")
+                vinj = v.get("injuryType")
+                vage = v.get("age")
+                vic_list.append(f"{vname}{f' (Injuries: {vinj})' if vinj else ''}{f', Age: {vage}' if vage else ''}")
+            elif isinstance(v, str) and v.strip():
+                vic_list.append(v.strip())
+        if vic_list:
+            victim_str = "; ".join(vic_list)
+    elif isinstance(victim_raw, str) and victim_raw.strip():
+        victim_str = victim_raw.strip()
+
+    # Combined Citizen Complaint Letter & Police FIR Narrative
+    fir_contents = fir_metadata.get("fir_contents") or ""
+    narrative_sections = []
+    if complaint_letter and complaint_letter.strip():
+        narrative_sections.append(f"CITIZEN COMPLAINT LETTER (ದೂರು ಪತ್ರ):\n\"\"\"{complaint_letter.strip()}\"\"\"")
+    if fir_contents and fir_contents.strip() and fir_contents.strip() != (complaint_letter or "").strip():
+        narrative_sections.append(f"OFFICIAL FIR POLICE NARRATIVE (ಎಫ್.ಐ.ಆರ್ ಸಾರಾಂಶ):\n\"\"\"{fir_contents.strip()}\"\"\"")
+    combined_narrative = "\n\n".join(narrative_sections) if narrative_sections else "ದೂರು ಪತ್ರ / ಎಫ್.ಐ.ಆರ್ ವಿವರ ಲಭ್ಯವಿಲ್ಲ"
 
     off_name = (officer_details or {}).get("name") or (officer_details or {}).get("full_name") or ""
     off_desig = (officer_details or {}).get("designation") or (officer_details or {}).get("role") or ""
@@ -257,16 +308,20 @@ INPUT 1: FIR METADATA (CASE DOSSIER & CRIME SPOT PARTICULARS)
 - Police Station: {station}{f' ({district})' if district else ''}
 - Sections of Law: {sections}
 - Panchanama Type: {canonical_type}
-- Complainant / Informant: {complainant}{f', S/o / W/o {father_husband}' if father_husband else ''}{f', Age: {comp_age}' if comp_age else ''}{f', Occupation: {comp_occ}' if comp_occ else ''}{f', Address: {comp_addr}' if comp_addr else ''}{f', Phone: {comp_phone}' if comp_phone else ''}
+- Complainant / Informant (Spot Guide): {complainant}{f', S/o / W/o {father_husband}' if father_husband else ''}{f', Age: {comp_age}' if comp_age else ''}{f', Occupation: {comp_occ}' if comp_occ else ''}{f', Address: {comp_addr}' if comp_addr else ''}{f', Phone: {comp_phone}' if comp_phone else ''}
 - Registered Place of Occurrence (Crime Scene): {place_of_occ or "ಸ್ಥಳೀಯ ವ್ಯಾಪ್ತಿ"}
 - Distance & Direction from Police Station: {dist_dir or "ಠಾಣಾ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ"}
 {f"- Village / Area / Beat: {village_area} {beat_name}" if village_area or beat_name else ""}
-{f"- Date & Time of Offence: {occ_date} {occ_time}" if occ_date or occ_time else ""}
+{f"- Date & Time of Offence: {occ_date} {occ_time}{occ_span}" if occ_date or occ_time else ""}
+{f"- Reason for Delay in Reporting: {delay_reason}" if delay_reason else ""}
 {f"- Stolen Property / Involved Articles: {prop_stolen}" if prop_stolen else ""}
 {f"- Estimated Property Value: {prop_val}" if prop_val else ""}
+{f"- Accused Particulars: {accused_str}" if accused_str else ""}
+{f"- Victim Particulars: {victim_str}" if victim_str else ""}
+{f"- Inquest / UDR Reference: {inquest_ud}" if inquest_ud else ""}
 
-INPUT 2: CITIZEN COMPLAINT LETTER (ದೂರು ಪತ್ರ):
-\"\"\"{complaint_letter or "ದೂರು ಪತ್ರ ಲಭ್ಯವಿಲ್ಲ"}\"\"\"
+INPUT 2: CASE NARRATIVE (ದೂರು ಪತ್ರ ಮತ್ತು ಎಫ್.ಐ.ಆರ್ ವಿವರ):
+{combined_narrative}
 
 INPUT 3: FIELD INVESTIGATION AUDIO TRANSCRIPT (ಘಟನಾ ಸ್ಥಳದ ಲಿಪ್ಯಂತರ):
 \"\"\"{transcript_text or "ಲಿಪ್ಯಂತರ ಲಭ್ಯವಿಲ್ಲ"}\"\"\"

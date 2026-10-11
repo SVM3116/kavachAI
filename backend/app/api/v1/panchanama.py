@@ -277,6 +277,11 @@ async def get_cases_lookup(request: Request):
                 "property_stolen_details": c.property_stolen_details or "",
                 "property_total_value": c.property_total_value or "",
                 "complaint_letter": c.formal_complaint_letter or c.fir_contents or c.raw_transcript_text or "",
+                "accused_details": c.accused_details or [],
+                "victim_details": c.victim_details or [],
+                "fir_contents": c.fir_contents or c.formal_complaint_letter or "",
+                "delay_reason": c.delay_reason or "",
+                "inquest_ud_case_no": c.inquest_ud_case_no or "",
                 "created_at": c.created_at.isoformat() if c.created_at else None
             })
 
