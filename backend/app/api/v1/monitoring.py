@@ -423,11 +423,11 @@ async def get_police_workstation_workload(user: dict = Depends(require_developer
             # Finalized Panchanamas (excluding drafts)
             try:
                 p_tot = await session.execute(
-                    text("SELECT count(*) FROM panchanamas WHERE status != 'draft' AND crime_number != 'Draft'")
+                    text("SELECT count(*) FROM panchanamas WHERE LOWER(status) != 'draft' AND crime_number != 'Draft'")
                 )
                 stats["panchanamas_total"] = p_tot.scalar() or 0
                 p_tod = await session.execute(
-                    text("SELECT count(*) FROM panchanamas WHERE created_at >= :today AND status != 'draft' AND crime_number != 'Draft'"),
+                    text("SELECT count(*) FROM panchanamas WHERE created_at >= :today AND LOWER(status) != 'draft' AND crime_number != 'Draft'"),
                     {"today": today_start}
                 )
                 stats["panchanamas_today"] = p_tod.scalar() or 0
@@ -437,11 +437,11 @@ async def get_police_workstation_workload(user: dict = Depends(require_developer
             # Finalized Inquests (excluding drafts)
             try:
                 i_tot = await session.execute(
-                    text("SELECT count(*) FROM inquests WHERE status != 'draft' AND crime_number != 'Draft'")
+                    text("SELECT count(*) FROM inquests WHERE LOWER(status) != 'draft' AND crime_number != 'Draft'")
                 )
                 stats["inquests_total"] = i_tot.scalar() or 0
                 i_tod = await session.execute(
-                    text("SELECT count(*) FROM inquests WHERE created_at >= :today AND status != 'draft' AND crime_number != 'Draft'"),
+                    text("SELECT count(*) FROM inquests WHERE created_at >= :today AND LOWER(status) != 'draft' AND crime_number != 'Draft'"),
                     {"today": today_start}
                 )
                 stats["inquests_today"] = i_tod.scalar() or 0
@@ -451,11 +451,11 @@ async def get_police_workstation_workload(user: dict = Depends(require_developer
             # Finalized Witness statements (excluding drafts)
             try:
                 w_tot = await session.execute(
-                    text("SELECT count(*) FROM witness_statements WHERE status != 'draft' AND crime_number != 'Draft'")
+                    text("SELECT count(*) FROM witness_statements WHERE LOWER(status) != 'draft' AND crime_number != 'Draft'")
                 )
                 stats["witness_total"] = w_tot.scalar() or 0
                 w_tod = await session.execute(
-                    text("SELECT count(*) FROM witness_statements WHERE created_at >= :today AND status != 'draft' AND crime_number != 'Draft'"),
+                    text("SELECT count(*) FROM witness_statements WHERE created_at >= :today AND LOWER(status) != 'draft' AND crime_number != 'Draft'"),
                     {"today": today_start}
                 )
                 stats["witness_today"] = w_tod.scalar() or 0
