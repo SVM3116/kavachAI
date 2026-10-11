@@ -91,7 +91,7 @@ export const CloudMonitoringPage = () => {
         axios.get(`${API_BASE_URL}/api/v1/monitoring/health`, headers).catch(err => ({ error: err })),
         axios.get(`${API_BASE_URL}/api/v1/monitoring/metrics`, headers).catch(err => ({ error: err })),
         axios.get(`${API_BASE_URL}/api/v1/monitoring/workload`, headers).catch(err => ({ error: err })),
-        axios.get(`${API_BASE_URL}/api/v1/monitoring/logs?level=${logLevel}&search=${encodeURIComponent(logSearch)}&limit=120`, headers).catch(err => ({ error: err }))
+        axios.get(`${API_BASE_URL}/api/v1/monitoring/logs?level=${logLevel}&search=${encodeURIComponent(logSearch)}&limit=120&order=asc`, headers).catch(err => ({ error: err }))
       ]);
 
       if (healthRes.data) setHealthData(healthRes.data);
@@ -698,6 +698,27 @@ export const CloudMonitoringPage = () => {
               />
               <Search size={13} color="#64748b" style={{ position: 'absolute', left: '9px', top: '8px' }} />
             </div>
+
+            {/* Auto-Scroll Toggle */}
+            <button
+              onClick={() => setAutoScroll(!autoScroll)}
+              style={{
+                background: autoScroll ? 'rgba(37, 99, 235, 0.2)' : '#0f172a',
+                border: `1px solid ${autoScroll ? '#2563eb' : '#1e293b'}`,
+                color: autoScroll ? '#38bdf8' : '#94a3b8',
+                padding: '5px 10px',
+                borderRadius: '6px',
+                fontSize: '0.75rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              title={autoScroll ? "Auto-scroll enabled (click to pause)" : "Auto-scroll paused (click to resume)"}
+            >
+              {autoScroll ? <Play size={13} /> : <Pause size={13} />}
+              {autoScroll ? 'Auto-Scroll: ON' : 'Auto-Scroll: OFF'}
+            </button>
 
             {/* Copy Logs */}
             <button

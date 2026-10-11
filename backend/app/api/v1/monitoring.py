@@ -341,7 +341,8 @@ async def get_live_resource_vitals(user: dict = Depends(require_developer)):
 async def get_live_logs(
     level: Optional[str] = Query("ALL", description="ALL, INFO, WARNING, ERROR"),
     search: Optional[str] = Query(None, description="Keyword search filter"),
-    limit: int = Query(100, ge=1, le=300),
+    limit: int = Query(120, ge=1, le=300),
+    order: str = Query("asc", description="'asc' for terminal order (oldest to newest), 'desc' for newest at top"),
     user: dict = Depends(require_developer)
 ):
     """
@@ -349,7 +350,7 @@ async def get_live_logs(
     Fetches buffered records from the in-memory ring buffer (last 300 logs).
     Zero GCP egress cost, zero console lag.
     """
-    logs = log_buffer.get_logs(level=level, search=search, limit=limit)
+    logs = log_buffer.get_logs(level=level, search=search, limit=limit, order=order)
     return {
         "status": "success",
         "total_returned": len(logs),

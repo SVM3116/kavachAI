@@ -236,12 +236,20 @@ async def api_login(payload: LoginPayload):
                             secure=is_prod,
                             max_age=86400
                         )
+                        logger.info(
+                            "Authentication SUCCESS: %s [%s] logged in (Role: %s, Station: %s)",
+                            user.full_name,
+                            user.kgid_number,
+                            user.role,
+                            st_name or "Headquarters"
+                        )
                         return response
 
 
         except Exception as e:
             logger.error("Auth error", exc_info=True)
 
+    logger.warning("Authentication FAILED: Invalid login attempt for KGID '%s'", payload.kgidNumber)
     raise HTTPException(status_code=401, detail="Invalid KGID Number or Password")
 
 

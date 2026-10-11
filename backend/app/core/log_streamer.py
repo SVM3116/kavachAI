@@ -4,13 +4,19 @@ Captures application log records in an ultra-fast ring buffer (last 300 logs)
 for live in-app inspection from the Developer Health & Monitoring Panel.
 Zero external disk I/O, zero cloud logging egress cost.
 """
+import os
+import json
 import logging
 import datetime
+import tempfile
 from collections import deque
 from typing import List, Dict, Any, Optional
 
+SHARED_LOG_FILE = os.path.join(tempfile.gettempdir(), "kavach_shared_logs.jsonl")
+
 class InMemoryLogBuffer:
     def __init__(self, maxlen: int = 300):
+        self._maxlen = maxlen
         self._buffer: deque = deque(maxlen=maxlen)
         self._counter: int = 0
         self._error_count: int = 0
@@ -35,15 +41,52 @@ class InMemoryLogBuffer:
             self._warning_count += 1
 
         self._buffer.append(entry)
+
+        # Multi-worker sync (shared across Gunicorn workers via tmpfs)
+        try:
+            with open(SHARED_LOG_FILE, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry) + "\n")
+            # Prune if too large (> 500 lines)
+            if self._counter % 50 == 0 and os.path.exists(SHARED_LOG_FILE):
+                try:
+                    with open(SHARED_LOG_FILE, "r", encoding="utf-8") as f:
+                        lines = f.readlines()
+                    if len(lines) > 400:
+                        with open(SHARED_LOG_FILE, "w", encoding="utf-8") as f:
+                            f.writelines(lines[-self._maxlen:])
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
         return entry
 
     def get_logs(
         self,
         level: Optional[str] = None,
         search: Optional[str] = None,
-        limit: int = 100
+        limit: int = 120,
+        order: str = "asc"
     ) -> List[Dict[str, Any]]:
-        results = list(self._buffer)
+        # Read from shared cross-worker log file if present, fallback to local buffer
+        results = []
+        if os.path.exists(SHARED_LOG_FILE):
+            try:
+                with open(SHARED_LOG_FILE, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line:
+                            try:
+                                results.append(json.loads(line))
+                            except Exception:
+                                pass
+            except Exception:
+                results = list(self._buffer)
+        else:
+            results = list(self._buffer)
+
+        if not results:
+            results = list(self._buffer)
 
         if level and level.upper() != "ALL":
             target_level = level.upper()
@@ -55,12 +98,19 @@ class InMemoryLogBuffer:
             term = search.strip().lower()
             results = [
                 log for log in results
-                if term in log["message"].lower() or term in log["logger"].lower()
+                if term in log.get("message", "").lower() or term in log.get("logger", "").lower()
             ]
 
-        # Return latest logs first
-        results.reverse()
-        return results[:limit]
+        # Slice the latest `limit` logs
+        if len(results) > limit:
+            results = results[-limit:]
+
+        # Terminal style: "asc" puts oldest at top, newest at bottom (auto-scrolled to bottom)
+        # "desc" puts newest at top
+        if order.lower() == "desc":
+            results.reverse()
+
+        return results
 
     def get_stats(self) -> Dict[str, Any]:
         return {
@@ -72,6 +122,12 @@ class InMemoryLogBuffer:
 
     def clear(self):
         self._buffer.clear()
+        try:
+            if os.path.exists(SHARED_LOG_FILE):
+                with open(SHARED_LOG_FILE, "w", encoding="utf-8") as f:
+                    f.truncate(0)
+        except Exception:
+            pass
 
 
 # Global in-memory log buffer instance
@@ -98,11 +154,17 @@ _stream_handler.setFormatter(logging.Formatter('%(message)s'))
 
 
 def setup_log_streamer():
-    """Attaches the LogStreamHandler to root and kavachai loggers."""
-    root_logger = logging.getLogger()
-    if _stream_handler not in root_logger.handlers:
-        root_logger.addHandler(_stream_handler)
-
+    """Attaches the LogStreamHandler to kavachai logger tree and server loggers without duplicate emissions."""
     kavach_logger = logging.getLogger("kavachai")
     if _stream_handler not in kavach_logger.handlers:
         kavach_logger.addHandler(_stream_handler)
+
+    # Server error loggers
+    for name in ["uvicorn.error", "gunicorn.error"]:
+        lg = logging.getLogger(name)
+        if _stream_handler not in lg.handlers:
+            lg.addHandler(_stream_handler)
+
+
+# Auto-hook on module import
+setup_log_streamer()

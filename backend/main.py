@@ -48,6 +48,7 @@ _kavach_logger.addHandler(_log_handler)
 _kavach_logger.propagate = False
 
 logger = logging.getLogger("kavachai.main")
+http_logger = logging.getLogger("kavachai.http")
 
 # Application version
 APP_VERSION = "2.1.0"
@@ -147,10 +148,23 @@ async def add_security_headers(request: Request, call_next):
     if settings.ENVIRONMENT == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
-    # Performance telemetry tracking (in-memory, zero I/O)
+    # Performance telemetry & Structured HTTP Access Logging (Cloud Logging compatible)
     try:
         duration_ms = round((time.perf_counter() - start_perf) * 1000, 2)
         perf_tracker.record_request(response.status_code, duration_ms)
+
+        # Log application and monitoring API requests (skip static asset noise)
+        path = request.url.path
+        is_static = any(path.endswith(ext) for ext in ('.png', '.jpg', '.jpeg', '.svg', '.ico', '.css', '.js', '.woff', '.woff2', '.map'))
+        if not is_static:
+            client_ip = request.client.host if request.client else "-"
+            log_msg = f"{request.method} {path} -> {response.status_code} ({duration_ms}ms) [{client_ip}]"
+            if response.status_code >= 500:
+                http_logger.error(log_msg)
+            elif response.status_code >= 400:
+                http_logger.warning(log_msg)
+            else:
+                http_logger.info(log_msg)
     except Exception:
         pass
 
