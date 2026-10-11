@@ -109,8 +109,8 @@ jobs:
       - name: Build and Push Backend Docker Image
         id: build-image
         run: |
-          IMAGE_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ vars.ARTIFACT_REPOSITORY || 'kavachai' }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
-          LATEST_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ vars.ARTIFACT_REPOSITORY || 'kavachai' }}/${{ env.SERVICE_NAME }}:latest"
+          IMAGE_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ vars.ARTIFACT_REPOSITORY || 'kavachai' }}/backend:${{ github.sha }}"
+          LATEST_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ vars.ARTIFACT_REPOSITORY || 'kavachai' }}/backend:latest"
           
           echo "Building Docker container image with embedded frontend static files..."
           docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" -f backend/Dockerfile backend/
