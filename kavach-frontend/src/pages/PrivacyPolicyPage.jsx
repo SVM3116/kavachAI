@@ -1,127 +1,152 @@
 import React from 'react';
-import { useLanguage } from '../context/LanguageContext';
-import { Shield, Lock, FileText, ArrowLeft, Phone } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSwitch } from '../components/common/LanguageSwitch';
+import { Footer } from '../components/layout/Footer';
+import { 
+  Shield, ArrowLeft, Lock, FileText, CheckCircle2, 
+  Info, Phone, Mail 
+} from 'lucide-react';
+import '../styles/footer.css';
 
 export const PrivacyPolicyPage = () => {
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/');
+    }
+  };
+
   return (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '2rem 1rem', boxSizing: 'border-box' }}>
-      
-      {/* Back Button */}
-      <button
-        onClick={() => navigate(-1)}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: 'var(--color-navy)',
-          fontSize: '14px',
-          fontWeight: '700',
-          cursor: 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          marginBottom: '1.5rem',
-          padding: 0
-        }}
-      >
-        <ArrowLeft size={16} />
-        <span>{language === 'kn' ? 'ಹಿಂದಕ್ಕೆ ಹೋಗಿ' : 'Back to Portal'}</span>
-      </button>
-
-      {/* Header Card */}
-      <div style={{
-        background: 'var(--color-navy)',
-        color: '#ffffff',
-        borderRadius: '10px',
-        padding: '2rem',
-        marginBottom: '2rem',
-        boxShadow: '0 4px 12px rgba(13, 33, 55, 0.15)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-          <Shield size={32} style={{ color: 'var(--color-saffron)' }} />
-          <h1 style={{ fontSize: '24px', fontWeight: '800', margin: 0 }}>
-            {language === 'kn' ? 'ಗೌಪ್ಯತೆ ನೀತಿ • Privacy Policy' : 'Privacy Policy • ಗೌಪ್ಯತೆ ನೀತಿ'}
-          </h1>
-        </div>
-        <p style={{ margin: 0, fontSize: '14px', color: 'rgba(255, 255, 255, 0.85)' }}>
-          {language === 'kn'
-            ? 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ • ಕವಚ AI ಪೋರ್ಟಲ್ - ಡಿಜಿಟಲ್ ವೈಯಕ್ತಿಕ ಡೇಟಾ ಸಂರಕ್ಷಣಾ ಕಾಯ್ದೆ 2023 (DPDP Act) ಅನುಸರಣೆ.'
-            : 'Karnataka State Police • Kavach AI Portal - Digital Personal Data Protection Act 2023 (DPDP) Compliance.'}
-        </p>
-        <div style={{ marginTop: '12px', fontSize: '12px', color: 'var(--color-saffron-light)', fontWeight: '700' }}>
-          {language === 'kn' ? 'ಕೊನೆಯದಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ: ಜುಲೈ 2026' : 'Last Updated: July 2026'}
-        </div>
-      </div>
-
-      {/* Body Content Card */}
-      <div style={{
-        background: '#ffffff',
-        border: '1px solid var(--color-border)',
-        borderRadius: '10px',
-        padding: '2rem',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-        lineHeight: '1.7',
-        color: 'var(--color-text-primary)'
-      }}>
-        
-        {/* Section 1 */}
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Lock size={20} style={{ color: 'var(--color-saffron)' }} />
-            1. {language === 'kn' ? 'ಮಾಹಿತಿ ಸಂಗ್ರಹಣೆ ಮತ್ತು ಉದ್ದೇಶ (Data Collection & Purpose)' : 'Data Collection & Purpose'}
-          </h2>
-          <p style={{ fontSize: '14px', marginBottom: '0.75rem' }}>
-            {language === 'kn'
-              ? 'ಕವಚ AI ಪೋರ್ಟಲ್ ಸಾರ್ವಜನಿಕರ ದೂರುಗಳನ್ನು ಸ್ವೀಕರಿಸಲು, ಧ್ವನಿ ಧ್ವನಿಮುದ್ರಣಗಳನ್ನು (Voice Recordings) ಲಿಪಿಂತರಗೊಳಿಸಲು ಮತ್ತು ಪೊಲೀಸ್ ಪ್ರಕರಣಗಳ ನಿರ್ವಹಣೆಗೆ ಅಗತ್ಯವಾದ ಫಿರ್ಯಾದಿದಾರರ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ವಿಳಾಸ ಮತ್ತು ಪೊಲೀಸ್ ಅಧಿಕಾರಿಗಳ KGID ಸಂಖ್ಯೆಯನ್ನು ಸಂಗ್ರಹಿಸುತ್ತದೆ.'
-              : 'The Kavach AI portal collects citizen complaint details, audio recordings, complainant contact information (Name, Mobile Number, Location), and police officer KGID credentials strictly for official law enforcement case registration and investigation purposes.'}
-          </p>
-        </section>
-
-        {/* Section 2 */}
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileText size={20} style={{ color: 'var(--color-saffron)' }} />
-            2. {language === 'kn' ? 'ಡೇಟಾ ಸುರಕ್ಷತೆ ಮತ್ತು ಎನ್‌ಕ್ರಿಪ್ಶನ್ (Data Security & Encryption)' : 'Data Security & Encryption'}
-          </h2>
-          <p style={{ fontSize: '14px', marginBottom: '0.75rem' }}>
-            {language === 'kn'
-              ? 'ಸಂಗ್ರಹಿಸಲಾದ ಎಲ್ಲಾ ಧ್ವನಿ ಫೈಲ್‌ಗಳು ಮತ್ತು ಪ್ರಕರಣದ ದಾಖಲೆಗಳನ್ನು 256-ಬಿಟ್ AES ಎನ್‌ಕ್ರಿಪ್ಶನ್ ಮೂಲಕ ಸುರಕ್ಷಿತಗೊಳಿಸಲಾಗಿದೆ. ಅಧಿಕೃತ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಗಳು ಮಾತ್ರ KGID ದೃಢೀಕರಣದೊಂದಿಗೆ ಈ ಡೇಟಾವನ್ನು ವೀಕ್ಷಿಸಬಹುದು.'
-              : 'All registered complaint data, voice audio files, and officer logs are encrypted at rest using AES 256-bit standards. Access is strictly restricted to authenticated police personnel via verified KGID credentials and role-based authentication.'}
-          </p>
-        </section>
-
-        {/* Section 3 */}
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Shield size={20} style={{ color: 'var(--color-saffron)' }} />
-            3. {language === 'kn' ? 'ತೃತೀಯ ಪಕ್ಷದ ಹಂಚಿಕೆ (Third-Party Data Sharing)' : 'Third-Party Sharing & Compliance'}
-          </h2>
-          <p style={{ fontSize: '14px', marginBottom: '0.75rem' }}>
-            {language === 'kn'
-              ? 'ಯಾವುದೇ ನಾಗರಿಕರ ಅಥವಾ ಅಧಿಕಾರಿಯ ವೈಯಕ್ತಿಕ ವಿವರಗಳನ್ನು ವಾಣಿಜ್ಯ ಉದ್ದೇಶಗಳಿಗಾಗಿ ಮಾರಾಟ ಮಾಡಲಾಗುವುದಿಲ್ಲ ಅಥವಾ ಹಂಚಿಕೊಳ್ಳಲಾಗುವುದಿಲ್ಲ. ಕೇವಲ ಶಾಸನಬದ್ಧ ನ್ಯಾಯಾಲಯದ ಆದೇಶ ಅಥವಾ ತನಿಖಾ ಪ್ರಕ್ರಿಯೆಯ ಭಾಗವಾಗಿ ಕಾನೂನುಬದ್ಧವಾಗಿ ಬಳಸಲಾಗುತ್ತದೆ.'
-              : 'User data is never sold, shared, or processed for commercial purposes. Data is accessed solely for law enforcement proceedings, statutory judicial mandates, and official police record archiving under the Karnataka Police Act.'}
-          </p>
-        </section>
-
-        {/* Section 4 Support Contact */}
-        <section style={{ background: '#f8fafc', padding: '1.25rem', borderRadius: '8px', border: '1px solid var(--color-border)' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Phone size={18} style={{ color: 'var(--color-saffron)' }} />
-            {language === 'kn' ? 'ತಾಂತ್ರಿಕ ಬೆಂಬಲ ಮತ್ತು ದೂರುಗಳು (Official KSP Support & Grievances)' : 'Official KSP Support & Technical Grievances'}
-          </h3>
-          <div style={{ fontSize: '13.5px', color: 'var(--color-text-secondary)' }}>
-            <div><strong>{language === 'kn' ? 'ಸಹಾಯವಾಣಿ ಸಂಖ್ಯೆ:' : 'Official Helpline:'}</strong> 112 / +91-80-22942222</div>
-            <div><strong>{language === 'kn' ? 'ಇಮೇಲ್ ಸಹಾಯವಾಣಿ:' : 'Support Email:'}</strong> support@ksp.karnataka.gov.in</div>
+    <div className="ksp-legal-shell">
+      {/* ── Top Navigation Bar ────────────────────────────────────────────── */}
+      <header className="ksp-legal-top-bar" aria-label="Legal navigation bar">
+        <div className="ksp-legal-top-container">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="ksp-legal-back-btn"
+            aria-label={t('legal.backToPortal')}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>{t('legal.backToPortal')}</span>
+          </button>
+          
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <LanguageSwitch />
           </div>
-        </section>
+        </div>
+      </header>
 
-      </div>
+      {/* ── Main Legal Document Content ──────────────────────────────────── */}
+      <main className="ksp-legal-main">
+        {/* Header Hero Card */}
+        <div className="ksp-legal-header-card">
+          <div className="ksp-legal-header-title-wrap">
+            <Shield size={30} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+            <h1 className="ksp-legal-header-title">
+              {t('legal.privacy.title')}
+            </h1>
+          </div>
+          <p className="ksp-legal-header-subtitle">
+            {t('legal.privacy.subtitle')}
+          </p>
+          <div className="ksp-legal-badge">
+            <span className="ksp-version-dot" aria-hidden="true"></span>
+            <span>{t('legal.buildBadge')}</span>
+          </div>
+        </div>
 
+        {/* Document Body Card */}
+        <article className="ksp-legal-body-card">
+          {/* Formal Review Notice */}
+          <div className="ksp-legal-review-banner" role="note">
+            <Info size={18} className="ksp-legal-review-icon" aria-hidden="true" />
+            <span>{t('legal.reviewNotice')}</span>
+          </div>
+
+          {/* Section 1 */}
+          <section className="ksp-legal-section">
+            <h2 className="ksp-legal-section-title">
+              <Lock size={18} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+              <span>{t('legal.privacy.sec1Title')}</span>
+            </h2>
+            <p className="ksp-legal-text">
+              {t('legal.privacy.sec1Text')}
+            </p>
+          </section>
+
+          {/* Section 2 */}
+          <section className="ksp-legal-section">
+            <h2 className="ksp-legal-section-title">
+              <Shield size={18} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+              <span>{t('legal.privacy.sec2Title')}</span>
+            </h2>
+            <p className="ksp-legal-text">
+              {t('legal.privacy.sec2Text')}
+            </p>
+          </section>
+
+          {/* Section 3 */}
+          <section className="ksp-legal-section">
+            <h2 className="ksp-legal-section-title">
+              <FileText size={18} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+              <span>{t('legal.privacy.sec3Title')}</span>
+            </h2>
+            <p className="ksp-legal-text">
+              {t('legal.privacy.sec3Text')}
+            </p>
+          </section>
+
+          {/* Section 4 */}
+          <section className="ksp-legal-section">
+            <h2 className="ksp-legal-section-title">
+              <CheckCircle2 size={18} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+              <span>{t('legal.privacy.sec4Title')}</span>
+            </h2>
+            <p className="ksp-legal-text">
+              {t('legal.privacy.sec4Text')}
+            </p>
+          </section>
+
+          {/* Platform Support Box */}
+          <aside className="ksp-legal-support-card" aria-label="Support Information">
+            <h3 className="ksp-legal-support-title">
+              <Phone size={16} style={{ color: 'var(--color-saffron, #d4860b)' }} aria-hidden="true" />
+              <span>{t('legal.supportHeading')}</span>
+            </h3>
+            <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: '#64748b' }}>
+              {t('legal.supportDesc')}
+            </p>
+            <div className="ksp-legal-support-grid">
+              <div className="ksp-legal-support-item">
+                <Phone size={14} style={{ color: '#94a3b8' }} aria-hidden="true" />
+                <strong>{t('legal.helplineLabel')}</strong>
+                <a href="tel:+917975464020" className="ksp-legal-support-link">
+                  +91 79754 64020
+                </a>
+              </div>
+              <div className="ksp-legal-support-item">
+                <Mail size={14} style={{ color: '#94a3b8' }} aria-hidden="true" />
+                <strong>{t('legal.emailLabel')}</strong>
+                <a href="mailto:kavachai.ksp.official@gmail.com" className="ksp-legal-support-link">
+                  kavachai.ksp.official@gmail.com
+                </a>
+              </div>
+            </div>
+          </aside>
+        </article>
+      </main>
+
+      {/* ── Micro Footer ─────────────────────────────────────────────────── */}
+      <Footer />
     </div>
   );
 };
 
 export default PrivacyPolicyPage;
+

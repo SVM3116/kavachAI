@@ -28,6 +28,7 @@ export const en = {
     panchanamaRegistry: "Panchanama Registry",
     investigation: "Investigation",
     witness: "Witness Statement",
+    inquest: "Form 145 Inquest Report",
     accounts: "Account Management",
     cases: "Complaint Registry",
     complaints: "Complaint Registration",
@@ -129,5 +130,124 @@ export const en = {
     subtitle: "The page you are looking for does not exist or has been moved.",
     backToHome: "Back to Home",
     description: "Please verify the web address or contact your station administrator if you believe this is an error."
+  },
+  landing: {
+    pilotBadge: "Pilot Evaluation Build",
+    officerLogin: "Officer Login",
+    stationDashboard: "Station Dashboard",
+    exploreWorkstations: "Explore Workstations",
+    heroEyebrow: "Karnataka State Police • Investigative Documentation Platform",
+    heroTitle: "AI-Assisted Procedural Documentation for Police Stations",
+    heroDesc: "Assists duty officers and investigating personnel in preparing structured investigative documentation aligned with the Bharatiya Nagarik Suraksha Sanhita (BNSS 2023). Officer verification and procedural review remain mandatory.",
+    secFir: "BNSS 173 (Complaint)",
+    secPanchanama: "BNSS 105/185 (Panchanama)",
+    secInquest: "BNSS 194 (Inquest)",
+    secWitness: "BNSS 180 (Witness)",
+    workstationsTitle: "Core Investigative Workstations",
+    workstationsSubtitle: "Standardized procedural consoles aligned with the Bharatiya Nagarik Suraksha Sanhita (BNSS 2023).",
+    accessWorkstation: "Access Workstation",
+    launchWorkstation: "Launch Workstation",
+    humanPrimacyNotice: "Kavach AI functions exclusively as an investigative drafting assistant. Final review, factual verification, and legal registration remain the sole authority and responsibility of the authorized Investigating Officer.",
+    statutoryWarningText: "Warning: This system is intended solely for authorized Karnataka State Police personnel. Unauthorized access, alteration, or misuse is prohibited and punishable under Sections 43 and 66 of the Information Technology Act, 2000.",
+    modules: {
+      complaint: {
+        title: "Citizen Complaint & FIR",
+        ref: "BNSS Section 173",
+        desc: "Audio statement capture with DeepFilterNet noise reduction, automated petition drafting, and mandatory Kannada-script FIR field extraction.",
+        output: "14-Section Bilingual FIR Record"
+      },
+      panchanama: {
+        title: "Crime Scene Panchanama",
+        ref: "BNSS Sections 105 & 185",
+        desc: "Structures scene observations into a 3-paragraph Mahazar narrative with 4 directional Chakbandi boundaries, independent Panch profiles, and statutory consent forms.",
+        output: "Spot Mahazar & Supporting Notices"
+      },
+      inquest: {
+        title: "Form 145 Inquest Report",
+        ref: "BNSS Section 194 (KPM Order 1379)",
+        desc: "Guides officers through statutory inquiries into unnatural deaths across 28 structured questions (Sections A–J), injury details, and post-mortem requisitions.",
+        output: "Standardized Form 145 Vector PDF"
+      },
+      witness: {
+        title: "Witness Statement",
+        ref: "BNSS Section 180 (CrPC 161)",
+        desc: "Records testimonies across 6 witness categories with statutory O.H.K.S.I. formula, SHA-256 evidence hashing, and strict compliance with Section 180(2) prohibiting witness signatures.",
+        output: "Statutory Witness Examination Record"
+      }
+    },
+    workflow: {
+      title: "Standardized Documentation Lifecycle",
+      subtitle: "Four-step procedural workflow ensuring data integrity and human oversight from intake to sealed PDF.",
+      step1Title: "1. Statement Intake",
+      step1Desc: "Audio capture with DeepFilterNet neural noise reduction or structured manual entry.",
+      step2Title: "2. Verbatim Review",
+      step2Desc: "Investigating officer reviews the original transcript and verifies supporting evidence.",
+      step3Title: "3. Procedural Drafting",
+      step3Desc: "AI drafting assistant formats observations strictly aligned with statutory BNSS schedules.",
+      step4Title: "4. IO Approval & Vector PDF",
+      step4Desc: "Officer approves the final text and generates the standardized vector PDF with verification QR."
+    }
+  },
+  legal: {
+    backToPortal: "Back to Portal",
+    platformAttribution: "Kavach AI Documentation Platform",
+    buildBadge: "Pilot Evaluation Build • v2.2.0",
+    supportHeading: "Technical Support & Contact",
+    supportDesc: "For platform technical issues, defect reporting, or workstation assistance:",
+    helplineLabel: "Helpline:",
+    emailLabel: "Support Email:",
+    reviewNotice: "Review Notice: Platform documentation, technical configurations, and operational guidelines are subject to formal departmental and legal review.",
+    terms: {
+      title: "Terms & Conditions",
+      subtitle: "Workstation usage guidance and operational responsibilities for authorized personnel.",
+      sec1Title: "1. Authorized Workstation Access",
+      sec1Text: "Access to the Kavach AI documentation console is restricted to designated personnel conducting authorized investigative duties. Users must safeguard login credentials and report any suspicious activity immediately.",
+      sec2Title: "2. Investigative Record Integrity & Officer Verification",
+      sec2Text: "All voice transcriptions, field extractions, and synthesized documentation generated by Kavach AI serve as preliminary administrative drafts. The investigating officer bears full legal responsibility for verifying the accuracy of recorded facts, making necessary corrections, and completing formal statutory requirements.",
+      sec3Title: "3. System Activity Logging",
+      sec3Text: "Platform interactions—including session logins, transcription requests, document generation, and record revisions—are recorded in internal application audit logs with timestamps and operator identifiers to support administrative accountability and operational troubleshooting.",
+      sec4Title: "4. Operational Jurisdiction & Review",
+      sec4Text: "Kavach AI is deployed as an assisted documentation platform for law enforcement workflows in the State of Karnataka. Departmental policies, standing orders, and applicable procedural codes govern all investigative actions."
+    },
+    privacy: {
+      title: "Privacy Policy",
+      subtitle: "Data handling practices, procedural information flow, and technical privacy architecture.",
+      sec1Title: "1. Data Collection & Operational Purpose",
+      sec1Text: "The platform processes citizen complaint audio recordings, transcription text, incident facts, witness statements, scene observations, and officer identifier details exclusively for assisting authorized personnel in preparing official police documentation.",
+      sec2Title: "2. Data Flow & Security Controls",
+      sec2Text: "Application data is processed via internal services and role-restricted database access. Audio recordings and generated drafts are stored within designated cloud project infrastructure configured for the platform. Technical security controls and retention policies remain subject to continuous security audit and departmental guidelines.",
+      sec3Title: "3. Non-Commercial Data Usage & Information Sharing",
+      sec3Text: "Case information and personal data processed through Kavach AI are never sold, rented, or utilized for commercial purposes or unauthorized model training. Information is handled strictly in accordance with statutory investigative mandates and official police records procedures.",
+      sec4Title: "4. Regulatory & DPDP Alignment Status",
+      sec4Text: "The platform is engineered around privacy-by-design principles, including data minimization and purpose limitation. Formal certification under the Digital Personal Data Protection (DPDP) Act, 2023, and institutional data retention schedules require final departmental and legal validation."
+    },
+    disclaimer: {
+      title: "Disclaimer",
+      subtitle: "Important legal disclaimers regarding AI-assisted drafts, officer verification, and external resources.",
+      sec1Title: "1. AI-Assisted Documentation Disclaimer",
+      sec1Text: "Transcripts, summaries, and legal forms generated by Kavach AI are computer-assisted drafts. They do not constitute final legal evidence, FIR registrations, or sworn records until independently reviewed, fact-checked, approved, and formally signed by the responsible Investigating Officer.",
+      sec2Title: "2. Legal Admissibility & Judicial Review",
+      sec2Text: "Use of this platform does not substitute for compliance with the Bharatiya Nagarik Suraksha Sanhita (BNSS 2023), Karnataka Police Manual, or judicial evidentiary requirements. The evidentiary admissibility of any document produced remains subject to the scrutiny of the courts and applicable laws of evidence.",
+      sec3Title: "3. External Links & Institutional Affiliation",
+      sec3Text: "Hyperlinks to external government portals (such as ksp.karnataka.gov.in) are provided solely for user convenience. Any institutional deployment, official designation, or departmental endorsement is subject to formal authorization by the Karnataka State Police."
+    },
+    modal: {
+      bannerTitle: "KAVACH AI — RELEASE SPECIFICATIONS",
+      title: "Kavach AI v2.2.0 Release Specifications",
+      buildInfo: "Pilot Evaluation Build: v2.2.0 | Infrastructure: FastAPI & Vertex AI (asia-south1)",
+      buildSub: "Assisted Documentation Platform for Police Station Workstations",
+      verifiedHeader: "Verified Investigative Workstations",
+      ws1Title: "Citizen Complaint & FIR",
+      ws1Desc: "Audio intake, noise reduction, Kannada & English transcription, and structured draft FIR field extraction under BNSS Section 173.",
+      ws2Title: "Crime Scene Panchanama",
+      ws2Desc: "Observation capture, 4-boundary Chakbandi framing, independent Panch profiling, and draft Mahazar compilation under BNSS Sections 105 & 185.",
+      ws3Title: "Form 145 Inquest Workstation",
+      ws3Desc: "Structured inquiry across 28 questions (Sections A–J), panchas documentation, and draft Form 145 generation under BNSS Section 194.",
+      ws4Title: "Witness Statement Workstation",
+      ws4Desc: "Witness testimony transcription, Q&A format capture, and draft statement generation under BNSS Section 180.",
+      statusNote: "Pilot Implementation Notice: Direct station registration and external database integration are subject to departmental network approval. All generated drafts require mandatory human officer review and physical authorization.",
+      closeBtn: "Close Specifications"
+    }
   }
 };
+

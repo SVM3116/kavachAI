@@ -1,99 +1,141 @@
 import React from 'react';
-import { useLanguage } from '../context/LanguageContext';
-import { HelpCircle, ArrowLeft, Info, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSwitch } from '../components/common/LanguageSwitch';
+import { Footer } from '../components/layout/Footer';
+import { 
+  HelpCircle, ArrowLeft, Info, Scale, ExternalLink, 
+  Phone, Mail 
+} from 'lucide-react';
+import '../styles/footer.css';
 
 export const DisclaimerPage = () => {
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/');
+    }
+  };
+
   return (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '2rem 1rem', boxSizing: 'border-box' }}>
-      
-      {/* Back Button */}
-      <button
-        onClick={() => navigate(-1)}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: 'var(--color-navy)',
-          fontSize: '14px',
-          fontWeight: '700',
-          cursor: 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          marginBottom: '1.5rem',
-          padding: 0
-        }}
-      >
-        <ArrowLeft size={16} />
-        <span>{language === 'kn' ? 'ಹಿಂದಕ್ಕೆ ಹೋಗಿ' : 'Back to Portal'}</span>
-      </button>
-
-      {/* Header Card */}
-      <div style={{
-        background: 'var(--color-navy)',
-        color: '#ffffff',
-        borderRadius: '10px',
-        padding: '2rem',
-        marginBottom: '2rem',
-        boxShadow: '0 4px 12px rgba(13, 33, 55, 0.15)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-          <HelpCircle size={32} style={{ color: 'var(--color-saffron)' }} />
-          <h1 style={{ fontSize: '24px', fontWeight: '800', margin: 0 }}>
-            {language === 'kn' ? 'ಹಕ್ಕುತ್ಯಾಗ • Disclaimer' : 'Disclaimer • ಹಕ್ಕುತ್ಯಾಗ'}
-          </h1>
+    <div className="ksp-legal-shell">
+      {/* ── Top Navigation Bar ────────────────────────────────────────────── */}
+      <header className="ksp-legal-top-bar" aria-label="Legal navigation bar">
+        <div className="ksp-legal-top-container">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="ksp-legal-back-btn"
+            aria-label={t('legal.backToPortal')}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>{t('legal.backToPortal')}</span>
+          </button>
+          
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <LanguageSwitch />
+          </div>
         </div>
-        <p style={{ margin: 0, fontSize: '14px', color: 'rgba(255, 255, 255, 0.85)' }}>
-          {language === 'kn'
-            ? 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ ಪೋರ್ಟಲ್‌ನ ಅಧಿಕೃತ ಹಕ್ಕುತ್ಯಾಗ ಮತ್ತು ಲಿಂಕಿಂಗ್ ನೀತಿ.'
-            : 'Official Legal Disclaimer & Portal Linking Policy of Karnataka State Police.'}
-        </p>
-      </div>
+      </header>
 
-      {/* Content Card */}
-      <div style={{
-        background: '#ffffff',
-        border: '1px solid var(--color-border)',
-        borderRadius: '10px',
-        padding: '2rem',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-        lineHeight: '1.7',
-        color: 'var(--color-text-primary)'
-      }}>
-        
-        {/* Section 1 */}
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Info size={20} style={{ color: 'var(--color-saffron)' }} />
-            1. {language === 'kn' ? 'ಎಐ ಧ್ವನಿ ಲಿಪಿಂತರ ಹಕ್ಕುತ್ಯಾಗ (AI Voice Transcription Disclaimer)' : 'AI Voice Transcription Disclaimer'}
-          </h2>
-          <p style={{ fontSize: '14px' }}>
-            {language === 'kn'
-              ? 'ಕವಚ AI ಸಿಸ್ಟಮ್ ಕನ್ನಡ ಮತ್ತು ಇಂಗ್ಲಿಷ್ ಧ್ವನಿ ದೂರುಗಳನ್ನು ನಮೂದಿಸಲು ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆ (AI) ಮಾದರಿಯನ್ನು ಬಳಸುತ್ತದೆ. ಅಂತಿಮ ಪ್ರಕರಣ ದಾಖಲೆಯನ್ನು ಸ್ವೀಕರಿಸುವ ಪೊಲೀಸ್ ಅಧಿಕಾರಿಯು ಪರಿಶೀಲಿಸಿ ದೃಢೀಕರಿಸಬೇಕು.'
-              : 'The Kavach AI portal utilizes deep learning speech-to-text models for Kannada and English voice transcription. Transcripts generated automatically serve as drafts and must be reviewed and verified by the receiving station officer prior to official complaint registration.'}
+      {/* ── Main Legal Document Content ──────────────────────────────────── */}
+      <main className="ksp-legal-main">
+        {/* Header Hero Card */}
+        <div className="ksp-legal-header-card">
+          <div className="ksp-legal-header-title-wrap">
+            <HelpCircle size={30} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+            <h1 className="ksp-legal-header-title">
+              {t('legal.disclaimer.title')}
+            </h1>
+          </div>
+          <p className="ksp-legal-header-subtitle">
+            {t('legal.disclaimer.subtitle')}
           </p>
-        </section>
+          <div className="ksp-legal-badge">
+            <span className="ksp-version-dot" aria-hidden="true"></span>
+            <span>{t('legal.buildBadge')}</span>
+          </div>
+        </div>
 
-        {/* Section 2 */}
-        <section style={{ marginBottom: '1.5rem' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ExternalLink size={20} style={{ color: 'var(--color-saffron)' }} />
-            2. {language === 'kn' ? 'ಬಾಹ್ಯ ಲಿಂಕ್‌ಗಳ ನೀತಿ (Hyperlinking Policy)' : 'Hyperlinking Policy'}
-          </h2>
-          <p style={{ fontSize: '14px' }}>
-            {language === 'kn'
-              ? 'ಈ ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ನೀಡಲಾದ ಬಾಹ್ಯ ಸರ್ಕಾರಿ ವೆಬ್‌ಸೈಟ್‌ಗಳ (ಉದಾ: ksp.karnataka.gov.in) ಲಿಂಕ್‌ಗಳು ಸಾರ್ವಜನಿಕರ ಅನುಕೂಲಕ್ಕಾಗಿ ನೀಡಲಾಗಿದೆ. ಅವುಗಳ ವಿಷಯಗಳ ಜವಾಬ್ದಾರಿ ಆಯಾ ಇಲಾಖೆಗೆ ಸೇರಿದೆ.'
-              : 'Links to external official government portals (e.g. ksp.karnataka.gov.in) are provided solely for operational officer convenience. Karnataka State Police is not responsible for external sites privacy or content policies.'}
-          </p>
-        </section>
+        {/* Document Body Card */}
+        <article className="ksp-legal-body-card">
+          {/* Formal Review Notice */}
+          <div className="ksp-legal-review-banner" role="note">
+            <Info size={18} className="ksp-legal-review-icon" aria-hidden="true" />
+            <span>{t('legal.reviewNotice')}</span>
+          </div>
 
-      </div>
+          {/* Section 1 */}
+          <section className="ksp-legal-section">
+            <h2 className="ksp-legal-section-title">
+              <Info size={18} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+              <span>{t('legal.disclaimer.sec1Title')}</span>
+            </h2>
+            <p className="ksp-legal-text">
+              {t('legal.disclaimer.sec1Text')}
+            </p>
+          </section>
 
+          {/* Section 2 */}
+          <section className="ksp-legal-section">
+            <h2 className="ksp-legal-section-title">
+              <Scale size={18} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+              <span>{t('legal.disclaimer.sec2Title')}</span>
+            </h2>
+            <p className="ksp-legal-text">
+              {t('legal.disclaimer.sec2Text')}
+            </p>
+          </section>
+
+          {/* Section 3 */}
+          <section className="ksp-legal-section">
+            <h2 className="ksp-legal-section-title">
+              <ExternalLink size={18} style={{ color: 'var(--color-saffron, #d4860b)', flexShrink: 0 }} aria-hidden="true" />
+              <span>{t('legal.disclaimer.sec3Title')}</span>
+            </h2>
+            <p className="ksp-legal-text">
+              {t('legal.disclaimer.sec3Text')}
+            </p>
+          </section>
+
+          {/* Platform Support Box */}
+          <aside className="ksp-legal-support-card" aria-label="Support Information">
+            <h3 className="ksp-legal-support-title">
+              <Phone size={16} style={{ color: 'var(--color-saffron, #d4860b)' }} aria-hidden="true" />
+              <span>{t('legal.supportHeading')}</span>
+            </h3>
+            <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: '#64748b' }}>
+              {t('legal.supportDesc')}
+            </p>
+            <div className="ksp-legal-support-grid">
+              <div className="ksp-legal-support-item">
+                <Phone size={14} style={{ color: '#94a3b8' }} aria-hidden="true" />
+                <strong>{t('legal.helplineLabel')}</strong>
+                <a href="tel:+917975464020" className="ksp-legal-support-link">
+                  +91 79754 64020
+                </a>
+              </div>
+              <div className="ksp-legal-support-item">
+                <Mail size={14} style={{ color: '#94a3b8' }} aria-hidden="true" />
+                <strong>{t('legal.emailLabel')}</strong>
+                <a href="mailto:kavachai.ksp.official@gmail.com" className="ksp-legal-support-link">
+                  kavachai.ksp.official@gmail.com
+                </a>
+              </div>
+            </div>
+          </aside>
+        </article>
+      </main>
+
+      {/* ── Micro Footer ─────────────────────────────────────────────────── */}
+      <Footer />
     </div>
   );
 };
 
 export default DisclaimerPage;
+

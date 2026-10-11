@@ -7,6 +7,7 @@ export const PoliceModal = ({
   onClose,
   onConfirm,
   title,
+  bannerTitle,
   message,
   confirmText,
   cancelText,
@@ -15,7 +16,8 @@ export const PoliceModal = ({
   type,
   variant, // 'danger' | 'warning' | 'info' | 'notice' | 'success'
   isAlert = false,   // if true, shows only OK button without cancel
-  loading = false
+  loading = false,
+  maxWidth = '580px'
 }) => {
   const { language } = useLanguage();
 
@@ -77,14 +79,18 @@ export const PoliceModal = ({
 
   const resolveBilingual = (value) => {
     if (!value) return '';
+    if (React.isValidElement(value)) return value;
     if (typeof value === 'object') {
-      return value[language] || value.en || value.kn || '';
+      const selected = value[language] ?? value.en ?? value.kn;
+      return selected !== undefined ? selected : '';
     }
     return value;
   };
 
   const displayTitle = resolveBilingual(title);
   const displayMessage = resolveBilingual(message);
+  const resolvedBanner = resolveBilingual(bannerTitle);
+  const displayBannerTitle = resolvedBanner || (language === 'kn' ? 'ಕವಚ AI • ವ್ಯವಸ್ಥೆ ಸೂಚನೆ' : 'KAVACH AI • SYSTEM NOTICE');
 
   const defaultConfirmText = isAlert
     ? (language === 'kn' ? 'ಸರಿ' : 'OK')
@@ -121,7 +127,7 @@ export const PoliceModal = ({
       <div
         style={{
           width: '92vw',
-          maxWidth: '580px',
+          maxWidth,
           maxHeight: '88vh',
           display: 'flex',
           flexDirection: 'column',
@@ -155,7 +161,7 @@ export const PoliceModal = ({
                 textTransform: 'uppercase'
               }}
             >
-              {language === 'kn' ? 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ ಸೂಚನೆ' : 'KARNATAKA STATE POLICE OFFICIAL NOTICE'}
+              {displayBannerTitle}
             </span>
           </div>
           {!loading && (

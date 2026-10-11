@@ -1,0 +1,1070 @@
+/* ── Kavach AI Government-Grade Homepage Stylesheet ──────────────────────────────
+   Karnataka State Police • Pilot Evaluation Build
+   Cinematic Vidhana Soudha Hero & Focused Workstations Deck
+   Strictly scoped to .gov-landing-shell to preserve all other component styles.
+   ────────────────────────────────────────────────────────────────────────────── */
+
+.gov-landing-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  color: var(--color-text-primary, #1a1d23);
+  font-family: 'Inter', 'Noto Sans Kannada', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  width: 100%;
+  padding-top: 66px; /* Offset for fixed top navbar */
+}
+
+/* ── Universal Language Switch Scoped Enforcement ─────────────────────────────── */
+/* Prevents any parent/theme CSS from wrapping or distorting the language toggle */
+.gov-landing-shell .language-switch-container {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  width: auto !important;
+  min-width: 84px !important;
+  white-space: nowrap !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  border-radius: 4px !important;
+  padding: 2px !important;
+  height: 26px !important;
+  box-sizing: border-box !important;
+  gap: 2px !important;
+}
+
+.gov-landing-shell .language-switch-btn {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 2px 7px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  height: 20px !important;
+  min-width: 28px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  border-radius: 3px !important;
+  color: #e2e8f0 !important;
+  border: none !important;
+  background: transparent !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.gov-landing-shell .language-switch-btn.active {
+  background-color: var(--color-saffron, #d4860b) !important;
+  color: var(--color-navy-dark, #081728) !important;
+  font-weight: 700 !important;
+}
+
+.gov-landing-shell .language-switch-btn:hover:not(.active) {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+
+/* ── Unified Government Portal Header (Fixed Top Navigation) ───────────────────── */
+.gov-portal-header {
+  background-color: rgba(10, 26, 44, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff;
+  height: 66px;
+  border-bottom: 2px solid var(--color-saffron, #d4860b);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  width: 100%;
+  transition: all 0.2s ease;
+}
+
+.gov-header-container {
+  width: 100%;
+  max-width: var(--container-max-width, 1440px);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: nowrap;
+}
+
+.gov-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gov-header-emblems {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.gov-state-emblem {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.gov-header-ksp-logo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.gov-header-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  justify-content: center;
+}
+
+.gov-header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.gov-header-main-title {
+  font-size: 1.22rem;
+  font-weight: 850;
+  color: #ffffff;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.gov-header-ksp-tag {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(212, 134, 11, 0.18);
+  border: 1px solid rgba(212, 134, 11, 0.45);
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.gov-header-subtitle {
+  font-size: 10px;
+  color: #cbd5e1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gov-header-subtitle-mid,
+.gov-header-subtitle-short {
+  display: none;
+}
+
+.gov-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0 !important;
+}
+
+.gov-header-lang-wrapper {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0 !important;
+}
+
+.gov-pilot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: rgba(212, 134, 11, 0.14);
+  border: 1px solid rgba(212, 134, 11, 0.5);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.gov-btn-auth {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: var(--color-saffron, #d4860b);
+  color: var(--color-navy-dark, #081728);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 15px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.gov-btn-auth:hover {
+  background-color: #e09214;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(212, 134, 11, 0.35);
+}
+
+.gov-btn-auth:active {
+  transform: translateY(0);
+}
+
+.gov-btn-text-short {
+  display: none;
+}
+
+/* ── 3. Cinematic Vidhana Soudha Hero Section ─────────────────────────────────── */
+.gov-hero-cinematic {
+  position: relative;
+  min-height: 520px;
+  background-image: url("/Vidhana_Soudha,_front_(01).jpg");
+  background-size: cover;
+  background-position: center 36%;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4.5rem 1.5rem 4rem;
+  color: #ffffff;
+  border-bottom: 2px solid var(--color-border, #dde1ea);
+  overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gov-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 23, 40, 0.88) 0%,
+    rgba(13, 33, 55, 0.80) 45%,
+    rgba(8, 23, 40, 0.95) 100%
+  );
+  z-index: 1;
+}
+
+.gov-hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 980px;
+  margin: 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.gov-hero-logo-box {
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.4));
+}
+
+.gov-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-saffron, #d4860b);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 0.65rem;
+}
+
+.gov-hero-main-title {
+  font-size: clamp(2.1rem, 4vw, 3rem);
+  font-weight: 850;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  margin: 0 0 0.5rem 0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.gov-hero-subhead {
+  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+  font-weight: 600;
+  color: #f1f5f9;
+  line-height: 1.35;
+  margin: 0 0 0.85rem 0;
+  max-width: 820px;
+}
+
+.gov-hero-desc {
+  font-size: clamp(13px, 1.1vw, 14.5px);
+  color: #cbd5e1;
+  line-height: 1.65;
+  margin: 0 0 1.75rem 0;
+  max-width: 780px;
+}
+
+.gov-hero-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  width: 100%;
+}
+
+.gov-btn-primary-hero {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background-color: var(--color-saffron, #d4860b);
+  color: var(--color-navy-dark, #081728);
+  font-weight: 700;
+  font-size: 14.5px;
+  padding: 12px 26px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  box-shadow: 0 4px 14px rgba(212, 134, 11, 0.4);
+  height: 46px;
+}
+
+.gov-btn-primary-hero:hover {
+  background-color: #e09214;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(212, 134, 11, 0.5);
+}
+
+.gov-btn-secondary-hero {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 12px 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  backdrop-filter: blur(4px);
+  height: 46px;
+}
+
+.gov-btn-secondary-hero:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.45);
+  transform: translateY(-1px);
+}
+
+.gov-hero-statutory-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  width: 100%;
+}
+
+.gov-stat-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* ── 4. Four Core Workstations Section (Primary Focus) ───────────────────────── */
+.gov-workstations-section {
+  padding: 3.5rem 1.5rem;
+  background-color: #f8fafc;
+  scroll-margin-top: 70px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gov-section-container {
+  max-width: var(--container-max-width, 1440px);
+  margin: 0 auto;
+  width: 100%;
+}
+
+.gov-section-header {
+  text-align: center;
+  margin-bottom: 2.25rem;
+}
+
+.gov-section-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-saffron, #d4860b);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 0.35rem;
+}
+
+.gov-section-title {
+  font-size: clamp(1.5rem, 2.2vw, 1.95rem);
+  font-weight: 850;
+  color: var(--color-navy, #0d2137);
+  margin: 0 0 0.5rem 0;
+  line-height: 1.25;
+}
+
+.gov-section-subtitle {
+  font-size: 14.5px;
+  color: var(--color-text-secondary, #5a6275);
+  margin: 0 auto;
+  max-width: 720px;
+  line-height: 1.6;
+}
+
+.gov-workstations-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.35rem;
+  width: 100%;
+}
+
+.gov-workstation-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid var(--color-navy, #0d2137);
+  border-radius: 8px;
+  padding: 1.5rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 4px 14px rgba(13, 33, 55, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-top-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.gov-workstation-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(13, 33, 55, 0.11);
+  border-top-color: var(--color-saffron, #d4860b);
+}
+
+.gov-card-top {
+  margin-bottom: 1.25rem;
+}
+
+.gov-card-badge-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.gov-card-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: var(--color-navy, #0d2137);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.gov-workstation-card:hover .gov-card-icon-box {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.gov-stat-ref-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-navy, #0d2137);
+  background-color: #e2e8f0;
+  padding: 4px 9px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.gov-card-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--color-navy, #0d2137);
+  line-height: 1.35;
+  margin: 0 0 0.65rem 0;
+  min-height: 44px;
+}
+
+.gov-card-desc {
+  font-size: 13px;
+  color: var(--color-text-secondary, #5a6275);
+  line-height: 1.6;
+  margin: 0 0 1rem 0;
+  min-height: 64px;
+}
+
+.gov-card-output-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #334155;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 4px 9px;
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+}
+
+.gov-card-action-btn {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background-color: #f8fafc;
+  color: var(--color-navy, #0d2137);
+  border: 1px solid #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.gov-card-action-btn:hover {
+  background-color: var(--color-navy, #0d2137);
+  color: #ffffff;
+  border-color: var(--color-navy, #0d2137);
+  transform: translateY(-1px);
+}
+
+/* ── 5. Standardized Documentation Lifecycle Workflow ─────────────────────────── */
+.gov-workflow-section {
+  padding: 3rem 1.5rem;
+  background-color: #ffffff;
+  border-top: 1px solid var(--color-border, #dde1ea);
+  border-bottom: 1px solid var(--color-border, #dde1ea);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gov-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+  width: 100%;
+}
+
+.gov-workflow-step-card {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 1.35rem 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.gov-step-number-pill {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--color-navy, #0d2137);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.85rem;
+}
+
+.gov-step-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--color-navy, #0d2137);
+  margin: 0 0 0.4rem 0;
+  line-height: 1.35;
+}
+
+.gov-step-desc {
+  font-size: 12.5px;
+  color: var(--color-text-secondary, #5a6275);
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* ── Human Officer Primacy Callout ────────────────────────────────────────────── */
+.gov-human-primacy-banner {
+  background-color: #fff8ec;
+  border: 1px solid #fbd38d;
+  border-left: 4px solid var(--color-saffron, #d4860b);
+  border-radius: 6px;
+  padding: 1.15rem 1.35rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  max-width: 1080px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.gov-primacy-icon {
+  color: var(--color-saffron, #d4860b);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.gov-primacy-content {
+  font-size: 13.5px;
+  color: #744210;
+  line-height: 1.6;
+}
+
+.gov-primacy-content strong {
+  font-weight: 800;
+  color: #553008;
+}
+
+/* ── 6. Statutory IT Act Legal Caution Banner ─────────────────────────────────── */
+.gov-caution-strip {
+  background-color: #fff8ec;
+  border-top: 1px solid #fde68a;
+  border-bottom: 1px solid #fde68a;
+  padding: 0.95rem 1.5rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gov-caution-container {
+  max-width: var(--container-max-width, 1440px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-size: 12.5px;
+  color: #92400e;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.gov-caution-icon {
+  color: #d97706;
+  flex-shrink: 0;
+}
+
+/* ── RESPONSIVE ADAPTATIONS (Desktop, Tablet, Mobile) ────────────────────────── */
+
+/* 1. Large Tablet & Small Laptop (max-width: 1080px) */
+@media (max-width: 1080px) {
+  .gov-workstations-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .gov-workflow-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* 2. Medium Tablet (max-width: 960px) */
+@media (max-width: 960px) {
+  .gov-header-container {
+    padding: 0 1rem;
+    gap: 0.65rem;
+  }
+
+  .gov-header-brand {
+    gap: 0.65rem;
+  }
+
+  .gov-state-emblem {
+    width: 26px;
+    height: 26px;
+  }
+
+  .gov-header-ksp-logo {
+    width: 34px;
+    height: 34px;
+  }
+
+  .gov-header-main-title {
+    font-size: 1.15rem;
+  }
+
+  .gov-header-subtitle-full {
+    display: none !important;
+  }
+
+  .gov-header-subtitle-mid {
+    display: inline !important;
+  }
+
+  /* Hide PILOT pill in fixed header on tablet/mobile to keep header uncluttered; hero displays badge */
+  .gov-pilot-pill {
+    display: none !important;
+  }
+
+  .gov-btn-auth {
+    height: 35px;
+    padding: 6px 13px;
+    font-size: 12px;
+  }
+}
+
+/* 3. Small Tablet & Mobile Landscape (max-width: 768px) */
+@media (max-width: 768px) {
+  /* Unified Fixed Header on Mobile */
+  .gov-portal-header {
+    height: 56px;
+    padding: 0;
+  }
+
+  .gov-landing-shell {
+    padding-top: 56px;
+  }
+
+  .gov-header-container {
+    padding: 0 0.85rem;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.5rem;
+  }
+
+  .gov-header-brand {
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  /* On mobile screens, hide State Emblem to give breathing room to KSP logo and title */
+  .gov-state-emblem {
+    display: none !important;
+  }
+
+  .gov-header-ksp-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .gov-header-ksp-tag {
+    display: none !important;
+  }
+
+  .gov-header-main-title {
+    font-size: 1.05rem;
+  }
+
+  .gov-header-subtitle {
+    font-size: 9px;
+    letter-spacing: 0.02em;
+    max-width: 155px;
+  }
+
+  .gov-header-subtitle-full,
+  .gov-header-subtitle-mid {
+    display: none !important;
+  }
+
+  .gov-header-subtitle-short {
+    display: inline !important;
+  }
+
+  .gov-landing-shell .language-switch-container {
+    height: 24px !important;
+    min-width: 80px !important;
+    padding: 2px !important;
+    gap: 2px !important;
+  }
+
+  .gov-landing-shell .language-switch-btn {
+    height: 18px !important;
+    font-size: 10px !important;
+    padding: 2px 6px !important;
+    min-width: 26px !important;
+  }
+
+  .gov-header-actions {
+    gap: 0.5rem;
+    flex-shrink: 0 !important;
+  }
+
+  .gov-pilot-pill {
+    display: none !important;
+  }
+
+  .gov-btn-auth {
+    height: 33px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    gap: 5px;
+    border-radius: 5px;
+    flex-shrink: 0 !important;
+  }
+
+  .gov-btn-text-full {
+    display: none !important;
+  }
+
+  .gov-btn-text-short {
+    display: inline !important;
+  }
+
+  /* Hero Section */
+  .gov-hero-cinematic {
+    padding: 2.75rem 1rem 2.5rem;
+    min-height: 440px;
+    background-position: center 30%;
+  }
+
+  .gov-hero-logo-box {
+    margin-bottom: 0.85rem;
+  }
+
+  .gov-hero-logo-box svg,
+  .gov-hero-logo-box img {
+    width: 58px !important;
+    height: 58px !important;
+  }
+
+  .gov-hero-eyebrow {
+    font-size: 10.5px;
+    margin-bottom: 0.4rem;
+  }
+
+  .gov-hero-main-title {
+    font-size: 1.85rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .gov-hero-subhead {
+    font-size: 1.05rem;
+    line-height: 1.35;
+    margin-bottom: 0.65rem;
+  }
+
+  .gov-hero-desc {
+    font-size: 12.5px;
+    line-height: 1.55;
+    margin-bottom: 1.4rem;
+  }
+
+  .gov-hero-controls {
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 300px;
+    gap: 0.65rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .gov-btn-primary-hero,
+  .gov-btn-secondary-hero {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 18px;
+    font-size: 13.5px;
+    height: 44px;
+  }
+
+  .gov-hero-statutory-strip {
+    gap: 0.4rem;
+  }
+
+  .gov-stat-tag {
+    font-size: 10.5px;
+    padding: 3px 7px;
+  }
+
+  /* Workstations & Workflow */
+  .gov-workstations-section {
+    padding: 2.25rem 1rem;
+  }
+
+  .gov-workstations-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .gov-workflow-section {
+    padding: 2.25rem 1rem;
+  }
+
+  .gov-workflow-grid {
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+
+  .gov-human-primacy-banner {
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+  }
+
+  .gov-caution-container {
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+}
+
+/* 4. Compact Mobile (max-width: 480px - iPhone 12/13/14/15, Galaxy S) */
+@media (max-width: 480px) {
+  .gov-portal-header {
+    height: 54px;
+  }
+
+  .gov-landing-shell {
+    padding-top: 54px;
+  }
+
+  .gov-header-container {
+    padding: 0 0.65rem;
+    gap: 0.4rem;
+  }
+
+  .gov-header-ksp-logo {
+    width: 30px;
+    height: 30px;
+  }
+
+  .gov-header-main-title {
+    font-size: 1rem;
+  }
+
+  .gov-header-subtitle {
+    font-size: 8.5px;
+    max-width: 120px;
+  }
+
+  .gov-landing-shell .language-switch-container {
+    height: 23px !important;
+    min-width: 76px !important;
+    padding: 1px !important;
+    gap: 1px !important;
+  }
+
+  .gov-landing-shell .language-switch-btn {
+    height: 19px !important;
+    font-size: 9.5px !important;
+    padding: 1px 5px !important;
+  }
+
+  .gov-btn-auth {
+    height: 31px;
+    padding: 4px 9px;
+    font-size: 11px;
+    gap: 4px;
+    border-radius: 5px;
+  }
+
+  .gov-btn-auth svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* 5. Ultra-Compact Mobile (max-width: 360px - iPhone SE, Galaxy Fold outer display) */
+@media (max-width: 360px) {
+  .gov-portal-header {
+    height: 50px;
+  }
+
+  .gov-landing-shell {
+    padding-top: 50px;
+  }
+
+  .gov-header-container {
+    padding: 0 0.45rem;
+    gap: 0.35rem;
+  }
+
+  .gov-header-ksp-logo {
+    width: 26px;
+    height: 26px;
+  }
+
+  .gov-header-main-title {
+    font-size: 0.92rem;
+  }
+
+  .gov-header-subtitle {
+    display: none !important; /* Hide subtitle on <360px to maintain pristine single line */
+  }
+
+  .gov-landing-shell .language-switch-container {
+    height: 22px !important;
+    min-width: 70px !important;
+  }
+
+  .gov-landing-shell .language-switch-btn {
+    height: 17px !important;
+    font-size: 9px !important;
+    padding: 1px 4px !important;
+  }
+
+  .gov-btn-auth {
+    height: 28px;
+    padding: 3px 7px;
+    font-size: 10px;
+    gap: 3px;
+  }
+}
