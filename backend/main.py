@@ -30,6 +30,8 @@ from app.api.v1.inquest import router as inquest_router
 from app.api.v1.witness import router as witness_router
 from app.api.v1.media import router as media_router
 from app.api.v1.audio_tasks import router as audio_tasks_router
+from app.api.v1.monitoring import router as monitoring_router, perf_tracker
+from app.core.log_streamer import setup_log_streamer
 
 # ── Structured Logging Setup (Cloud Logging compatible) ─────────────────────
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -82,6 +84,7 @@ async def lifespan(app: FastAPI):
     global pdf_service_process
 
     # --- STARTUP ---
+    setup_log_streamer()
     logger.info("KavachAI backend starting", extra={"version": APP_VERSION, "environment": settings.ENVIRONMENT})
 
     # 1. Initialize Database (create all tables + seed role_permissions)
@@ -126,6 +129,7 @@ app = FastAPI(
 async def add_security_headers(request: Request, call_next):
     """Adds production security headers and request ID for trace correlation."""
     request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+    start_perf = time.perf_counter()
 
     response: Response = await call_next(request)
 
@@ -142,6 +146,13 @@ async def add_security_headers(request: Request, call_next):
     # HSTS for production
     if settings.ENVIRONMENT == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+    # Performance telemetry tracking (in-memory, zero I/O)
+    try:
+        duration_ms = round((time.perf_counter() - start_perf) * 1000, 2)
+        perf_tracker.record_request(response.status_code, duration_ms)
+    except Exception:
+        pass
 
     return response
 
@@ -226,6 +237,7 @@ app.include_router(panchanama_router)
 app.include_router(inquest_router)
 app.include_router(witness_router)
 app.include_router(audio_tasks_router)
+app.include_router(monitoring_router)
 
 # Ensure Storage & Uploads directories exist
 storage_dir = settings.UPLOAD_DIR

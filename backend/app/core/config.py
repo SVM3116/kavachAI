@@ -120,6 +120,13 @@ class Settings(BaseSettings):
     # 480 minutes = 8 hours — designed for police officer shift coverage
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default_factory=lambda: int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480")))
 
+    # ── Cloud Health & SMTP Alerting ────────────────────────────────────────
+    SMTP_HOST: str = Field(default_factory=lambda: os.getenv("SMTP_HOST", "smtp.gmail.com"))
+    SMTP_PORT: int = Field(default_factory=lambda: int(os.getenv("SMTP_PORT", "587")))
+    SMTP_USER: str = Field(default_factory=lambda: os.getenv("SMTP_USER", "kavachai.ksp.official@gmail.com"))
+    SMTP_PASSWORD: str = Field(default_factory=lambda: os.getenv("SMTP_PASSWORD", ""))
+    ALERT_RECIPIENT_EMAIL: str = Field(default_factory=lambda: os.getenv("ALERT_RECIPIENT_EMAIL", "svmmdrpu@gmail.com"))
+
     @property
     def cors_origins_list(self) -> list[str]:
         default_dev_origins = [

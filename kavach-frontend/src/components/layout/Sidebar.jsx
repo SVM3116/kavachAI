@@ -20,7 +20,8 @@ import {
   FolderCheck,
   ShieldAlert,
   ShieldCheck,
-  Skull
+  Skull,
+  Activity
 } from 'lucide-react';
 
 export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen }) => {
@@ -224,6 +225,12 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
       path: '/developer-panel',
       label: language === 'kn' ? 'ಸಿಸ್ಟಮ್ ಕಂಟ್ರೋಲ್ ಪ್ಯಾನೆಲ್' : 'System Control Panel',
       icon: <LayoutDashboard size={19} />
+    },
+    {
+      type: 'single',
+      path: '/developer/monitoring',
+      label: language === 'kn' ? 'ಕ್ಲೌಡ್ ಮತ್ತು ಸಿಸ್ಟಮ್ ಮಾನಿಟರಿಂಗ್' : 'Cloud & System Monitoring',
+      icon: <Activity size={19} />
     },
     {
       type: 'single',

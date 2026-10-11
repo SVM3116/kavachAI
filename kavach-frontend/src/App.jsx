@@ -28,6 +28,7 @@ const safeLazy = (importFn) => {
 
 // Lazy Loaded Heavy Modules (Vite Code Splitting with Auto-Recovery)
 const DeveloperPanel = safeLazy(() => import('./pages/dashboard/DeveloperPanel').then(m => ({ default: m.DeveloperPanel })));
+const CloudMonitoringPage = safeLazy(() => import('./pages/developer/CloudMonitoringPage').then(m => ({ default: m.CloudMonitoringPage })));
 const ComplaintModule = safeLazy(() => import('./pages/modules/ComplaintModule').then(m => ({ default: m.ComplaintModule })));
 const PanchanamaModule = safeLazy(() => import('./pages/panchanama/PanchanamaModule').then(m => ({ default: m.PanchanamaModule })));
 const PanchanamaRegistryPage = safeLazy(() => import('./pages/panchanama/PanchanamaRegistryPage').then(m => ({ default: m.PanchanamaRegistryPage })));
@@ -236,6 +237,15 @@ export const App = () => {
             element={
               <ProtectedRoute requiredPermission="canAccessDeveloperPanel">
                 <DeveloperPanel />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/developer/monitoring"
+            element={
+              <ProtectedRoute requiredPermission="canAccessDeveloperPanel">
+                <CloudMonitoringPage />
               </ProtectedRoute>
             }
           />
