@@ -8,6 +8,7 @@ import os
 import time
 import logging
 import smtplib
+import ssl
 import asyncio
 import datetime
 from email.mime.multipart import MIMEMultipart
@@ -176,11 +177,33 @@ def _send_email_sync(
     msg.attach(MIMEText(html_content, "html"))
 
     try:
-        server = smtplib.SMTP(smtp_host, smtp_port, timeout=12)
-        server.ehlo()
-        server.starttls()
-        server.ehlo()
-        server.login(smtp_user, smtp_pw)
+        ssl_ctx = ssl.create_default_context()
+        server = None
+
+        def _connect_and_auth(host: str, port: int, use_ssl: bool):
+            if use_ssl or port == 465:
+                # Direct SSL (preferred on GCP Cloud Run to prevent STARTTLS disconnects)
+                s = smtplib.SMTP_SSL(host, 465, context=ssl_ctx, timeout=15)
+            else:
+                s = smtplib.SMTP(host, port, timeout=15)
+                s.ehlo()
+                s.starttls(context=ssl_ctx)
+                s.ehlo()
+            s.login(smtp_user, smtp_pw)
+            return s
+
+        try:
+            # Connect via configured port / protocol
+            use_ssl_direct = (smtp_port == 465)
+            server = _connect_and_auth(smtp_host, smtp_port, use_ssl_direct)
+        except (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, ConnectionResetError, OSError) as first_err:
+            logger.warning(
+                "SMTP connection on port %s dropped on Cloud Run (%s); automatically failing over to Gmail Port 465 SSL...",
+                smtp_port, str(first_err)
+            )
+            # Automatic failover to Port 465 direct SSL
+            server = _connect_and_auth(smtp_host, 465, use_ssl=True)
+
         server.sendmail(smtp_user, [recipient_email], msg.as_string())
         server.quit()
         logger.info("Alert email transmitted successfully to %s", recipient_email)

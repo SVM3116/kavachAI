@@ -111,7 +111,7 @@ export const CloudMonitoringPage = () => {
     }
   };
 
-  // On-Demand Lifecycle (Cost-saving: Only polls when developer is mounted on this page)
+  // On-Demand Lifecycle (Cost-saving: Only polls when developer is actively on this tab)
   useEffect(() => {
     if (!isDeveloper) return;
     fetchAllTelemetry(false);
@@ -119,12 +119,24 @@ export const CloudMonitoringPage = () => {
     let intervalId = null;
     if (autoRefresh) {
       intervalId = setInterval(() => {
-        fetchAllTelemetry(true);
+        // Strict GCP Cost Protection: Do NOT poll if tab is hidden/minimized/backgrounded
+        if (!document.hidden) {
+          fetchAllTelemetry(true);
+        }
       }, 10000); // 10 seconds interval
     }
 
+    // Auto-resume and refresh the moment developer switches back to this tab
+    const handleVisibilityChange = () => {
+      if (!document.hidden && autoRefresh) {
+        fetchAllTelemetry(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       if (intervalId) clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [isDeveloper, autoRefresh, logLevel, logSearch]);
 
@@ -478,7 +490,7 @@ export const CloudMonitoringPage = () => {
             status={healthData?.subsystems?.pdf_microservice?.status || 'OPERATIONAL'}
             details={[
               { label: 'PDF Port', value: `Port ${healthData?.subsystems?.pdf_microservice?.port || 3001}` },
-              { label: 'Alert Relay', value: 'smtp.gmail.com:587' },
+              { label: 'Alert Relay', value: healthData?.subsystems?.alert_engine?.smtp_server ? `${healthData.subsystems.alert_engine.smtp_server} (SSL)` : 'smtp.gmail.com:465 (SSL)' },
               { label: 'Alert Target', value: 'svmmdrpu@gmail.com' }
             ]}
           />

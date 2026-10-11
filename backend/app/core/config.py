@@ -122,7 +122,7 @@ class Settings(BaseSettings):
 
     # ── Cloud Health & SMTP Alerting ────────────────────────────────────────
     SMTP_HOST: str = Field(default_factory=lambda: os.getenv("SMTP_HOST", "smtp.gmail.com"))
-    SMTP_PORT: int = Field(default_factory=lambda: int(os.getenv("SMTP_PORT", "587")))
+    SMTP_PORT: int = Field(default_factory=lambda: int(os.getenv("SMTP_PORT", "465")))
     SMTP_USER: str = Field(default_factory=lambda: os.getenv("SMTP_USER", "kavachai.ksp.official@gmail.com"))
     SMTP_PASSWORD: str = Field(default_factory=lambda: os.getenv("SMTP_PASSWORD", ""))
     ALERT_RECIPIENT_EMAIL: str = Field(default_factory=lambda: os.getenv("ALERT_RECIPIENT_EMAIL", "svmmdrpu@gmail.com"))
