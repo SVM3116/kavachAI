@@ -6,6 +6,7 @@ Production validations enforce secure defaults.
 import os
 import logging
 from pathlib import Path
+from typing import Optional
 from pydantic import Field, validator, root_validator
 
 try:
