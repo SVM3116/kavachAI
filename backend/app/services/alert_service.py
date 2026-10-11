@@ -216,7 +216,7 @@ async def send_alert_email(
         last_sent = _ALERT_COOLDOWNS.get(alert_key, 0)
         if now - last_sent < COOLDOWN_SECONDS:
             remaining = int(COOLDOWN_SECONDS - (now - last_sent))
-            logger.info("Alert '%s' suppressed by cooldown (remaining: %ds)", alert_key, remaining)
+            logger.debug("Alert '%s' suppressed by cooldown (remaining: %ds)", alert_key, remaining)
             return {
                 "success": True,
                 "suppressed": True,

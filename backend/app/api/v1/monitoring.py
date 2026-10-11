@@ -298,14 +298,15 @@ async def get_live_resource_vitals(user: dict = Depends(require_developer)):
         except Exception as e:
             logger.warning("Could not gather psutil metrics: %s", str(e))
 
-    # Automatic alert on high memory exhaustion
-    if memory_data.get("percent", 0) > 85:
+    # Automatic alert on critical memory exhaustion (>92% or free RAM < 500MB in production)
+    is_crit_mem = (memory_data.get("percent", 0) > 92) or (memory_data.get("free_mb", 9999) < 500)
+    if is_crit_mem and settings.is_production:
         asyncio.create_task(
             send_alert_email(
-                subject="Memory Exhaustion Warning",
+                subject="Critical Memory Exhaustion Warning",
                 subsystem="System Memory (RAM)",
                 severity="WARNING",
-                message=f"Memory utilization has exceeded threshold: {memory_data['percent']}% used ({memory_data['used_mb']} MB / {memory_data['total_mb']} MB).",
+                message=f"Memory utilization has exceeded critical threshold: {memory_data['percent']}% used ({memory_data['used_mb']} MB / {memory_data['total_mb']} MB).",
                 details=memory_data
             )
         )
