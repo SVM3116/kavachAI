@@ -28,6 +28,7 @@ try:
         resolve_user_station_context,
         is_record_in_station,
         build_station_query_filter,
+        register_media_station_file,
     )
     HAS_DB = True
 except ImportError:
@@ -127,6 +128,44 @@ async def resolve_receiving_officer_id(session, user_dict: dict = None, payload_
         if u:
             return u.user_id
     return None
+
+
+def normalize_case_supporting_documents(raw_files):
+    """
+    Normalizes supporting documents list:
+    - Deduplicates by (name, size)
+    - Rewrites any raw gs:// or legacy file paths to /api/cases/evidence/<safe_name>
+    """
+    if not raw_files:
+        return []
+    seen_keys = set()
+    deduped_files = []
+    for f in raw_files:
+        if isinstance(f, dict):
+            f_copy = dict(f)
+            raw_u = f_copy.get("url") or f_copy.get("uri") or f_copy.get("file_url") or f_copy.get("path") or ""
+            if raw_u:
+                safe_fname = os.path.basename(str(raw_u).split("?")[0])
+                if safe_fname:
+                    evidence_url = f"/api/cases/evidence/{safe_fname}"
+                    f_copy["url"] = evidence_url
+                    f_copy["file_url"] = evidence_url
+                    f_copy["path"] = evidence_url
+            key = (f_copy.get("name", ""), f_copy.get("size", 0))
+            if key not in seen_keys:
+                seen_keys.add(key)
+                deduped_files.append(f_copy)
+        else:
+            raw_str = str(f)
+            safe_fname = os.path.basename(raw_str.split("?")[0])
+            url_val = f"/api/cases/evidence/{safe_fname}" if safe_fname else raw_str
+            item = {"name": safe_fname or raw_str, "url": url_val, "category": "documents"}
+            key = raw_str
+            if key not in seen_keys:
+                seen_keys.add(key)
+                deduped_files.append(item)
+    return deduped_files
+
 
 class LoginPayload(BaseModel):
 
@@ -309,18 +348,8 @@ async def api_get_cases(request: Request):
                         off_badge = "N/A"
                         off_desig = "Duty Officer"
 
-                    # Deduplicate supporting_documents by (name, size)
-                    raw_files = c.supporting_documents or []
-                    seen_keys = set()
-                    deduped_files = []
-                    for f in raw_files:
-                        if isinstance(f, dict):
-                            key = (f.get("name", ""), f.get("size", 0))
-                        else:
-                            key = str(f)
-                        if key not in seen_keys:
-                            seen_keys.add(key)
-                            deduped_files.append(f)
+                    # Deduplicate supporting_documents by (name, size) and normalize evidence streaming URLs
+                    deduped_files = normalize_case_supporting_documents(c.supporting_documents)
 
                     # No edits permitted; default empty metadata for backward compatibility
                     last_edit_name  = ""
@@ -423,13 +452,21 @@ async def api_save_draft(request: Request):
 
                             saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
                             if saved_uri:
+                                safe_name = os.path.basename(saved_uri)
+                                sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
+                                evidence_url = f"/api/cases/evidence/{safe_name}"
                                 supporting_docs_from_form.append({
                                     "name": fname,
+                                    "filename": fname,
+                                    "path": evidence_url,
+                                    "file_url": evidence_url,
+                                    "url": evidence_url,
                                     "uri": saved_uri,
-                                    "url": saved_uri,
                                     "category": subfolder,
                                     "type": subfolder,
-                                    "size": len(ef_bytes)
+                                    "size": len(ef_bytes),
+                                    "sha256_hash": sha256_hash,
+                                    "sha256": sha256_hash
                                 })
         except Exception as err:
             logger.error("Error parsing multipart draft payload", exc_info=True)
@@ -540,7 +577,7 @@ async def api_save_draft(request: Request):
                 existing.inquest_ud_case_no = _safe_str(payload.get("inquestUdCaseNo"), 255) or existing.inquest_ud_case_no
                 existing.fir_contents = payload.get("firContents") or existing.fir_contents
                 saved_docs = supporting_docs_from_form or payload.get("files") or payload.get("evidenceFiles") or existing.supporting_documents or []
-                existing.supporting_documents = saved_docs
+                existing.supporting_documents = normalize_case_supporting_documents(saved_docs)
 
                 await session.commit()
                 await session.refresh(existing)
@@ -718,13 +755,21 @@ async def api_create_case(request: Request):
 
                             saved_uri = StorageManager.save_file(ef_bytes, subfolder=subfolder, extension=ext)
                             if saved_uri:
+                                safe_name = os.path.basename(saved_uri)
+                                sha256_hash = hashlib.sha256(ef_bytes).hexdigest()
+                                evidence_url = f"/api/cases/evidence/{safe_name}"
                                 supporting_docs.append({
                                     "name": fname,
+                                    "filename": fname,
+                                    "path": evidence_url,
+                                    "file_url": evidence_url,
+                                    "url": evidence_url,
                                     "uri": saved_uri,
-                                    "url": saved_uri,
                                     "category": subfolder,
                                     "type": subfolder,
-                                    "size": len(ef_bytes)
+                                    "size": len(ef_bytes),
+                                    "sha256_hash": sha256_hash,
+                                    "sha256": sha256_hash
                                 })
 
             if not supporting_docs and case_payload.get("files") and isinstance(case_payload["files"], list):
@@ -996,7 +1041,22 @@ async def api_create_case(request: Request):
                         merged_files.append(vf)
                     validated_files = merged_files
 
-                target_complaint.supporting_documents = validated_files
+                normalized_docs = normalize_case_supporting_documents(validated_files)
+                target_complaint.supporting_documents = normalized_docs
+
+                # Register files with station registry (REM-10)
+                for vf in normalized_docs:
+                    if isinstance(vf, dict):
+                        raw_u = vf.get("url") or vf.get("uri") or vf.get("path") or ""
+                        safe_fname = os.path.basename(str(raw_u).split("?")[0])
+                        if safe_fname:
+                            await register_media_station_file(
+                                session=session,
+                                file_identifier=safe_fname,
+                                station_id=station.station_id if station else None,
+                                station_code=station_code,
+                                case_ref_no=ref_no
+                            )
                 target_complaint.complaint_status = "Registered"
                 target_complaint.draft_step = 5
                 target_complaint.info_received_datetime = now_display()
@@ -1489,17 +1549,8 @@ async def api_get_single_case(request: Request, case_ref_no: str):
                     off_badge = "N/A"
                     off_desig = "Duty Officer"
 
-                raw_files = c.supporting_documents or []
-                seen_keys = set()
-                deduped_files = []
-                for f in raw_files:
-                    if isinstance(f, dict):
-                        key = (f.get("name", ""), f.get("size", 0))
-                    else:
-                        key = str(f)
-                    if key not in seen_keys:
-                        seen_keys.add(key)
-                        deduped_files.append(f)
+                # Deduplicate and normalize evidence streaming URLs
+                deduped_files = normalize_case_supporting_documents(c.supporting_documents)
 
                 saved_case = {
                     "caseRefNo": c.complaint_reference_number,

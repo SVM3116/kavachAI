@@ -59,9 +59,34 @@ export const formatAudioDisplayName = (fileName, module) => {
 export const resolveAuthenticatedMediaUrl = (url, customToken = null) => {
   if (!url || typeof url !== 'string') return '';
   if (url.startsWith('blob:') || url.startsWith('data:')) return url;
-  let fullUrl = url;
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
-    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+
+  let cleanUrl = url.trim();
+
+  // If the URL contains gs://, gs:/, /gs:/, /gs://, or points to cloud storage paths, route to evidence streaming endpoint
+  if (
+    cleanUrl.startsWith('gs://') ||
+    cleanUrl.startsWith('gs:/') ||
+    cleanUrl.startsWith('/gs:/') ||
+    cleanUrl.startsWith('/gs://') ||
+    cleanUrl.includes('storage.googleapis.com') ||
+    cleanUrl.includes('/media/documents/') ||
+    cleanUrl.includes('/media/images/') ||
+    cleanUrl.includes('/media/videos/') ||
+    cleanUrl.includes('/media/audio/') ||
+    cleanUrl.includes('/media/complaint/') ||
+    cleanUrl.includes('/media/panchanama/') ||
+    cleanUrl.includes('/media/inquest/') ||
+    cleanUrl.includes('/media/witness/')
+  ) {
+    const filename = cleanUrl.split('/').pop().split('?')[0];
+    if (filename) {
+      cleanUrl = `/api/cases/evidence/${filename}`;
+    }
+  }
+
+  let fullUrl = cleanUrl;
+  if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+    const cleanPath = cleanUrl.startsWith('/') ? cleanUrl : `/${cleanUrl}`;
     fullUrl = `${API_BASE_URL}${cleanPath}`;
   }
   const token = customToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('kavach_token') : null);
@@ -275,6 +300,25 @@ export const openAuthenticatedPdf = async (url, fallbackTitle = 'kavach_document
     }
   }
 
+  if (
+    cleanUrl.startsWith('gs://') ||
+    cleanUrl.startsWith('gs:/') ||
+    cleanUrl.startsWith('/gs:/') ||
+    cleanUrl.startsWith('/gs://') ||
+    cleanUrl.includes('storage.googleapis.com') ||
+    cleanUrl.includes('/media/')
+  ) {
+    const filename = cleanUrl.split('/').pop().split('?')[0];
+    if (filename) {
+      cleanUrl = `/api/cases/evidence/${filename}`;
+    }
+  }
+
+  if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+    const cleanPath = cleanUrl.startsWith('/') ? cleanUrl : `/${cleanUrl}`;
+    cleanUrl = `${API_BASE_URL}${cleanPath}`;
+  }
+
   try {
     const res = await fetch(cleanUrl, {
       method: 'GET',
@@ -353,6 +397,25 @@ export const downloadAuthenticatedPdf = async (url, filename = 'document.pdf') =
     if (cleanUrl.endsWith('?') || cleanUrl.endsWith('&')) {
       cleanUrl = cleanUrl.slice(0, -1);
     }
+  }
+
+  if (
+    cleanUrl.startsWith('gs://') ||
+    cleanUrl.startsWith('gs:/') ||
+    cleanUrl.startsWith('/gs:/') ||
+    cleanUrl.startsWith('/gs://') ||
+    cleanUrl.includes('storage.googleapis.com') ||
+    cleanUrl.includes('/media/')
+  ) {
+    const filename = cleanUrl.split('/').pop().split('?')[0];
+    if (filename) {
+      cleanUrl = `/api/cases/evidence/${filename}`;
+    }
+  }
+
+  if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+    const cleanPath = cleanUrl.startsWith('/') ? cleanUrl : `/${cleanUrl}`;
+    cleanUrl = `${API_BASE_URL}${cleanPath}`;
   }
 
   const res = await fetch(cleanUrl, {
