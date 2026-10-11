@@ -402,50 +402,60 @@ async def get_police_workstation_workload(user: dict = Depends(require_developer
             st_res = await session.execute(text("SELECT count(*) FROM policestations"))
             stats["stations_count"] = st_res.scalar() or 0
 
-            # Active Officers
-            usr_res = await session.execute(text("SELECT count(*) FROM users WHERE status = 'active'"))
+            # Verified Station Officers (assigned to police stations)
+            usr_res = await session.execute(
+                text("SELECT count(*) FROM users WHERE status = 'active' AND station_id IS NOT NULL")
+            )
             stats["officers_count"] = usr_res.scalar() or 0
 
-            # Complaints
-            c_tot = await session.execute(text("SELECT count(*) FROM complaints"))
+            # Registered FIR Complaints (excluding unsubmitted drafts)
+            c_tot = await session.execute(
+                text("SELECT count(*) FROM complaints WHERE complaint_status != 'Draft' AND complaint_reference_number NOT LIKE 'DRAFT-%'")
+            )
             stats["complaints_total"] = c_tot.scalar() or 0
 
             c_tod = await session.execute(
-                text("SELECT count(*) FROM complaints WHERE created_at >= :today"),
+                text("SELECT count(*) FROM complaints WHERE created_at >= :today AND complaint_status != 'Draft' AND complaint_reference_number NOT LIKE 'DRAFT-%'"),
                 {"today": today_start}
             )
             stats["complaints_today"] = c_tod.scalar() or 0
 
-            # Panchanamas
+            # Finalized Panchanamas (excluding drafts)
             try:
-                p_tot = await session.execute(text("SELECT count(*) FROM panchanamas"))
+                p_tot = await session.execute(
+                    text("SELECT count(*) FROM panchanamas WHERE status != 'draft' AND crime_number != 'Draft'")
+                )
                 stats["panchanamas_total"] = p_tot.scalar() or 0
                 p_tod = await session.execute(
-                    text("SELECT count(*) FROM panchanamas WHERE created_at >= :today"),
+                    text("SELECT count(*) FROM panchanamas WHERE created_at >= :today AND status != 'draft' AND crime_number != 'Draft'"),
                     {"today": today_start}
                 )
                 stats["panchanamas_today"] = p_tod.scalar() or 0
             except Exception:
                 pass
 
-            # Inquests
+            # Finalized Inquests (excluding drafts)
             try:
-                i_tot = await session.execute(text("SELECT count(*) FROM inquests"))
+                i_tot = await session.execute(
+                    text("SELECT count(*) FROM inquests WHERE status != 'draft' AND crime_number != 'Draft'")
+                )
                 stats["inquests_total"] = i_tot.scalar() or 0
                 i_tod = await session.execute(
-                    text("SELECT count(*) FROM inquests WHERE created_at >= :today"),
+                    text("SELECT count(*) FROM inquests WHERE created_at >= :today AND status != 'draft' AND crime_number != 'Draft'"),
                     {"today": today_start}
                 )
                 stats["inquests_today"] = i_tod.scalar() or 0
             except Exception:
                 pass
 
-            # Witness statements
+            # Finalized Witness statements (excluding drafts)
             try:
-                w_tot = await session.execute(text("SELECT count(*) FROM witness_statements"))
+                w_tot = await session.execute(
+                    text("SELECT count(*) FROM witness_statements WHERE status != 'draft' AND crime_number != 'Draft'")
+                )
                 stats["witness_total"] = w_tot.scalar() or 0
                 w_tod = await session.execute(
-                    text("SELECT count(*) FROM witness_statements WHERE created_at >= :today"),
+                    text("SELECT count(*) FROM witness_statements WHERE created_at >= :today AND status != 'draft' AND crime_number != 'Draft'"),
                     {"today": today_start}
                 )
                 stats["witness_today"] = w_tod.scalar() or 0
