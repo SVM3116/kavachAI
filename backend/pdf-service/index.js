@@ -18,6 +18,10 @@ const { generateWitnessPdf } = require('./generators/witnessPdf');
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', service: 'pdf-service' });
+});
+
 // ── Internal API Key Guard ───────────────────────────────────────────────────
 // Prevents unauthorized PDF generation. The Python backend sends this header
 // on every request. In production, PDF_INTERNAL_KEY is set via environment.
@@ -106,7 +110,7 @@ app.post('/generate-pdf', async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PDF_SERVICE_PORT || 3001;
 app.listen(PORT, () => {
   console.log(`[PDF Service] Running on http://localhost:${PORT}`);
 });
