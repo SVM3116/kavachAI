@@ -147,25 +147,35 @@ const StatutorySectionCard = ({ icon, title, badge, children, style = {} }) => (
   </div>
 );
 
-const FieldGrid = ({ cols = 2, children }) => (
+const FieldGrid = ({ cols = 2, children, mobileCols = 1, style = {} }) => (
   <div
+    className="ksp-field-grid"
     style={{
-      display: 'grid',
-      gridTemplateColumns: `repeat(${cols}, 1fr)`,
-      gap: '12px 18px',
-      alignItems: 'start'
+      '--grid-cols': cols,
+      '--grid-cols-mobile': mobileCols,
+      ...style
     }}
   >
     {children}
   </div>
 );
 
-const Field = ({ label, value, fullWidth = false }) => (
-  <div style={{ gridColumn: fullWidth ? '1 / -1' : 'auto' }}>
-    <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '3px' }}>
-      {label}
+const Field = ({ label, value, fullWidth = false, badge = null, isMono = false }) => (
+  <div className={`ksp-field-item ${fullWidth ? 'full-width' : ''}`}>
+    <div
+      className="ksp-field-label"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px'
+      }}
+    >
+      <span>{label}</span>
+      {badge}
     </div>
-    <div style={{ fontSize: '13px', color: '#0f172a', fontWeight: '600', lineHeight: '1.45', wordBreak: 'break-word' }}>
+    <div
+      className={`ksp-field-value ${isMono ? 'ksp-field-value-mono' : ''}`}
+    >
       {value || '—'}
     </div>
   </div>
@@ -1039,125 +1049,222 @@ export const WitnessRegistryPage = () => {
               {isKn ? 'ಯಾವುದೇ ಸಾಕ್ಷ್ಯ ದಾಖಲೆಗಳನ್ನು ಲಗತ್ತಿಸಲಾಗಿಲ್ಲ (Nil Evidence Attached).' : 'No supporting evidence files attached to this statement.'}
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="panchanama-table" style={{ margin: 0, fontSize: '12.5px' }}>
-                <thead>
-                  <tr>
-                    <th style={{ width: '40px', textAlign: 'center' }}>#</th>
-                    <th>{isKn ? 'ಕಡತದ ಹೆಸರು' : 'File Name'}</th>
-                    <th>{isKn ? 'ವರ್ಗ' : 'Category'}</th>
-                    <th>{isKn ? 'ಗಾತ್ರ' : 'Size'}</th>
-                    <th>{isKn ? 'ಸಿಎಚ್ಎ-೨೫೬ ಹ್ಯಾಶ್ ಚೆಕ್‌ಸಮ್' : 'SHA-256 Legal Checksum'}</th>
-                    <th style={{ textAlign: 'center', minWidth: '130px' }}>{isKn ? 'ಕ್ರಮ / ವೀಕ್ಷಣೆ' : 'Actions'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {docs.map((doc, idx) => {
-                    const fname = doc.name || doc.filename || doc.label || `Evidence_${idx + 1}`;
-                    const fhash = doc.hash_sha256 || doc.sha256_hash || doc.sha256 || 'PENDING_HASH';
-                    const rawSize = doc.size_bytes || doc.size || 0;
-                    const fsize = rawSize > 0 
-                      ? (rawSize >= 1048576 
-                          ? `${(rawSize / (1024 * 1024)).toFixed(1)} MB` 
-                          : `${Math.round(rawSize / 1024)} KB`) 
-                      : '—';
-                    let rawUrl = doc.url || doc.path || doc.file_url || doc.uri || (doc.stored_name ? `/api/v1/witness/evidence/${doc.stored_name}` : '');
-                    let resolvedUrl = '';
-                    if (rawUrl) {
-                      resolvedUrl = rawUrl.startsWith('http')
-                        ? rawUrl
-                        : `${API_BASE_URL}/${rawUrl.replace(/^\//, '')}`;
-                    }
+            <>
+              {/* Desktop View (>= 769px) */}
+              <div className="desktop-only-table" style={{ overflowX: 'auto' }}>
+                <table className="panchanama-table" style={{ margin: 0, fontSize: '12.5px' }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '40px', textAlign: 'center' }}>#</th>
+                      <th>{isKn ? 'ಕಡತದ ಹೆಸರು' : 'File Name'}</th>
+                      <th>{isKn ? 'ವರ್ಗ' : 'Category'}</th>
+                      <th>{isKn ? 'ಗಾತ್ರ' : 'Size'}</th>
+                      <th>{isKn ? 'ಸಿಎಚ್ಎ-೨೫೬ ಹ್ಯಾಶ್ ಚೆಕ್‌ಸಮ್' : 'SHA-256 Legal Checksum'}</th>
+                      <th style={{ textAlign: 'center', minWidth: '130px' }}>{isKn ? 'ಕ್ರಮ / ವೀಕ್ಷಣೆ' : 'Actions'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {docs.map((doc, idx) => {
+                      const fname = doc.name || doc.filename || doc.label || `Evidence_${idx + 1}`;
+                      const fhash = doc.hash_sha256 || doc.sha256_hash || doc.sha256 || 'PENDING_HASH';
+                      const rawSize = doc.size_bytes || doc.size || 0;
+                      const fsize = rawSize > 0 
+                        ? (rawSize >= 1048576 
+                            ? `${(rawSize / (1024 * 1024)).toFixed(1)} MB` 
+                            : `${Math.round(rawSize / 1024)} KB`) 
+                        : '—';
+                      let rawUrl = doc.url || doc.path || doc.file_url || doc.uri || (doc.stored_name ? `/api/v1/witness/evidence/${doc.stored_name}` : '');
+                      let resolvedUrl = '';
+                      if (rawUrl) {
+                        resolvedUrl = rawUrl.startsWith('http')
+                          ? rawUrl
+                          : `${API_BASE_URL}/${rawUrl.replace(/^\//, '')}`;
+                      }
 
-                    return (
-                      <tr key={idx}>
-                        <td style={{ textAlign: 'center' }}>{idx + 1}</td>
-                        <td style={{ fontWeight: '700', color: 'var(--color-navy)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <FileText size={14} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
-                            <span>{fname}</span>
-                          </div>
-                        </td>
-                        <td>
-                          <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', fontWeight: '700' }}>
-                            {doc.category || 'Document'}
-                          </span>
-                        </td>
-                        <td style={{ color: '#64748b' }}>{fsize}</td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <code style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', color: '#334155' }}>
-                              {fhash.length > 20 ? `${fhash.slice(0, 16)}...${fhash.slice(-8)}` : fhash}
-                            </code>
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(fhash, `doc_${idx}`)}
-                              style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748b', padding: '2px' }}
-                              title="Copy SHA-256 Checksum"
-                            >
-                              {copiedHash === `doc_${idx}` ? <Check size={13} style={{ color: '#16a34a' }} /> : <Copy size={13} />}
-                            </button>
-                          </div>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          {resolvedUrl ? (
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', justifyContent: 'center' }}>
+                      return (
+                        <tr key={idx}>
+                          <td style={{ textAlign: 'center' }}>{idx + 1}</td>
+                          <td style={{ fontWeight: '700', color: 'var(--color-navy)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <FileText size={14} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
+                              <span>{fname}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', fontWeight: '700' }}>
+                              {doc.category || 'Document'}
+                            </span>
+                          </td>
+                          <td style={{ color: '#64748b' }}>{fsize}</td>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <code style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', color: '#334155' }}>
+                                {fhash.length > 20 ? `${fhash.slice(0, 16)}...${fhash.slice(-8)}` : fhash}
+                              </code>
                               <button
                                 type="button"
-                                onClick={() => handlePreviewDoc(doc, resolvedUrl)}
-                                className="btn btn-outline btn-sm"
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '5px',
-                                  padding: '4px 10px',
-                                  fontSize: '11.5px',
-                                  fontWeight: '700',
-                                  color: 'var(--color-navy)',
-                                  background: '#ffffff',
-                                  border: '1px solid #cbd5e1',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer',
-                                  boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
-                                }}
-                                title={isKn ? 'ದಾಖಲೆ ವೀಕ್ಷಿಸಿ' : 'View Document'}
+                                onClick={() => copyToClipboard(fhash, `doc_${idx}`)}
+                                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748b', padding: '2px' }}
+                                title="Copy SHA-256 Checksum"
                               >
-                                <Eye size={13} style={{ color: 'var(--color-navy)' }} />
-                                <span>{isKn ? 'ವೀಕ್ಷಿಸಿ' : 'View'}</span>
+                                {copiedHash === `doc_${idx}` ? <Check size={13} style={{ color: '#16a34a' }} /> : <Copy size={13} />}
                               </button>
-                              <a
-                                href={resolvedUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="btn btn-outline btn-sm"
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  padding: '4px 7px',
-                                  color: '#64748b',
-                                  background: '#ffffff',
-                                  border: '1px solid #e2e8f0',
-                                  borderRadius: '6px',
-                                  textDecoration: 'none'
-                                }}
-                                title={isKn ? 'ಹೊಸ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ' : 'Open in New Tab'}
-                              >
-                                <ExternalLink size={13} />
-                              </a>
                             </div>
-                          ) : (
-                            <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
-                              {isKn ? 'ಲಭ್ಯವಿಲ್ಲ' : 'No link'}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            {resolvedUrl ? (
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', justifyContent: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePreviewDoc(doc, resolvedUrl)}
+                                  className="btn btn-outline btn-sm"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    padding: '4px 10px',
+                                    fontSize: '11.5px',
+                                    fontWeight: '700',
+                                    color: 'var(--color-navy)',
+                                    background: '#ffffff',
+                                    border: '1px solid #cbd5e1',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
+                                  }}
+                                  title={isKn ? 'ದಾಖಲೆ ವೀಕ್ಷಿಸಿ' : 'View Document'}
+                                >
+                                  <Eye size={13} style={{ color: 'var(--color-navy)' }} />
+                                  <span>{isKn ? 'ವೀಕ್ಷಿಸಿ' : 'View'}</span>
+                                </button>
+                                <a
+                                  href={resolvedUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn btn-outline btn-sm"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '4px 7px',
+                                    color: '#64748b',
+                                    background: '#ffffff',
+                                    border: '1px solid #e2e8f0',
+                                    borderRadius: '6px',
+                                    textDecoration: 'none'
+                                  }}
+                                  title={isKn ? 'ಹೊಸ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ' : 'Open in New Tab'}
+                                >
+                                  <ExternalLink size={13} />
+                                </a>
+                              </div>
+                            ) : (
+                              <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
+                                {isKn ? 'ಲಭ್ಯವಿಲ್ಲ' : 'No link'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile View (<= 768px): Structured Evidence Cards */}
+              <div className="mobile-only-cards" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {docs.map((doc, idx) => {
+                  const fname = doc.name || doc.filename || doc.label || `Evidence_${idx + 1}`;
+                  const fhash = doc.hash_sha256 || doc.sha256_hash || doc.sha256 || 'PENDING_HASH';
+                  const rawSize = doc.size_bytes || doc.size || 0;
+                  const fsize = rawSize > 0 
+                    ? (rawSize >= 1048576 
+                        ? `${(rawSize / (1024 * 1024)).toFixed(1)} MB` 
+                        : `${Math.round(rawSize / 1024)} KB`) 
+                    : '—';
+                  let rawUrl = doc.url || doc.path || doc.file_url || doc.uri || (doc.stored_name ? `/api/v1/witness/evidence/${doc.stored_name}` : '');
+                  let resolvedUrl = '';
+                  if (rawUrl) {
+                    resolvedUrl = rawUrl.startsWith('http')
+                      ? rawUrl
+                      : `${API_BASE_URL}/${rawUrl.replace(/^\//, '')}`;
+                  }
+
+                  return (
+                    <div key={idx} className="ksp-evidence-card">
+                      <div className="ksp-evidence-card-info">
+                        <div className="ksp-evidence-filename">
+                          <FileText size={15} style={{ color: 'var(--color-saffron)', flexShrink: 0 }} />
+                          <span>{fname}</span>
+                        </div>
+                        <div className="ksp-evidence-filesize">
+                          <span>{doc.category || 'Document'}</span>
+                          <span>•</span>
+                          <span>{fsize}</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                          <code style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', color: '#334155', wordBreak: 'break-all' }}>
+                            {fhash.length > 24 ? `${fhash.slice(0, 16)}...${fhash.slice(-8)}` : fhash}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(fhash, `doc_m_${idx}`)}
+                            style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748b', padding: '2px' }}
+                            title="Copy SHA-256 Checksum"
+                          >
+                            {copiedHash === `doc_m_${idx}` ? <Check size={13} style={{ color: '#16a34a' }} /> : <Copy size={13} />}
+                          </button>
+                        </div>
+                      </div>
+                      {resolvedUrl && (
+                        <div className="ksp-evidence-card-actions">
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewDoc(doc, resolvedUrl)}
+                            className="btn btn-outline btn-sm"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '6px 12px',
+                              fontSize: '12px',
+                              fontWeight: '700',
+                              color: 'var(--color-navy)',
+                              background: '#ffffff',
+                              border: '1px solid #cbd5e1',
+                              borderRadius: '6px',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <Eye size={13} />
+                            <span>{isKn ? 'ವೀಕ್ಷಿಸಿ' : 'View'}</span>
+                          </button>
+                          <a
+                            href={resolvedUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-outline btn-sm"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              padding: '6px 10px',
+                              color: '#64748b',
+                              background: '#ffffff',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '6px',
+                              textDecoration: 'none'
+                            }}
+                          >
+                            <ExternalLink size={13} />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           )}
         </StatutorySectionCard>
 
@@ -1709,7 +1816,8 @@ export const WitnessRegistryPage = () => {
                         <span>{grp.sections_of_law}</span>
                       </div>
                     )}
-                    <div style={{ overflowX: 'auto' }}>
+                    {/* Desktop View (>= 769px) */}
+                    <div className="desktop-only-table" style={{ overflowX: 'auto' }}>
                       <table className="panchanama-table" style={{ margin: 0 }}>
                         <thead>
                           <tr>
@@ -1898,6 +2006,185 @@ export const WitnessRegistryPage = () => {
                           })}
                         </tbody>
                       </table>
+                    </div>
+
+                    {/* Mobile View (<= 768px): Structured Record Cards — ZERO HORIZONTAL SCROLL */}
+                    <div className="mobile-only-cards" style={{ padding: '10px 8px', background: '#f8fafc' }}>
+                      {grp.items.map((rec, itemIdx) => {
+                        const catCfg = CATEGORY_CONFIG[rec.statement_category] || CATEGORY_CONFIG.general_witness;
+                        const evDocs = rec.supporting_documents || [];
+                        const isFin = rec.status === 'finalized';
+
+                        return (
+                          <div key={rec.id || itemIdx} className="ksp-dossier-mobile-record-card">
+                            {/* Card Top: Witness Ref No + Category & Status Badges */}
+                            <div className="ksp-dossier-mobile-card-top">
+                              <span className="ksp-dossier-mobile-ref">
+                                {rec.witness_ref_no || (isKn ? 'ಕರಡು (ಹೊಸ)' : 'Draft (Unassigned)')}
+                              </span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                <span
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: '700',
+                                    color: catCfg.color,
+                                    background: catCfg.bg,
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    border: `1px solid ${catCfg.border}`
+                                  }}
+                                >
+                                  {isKn ? catCfg.kn : catCfg.en}
+                                </span>
+                                <span
+                                  style={{
+                                    background: isFin ? '#ecfdf5' : '#fffbeb',
+                                    color: isFin ? '#059669' : '#d97706',
+                                    border: `1px solid ${isFin ? '#a7f3d0' : '#fde68a'}`,
+                                    padding: '2px 7px',
+                                    borderRadius: '10px',
+                                    fontSize: '10.5px',
+                                    fontWeight: '700',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      width: '5px',
+                                      height: '5px',
+                                      borderRadius: '50%',
+                                      background: isFin ? '#10b981' : '#f59e0b'
+                                    }}
+                                  />
+                                  {isFin
+                                    ? (isKn ? 'ಅಂತಿಮ' : 'Finalized')
+                                    : (isKn ? `ಕರಡು (ಹಂತ ${rec.draft_step || 1})` : `Draft (Step ${rec.draft_step || 1})`)}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Witness Profile */}
+                            <div style={{ background: '#f1f5f9', padding: '8px 10px', borderRadius: '6px' }}>
+                              <span className="ksp-field-label">{isKn ? 'ಸಾಕ್ಷಿದಾರರ ವಿವರ' : 'Witness Profile'}</span>
+                              <div style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '13px' }}>
+                                {rec.witness_name || (isKn ? 'ಅಜ್ಞಾತ ಸಾಕ್ಷಿ' : 'Unknown Witness')}
+                              </div>
+                              <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                                {rec.witness_relative_name && `${rec.witness_relation_type || 'ತಂದೆ'}: ${rec.witness_relative_name} • `}
+                                {rec.witness_age && `${rec.witness_age} ${isKn ? 'ವರ್ಷ' : 'Yrs'} `}
+                                {rec.witness_occupation && `• ${rec.witness_occupation}`}
+                              </div>
+                              {rec.witness_address && (
+                                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                                  {rec.witness_address}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Meta Grid: Statement Date/Time & IO */}
+                            <div className="ksp-dossier-mobile-meta-grid">
+                              <div className="ksp-dossier-mobile-meta-item">
+                                <span className="ksp-field-label">{isKn ? 'ಹೇಳಿಕೆ ದಿನಾಂಕ & ಸಮಯ' : 'Statement Date & Time'}</span>
+                                <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                                  {safeDate(rec.statement_date || rec.updated_at || rec.created_at)}
+                                  {rec.statement_time && <span style={{ color: '#64748b' }}> • {rec.statement_time.slice(0, 5)}</span>}
+                                </div>
+                              </div>
+
+                              <div className="ksp-dossier-mobile-meta-item">
+                                <span className="ksp-field-label">{isKn ? 'ತನಿಖಾಧಿಕಾರಿ' : 'Investigating Officer'}</span>
+                                <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                                  {rec.io_name || '—'} {rec.io_designation ? `(${rec.io_designation})` : ''}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Evidence Attachments Badges if any */}
+                            {(evDocs.length > 0 || rec.audio_path) && (
+                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', padding: '0 2px' }}>
+                                {evDocs.length > 0 && (
+                                  <div style={{ fontSize: '11px', color: '#0284c7', display: 'flex', alignItems: 'center', gap: '4px', background: '#e0f2fe', padding: '2px 8px', borderRadius: '4px', fontWeight: '600' }}>
+                                    <Paperclip size={11} />
+                                    <span>{evDocs.length} {isKn ? 'ದಾಖಲೆಗಳು' : 'docs attached'}</span>
+                                  </div>
+                                )}
+                                {rec.audio_path && (
+                                  <div style={{ fontSize: '11px', color: '#7e22ce', display: 'flex', alignItems: 'center', gap: '4px', background: '#f3e8ff', padding: '2px 8px', borderRadius: '4px', fontWeight: '600' }}>
+                                    <Mic size={11} />
+                                    <span>{isKn ? 'ಧ್ವನಿ ಮುದ್ರಣ ಲಗತ್ತಿಸಲಾಗಿದೆ' : 'Audio Attached'}</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Actions Group */}
+                            <div className="ksp-dossier-mobile-actions">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedRecord(rec);
+                                  navigate(`/witness-registry/${encodeURIComponent(rec.id)}`);
+                                }}
+                                className="btn btn-outline"
+                                style={{ height: '34px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              >
+                                <Eye size={13} />
+                                <span>{isKn ? 'ವೀಕ್ಷಿಸಿ' : 'View'}</span>
+                              </button>
+
+                              {isFin ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePrintPdf(rec.id)}
+                                  className="ksp-table-btn-pdf"
+                                  style={{ height: '34px', fontSize: '12px', padding: '0 12px' }}
+                                >
+                                  <Printer size={13} />
+                                  <span>PDF</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleResumeDraft(rec)}
+                                  className="btn btn-outline"
+                                  style={{ height: '34px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#d97706', borderColor: '#fde68a', background: '#fffbeb' }}
+                                >
+                                  <Edit3 size={13} />
+                                  <span>{isKn ? 'ಮುಂದುವರಿಸಿ' : 'Resume'}</span>
+                                </button>
+                              )}
+
+                              {isSenior(user) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDeleteTarget(rec);
+                                    setShowDeleteModal(true);
+                                  }}
+                                  style={{
+                                    height: '34px',
+                                    padding: '0 10px',
+                                    background: '#fee2e2',
+                                    border: '1px solid #fca5a5',
+                                    color: '#dc2626',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                  }}
+                                  title="Delete Statement"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

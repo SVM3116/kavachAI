@@ -19,6 +19,7 @@ import { fetchMetaLookup, FALLBACK_SENIOR_DESIGNATIONS, formatIncidentNature } f
 import { CustomSelect } from '../components/common/CustomSelect';
 import { PoliceModal } from '../components/common/PoliceModal';
 import { resolveAuthenticatedMediaUrl, openAuthenticatedPdf } from '../utils/audioUtils';
+import { ResponsiveDataTable } from '../components/common/ResponsiveDataTable';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -90,20 +91,13 @@ const FirSectionCard = ({ num, titleKn, titleEn, children, style = {} }) => (
     boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
     ...style
   }}>
-    <div style={{
-      background: 'linear-gradient(135deg, var(--color-navy) 0%, #1a3a5c 100%)',
-      padding: '10px 18px',
-      display: 'flex', alignItems: 'center', gap: '10px'
-    }}>
+    <div className="ksp-fir-section-header">
       {num && (
-        <span style={{
-          background: 'rgba(255,255,255,0.18)', borderRadius: '6px', padding: '2px 10px',
-          fontWeight: '800', fontSize: '13px', color: '#ffffff', minWidth: '24px', textAlign: 'center'
-        }}>{num}</span>
+        <span className="ksp-fir-section-badge">{num}</span>
       )}
-      <div>
-        {titleKn && <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.8)', fontWeight: '500', marginRight: '8px' }}>{titleKn}</span>}
-        <span style={{ fontSize: '13px', color: '#ffffff', fontWeight: '700', letterSpacing: '0.03em' }}>{titleEn}</span>
+      <div className="ksp-fir-section-title-wrap">
+        {titleKn && <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.85)', fontWeight: '500', marginRight: '6px' }}>{titleKn}</span>}
+        <span style={{ fontSize: '13.5px', color: '#ffffff', fontWeight: '800', letterSpacing: '0.02em' }}>{titleEn}</span>
       </div>
     </div>
     <div style={{ padding: '16px 18px' }}>
@@ -129,59 +123,32 @@ const SystemSectionCard = ({ icon, title, children, style = {} }) => (
   </div>
 );
 
-/** Grid layout for field rows */
-const FieldGrid = ({ cols = 2, children }) => (
-  <div style={{
-    display: 'grid',
-    gridTemplateColumns: `repeat(${cols}, 1fr)`,
-    gap: '14px 24px'
-  }}>{children}</div>
-);
-
-/** Read-only field: bold label + plain value */
-const Field = ({ label, value, fullWidth = false }) => (
-  <div style={{ ...(fullWidth ? { gridColumn: '1 / -1' } : {}) }}>
-    <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '3px' }}>{label}</div>
-    <div style={{ fontSize: '13.5px', fontWeight: '500', color: 'var(--color-navy)', wordBreak: 'break-word', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>{value || '-'}</div>
+/** Responsive Grid layout for field rows */
+const FieldGrid = ({ cols = 2, children, mobileCols = 1, style = {} }) => (
+  <div
+    className="ksp-field-grid"
+    style={{
+      '--grid-cols': cols,
+      '--grid-cols-mobile': mobileCols,
+      ...style
+    }}
+  >
+    {children}
   </div>
 );
 
-/** Bordered data table for accused/victims */
-const DataTable = ({ headers, rows, emptyText }) => {
-  if (!rows || rows.length === 0) {
-    return <p style={{ fontSize: '13px', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>{emptyText || 'No data available'}</p>;
-  }
-  return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-        <thead>
-          <tr>
-            {headers.map((h, i) => (
-              <th key={i} style={{
-                padding: '8px 12px', background: '#f1f5f9', border: '1px solid #d1d5db',
-                fontWeight: '700', fontSize: '10.5px', color: 'var(--color-navy)', textTransform: 'uppercase',
-                letterSpacing: '0.04em', textAlign: 'left'
-              }}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, ri) => (
-            <tr key={ri}>
-              {row.map((cell, ci) => (
-                <td key={ci} style={{
-                  padding: '8px 12px', border: '1px solid #e2e8f0',
-                  fontSize: '12.5px', color: '#1e293b',
-                  background: ri % 2 === 0 ? '#ffffff' : '#f8fafc'
-                }}>{cell || '-'}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
+/** Read-only field: clean label + wrapped value */
+const Field = ({ label, value, fullWidth = false, isMono = false }) => (
+  <div className={`ksp-field-item ${fullWidth ? 'full-width' : ''}`}>
+    <div className="ksp-field-label">{label}</div>
+    <div className={`ksp-field-value ${isMono ? 'ksp-field-value-mono' : ''}`}>{value || '—'}</div>
+  </div>
+);
+
+/** Bordered data table for accused/victims with full mobile card support */
+const DataTable = ({ headers, rows, emptyText }) => (
+  <ResponsiveDataTable headers={headers} rows={rows} emptyText={emptyText} />
+);
 
 // Legacy components — kept for compatibility
 const SectionHeader = ({ title }) => (
@@ -554,7 +521,7 @@ export const ComplaintRegistryPage = () => {
           </FieldGrid>
           <div style={{ height: '10px' }} />
           <FieldGrid cols={3}>
-            <div />
+            <div className="desktop-only" />
             <Field label="To Date" value={c.occurrenceToDate} />
             <Field label="To Time" value={c.occurrenceToTime} />
           </FieldGrid>
@@ -749,25 +716,23 @@ export const ComplaintRegistryPage = () => {
                 else if (cat === 'audio') { badgeBg = '#f3e8ff'; badgeText = '#7e22ce'; IconComp = Mic; }
 
                 return (
-                  <div key={i} style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    backgroundColor: '#f8fafc', border: '1px solid var(--color-border)',
-                    padding: '0.65rem 0.95rem', borderRadius: '8px', fontSize: '12.5px'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.25rem 0.5rem', borderRadius: '4px', fontSize: '10.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <div key={i} className="ksp-evidence-card">
+                    <div className="ksp-evidence-card-info">
+                      <span style={{ backgroundColor: badgeBg, color: badgeText, padding: '0.25rem 0.5rem', borderRadius: '4px', fontSize: '10.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
                         <IconComp size={13} /> {cat.toUpperCase()}
                       </span>
-                      <span style={{ fontWeight: '600', color: 'var(--color-navy)' }}>{doc.name}</span>
-                      {doc.size && <span style={{ color: '#64748b', fontSize: '11px' }}>({(doc.size / 1024).toFixed(1)} KB)</span>}
+                      <span className="ksp-evidence-filename">{doc.name}</span>
+                      {doc.size && <span className="ksp-evidence-filesize">({(doc.size / 1024).toFixed(1)} KB)</span>}
                     </div>
-                    {doc.url ? (
-                      <a href={doc.url} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ fontSize: '11.5px', padding: '0.35rem 0.75rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <span>View / Download</span> ↗
-                      </a>
-                    ) : (
-                      <span style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>Recorded in Case Record</span>
-                    )}
+                    <div className="ksp-evidence-card-actions">
+                      {doc.url ? (
+                        <a href={doc.url} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ fontSize: '11.5px', padding: '0.4rem 0.85rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <span>View / Download</span> ↗
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>Recorded in Case Record</span>
+                      )}
+                    </div>
                   </div>
                 );
               })}

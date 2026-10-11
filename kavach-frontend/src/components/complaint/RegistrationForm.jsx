@@ -820,51 +820,109 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             </div>
 
             {(watch('accusedDetails') || []).length > 0 ? (
-              <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                  <thead>
-                    <tr style={{ background: 'linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%)' }}>
-                      <th style={{ ...thStyle, width: '50px', textAlign: 'center' }}>#</th>
-                      <th style={{ ...thStyle, minWidth: '140px' }}>Name</th>
-                      <th style={{ ...thStyle, minWidth: '130px' }}>Father Name</th>
-                      <th style={{ ...thStyle, minWidth: '160px' }}>Address</th>
-                      <th style={{ ...thStyle, width: '90px' }}>Type</th>
-                      <th style={{ ...thStyle, width: '70px' }}>Sex</th>
-                      <th style={{ ...thStyle, width: '60px' }}>Age</th>
-                      <th style={{ ...thStyle, minWidth: '110px' }}>Occupation</th>
-                      <th style={{ ...thStyle, width: '44px', textAlign: 'center' }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(watch('accusedDetails') || []).map((acc, idx) => (
-                      <tr key={idx} style={{ background: idx % 2 === 0 ? '#ffffff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}>
-                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: '700', color: '#64748b', fontSize: '13px' }}>{idx + 1}</td>
-                        <td style={tdStyle}><input type="text" value={acc.name || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Full name" /></td>
-                        <td style={tdStyle}><input type="text" value={acc.fatherName || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], fatherName: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Father/Husband" /></td>
-                        <td style={tdStyle}><input type="text" value={acc.address || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Address" /></td>
-                        <td style={tdStyle}><input type="text" value={acc.type || 'Accused'} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], type: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} /></td>
-                        <td style={tdStyle}><input type="text" value={acc.sex || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="M/F" /></td>
-                        <td style={tdStyle}><input type="text" value={acc.age || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Age" /></td>
-                        <td style={tdStyle}><input type="text" value={acc.occupation || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Occupation" /></td>
+              <>
+                {/* Desktop Table View */}
+                <div className="desktop-only-table" style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: 'linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%)' }}>
+                        <th style={{ ...thStyle, width: '50px', textAlign: 'center' }}>#</th>
+                        <th style={{ ...thStyle, minWidth: '140px' }}>Name</th>
+                        <th style={{ ...thStyle, minWidth: '130px' }}>Father Name</th>
+                        <th style={{ ...thStyle, minWidth: '160px' }}>Address</th>
+                        <th style={{ ...thStyle, width: '90px' }}>Type</th>
+                        <th style={{ ...thStyle, width: '70px' }}>Sex</th>
+                        <th style={{ ...thStyle, width: '60px' }}>Age</th>
+                        <th style={{ ...thStyle, minWidth: '110px' }}>Occupation</th>
+                        <th style={{ ...thStyle, width: '44px', textAlign: 'center' }}></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(watch('accusedDetails') || []).map((acc, idx) => (
+                        <tr key={idx} style={{ background: idx % 2 === 0 ? '#ffffff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}>
+                          <td style={{ ...tdStyle, textAlign: 'center', fontWeight: '700', color: '#64748b', fontSize: '13px' }}>{idx + 1}</td>
+                          <td style={tdStyle}><input type="text" value={acc.name || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Full name" /></td>
+                          <td style={tdStyle}><input type="text" value={acc.fatherName || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], fatherName: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Father/Husband" /></td>
+                          <td style={tdStyle}><input type="text" value={acc.address || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Address" /></td>
+                          <td style={tdStyle}><input type="text" value={acc.type || 'Accused'} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], type: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} /></td>
+                          <td style={tdStyle}><input type="text" value={acc.sex || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="M/F" /></td>
+                          <td style={tdStyle}><input type="text" value={acc.age || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Age" /></td>
+                          <td style={tdStyle}><input type="text" value={acc.occupation || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('accusedDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Occupation" /></td>
+                          {!readOnly && (
+                          <td style={{ ...tdStyle, textAlign: 'center' }}>
+                            <button type="button" onClick={() => {
+                              const curr = [...(watch('accusedDetails') || [])];
+                              curr.splice(idx, 1);
+                              setValue('accusedDetails', curr);
+                            }} style={{ background: '#fef2f2', border: '1px solid #fecaca', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', width: '32px', height: '32px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                              onMouseEnter={e => { e.currentTarget.style.background='#fee2e2'; e.currentTarget.style.borderColor='#fca5a5'; }}
+                              onMouseLeave={e => { e.currentTarget.style.background='#fef2f2'; e.currentTarget.style.borderColor='#fecaca'; }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Cards View */}
+                <div className="mobile-only-cards" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {(watch('accusedDetails') || []).map((acc, idx) => (
+                    <div key={idx} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '13px' }}>
+                          #{idx + 1} {language === 'kn' ? 'ಆರೋಪಿ' : 'Accused'}
+                        </span>
                         {!readOnly && (
-                        <td style={{ ...tdStyle, textAlign: 'center' }}>
                           <button type="button" onClick={() => {
                             const curr = [...(watch('accusedDetails') || [])];
                             curr.splice(idx, 1);
                             setValue('accusedDetails', curr);
-                          }} style={{ background: '#fef2f2', border: '1px solid #fecaca', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', width: '32px', height: '32px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
-                            onMouseEnter={e => { e.currentTarget.style.background='#fee2e2'; e.currentTarget.style.borderColor='#fca5a5'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background='#fef2f2'; e.currentTarget.style.borderColor='#fecaca'; }}
-                          >
-                            <Trash2 size={14} />
+                          }} style={{ background: '#fee2e2', border: '1px solid #fca5a5', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Trash2 size={12} />
+                            <span>Delete</span>
                           </button>
-                        </td>
                         )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
+                        <div>
+                          <label className="ksp-field-label">Name</label>
+                          <input type="text" value={acc.name || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('accusedDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Full name" />
+                        </div>
+                        <div>
+                          <label className="ksp-field-label">Father/Husband Name</label>
+                          <input type="text" value={acc.fatherName || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], fatherName: e.target.value}; setValue('accusedDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Father/Husband" />
+                        </div>
+                        <div>
+                          <label className="ksp-field-label">Address</label>
+                          <input type="text" value={acc.address || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('accusedDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Address" />
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
+                          <div>
+                            <label className="ksp-field-label">Sex</label>
+                            <input type="text" value={acc.sex || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('accusedDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="M/F" />
+                          </div>
+                          <div>
+                            <label className="ksp-field-label">Age</label>
+                            <input type="text" value={acc.age || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('accusedDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Age" />
+                          </div>
+                          <div>
+                            <label className="ksp-field-label">Type</label>
+                            <input type="text" value={acc.type || 'Accused'} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], type: e.target.value}; setValue('accusedDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="ksp-field-label">Occupation</label>
+                          <input type="text" value={acc.occupation || ''} onChange={e => { const arr = [...(watch('accusedDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('accusedDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Occupation" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : (
               <div style={{ padding: '1.5rem', border: '1px dashed #cbd5e1', borderRadius: '8px', textAlign: 'center' }}>
                 <p style={{ color: '#94a3b8', fontSize: '13px', margin: 0 }}>
@@ -896,49 +954,103 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
             </div>
 
             {(watch('victimDetails') || []).length > 0 ? (
-              <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                  <thead>
-                    <tr style={{ background: 'linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%)' }}>
-                      <th style={{ ...thStyle, width: '50px', textAlign: 'center' }}>#</th>
-                      <th style={{ ...thStyle, minWidth: '150px' }}>Name</th>
-                      <th style={{ ...thStyle, minWidth: '180px' }}>Address</th>
-                      <th style={{ ...thStyle, width: '100px' }}>Injury Type</th>
-                      <th style={{ ...thStyle, width: '70px' }}>Sex</th>
-                      <th style={{ ...thStyle, width: '60px' }}>Age</th>
-                      <th style={{ ...thStyle, minWidth: '110px' }}>Occupation</th>
-                      <th style={{ ...thStyle, width: '44px', textAlign: 'center' }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(watch('victimDetails') || []).map((vic, idx) => (
-                      <tr key={idx} style={{ background: idx % 2 === 0 ? '#ffffff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}>
-                        <td style={{ ...tdStyle, textAlign: 'center', fontWeight: '700', color: '#64748b', fontSize: '13px' }}>{idx + 1}</td>
-                        <td style={tdStyle}><input type="text" value={vic.name || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Full name" /></td>
-                        <td style={tdStyle}><input type="text" value={vic.address || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Address" /></td>
-                        <td style={tdStyle}><input type="text" value={vic.injuryType || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], injuryType: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Type" /></td>
-                        <td style={tdStyle}><input type="text" value={vic.sex || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="M/F" /></td>
-                        <td style={tdStyle}><input type="text" value={vic.age || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Age" /></td>
-                        <td style={tdStyle}><input type="text" value={vic.occupation || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Occupation" /></td>
+              <>
+                {/* Desktop Table View */}
+                <div className="desktop-only-table" style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: 'linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%)' }}>
+                        <th style={{ ...thStyle, width: '50px', textAlign: 'center' }}>#</th>
+                        <th style={{ ...thStyle, minWidth: '150px' }}>Name</th>
+                        <th style={{ ...thStyle, minWidth: '180px' }}>Address</th>
+                        <th style={{ ...thStyle, width: '100px' }}>Injury Type</th>
+                        <th style={{ ...thStyle, width: '70px' }}>Sex</th>
+                        <th style={{ ...thStyle, width: '60px' }}>Age</th>
+                        <th style={{ ...thStyle, minWidth: '110px' }}>Occupation</th>
+                        <th style={{ ...thStyle, width: '44px', textAlign: 'center' }}></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(watch('victimDetails') || []).map((vic, idx) => (
+                        <tr key={idx} style={{ background: idx % 2 === 0 ? '#ffffff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}>
+                          <td style={{ ...tdStyle, textAlign: 'center', fontWeight: '700', color: '#64748b', fontSize: '13px' }}>{idx + 1}</td>
+                          <td style={tdStyle}><input type="text" value={vic.name || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Full name" /></td>
+                          <td style={tdStyle}><input type="text" value={vic.address || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Address" /></td>
+                          <td style={tdStyle}><input type="text" value={vic.injuryType || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], injuryType: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Type" /></td>
+                          <td style={tdStyle}><input type="text" value={vic.sex || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="M/F" /></td>
+                          <td style={tdStyle}><input type="text" value={vic.age || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Age" /></td>
+                          <td style={tdStyle}><input type="text" value={vic.occupation || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('victimDetails', arr); }} onFocus={e => { e.target.style.borderColor='#3b82f6'; e.target.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)'; }} onBlur={e => { e.target.style.borderColor='#e2e8f0'; e.target.style.boxShadow='none'; }} style={cellInputStyle} placeholder="Occupation" /></td>
+                          {!readOnly && (
+                          <td style={{ ...tdStyle, textAlign: 'center' }}>
+                            <button type="button" onClick={() => {
+                              const curr = [...(watch('victimDetails') || [])];
+                              curr.splice(idx, 1);
+                              setValue('victimDetails', curr);
+                            }} style={{ background: '#fef2f2', border: '1px solid #fecaca', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', width: '32px', height: '32px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                              onMouseEnter={e => { e.currentTarget.style.background='#fee2e2'; e.currentTarget.style.borderColor='#fca5a5'; }}
+                              onMouseLeave={e => { e.currentTarget.style.background='#fef2f2'; e.currentTarget.style.borderColor='#fecaca'; }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Cards View */}
+                <div className="mobile-only-cards" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {(watch('victimDetails') || []).map((vic, idx) => (
+                    <div key={idx} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '13px' }}>
+                          #{idx + 1} {language === 'kn' ? 'ಗಾಯಾಳು / ಸಂತ್ರಸ್ತ' : 'Victim'}
+                        </span>
                         {!readOnly && (
-                        <td style={{ ...tdStyle, textAlign: 'center' }}>
                           <button type="button" onClick={() => {
                             const curr = [...(watch('victimDetails') || [])];
                             curr.splice(idx, 1);
                             setValue('victimDetails', curr);
-                          }} style={{ background: '#fef2f2', border: '1px solid #fecaca', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', width: '32px', height: '32px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
-                            onMouseEnter={e => { e.currentTarget.style.background='#fee2e2'; e.currentTarget.style.borderColor='#fca5a5'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background='#fef2f2'; e.currentTarget.style.borderColor='#fecaca'; }}
-                          >
-                            <Trash2 size={14} />
+                          }} style={{ background: '#fee2e2', border: '1px solid #fca5a5', cursor: 'pointer', color: '#dc2626', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Trash2 size={12} />
+                            <span>Delete</span>
                           </button>
-                        </td>
                         )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
+                        <div>
+                          <label className="ksp-field-label">Name</label>
+                          <input type="text" value={vic.name || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], name: e.target.value}; setValue('victimDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Full name" />
+                        </div>
+                        <div>
+                          <label className="ksp-field-label">Address</label>
+                          <input type="text" value={vic.address || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], address: e.target.value}; setValue('victimDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Address" />
+                        </div>
+                        <div>
+                          <label className="ksp-field-label">Injury Type</label>
+                          <input type="text" value={vic.injuryType || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], injuryType: e.target.value}; setValue('victimDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Type of injury" />
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                          <div>
+                            <label className="ksp-field-label">Sex</label>
+                            <input type="text" value={vic.sex || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], sex: e.target.value}; setValue('victimDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="M/F" />
+                          </div>
+                          <div>
+                            <label className="ksp-field-label">Age</label>
+                            <input type="text" value={vic.age || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], age: e.target.value}; setValue('victimDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Age" />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="ksp-field-label">Occupation</label>
+                          <input type="text" value={vic.occupation || ''} onChange={e => { const arr = [...(watch('victimDetails'))]; arr[idx] = {...arr[idx], occupation: e.target.value}; setValue('victimDetails', arr); }} style={{ ...cellInputStyle, width: '100%' }} placeholder="Occupation" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : (
               <div style={{ padding: '1.5rem', border: '1px dashed #cbd5e1', borderRadius: '8px', textAlign: 'center' }}>
                 <p style={{ color: '#94a3b8', fontSize: '13px', margin: 0 }}>

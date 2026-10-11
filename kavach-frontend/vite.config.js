@@ -5,4 +5,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   envDir: '../', // Load the root .env file from the parent directory
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+  },
 })

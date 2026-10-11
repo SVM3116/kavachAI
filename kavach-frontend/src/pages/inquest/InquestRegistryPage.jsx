@@ -45,6 +45,7 @@ import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { resolveAuthenticatedMediaUrl, formatAudioDisplayName, openAuthenticatedPdf } from '../../utils/audioUtils';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
+import { ResponsiveDataTable } from '../../components/common/ResponsiveDataTable';
 
 // ─── Seniority / Authorization Helper (Matches Panchanama & Complaint Registries) ─
 const isSenior = (user) => {
@@ -198,12 +199,13 @@ const SystemSectionCard = ({ icon, title, children, style = {} }) => (
 );
 
 /** Structured Field Grid */
-const FieldGrid = ({ cols = 2, children }) => (
+const FieldGrid = ({ cols = 2, children, mobileCols = 1, style = {} }) => (
   <div
+    className="ksp-field-grid"
     style={{
-      display: 'grid',
-      gridTemplateColumns: `repeat(${cols}, 1fr)`,
-      gap: '14px 24px'
+      '--grid-cols': cols,
+      '--grid-cols-mobile': mobileCols,
+      ...style
     }}
   >
     {children}
@@ -211,16 +213,11 @@ const FieldGrid = ({ cols = 2, children }) => (
 );
 
 /** Read-only Field */
-const Field = ({ label, value, fullWidth = false, badge = null }) => (
-  <div style={{ ...(fullWidth ? { gridColumn: '1 / -1' } : {}) }}>
+const Field = ({ label, value, fullWidth = false, badge = null, isMono = false }) => (
+  <div className={`ksp-field-item ${fullWidth ? 'full-width' : ''}`}>
     <div
+      className="ksp-field-label"
       style={{
-        fontSize: '10.5px',
-        fontWeight: '700',
-        color: '#64748b',
-        textTransform: 'uppercase',
-        letterSpacing: '0.06em',
-        marginBottom: '3px',
         display: 'flex',
         alignItems: 'center',
         gap: '6px'
@@ -230,78 +227,17 @@ const Field = ({ label, value, fullWidth = false, badge = null }) => (
       {badge}
     </div>
     <div
-      style={{
-        fontSize: '13.5px',
-        fontWeight: '500',
-        color: 'var(--color-navy)',
-        wordBreak: 'break-word',
-        lineHeight: '1.5',
-        whiteSpace: 'pre-wrap'
-      }}
+      className={`ksp-field-value ${isMono ? 'ksp-field-value-mono' : ''}`}
     >
       {value || '—'}
     </div>
   </div>
 );
 
-/** Government Bordered Data Table */
-const DataTable = ({ headers, rows, emptyText }) => {
-  if (!rows || rows.length === 0) {
-    return (
-      <p style={{ fontSize: '13px', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>
-        {emptyText || 'No data available'}
-      </p>
-    );
-  }
-  return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-        <thead>
-          <tr>
-            {headers.map((h, i) => (
-              <th
-                key={i}
-                style={{
-                  padding: '8px 12px',
-                  background: '#f1f5f9',
-                  border: '1px solid #d1d5db',
-                  fontWeight: '700',
-                  fontSize: '10.5px',
-                  color: 'var(--color-navy)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  textAlign: 'left'
-                }}
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, ri) => (
-            <tr key={ri}>
-              {row.map((cell, ci) => (
-                <td
-                  key={ci}
-                  style={{
-                    padding: '8px 12px',
-                    border: '1px solid #e2e8f0',
-                    fontSize: '12.5px',
-                    color: '#1e293b',
-                    background: ri % 2 === 0 ? '#ffffff' : '#f8fafc'
-                  }}
-                >
-                  {cell || '—'}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
+/** Government Bordered Data Table with Mobile Card View */
+const DataTable = ({ headers, rows, emptyText }) => (
+  <ResponsiveDataTable headers={headers} rows={rows} emptyText={emptyText} />
+);
 
 // ─── Main Inquest Registry Component ───────────────────────────────────────────
 export const InquestRegistryPage = () => {
@@ -1962,58 +1898,181 @@ export const InquestRegistryPage = () => {
                   </div>
                 </div>
 
-                {/* Case Accordion Body Table */}
+                {/* Case Accordion Body: Dual-Mode Desktop Table + Mobile Cards */}
                 {!isCollapsed && (
-                  <div style={{ overflowX: 'auto' }}>
-                    <table className="panchanama-table" style={{ margin: 0 }}>
-                      <thead>
-                        <tr>
-                          <th>{isKn ? 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ' : 'Inquest Ref No'}</th>
-                          <th>{isKn ? 'ಮೃತ ವ್ಯಕ್ತಿಯ ವಿವರ' : 'Deceased Profile'}</th>
-                          <th>{isKn ? 'ಪರಿಶೀಲನಾ ದಿನಾಂಕ & ಸಮಯ' : 'Inspection Date & Time'}</th>
-                          <th>{isKn ? 'ತನಿಖಾಧಿಕಾರಿ' : 'Investigating Officer'}</th>
-                          <th>{isKn ? 'ಸ್ಥಿತಿ' : 'Status'}</th>
-                          <th style={{ textAlign: 'right' }}>{isKn ? 'ಕ್ರಮಗಳು' : 'Actions'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {grp.items.map(rec => (
-                          <tr key={rec.id}>
-                            <td>
-                              <span style={{ fontWeight: '800', color: 'var(--color-navy)' }}>
+                  <>
+                    {/* Desktop View (>= 769px) */}
+                    <div className="desktop-only-table" style={{ overflowX: 'auto' }}>
+                      <table className="panchanama-table" style={{ margin: 0 }}>
+                        <thead>
+                          <tr>
+                            <th>{isKn ? 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ' : 'Inquest Ref No'}</th>
+                            <th>{isKn ? 'ಮೃತ ವ್ಯಕ್ತಿಯ ವಿವರ' : 'Deceased Profile'}</th>
+                            <th>{isKn ? 'ಪರಿಶೀಲನಾ ದಿನಾಂಕ & ಸಮಯ' : 'Inspection Date & Time'}</th>
+                            <th>{isKn ? 'ತನಿಖಾಧಿಕಾರಿ' : 'Investigating Officer'}</th>
+                            <th>{isKn ? 'ಸ್ಥಿತಿ' : 'Status'}</th>
+                            <th style={{ textAlign: 'right' }}>{isKn ? 'ಕ್ರಮಗಳು' : 'Actions'}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {grp.items.map(rec => (
+                            <tr key={rec.id}>
+                              <td>
+                                <span style={{ fontWeight: '800', color: 'var(--color-navy)' }}>
+                                  {rec.inquest_ref_no || `INQ/${rec.crime_number || 'Draft'}/01`}
+                                </span>
+                              </td>
+                              <td>
+                                <div style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>
+                                  {rec.deceased_name || (isKn ? 'ಅಜ್ಞಾತ' : 'Unknown')}
+                                </div>
+                                <div style={{ fontSize: '11px', color: '#64748b' }}>
+                                  {rec.deceased_age && `${rec.deceased_age} ${isKn ? 'ವರ್ಷ' : 'Yrs'} `}
+                                  {rec.deceased_gender && `• ${rec.deceased_gender}`}
+                                </div>
+                              </td>
+                              <td>
+                                <div>{rec.inspection_date ? safeDate(rec.inspection_date) : safeDate(rec.created_at)}</div>
+                                <div style={{ fontSize: '11px', color: '#64748b' }}>{rec.start_time || '—'}</div>
+                              </td>
+                              <td>
+                                <div>{rec.io_name || '—'}</div>
+                                <div style={{ fontSize: '11px', color: '#64748b' }}>{rec.io_designation || 'PSI'}</div>
+                              </td>
+                              <td>
+                                <span
+                                  style={{
+                                    background: rec.status === 'finalized' ? '#ecfdf5' : '#fffbeb',
+                                    color: rec.status === 'finalized' ? '#059669' : '#d97706',
+                                    border: `1px solid ${rec.status === 'finalized' ? '#a7f3d0' : '#fde68a'}`,
+                                    padding: '2px 8px',
+                                    borderRadius: '10px',
+                                    fontSize: '11px',
+                                    fontWeight: '700',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px'
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      width: '5px',
+                                      height: '5px',
+                                      borderRadius: '50%',
+                                      background: rec.status === 'finalized' ? '#10b981' : '#f59e0b'
+                                    }}
+                                  />
+                                  {rec.status === 'finalized'
+                                    ? (isKn ? 'ಅಂತಿಮ' : 'Finalized')
+                                    : (isKn ? 'ಕರಡು' : 'Draft')}
+                                </span>
+                              </td>
+                              <td style={{ textAlign: 'right' }}>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                  {/* View Action Button */}
+                                  <button
+                                    type="button"
+                                    onClick={() => navigate(`/inquest-registry/${encodeURIComponent(rec.id)}`)}
+                                    className="btn btn-outline"
+                                    style={{
+                                      padding: '4px 8px',
+                                      minHeight: '28px',
+                                      fontSize: '11.5px',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px'
+                                    }}
+                                    title="View full statutory inquest dossier"
+                                  >
+                                    <Eye size={12} />
+                                    <span>{isKn ? 'ವೀಕ್ಷಿಸಿ' : 'View'}</span>
+                                  </button>
+
+                                  {/* Print Form 145 PDF Button */}
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePrintPdf(rec.id)}
+                                    className="ksp-table-btn-pdf"
+                                    title="Print Form 145 PDF"
+                                  >
+                                    <Printer size={12} />
+                                    <span>PDF</span>
+                                  </button>
+
+                                  {/* Resume Draft Button */}
+                                  {rec.status !== 'finalized' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleResumeDraft(rec)}
+                                      style={{
+                                        padding: '4px 8px',
+                                        minHeight: '28px',
+                                        fontSize: '11.5px',
+                                        borderRadius: '6px',
+                                        border: '1px solid var(--color-saffron)',
+                                        background: 'var(--color-saffron)',
+                                        color: '#ffffff',
+                                        cursor: 'pointer',
+                                        fontWeight: '700'
+                                      }}
+                                      title="Resume draft"
+                                    >
+                                      {isKn ? 'ಮುಂದುವರಿಸಿ' : 'Resume'}
+                                    </button>
+                                  )}
+
+                                  {/* Delete Draft Button */}
+                                  {(rec.status !== 'finalized' || isSenior(user)) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteClick(rec)}
+                                      style={{
+                                        padding: '4px 6px',
+                                        minHeight: '28px',
+                                        background: '#fee2e2',
+                                        border: '1px solid #fca5a5',
+                                        color: '#dc2626',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer'
+                                      }}
+                                      title="Delete draft"
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Mobile View (<= 768px): Structured Record Cards — NO HORIZONTAL SCROLL */}
+                    <div className="mobile-only-cards" style={{ padding: '10px 8px', background: '#f8fafc' }}>
+                      {grp.items.map((rec, itemIdx) => {
+                        const isFin = rec.status === 'finalized';
+
+                        return (
+                          <div key={rec.id || itemIdx} className="ksp-dossier-mobile-record-card">
+                            {/* Card Top: Ref No + Status Badge */}
+                            <div className="ksp-dossier-mobile-card-top">
+                              <span className="ksp-dossier-mobile-ref">
                                 {rec.inquest_ref_no || `INQ/${rec.crime_number || 'Draft'}/01`}
                               </span>
-                            </td>
-                            <td>
-                              <div style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>
-                                {rec.deceased_name || (isKn ? 'ಅಜ್ಞಾತ' : 'Unknown')}
-                              </div>
-                              <div style={{ fontSize: '11px', color: '#64748b' }}>
-                                {rec.deceased_age && `${rec.deceased_age} ${isKn ? 'ವರ್ಷ' : 'Yrs'} `}
-                                {rec.deceased_gender && `• ${rec.deceased_gender}`}
-                              </div>
-                            </td>
-                            <td>
-                              <div>{rec.inspection_date ? safeDate(rec.inspection_date) : safeDate(rec.created_at)}</div>
-                              <div style={{ fontSize: '11px', color: '#64748b' }}>{rec.start_time || '—'}</div>
-                            </td>
-                            <td>
-                              <div>{rec.io_name || '—'}</div>
-                              <div style={{ fontSize: '11px', color: '#64748b' }}>{rec.io_designation || 'PSI'}</div>
-                            </td>
-                            <td>
                               <span
                                 style={{
-                                  background: rec.status === 'finalized' ? '#ecfdf5' : '#fffbeb',
-                                  color: rec.status === 'finalized' ? '#059669' : '#d97706',
-                                  border: `1px solid ${rec.status === 'finalized' ? '#a7f3d0' : '#fde68a'}`,
+                                  background: isFin ? '#ecfdf5' : '#fffbeb',
+                                  color: isFin ? '#059669' : '#d97706',
+                                  border: `1px solid ${isFin ? '#a7f3d0' : '#fde68a'}`,
                                   padding: '2px 8px',
                                   borderRadius: '10px',
                                   fontSize: '11px',
                                   fontWeight: '700',
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '4px'
+                                  gap: '4px',
+                                  flexShrink: 0
                                 }}
                               >
                                 <span
@@ -2021,94 +2080,117 @@ export const InquestRegistryPage = () => {
                                     width: '5px',
                                     height: '5px',
                                     borderRadius: '50%',
-                                    background: rec.status === 'finalized' ? '#10b981' : '#f59e0b'
+                                    background: isFin ? '#10b981' : '#f59e0b'
                                   }}
                                 />
-                                {rec.status === 'finalized'
-                                  ? (isKn ? 'ಅಂತಿಮ' : 'Finalized')
-                                  : (isKn ? 'ಕರಡು' : 'Draft')}
+                                {isFin
+                                  ? (isKn ? 'ಅಂತಿಮಗೊಂಡಿದೆ' : 'Finalized')
+                                  : (isKn ? 'ಕರಡು ಹಂತ' : 'Draft')}
                               </span>
-                            </td>
-                            <td style={{ textAlign: 'right' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                                {/* View Action Button */}
+                            </div>
+
+                            {/* Deceased Profile */}
+                            <div style={{ background: '#f1f5f9', padding: '8px 10px', borderRadius: '6px' }}>
+                              <span className="ksp-field-label">{isKn ? 'ಮೃತ ವ್ಯಕ್ತಿಯ ವಿವರ' : 'Deceased Profile'}</span>
+                              <div style={{ fontWeight: '700', color: 'var(--color-navy)', fontSize: '13px' }}>
+                                {rec.deceased_name || (isKn ? 'ಅಜ್ಞಾತ ಮೃತ ವ್ಯಕ್ತಿ' : 'Unknown Deceased')}
+                              </div>
+                              <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                                {rec.deceased_age ? `${rec.deceased_age} ${isKn ? 'ವರ್ಷ' : 'Yrs'} ` : ''}
+                                {rec.deceased_gender ? `• ${rec.deceased_gender}` : ''}
+                              </div>
+                            </div>
+
+                            {/* Meta Grid: Date/Time & IO */}
+                            <div className="ksp-dossier-mobile-meta-grid">
+                              <div className="ksp-dossier-mobile-meta-item">
+                                <span className="ksp-field-label">{isKn ? 'ಪರಿಶೀಲನಾ ದಿನಾಂಕ & ಸಮಯ' : 'Inspection Date & Time'}</span>
+                                <div style={{ fontSize: '12.5px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                                  {rec.inspection_date ? safeDate(rec.inspection_date) : safeDate(rec.created_at)}
+                                  {rec.start_time && <span style={{ color: '#64748b' }}> • {rec.start_time}</span>}
+                                </div>
+                              </div>
+
+                              <div className="ksp-dossier-mobile-meta-item">
+                                <span className="ksp-field-label">{isKn ? 'ತನಿಖಾಧಿಕಾರಿ' : 'Investigating Officer'}</span>
+                                <div style={{ fontSize: '12.5px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                                  {rec.io_name || '—'} {rec.io_designation ? `(${rec.io_designation})` : ''}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Actions Group */}
+                            <div className="ksp-dossier-mobile-actions">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/inquest-registry/${encodeURIComponent(rec.id)}`)}
+                                className="btn btn-outline"
+                                style={{ height: '34px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              >
+                                <Eye size={13} />
+                                <span>{isKn ? 'ವೀಕ್ಷಿಸಿ' : 'View'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handlePrintPdf(rec.id)}
+                                className="ksp-table-btn-pdf"
+                                style={{ height: '34px', fontSize: '12px' }}
+                              >
+                                <Printer size={13} />
+                                <span>{isKn ? 'ಪಿಡಿಎಫ್' : 'Print PDF'}</span>
+                              </button>
+
+                              {!isFin && (
                                 <button
                                   type="button"
-                                  onClick={() => navigate(`/inquest-registry/${encodeURIComponent(rec.id)}`)}
-                                  className="btn btn-outline"
+                                  onClick={() => handleResumeDraft(rec)}
                                   style={{
-                                    padding: '4px 8px',
-                                    minHeight: '28px',
-                                    fontSize: '11.5px',
+                                    height: '34px',
+                                    fontSize: '12px',
+                                    borderRadius: '6px',
+                                    border: '1px solid var(--color-saffron)',
+                                    background: 'var(--color-saffron)',
+                                    color: '#ffffff',
+                                    cursor: 'pointer',
+                                    fontWeight: '700',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '4px'
                                   }}
-                                  title="View full statutory inquest dossier"
                                 >
-                                  <Eye size={12} />
-                                  <span>{isKn ? 'ವೀಕ್ಷಿಸಿ' : 'View'}</span>
+                                  <Play size={13} />
+                                  <span>{isKn ? 'ಮುಂದುವರಿಸಿ' : 'Resume'}</span>
                                 </button>
+                              )}
 
-                                {/* Print Form 145 PDF Button */}
+                              {(!isFin || isSenior(user)) && (
                                 <button
                                   type="button"
-                                  onClick={() => handlePrintPdf(rec.id)}
-                                  className="ksp-table-btn-pdf"
-                                  title="Print Form 145 PDF"
+                                  onClick={() => handleDeleteClick(rec)}
+                                  style={{
+                                    height: '34px',
+                                    fontSize: '12px',
+                                    background: '#fee2e2',
+                                    border: '1px solid #fca5a5',
+                                    color: '#dc2626',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px'
+                                  }}
                                 >
-                                  <Printer size={12} />
-                                  <span>PDF</span>
+                                  <Trash2 size={13} />
+                                  <span>{isKn ? 'ಅಳಿಸಿ' : 'Delete'}</span>
                                 </button>
-
-                                {/* Resume Draft Button */}
-                                {rec.status !== 'finalized' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleResumeDraft(rec)}
-                                    style={{
-                                      padding: '4px 8px',
-                                      minHeight: '28px',
-                                      fontSize: '11.5px',
-                                      borderRadius: '6px',
-                                      border: '1px solid var(--color-saffron)',
-                                      background: 'var(--color-saffron)',
-                                      color: '#ffffff',
-                                      cursor: 'pointer',
-                                      fontWeight: '700'
-                                    }}
-                                    title="Resume draft"
-                                  >
-                                    {isKn ? 'ಮುಂದುವರಿಸಿ' : 'Resume'}
-                                  </button>
-                                )}
-
-                                {/* Delete Draft Button */}
-                                {(rec.status !== 'finalized' || isSenior(user)) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteClick(rec)}
-                                    style={{
-                                      padding: '4px 6px',
-                                      minHeight: '28px',
-                                      background: '#fee2e2',
-                                      border: '1px solid #fca5a5',
-                                      color: '#dc2626',
-                                      borderRadius: '6px',
-                                      cursor: 'pointer'
-                                    }}
-                                    title="Delete draft"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
             );

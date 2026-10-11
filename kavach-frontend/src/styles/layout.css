@@ -1386,5 +1386,419 @@
   }
 }
 
+/* ══════════════════════════════════════════════════════════════════════════════
+   KAVACH AI — RESPONSIVE DESIGN SYSTEM OVERHAUL
+   Mobile-first, information-dense government UI utilities
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Responsive Field Grid System ───────────────────────────────────────── */
+.ksp-field-grid {
+  display: grid !important;
+  grid-template-columns: repeat(var(--grid-cols, 2), minmax(0, 1fr)) !important;
+  gap: var(--grid-gap, 14px 22px) !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Laptops & Standard Desktops (1024px - 1280px) */
+@media (max-width: 1200px) {
+  .ksp-field-grid {
+    grid-template-columns: repeat(min(var(--grid-cols, 2), 4), minmax(0, 1fr)) !important;
+  }
+}
+
+/* Tablets (769px - 1024px) */
+@media (max-width: 1024px) {
+  .ksp-field-grid {
+    grid-template-columns: repeat(min(var(--grid-cols, 2), 3), minmax(0, 1fr)) !important;
+    gap: 12px 18px !important;
+  }
+}
+
+/* Compact Tablets & Large Mobile (541px - 768px) */
+@media (max-width: 768px) {
+  .ksp-field-grid {
+    grid-template-columns: repeat(min(var(--grid-cols, 2), 2), minmax(0, 1fr)) !important;
+    gap: 12px 16px !important;
+  }
+}
+
+/* Standard Mobile & Compact Mobile (<= 540px) */
+@media (max-width: 540px) {
+  .ksp-field-grid {
+    grid-template-columns: repeat(var(--grid-cols-mobile, 1), minmax(0, 1fr)) !important;
+    gap: 10px 14px !important;
+  }
+}
+
+/* Very Narrow Mobile (<= 360px) */
+@media (max-width: 360px) {
+  .ksp-field-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px 0 !important;
+  }
+}
+
+/* ── 2. Read-Only Field & Label Typography (Prevent Squeezing & Breaking) ───── */
+.ksp-field-item {
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.ksp-field-item.full-width {
+  grid-column: 1 / -1 !important;
+}
+
+.ksp-field-label {
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  color: #64748b !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  margin-bottom: 3px !important;
+  line-height: 1.35 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  hyphens: none !important;
+}
+
+.ksp-field-value {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: var(--color-navy, #0D2137) !important;
+  line-height: 1.5 !important;
+  white-space: pre-wrap !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+.ksp-field-value-mono {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace !important;
+  letter-spacing: 0.02em !important;
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+}
+
+/* ── 3. Dual-Mode Responsive Data Table Component ───────────────────────────── */
+.ksp-responsive-table-wrapper {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Desktop View (>= 769px) */
+@media (min-width: 769px) {
+  .ksp-table-desktop-view {
+    display: block !important;
+  }
+  .ksp-table-mobile-cards {
+    display: none !important;
+  }
+}
+
+/* Mobile View (<= 768px) */
+@media (max-width: 768px) {
+  .ksp-table-desktop-view {
+    display: none !important;
+  }
+  .ksp-table-mobile-cards {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* Structured Mobile Record Card */
+.ksp-data-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-left: 3.5px solid var(--color-navy, #0D2137) !important;
+  border-radius: 8px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+}
+
+.ksp-data-card-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding-bottom: 6px !important;
+  border-bottom: 1px dashed #e2e8f0 !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.ksp-data-card-seq {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: #475569 !important;
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 4px !important;
+  padding: 1px 6px !important;
+  font-family: monospace !important;
+}
+
+.ksp-data-card-title {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: var(--color-navy, #0D2137) !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+.ksp-data-card-row {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  font-size: 12.5px !important;
+}
+
+@media (min-width: 440px) {
+  .ksp-data-card-row {
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  .ksp-data-card-row .ksp-card-label {
+    flex: 0 0 38% !important;
+    max-width: 38% !important;
+  }
+  .ksp-data-card-row .ksp-card-val {
+    flex: 1 !important;
+    text-align: right !important;
+  }
+}
+
+.ksp-card-label {
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  color: #64748b !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+.ksp-card-val {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  line-height: 1.4 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+.ksp-data-card-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 6px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid #f1f5f9 !important;
+  flex-wrap: wrap !important;
+}
+
+.ksp-data-card-actions button,
+.ksp-data-card-actions a {
+  flex: 1 1 auto !important;
+  justify-content: center !important;
+  min-height: 32px !important;
+  text-align: center !important;
+}
+
+/* ── 4. Responsive Evidence & Supporting Attachments List ───────────────────── */
+.ksp-evidence-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  background-color: #f8fafc !important;
+  border: 1px solid var(--color-border) !important;
+  padding: 0.75rem 1rem !important;
+  border-radius: 8px !important;
+  gap: 12px !important;
+  box-sizing: border-box !important;
+  transition: all 0.15s ease !important;
+}
+
+@media (max-width: 640px) {
+  .ksp-evidence-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 0.75rem !important;
+    gap: 10px !important;
+  }
+  .ksp-evidence-card-info {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+  }
+  .ksp-evidence-card-actions {
+    width: 100% !important;
+  }
+  .ksp-evidence-card-actions a,
+  .ksp-evidence-card-actions button {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+}
+
+.ksp-evidence-card-info {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.75rem !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+.ksp-evidence-filename {
+  font-weight: 600 !important;
+  color: var(--color-navy, #0D2137) !important;
+  font-size: 13px !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  min-width: 0 !important;
+}
+
+.ksp-evidence-filesize {
+  color: #64748b !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+}
+
+/* ── 5. Responsive FIR Section Cards ────────────────────────────────────────── */
+.ksp-fir-section-header {
+  background: var(--color-navy, #0D2137) !important;
+  color: #ffffff !important;
+  padding: 10px 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  border-top-left-radius: 10px !important;
+  border-top-right-radius: 10px !important;
+  box-sizing: border-box !important;
+}
+
+.ksp-fir-section-badge {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-radius: 6px !important;
+  padding: 3px 9px !important;
+  font-weight: 800 !important;
+  font-size: 13px !important;
+  color: #ffffff !important;
+  min-width: 26px !important;
+  text-align: center !important;
+  flex-shrink: 0 !important;
+}
+
+.ksp-fir-section-title-wrap {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  line-height: 1.3 !important;
+}
+
+@media (min-width: 600px) {
+  .ksp-fir-section-title-wrap {
+    flex-direction: row !important;
+    align-items: baseline !important;
+    gap: 8px !important;
+  }
+}
+
+/* ── 6. Mobile Dossier Record Card (For Panchanama, Inquest, Witness Registries) ─ */
+.ksp-dossier-mobile-record-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-left: 4px solid var(--color-navy, #0D2137) !important;
+  border-radius: 8px !important;
+  padding: 14px !important;
+  margin-bottom: 10px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+.ksp-dossier-mobile-record-card:hover {
+  border-color: var(--color-navy, #0D2137) !important;
+  box-shadow: 0 2px 8px rgba(13, 33, 55, 0.08) !important;
+}
+
+.ksp-dossier-mobile-card-top {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding-bottom: 8px !important;
+  border-bottom: 1px dashed #e2e8f0 !important;
+}
+
+.ksp-dossier-mobile-ref {
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  color: var(--color-navy, #0D2137) !important;
+  font-family: 'SFMono-Regular', Consolas, monospace !important;
+  letter-spacing: 0.02em !important;
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+}
+
+.ksp-dossier-mobile-meta-grid {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 8px !important;
+  font-size: 12.5px !important;
+}
+
+@media (min-width: 440px) {
+  .ksp-dossier-mobile-meta-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+.ksp-dossier-mobile-meta-item {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.ksp-dossier-mobile-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid #f1f5f9 !important;
+  flex-wrap: wrap !important;
+}
+
+.ksp-dossier-mobile-actions button,
+.ksp-dossier-mobile-actions a {
+  flex: 1 1 calc(50% - 4px) !important;
+  min-height: 32px !important;
+  justify-content: center !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 360px) {
+  .ksp-dossier-mobile-actions button,
+  .ksp-dossier-mobile-actions a {
+    flex: 1 1 100% !important;
+  }
+}
+
+
 
 

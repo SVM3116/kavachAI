@@ -17,6 +17,7 @@ import { PoliceModal } from '../../components/common/PoliceModal';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { fmtIST, fmtISTDate } from '../../utils/istTime';
 import { resolveAuthenticatedMediaUrl, openAuthenticatedPdf } from '../../utils/audioUtils';
+import { ResponsiveDataTable } from '../../components/common/ResponsiveDataTable';
 
 // ─── Statutory Panchanama Types Configuration (BNSS / BSA Canonical) ──────────
 const PANCHANAMA_TYPE_CONFIG = {
@@ -221,58 +222,31 @@ const SystemSectionCard = ({ icon, title, children, style = {} }) => (
 );
 
 /** Structured Field Grid */
-const FieldGrid = ({ cols = 2, children }) => (
-  <div style={{
-    display: 'grid',
-    gridTemplateColumns: `repeat(${cols}, 1fr)`,
-    gap: '14px 24px'
-  }}>{children}</div>
-);
-
-/** Read-only Field */
-const Field = ({ label, value, fullWidth = false }) => (
-  <div style={{ ...(fullWidth ? { gridColumn: '1 / -1' } : {}) }}>
-    <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '3px' }}>{label}</div>
-    <div style={{ fontSize: '13.5px', fontWeight: '500', color: 'var(--color-navy)', wordBreak: 'break-word', lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>{value || '-'}</div>
+const FieldGrid = ({ cols = 2, children, mobileCols = 1, style = {} }) => (
+  <div
+    className="ksp-field-grid"
+    style={{
+      '--grid-cols': cols,
+      '--grid-cols-mobile': mobileCols,
+      ...style
+    }}
+  >
+    {children}
   </div>
 );
 
-/** Government Bordered Data Table */
-const DataTable = ({ headers, rows, emptyText }) => {
-  if (!rows || rows.length === 0) {
-    return <p style={{ fontSize: '13px', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>{emptyText || 'No data available'}</p>;
-  }
-  return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-        <thead>
-          <tr>
-            {headers.map((h, i) => (
-              <th key={i} style={{
-                padding: '8px 12px', background: '#f1f5f9', border: '1px solid #d1d5db',
-                fontWeight: '700', fontSize: '10.5px', color: 'var(--color-navy)', textTransform: 'uppercase',
-                letterSpacing: '0.04em', textAlign: 'left'
-              }}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, ri) => (
-            <tr key={ri}>
-              {row.map((cell, ci) => (
-                <td key={ci} style={{
-                  padding: '8px 12px', border: '1px solid #e2e8f0',
-                  fontSize: '12.5px', color: '#1e293b',
-                  background: ri % 2 === 0 ? '#ffffff' : '#f8fafc'
-                }}>{cell || '-'}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
+/** Read-only Field */
+const Field = ({ label, value, fullWidth = false, isMono = false }) => (
+  <div className={`ksp-field-item ${fullWidth ? 'full-width' : ''}`}>
+    <div className="ksp-field-label">{label}</div>
+    <div className={`ksp-field-value ${isMono ? 'ksp-field-value-mono' : ''}`}>{value || '—'}</div>
+  </div>
+);
+
+/** Government Bordered Data Table with Mobile Card View */
+const DataTable = ({ headers, rows, emptyText }) => (
+  <ResponsiveDataTable headers={headers} rows={rows} emptyText={emptyText} />
+);
 
 // ─── Main Panchanama Registry Component ───────────────────────────────────────
 export const PanchanamaRegistryPage = () => {
@@ -1968,8 +1942,9 @@ export const PanchanamaRegistryPage = () => {
 
                 {/* Dossier Content: Child Panchanamas Ledger (Expanded) */}
                 {!isCollapsed && (
-                  <div style={{ overflowX: 'auto', background: '#ffffff', padding: '0' }}>
-                    <table className="panchanama-table" style={{ width: '100%', borderCollapse: 'collapse', minWidth: '760px' }}>
+                  <>
+                    <div className="desktop-only-table" style={{ overflowX: 'auto', background: '#ffffff', padding: '0' }}>
+                      <table className="panchanama-table" style={{ width: '100%', borderCollapse: 'collapse', minWidth: '760px' }}>
                       <thead>
                         <tr style={{ background: '#f8fafc', borderBottom: '2px solid #cbd5e1' }}>
                           <th style={{ backgroundColor: '#f8fafc', color: 'var(--color-navy)', padding: '9px 14px', textAlign: 'left', fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em', borderBottom: '2px solid #cbd5e1' }}>
@@ -2181,7 +2156,175 @@ export const PanchanamaRegistryPage = () => {
                       </tbody>
                     </table>
                   </div>
-                )}
+
+                  {/* Mobile View (<= 768px): Structured Record Cards — NO HORIZONTAL SCROLL */}
+                  <div className="mobile-only-cards" style={{ padding: '10px 8px', background: '#f8fafc' }}>
+                    {group.items.map((r, itemIdx) => {
+                      const cfg = PANCHANAMA_TYPE_CONFIG[r.panchanama_type] || PANCHANAMA_TYPE_CONFIG.spot_panchanama;
+                      const TypeIcon = cfg.icon || MapPin;
+                      const isDraft = r.status !== 'finalized';
+
+                      return (
+                        <div key={r.id || itemIdx} className="ksp-dossier-mobile-record-card">
+                          {/* Card Top: Seq + Ref No + Status Badge */}
+                          <div className="ksp-dossier-mobile-card-top">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                              <span style={{
+                                color: '#475569',
+                                fontSize: '11px',
+                                fontFamily: 'monospace',
+                                fontWeight: '800',
+                                background: '#f1f5f9',
+                                border: '1px solid #cbd5e1',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                flexShrink: 0
+                              }}>
+                                #{itemIdx + 1}
+                              </span>
+                              <span className="ksp-dossier-mobile-ref">
+                                {r.panchanama_ref_no || `PNCH-${r.crime_number}/${r.crime_year}`}
+                              </span>
+                            </div>
+                            <span style={{
+                              display: 'inline-block',
+                              fontSize: '10px',
+                              fontWeight: '700',
+                              padding: '2px 7px',
+                              borderRadius: '4px',
+                              background: isDraft ? '#fffbeb' : '#ecfdf5',
+                              color: isDraft ? '#b45309' : '#15803d',
+                              border: isDraft ? '1px solid #fde68a' : '1px solid #bbf7d0',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.04em',
+                              flexShrink: 0
+                            }}>
+                              {isDraft ? (language === 'kn' ? 'ಕರಡು ಹಂತ' : `Draft (Step ${r.draft_step || 1})`) : (language === 'kn' ? 'ಅಂತಿಮಗೊಂಡಿದೆ' : 'Official Finalized')}
+                            </span>
+                          </div>
+
+                          {/* Statutory Type & Section */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              background: cfg.bg,
+                              color: cfg.color,
+                              border: `1px solid ${cfg.border}`,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              fontSize: '11.5px',
+                              fontWeight: '700'
+                            }}>
+                              <TypeIcon size={12} />
+                              <span>{language === 'kn' ? cfg.labelKn : cfg.labelEn}</span>
+                            </span>
+                            <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
+                              {cfg.section}
+                            </span>
+                          </div>
+
+                          {/* Meta Grid: Date/Time, Witnesses, Officer */}
+                          <div className="ksp-dossier-mobile-meta-grid">
+                            <div className="ksp-dossier-mobile-meta-item">
+                              <span className="ksp-field-label">{language === 'kn' ? 'ಪರಿಶೀಲನಾ ದಿನಾಂಕ / ಸಮಯ' : 'Inspection Date & Time'}</span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                                <Calendar size={13} style={{ color: '#64748b', flexShrink: 0 }} />
+                                <span>{r.inspection_date || fmtISTDate(r.created_at)}</span>
+                                {(r.start_time || r.end_time) && (
+                                  <span style={{ color: '#64748b', fontSize: '11px', fontWeight: '500' }}>
+                                    • {r.start_time}{r.end_time ? `–${r.end_time}` : ''}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="ksp-dossier-mobile-meta-item">
+                              <span className="ksp-field-label">{language === 'kn' ? 'ತನಿಖಾಧಿಕಾರಿ' : 'Duty Officer'}</span>
+                              <div style={{ fontSize: '12.5px', fontWeight: '600', color: 'var(--color-navy)' }}>
+                                {r.io_name || '—'} {r.io_designation ? `(${r.io_designation})` : ''}
+                              </div>
+                            </div>
+
+                            {r.panchas_names && r.panchas_names.length > 0 && (
+                              <div className="ksp-dossier-mobile-meta-item" style={{ gridColumn: '1 / -1' }}>
+                                <span className="ksp-field-label">{language === 'kn' ? 'ಸ್ವತಂತ್ರ ಪಂಚರುಗಳು' : 'Independent Panch Witnesses'}</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: '600', color: '#1e293b' }}>
+                                  <Users size={13} style={{ color: '#64748b', flexShrink: 0 }} />
+                                  <span>{r.panchas_names.join(' • ')}</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Mobile Actions: Touch-friendly full-width or balanced button group */}
+                          <div className="ksp-dossier-mobile-actions">
+                            {isDraft ? (
+                              <button
+                                type="button"
+                                onClick={() => handleResumeDraft(r)}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  height: '34px',
+                                  padding: '0 14px',
+                                  fontSize: '12px',
+                                  fontWeight: '700',
+                                  backgroundColor: 'var(--color-saffron)',
+                                  color: '#fff',
+                                  border: 'none',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  flex: '1 1 100%'
+                                }}
+                              >
+                                <Play size={13} />
+                                <span>{language === 'kn' ? 'ಕರಡು ಮುಂದುವರಿಸಿ' : 'Resume Draft'}</span>
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openRecord(r)}
+                                  className="ksp-table-btn-view"
+                                  style={{ height: '34px', fontSize: '12px' }}
+                                >
+                                  <Eye size={13} />
+                                  <span>{language === 'kn' ? 'ವಿವರಗಳು' : 'Details'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePrintPdf(r.id)}
+                                  className="ksp-table-btn-pdf"
+                                  style={{ height: '34px', fontSize: '12px' }}
+                                >
+                                  <Printer size={13} />
+                                  <span>{language === 'kn' ? 'ಪಿಡಿಎಫ್' : 'Print PDF'}</span>
+                                </button>
+                              </>
+                            )}
+
+                            {isSenior(user) && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePrompt(r)}
+                                className="ksp-table-btn-delete"
+                                style={{ height: '34px', fontSize: '12px' }}
+                                title={language === 'kn' ? 'ಪಂಚನಾಮೆ ಅಳಿಸಿ' : 'Delete Panchanama Record'}
+                              >
+                                <Trash2 size={13} />
+                                <span>{language === 'kn' ? 'ಅಳಿಸಿ' : 'Delete'}</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
               </div>
             );
           })
