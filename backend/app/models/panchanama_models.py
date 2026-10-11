@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Float, Date, Time, DateTime, Text, ForeignKey, JSON
+from sqlalchemy import Column, String, Integer, Float, Date, Time, DateTime, Text, ForeignKey, JSON, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from app.models.models import Base
@@ -57,6 +57,12 @@ class Panchanama(Base):
 
     # Panch Witnesses (Legally mandatory 2 independent panchas under BNSS §179 / KPM Order 1384)
     panchas = relationship("PanchanamaPanch", back_populates="panchanama", cascade="all, delete-orphan", order_by="PanchanamaPanch.panch_order")
+
+    __table_args__ = (
+        Index("idx_panchanama_crime_yr", "crime_number", "crime_year"),
+        Index("idx_panchanama_station_status", "station_id", "status"),
+        Index("ix_panchanamas_station_ref", "station_id", "panchanama_ref_no"),
+    )
 
 
 class PanchanamaPanch(Base):

@@ -10,7 +10,8 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form, Depends
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, desc, or_, and_, func
+from sqlalchemy import select, desc, or_, and_, func, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1625,34 +1626,6 @@ async def finalize_witness_statement(request: Request, payload: Optional[Dict[st
         clean_c_no = raw_c_no.split("/")[0].strip() if "/" in raw_c_no else raw_c_no
         clean_c_yr = int(witness.crime_year) if witness.crime_year else datetime.now().year
 
-        # Count scoped to station to keep intuitive per-station numbering (matching Panchanama & Inquest)
-        st_condition = (WitnessStatement.station_id == witness.station_id) if witness.station_id else True
-        count_result = await session.execute(
-            select(func.count(WitnessStatement.id)).where(
-                WitnessStatement.crime_number == witness.crime_number,
-                WitnessStatement.crime_year == clean_c_yr,
-                st_condition,
-                WitnessStatement.status == "finalized"
-            )
-        )
-        existing_count = count_result.scalar() or 0
-        seq = existing_count + 1
-
-        # Official reference generation: WS/{crime_no}/{crime_year}/{seq:02d} (scoped to station)
-        candidate_ref = f"WS/{clean_c_no}/{clean_c_yr}/{seq:02d}"
-        while True:
-            existing_chk = await session.execute(
-                select(WitnessStatement.id).where(
-                    st_condition,
-                    WitnessStatement.witness_ref_no == candidate_ref
-                )
-            )
-            if not existing_chk.scalar_one_or_none():
-                break
-            seq += 1
-            candidate_ref = f"WS/{clean_c_no}/{clean_c_yr}/{seq:02d}"
-        ref_no = candidate_ref
-
         # Promote audio from TEMP_DIR to STORAGE_WITNESS_DIR for permanent storage
         if witness.audio_path:
             clean_name = os.path.basename(str(witness.audio_path).split("?")[0])
@@ -1680,13 +1653,126 @@ async def finalize_witness_statement(request: Request, payload: Optional[Dict[st
                 except Exception:
                     pass
 
-        witness.witness_ref_no = ref_no
-        witness.status = "finalized"
-        witness.draft_step = 6
-        witness.updated_at = now_ist_naive()
+        # Detect PostgreSQL dialect for advisory transaction locking (fail-safe)
+        is_postgres = False
+        try:
+            bind = getattr(session, "bind", None)
+            if bind is None and hasattr(session, "get_bind"):
+                get_bind_fn = getattr(session, "get_bind")
+                if callable(get_bind_fn):
+                    raw_bind = get_bind_fn()
+                    if asyncio.iscoroutine(raw_bind):
+                        raw_bind.close()
+                    else:
+                        bind = raw_bind
+            if bind is not None and getattr(bind, "dialect", None) is not None:
+                dialect_name = getattr(bind.dialect, "name", "")
+                if dialect_name == "postgresql":
+                    is_postgres = True
+                elif settings.is_production:
+                    logger.error(
+                        "Non-PostgreSQL dialect '%s' encountered during witness finalization in production",
+                        dialect_name
+                    )
+                    await session.rollback()
+                    raise HTTPException(
+                        status_code=500,
+                        detail="Database configuration error: invalid database engine in production environment."
+                    )
+                else:
+                    is_postgres = False
+            elif settings.is_production:
+                is_postgres = True
+        except HTTPException:
+            raise
+        except Exception as dialect_err:
+            logger.error(
+                "Failed to identify database dialect for witness concurrency lock: %s",
+                dialect_err,
+                exc_info=True
+            )
+            await session.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail="Database configuration error: unable to establish secure transaction context."
+            )
 
-        await session.commit()
-        await session.refresh(witness)
+        lock_station_key = str(witness.station_id or witness.police_station_name or "global")
+        lock_identifier = f"witness_finalization:{lock_station_key}:{clean_c_no}:{clean_c_yr}"
+
+        ref_no = None
+        max_attempts = 5
+        st_condition = (WitnessStatement.station_id == witness.station_id) if witness.station_id else True
+
+        for attempt in range(max_attempts):
+            if is_postgres:
+                try:
+                    await session.execute(
+                        text("SELECT pg_advisory_xact_lock(hashtext(:lock_id))"),
+                        {"lock_id": lock_identifier}
+                    )
+                except Exception as lock_err:
+                    logger.error(
+                        "Failed to acquire PostgreSQL advisory transaction lock for witness finalization: %s",
+                        lock_err,
+                        extra={"witness_id": str(witness_id), "lock_identifier": lock_identifier, "attempt": attempt},
+                        exc_info=True
+                    )
+                    await session.rollback()
+                    raise HTTPException(
+                        status_code=500,
+                        detail="Unable to secure lock for witness finalization. Please retry."
+                    )
+
+            count_result = await session.execute(
+                select(func.count(WitnessStatement.id)).where(
+                    WitnessStatement.crime_number == witness.crime_number,
+                    WitnessStatement.crime_year == clean_c_yr,
+                    st_condition,
+                    WitnessStatement.status == "finalized"
+                )
+            )
+            existing_count = count_result.scalar() or 0
+            seq = existing_count + 1
+
+            candidate_ref = f"WS/{clean_c_no}/{clean_c_yr}/{seq:02d}"
+            while True:
+                existing_chk = await session.execute(
+                    select(WitnessStatement.id).where(
+                        st_condition,
+                        WitnessStatement.witness_ref_no == candidate_ref
+                    )
+                )
+                if not existing_chk.scalar_one_or_none():
+                    break
+                seq += 1
+                candidate_ref = f"WS/{clean_c_no}/{clean_c_yr}/{seq:02d}"
+
+            ref_no = candidate_ref
+            witness.witness_ref_no = ref_no
+            witness.status = "finalized"
+            witness.draft_step = 6
+            witness.updated_at = now_ist_naive()
+
+            try:
+                await session.commit()
+                await session.refresh(witness)
+                break
+            except IntegrityError:
+                await session.rollback()
+                witness.witness_ref_no = None
+                witness.status = "draft"
+                witness.draft_step = 5
+                if attempt == max_attempts - 1:
+                    logger.error(
+                        "Witness finalization failed after max retries due to reference collision",
+                        extra={"witness_id": str(witness_id), "ref_no": ref_no}
+                    )
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Concurrent conflict: witness reference collision after maximum retry attempts. Please retry finalization."
+                    )
+                await asyncio.sleep(0.05 * (2 ** attempt))
 
         return {
             "status": "success",

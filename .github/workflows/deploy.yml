@@ -10,11 +10,11 @@ permissions:
   id-token: write
 
 env:
-  PROJECT_ID: project-53514c28-0ee9-4581-a4a
-  REGION: asia-south1
-  SERVICE_NAME: kavachai
-  WORKLOAD_IDENTITY_PROVIDER: projects/909207859646/locations/global/workloadIdentityPools/github-pool/providers/github-provider
-  SERVICE_ACCOUNT: github-deployer@project-53514c28-0ee9-4581-a4a.iam.gserviceaccount.com
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID || secrets.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION || 'asia-south1' }}
+  SERVICE_NAME: ${{ vars.GCP_SERVICE_NAME || 'kavachai' }}
+  WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+  SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
 jobs:
   # ── PRE-DEPLOYMENT TEST & QUALITY GATE (REM-14) ──────────────────────────────
@@ -104,13 +104,13 @@ jobs:
 
       - name: Configure Docker for Google Artifact Registry
         run: |
-          gcloud auth configure-docker asia-south1-docker.pkg.dev,gcr.io --quiet
+          gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev,gcr.io --quiet
 
       - name: Build and Push Backend Docker Image
         id: build-image
         run: |
-          IMAGE_TAG="gcr.io/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
-          LATEST_TAG="gcr.io/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:latest"
+          IMAGE_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ vars.ARTIFACT_REPOSITORY || 'kavachai' }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
+          LATEST_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ vars.ARTIFACT_REPOSITORY || 'kavachai' }}/${{ env.SERVICE_NAME }}:latest"
           
           echo "Building Docker container image with embedded frontend static files..."
           docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" -f backend/Dockerfile backend/
@@ -139,9 +139,10 @@ jobs:
             --concurrency=40 \
             --execution-environment=gen2 \
             --timeout=300 \
-            --set-secrets="DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GEMINI_API_KEY=kavachai-gemini-key:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest,PDF_INTERNAL_KEY=kavachai-pdf-key:latest" \
-            --add-cloudsql-instances="${{ env.PROJECT_ID }}:${{ env.REGION }}:kavachai-db-instance" \
-            --set-env-vars="ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=https://kavachai-909207859646.asia-south1.run.app,LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587" \
+            --service-account="kavach-vertex-sa@${{ env.PROJECT_ID }}.iam.gserviceaccount.com" \
+            --set-secrets="DATABASE_URL=kavachai-db-url:latest,SECRET_KEY=kavachai-jwt-secret:latest,GCP_PROJECT_ID=kavachai-gcp-project:latest,GCS_BUCKET_NAME=kavachai-gcs-bucket:latest,SMTP_USER=kavachai-smtp-user:latest,SMTP_PASSWORD=kavachai-smtp-pass:latest,PDF_INTERNAL_KEY=kavachai-pdf-key:latest" \
+            --add-cloudsql-instances="${{ env.PROJECT_ID }}:${{ env.REGION }}:${{ vars.CLOUDSQL_INSTANCE_NAME || 'kavachai-db-instance' }}" \
+            --set-env-vars="ENVIRONMENT=production,UVICORN_WORKERS=4,RELOAD=false,GCP_LOCATION=asia-south1,CORS_ORIGINS=${{ vars.CORS_ORIGINS || '' }},LOG_LEVEL=INFO,PDF_SERVICE_PORT=3001,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587" \
             --quiet
 
       - name: Get Live URL

@@ -11,7 +11,8 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form, Depends
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, desc, or_, and_, func
+from sqlalchemy import select, desc, or_, and_, func, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -979,7 +980,8 @@ async def generate_panchanama_ref_no(
     session: AsyncSession,
     crime_number: str,
     crime_year: int,
-    current_record_id: Optional[uuid.UUID] = None
+    current_record_id: Optional[uuid.UUID] = None,
+    station_id: Optional[uuid.UUID] = None
 ) -> str:
     raw_c_no = str(crime_number).strip() if crime_number else "0"
     if "/" in raw_c_no:
@@ -994,10 +996,12 @@ async def generate_panchanama_ref_no(
         clean_c_yr = int(crime_year) if crime_year else datetime.now().year
 
     prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
+    st_condition = (Panchanama.station_id == station_id) if station_id else True
 
-    # Query all finalized panchanama records for this crime or matching this prefix
+    # Query all finalized panchanama records for this crime or matching this prefix in this station
     stmt = select(Panchanama.id, Panchanama.panchanama_ref_no).where(
         Panchanama.status == "finalized",
+        st_condition,
         or_(
             Panchanama.panchanama_ref_no.like(f"{prefix}%"),
             and_(
@@ -1027,7 +1031,22 @@ async def generate_panchanama_ref_no(
                 max_seq = max(max_seq, int(tail))
 
     next_seq = max_seq + 1
-    return f"{prefix}{next_seq}"
+    candidate_ref = f"{prefix}{next_seq}"
+
+    # Collision-avoidance verification loop within station scope
+    while True:
+        existing_chk = await session.execute(
+            select(Panchanama.id).where(
+                st_condition,
+                Panchanama.panchanama_ref_no == candidate_ref
+            )
+        )
+        if not existing_chk.scalar_one_or_none():
+            break
+        next_seq += 1
+        candidate_ref = f"{prefix}{next_seq}"
+
+    return candidate_ref
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1395,15 +1414,19 @@ async def save_panchanama_draft(request: Request):
 @router.get("/registry")
 async def get_panchanama_registry(
     request: Request,
+    page: int = 1,
+    limit: int = 100,
+    offset: int = 0,
     search: Optional[str] = None,
     panchanama_type: Optional[str] = None,
-    status: Optional[str] = None,
-    limit: int = 100,
-    offset: int = 0
+    status: Optional[str] = None
 ):
     user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required")
+
+    effective_offset = offset if offset > 0 else max(0, (page - 1) * limit)
+    effective_page = page if page > 1 or offset == 0 else (offset // limit) + 1
 
     async with AsyncSessionLocal() as session:
         # Resolve station context for strictly isolated tenancy
@@ -1412,7 +1435,7 @@ async def get_panchanama_registry(
             return {
                 "records": [],
                 "total": 0,
-                "page": page,
+                "page": effective_page,
                 "limit": limit,
                 "stats": {
                     "total": 0,
@@ -1436,7 +1459,7 @@ async def get_panchanama_registry(
             return {
                 "records": [],
                 "total": 0,
-                "page": page,
+                "page": effective_page,
                 "limit": limit,
                 "stats": {"total": 0, "spot_panchanama": 0, "seizure_search": 0, "draft": 0, "finalized": 0}
             }
@@ -1466,7 +1489,7 @@ async def get_panchanama_registry(
             query = query.where(Panchanama.status == status)
 
         # Execute
-        res = await session.execute(query.offset(offset).limit(limit))
+        res = await session.execute(query.offset(effective_offset).limit(limit))
         records = res.scalars().all()
 
         # Compute counts/stats strictly scoped to current station
@@ -1515,6 +1538,8 @@ async def get_panchanama_registry(
         return {
             "status": "success",
             "total": tot or 0,
+            "page": effective_page,
+            "limit": limit,
             "stats": {
                 "total": tot or 0,
                 "spot": spot_c or 0,
@@ -1578,16 +1603,6 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
         clean_c_no = raw_c_no.split("/")[0].strip() if "/" in raw_c_no else raw_c_no
         clean_c_yr = int(p.crime_year) if p.crime_year else datetime.now().year
 
-        # Allocate official sequential reference number: PNCH/{CRIME_NO}/{YEAR}/{SEQUENTIAL NUMBER STARTING FROM 1}
-        expected_prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
-        if not p.panchanama_ref_no or not p.panchanama_ref_no.startswith(expected_prefix):
-            p.panchanama_ref_no = await generate_panchanama_ref_no(
-                session,
-                clean_c_no,
-                clean_c_yr,
-                current_record_id=p.id
-            )
-
         # Promote audio from TEMP_DIR to STORAGE_PANCHANAMA_DIR for permanent storage
         if p.audio_path:
             clean_name = os.path.basename(str(p.audio_path).split("?")[0])
@@ -1615,11 +1630,113 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
                 except Exception:
                     pass
 
-        p.status = "finalized"
-        p.draft_step = 7
-        p.updated_at = now_ist_naive()
-        await session.commit()
-        await session.refresh(p)
+        # Detect PostgreSQL dialect for advisory transaction locking (fail-safe)
+        is_postgres = False
+        try:
+            bind = getattr(session, "bind", None)
+            if bind is None and hasattr(session, "get_bind"):
+                get_bind_fn = getattr(session, "get_bind")
+                if callable(get_bind_fn):
+                    raw_bind = get_bind_fn()
+                    if asyncio.iscoroutine(raw_bind):
+                        raw_bind.close()
+                    else:
+                        bind = raw_bind
+            if bind is not None and getattr(bind, "dialect", None) is not None:
+                dialect_name = getattr(bind.dialect, "name", "")
+                if dialect_name == "postgresql":
+                    is_postgres = True
+                elif settings.is_production:
+                    logger.error(
+                        "Non-PostgreSQL dialect '%s' encountered during panchanama finalization in production",
+                        dialect_name
+                    )
+                    await session.rollback()
+                    raise HTTPException(
+                        status_code=500,
+                        detail="Database configuration error: invalid database engine in production environment."
+                    )
+                else:
+                    is_postgres = False
+            elif settings.is_production:
+                is_postgres = True
+        except HTTPException:
+            raise
+        except Exception as dialect_err:
+            logger.error(
+                "Failed to identify database dialect for panchanama concurrency lock: %s",
+                dialect_err,
+                exc_info=True
+            )
+            await session.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail="Database configuration error: unable to establish secure transaction context."
+            )
+
+        lock_station_key = str(p.station_id or p.police_station_name or "global")
+        lock_identifier = f"panchanama_finalization:{lock_station_key}:{clean_c_no}:{clean_c_yr}"
+
+        ref_no = None
+        max_attempts = 5
+        for attempt in range(max_attempts):
+            if is_postgres:
+                try:
+                    await session.execute(
+                        text("SELECT pg_advisory_xact_lock(hashtext(:lock_id))"),
+                        {"lock_id": lock_identifier}
+                    )
+                except Exception as lock_err:
+                    logger.error(
+                        "Failed to acquire PostgreSQL advisory transaction lock for panchanama finalization: %s",
+                        lock_err,
+                        extra={"panchanama_id": str(rec_id), "lock_identifier": lock_identifier, "attempt": attempt},
+                        exc_info=True
+                    )
+                    await session.rollback()
+                    raise HTTPException(
+                        status_code=500,
+                        detail="Unable to secure lock for panchanama finalization. Please retry."
+                    )
+
+            # Allocate official sequential reference number: PNCH/{CRIME_NO}/{YEAR}/{SEQUENTIAL NUMBER}
+            expected_prefix = f"PNCH/{clean_c_no}/{clean_c_yr}/"
+            if not p.panchanama_ref_no or not p.panchanama_ref_no.startswith(expected_prefix):
+                candidate_ref = await generate_panchanama_ref_no(
+                    session,
+                    clean_c_no,
+                    clean_c_yr,
+                    current_record_id=p.id,
+                    station_id=p.station_id
+                )
+            else:
+                candidate_ref = p.panchanama_ref_no
+
+            ref_no = candidate_ref
+            p.panchanama_ref_no = ref_no
+            p.status = "finalized"
+            p.draft_step = 7
+            p.updated_at = now_ist_naive()
+
+            try:
+                await session.commit()
+                await session.refresh(p)
+                break
+            except IntegrityError:
+                await session.rollback()
+                p.panchanama_ref_no = None
+                p.status = "draft"
+                p.draft_step = 6
+                if attempt == max_attempts - 1:
+                    logger.error(
+                        "Panchanama finalization failed after max retries due to reference collision",
+                        extra={"panchanama_id": str(rec_id), "ref_no": ref_no}
+                    )
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Concurrent conflict: reference number collision after maximum retry attempts. Please retry finalization."
+                    )
+                await asyncio.sleep(0.05 * (2 ** attempt))
 
         # Retrieve rich summary information
         officer_name = p.io_name or user.get("fullName") or user.get("name") or "NIRANJAN"

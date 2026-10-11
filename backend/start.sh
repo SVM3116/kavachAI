@@ -40,6 +40,11 @@ if [ "$READY" -eq 0 ]; then
     echo "[Entrypoint] Warning: PDF microservice readiness check timed out; continuing..."
 fi
 
+# Run database migrations before starting gunicorn (fail-closed if migrations fail)
+echo "[Entrypoint] Running database migrations (alembic upgrade head)..."
+python migrate.py upgrade head
+echo "[Entrypoint] Database migrations applied successfully."
+
 echo "[Entrypoint] Executing Gunicorn with ${UVICORN_WORKERS:-4} workers..."
 exec gunicorn main:app \
     --bind "0.0.0.0:${PORT:-8080}" \
