@@ -153,10 +153,12 @@ async def add_security_headers(request: Request, call_next):
         duration_ms = round((time.perf_counter() - start_perf) * 1000, 2)
         perf_tracker.record_request(response.status_code, duration_ms)
 
-        # Log application and monitoring API requests (skip static asset noise)
+        # Log real application events only (suppress internal monitoring dashboard polling noise)
         path = request.url.path
         is_static = any(path.endswith(ext) for ext in ('.png', '.jpg', '.jpeg', '.svg', '.ico', '.css', '.js', '.woff', '.woff2', '.map'))
-        if not is_static:
+        is_monitoring_poll = (path.startswith("/api/v1/monitoring") or path in ("/health", "/api/health")) and response.status_code < 500
+
+        if not is_static and not is_monitoring_poll:
             client_ip = request.client.host if request.client else "-"
             log_msg = f"{request.method} {path} -> {response.status_code} ({duration_ms}ms) [{client_ip}]"
             if response.status_code >= 500:
