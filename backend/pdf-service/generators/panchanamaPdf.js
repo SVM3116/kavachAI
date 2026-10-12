@@ -38,6 +38,7 @@ class CleanPanchanamaBuilder {
     this.LINE_H = 19.5;
     this.HEADING_SIZE = 14;
     this.MAIN_TITLE_SIZE = 16;
+    this.MB = 45; // Bottom margin safe limit
 
     this.pages = [];
     this.currentPage = null;
@@ -49,6 +50,12 @@ class CleanPanchanamaBuilder {
     this.pages.push(this.currentPage);
     this.y = this.PH - 48;
     return this.currentPage;
+  }
+
+  ensureSpace(needed) {
+    if (this.y - needed < this.MB) {
+      this.addNewPage();
+    }
   }
 
   drawBold(text, x, yPos, size, color) {
@@ -97,37 +104,72 @@ class CleanPanchanamaBuilder {
     this.y -= 13;
   }
 
-  drawDocketRow2Col(label1, val1, label2, val2) {
-    const colW = (this.CW - 20) / 2;
+  drawDocketGridRow(col1Label, col1Val, col2Label, col2Val) {
+    const colGap = 16;
+    const colW = (this.CW - colGap) / 2;
     const c1x = this.ML;
-    const c2x = this.ML + colW + 20;
+    const c2x = this.ML + colW + colGap;
 
-    this.drawBold(label1, c1x, this.y);
-    const l1w = getTextWidth(label1, this.FONT_SIZE, this.kannadaFont, this.englishBoldFont);
-    this.drawText(val(val1), c1x + l1w, this.y);
+    const fs = 11;
+    const lineH = 16;
 
-    if (label2) {
-      this.drawBold(label2, c2x, this.y);
-      const l2w = getTextWidth(label2, this.FONT_SIZE, this.kannadaFont, this.englishBoldFont);
-      this.drawText(val(val2), c2x + l2w, this.y);
+    // Dynamically measure labels with safety padding
+    const l1W = getTextWidth(String(col1Label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4;
+    const l2W = col2Label ? (getTextWidth(String(col2Label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4) : 0;
+
+    const val1W = Math.max(colW - l1W, 50);
+    const val2W = col2Label ? Math.max(colW - l2W, 50) : 0;
+
+    const v1Text = (col1Val !== undefined && col1Val !== null && String(col1Val).trim()) ? String(col1Val).trim() : '—';
+    const v2Text = (col2Val !== undefined && col2Val !== null && String(col2Val).trim()) ? String(col2Val).trim() : '—';
+
+    // Wrap both values strictly within their respective column bounding boxes
+    const v1Lines = wrapTextByWidth(v1Text, val1W, fs, this.kannadaFont, this.englishFont);
+    const v2Lines = col2Label ? wrapTextByWidth(v2Text, val2W, fs, this.kannadaFont, this.englishFont) : [];
+
+    const maxLines = Math.max(v1Lines.length, v2Lines.length, 1);
+    const rowHeight = maxLines * lineH;
+
+    this.ensureSpace(rowHeight + 4);
+
+    // Draw Column 1: Label and all wrapped lines starting at c1x + l1W
+    this.drawBold(col1Label, c1x, this.y, fs, this.black);
+    for (let i = 0; i < v1Lines.length; i++) {
+      this.drawText(v1Lines[i], c1x + l1W, this.y - (i * lineH), fs, this.black);
     }
-    this.y -= this.LINE_H;
+
+    // Draw Column 2: Label and all wrapped lines starting at c2x + l2W
+    if (col2Label) {
+      this.drawBold(col2Label, c2x, this.y, fs, this.black);
+      for (let j = 0; j < v2Lines.length; j++) {
+        this.drawText(v2Lines[j], c2x + l2W, this.y - (j * lineH), fs, this.black);
+      }
+    }
+
+    this.y -= (rowHeight + 4);
+  }
+
+  drawDocketRow2Col(label1, val1, label2, val2) {
+    return this.drawDocketGridRow(label1, val1, label2, val2);
   }
 
   drawDocketRowFull(label, value) {
-    this.drawBold(label, this.ML, this.y);
-    const lw = getTextWidth(label, this.FONT_SIZE, this.kannadaFont, this.englishBoldFont);
-    const avail = this.CW - lw;
-    const valStr = val(value);
-    const lines = wrapTextByWidth(valStr, avail, this.FONT_SIZE, this.kannadaFont, this.englishFont);
-    if (lines.length > 0) {
-      this.drawText(lines[0], this.ML + lw, this.y);
-      for (let i = 1; i < lines.length; i++) {
-        this.y -= this.LINE_H;
-        this.drawText(lines[i], this.ML + lw, this.y);
-      }
+    const fs = 11;
+    const lineH = 16;
+    const lW = getTextWidth(String(label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4;
+    const valW = Math.max(this.CW - lW, 60);
+    const vText = (value !== undefined && value !== null && String(value).trim()) ? String(value).trim() : '—';
+    const vLines = wrapTextByWidth(vText, valW, fs, this.kannadaFont, this.englishFont);
+    const rowHeight = Math.max(vLines.length, 1) * lineH;
+
+    this.ensureSpace(rowHeight + 4);
+
+    this.drawBold(label, this.ML, this.y, fs, this.black);
+    for (let i = 0; i < vLines.length; i++) {
+      this.drawText(vLines[i], this.ML + lW, this.y - (i * lineH), fs, this.black);
     }
-    this.y -= this.LINE_H;
+
+    this.y -= (rowHeight + 4);
   }
 
   drawWrappedParagraph(text, indent = 0) {
@@ -217,6 +259,7 @@ class CleanPanchanamaBuilder {
   }
 
   drawPanchBlock(p1, p2) {
+    this.ensureSpace(this.LINE_H * 3);
     this.drawBold('ಪಂಚಾಯತಿದಾರರು (INDEPENDENT PANCH WITNESSES):', this.ML, this.y);
     this.y -= this.LINE_H;
 
@@ -234,6 +277,7 @@ class CleanPanchanamaBuilder {
     const p1Desc = formatPanch(p1 || {}, '೧');
     const p1Lines = wrapTextByWidth(p1Desc, this.CW, this.FONT_SIZE, this.kannadaFont, this.englishFont);
     for (let i = 0; i < p1Lines.length; i++) {
+      this.ensureSpace(this.LINE_H);
       const isLast = (i === p1Lines.length - 1);
       this.drawJustified(p1Lines[i], isLast, this.ML, this.y, this.CW, this.FONT_SIZE);
       this.y -= this.LINE_H;
@@ -242,6 +286,7 @@ class CleanPanchanamaBuilder {
     const p2Desc = formatPanch(p2 || {}, '೨');
     const p2Lines = wrapTextByWidth(p2Desc, this.CW, this.FONT_SIZE, this.kannadaFont, this.englishFont);
     for (let i = 0; i < p2Lines.length; i++) {
+      this.ensureSpace(this.LINE_H);
       const isLast = (i === p2Lines.length - 1);
       this.drawJustified(p2Lines[i], isLast, this.ML, this.y, this.CW, this.FONT_SIZE);
       this.y -= this.LINE_H;

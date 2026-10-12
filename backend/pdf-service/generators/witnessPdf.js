@@ -62,6 +62,7 @@ class CleanWitnessPdfBuilder {
     this.LINE_H = 19;
     this.HEADING_SIZE = 14;
     this.MAIN_TITLE_SIZE = 15.5;
+    this.MB = 45; // Bottom margin safe limit
 
     this.pages = [];
     this.currentPage = null;
@@ -73,6 +74,12 @@ class CleanWitnessPdfBuilder {
     this.pages.push(this.currentPage);
     this.y = this.PH - 48;
     return this.currentPage;
+  }
+
+  ensureSpace(needed) {
+    if (this.y - needed < this.MB) {
+      this.addNewPage();
+    }
   }
 
   drawBold(text, x, yPos, size, color) {
@@ -121,70 +128,68 @@ class CleanWitnessPdfBuilder {
     this.y -= 12;
   }
 
-  drawDocketRow2Col(label1, val1, label2, val2) {
+  drawDocketGridRow(col1Label, col1Val, col2Label, col2Val) {
     const colGap = 16;
     const colW = (this.CW - colGap) / 2;
     const c1x = this.ML;
     const c2x = this.ML + colW + colGap;
 
-    const l1w = getTextWidth(label1, this.FONT_SIZE, this.kannadaFont, this.englishBoldFont);
-    const avail1 = Math.max(colW - l1w - 4, 40);
-    const lines1 = wrapTextByWidth(val(val1), avail1, this.FONT_SIZE, this.kannadaFont, this.englishFont);
+    const fs = 11;
+    const lineH = 16;
 
-    let lines2 = [];
-    let l2w = 0;
-    if (label2) {
-      l2w = getTextWidth(label2, this.FONT_SIZE, this.kannadaFont, this.englishBoldFont);
-      const avail2 = Math.max(colW - l2w - 4, 40);
-      lines2 = wrapTextByWidth(val(val2), avail2, this.FONT_SIZE, this.kannadaFont, this.englishFont);
+    const l1W = getTextWidth(String(col1Label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4;
+    const l2W = col2Label ? (getTextWidth(String(col2Label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4) : 0;
+
+    const val1W = Math.max(colW - l1W, 50);
+    const val2W = col2Label ? Math.max(colW - l2W, 50) : 0;
+
+    const v1Text = (col1Val !== undefined && col1Val !== null && String(col1Val).trim()) ? String(col1Val).trim() : '—';
+    const v2Text = (col2Val !== undefined && col2Val !== null && String(col2Val).trim()) ? String(col2Val).trim() : '—';
+
+    const v1Lines = wrapTextByWidth(v1Text, val1W, fs, this.kannadaFont, this.englishFont);
+    const v2Lines = col2Label ? wrapTextByWidth(v2Text, val2W, fs, this.kannadaFont, this.englishFont) : [];
+
+    const maxLines = Math.max(v1Lines.length, v2Lines.length, 1);
+    const rowHeight = maxLines * lineH;
+
+    this.ensureSpace(rowHeight + 4);
+
+    this.drawBold(col1Label, c1x, this.y, fs, this.black);
+    for (let i = 0; i < v1Lines.length; i++) {
+      this.drawText(v1Lines[i], c1x + l1W, this.y - (i * lineH), fs, this.black);
     }
 
-    const maxLines = Math.max(lines1.length, lines2.length, 1);
-    const neededH = maxLines * this.LINE_H;
-    if (this.y - neededH < 50) this.addNewPage();
-
-    // Draw Column 1
-    this.drawBold(label1, c1x, this.y);
-    if (lines1.length > 0) {
-      this.drawText(lines1[0], c1x + l1w + 2, this.y);
-      for (let i = 1; i < lines1.length; i++) {
-        this.drawText(lines1[i], c1x + l1w + 2, this.y - i * this.LINE_H);
+    if (col2Label) {
+      this.drawBold(col2Label, c2x, this.y, fs, this.black);
+      for (let j = 0; j < v2Lines.length; j++) {
+        this.drawText(v2Lines[j], c2x + l2W, this.y - (j * lineH), fs, this.black);
       }
     }
 
-    // Draw Column 2
-    if (label2) {
-      this.drawBold(label2, c2x, this.y);
-      if (lines2.length > 0) {
-        this.drawText(lines2[0], c2x + l2w + 2, this.y);
-        for (let i = 1; i < lines2.length; i++) {
-          this.drawText(lines2[i], c2x + l2w + 2, this.y - i * this.LINE_H);
-        }
-      }
-    }
+    this.y -= (rowHeight + 4);
+  }
 
-    this.y -= (maxLines * this.LINE_H + 2);
+  drawDocketRow2Col(label1, val1, label2, val2) {
+    return this.drawDocketGridRow(label1, val1, label2, val2);
   }
 
   drawDocketRowFull(label, value) {
-    const lw = getTextWidth(label, this.FONT_SIZE, this.kannadaFont, this.englishBoldFont);
-    const avail = Math.max(this.CW - lw - 6, 100);
-    const valStr = val(value);
-    const lines = wrapTextByWidth(valStr, avail, this.FONT_SIZE, this.kannadaFont, this.englishFont);
-    const totalLines = Math.max(lines.length, 1);
-    const neededH = totalLines * this.LINE_H;
-    if (this.y - neededH < 50) this.addNewPage();
+    const fs = 11;
+    const lineH = 16;
+    const lW = getTextWidth(String(label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4;
+    const valW = Math.max(this.CW - lW, 60);
+    const vText = (value !== undefined && value !== null && String(value).trim()) ? String(value).trim() : '—';
+    const vLines = wrapTextByWidth(vText, valW, fs, this.kannadaFont, this.englishFont);
+    const rowHeight = Math.max(vLines.length, 1) * lineH;
 
-    this.drawBold(label, this.ML, this.y);
-    if (lines.length > 0) {
-      this.drawText(lines[0], this.ML + lw + 4, this.y);
-      for (let i = 1; i < lines.length; i++) {
-        this.y -= this.LINE_H;
-        if (this.y < 50) this.addNewPage();
-        this.drawText(lines[i], this.ML + lw + 4, this.y);
-      }
+    this.ensureSpace(rowHeight + 4);
+
+    this.drawBold(label, this.ML, this.y, fs, this.black);
+    for (let i = 0; i < vLines.length; i++) {
+      this.drawText(vLines[i], this.ML + lW, this.y - (i * lineH), fs, this.black);
     }
-    this.y -= this.LINE_H;
+
+    this.y -= (rowHeight + 4);
   }
 
   drawWrappedParagraph(text, indent = 0) {

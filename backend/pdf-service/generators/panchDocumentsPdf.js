@@ -3,7 +3,6 @@ const {
   drawBold,
   drawText,
   drawCenteredBold,
-  drawWrappedBlock,
   wrapTextByWidth,
   splitTextIntoRuns,
   getShapedKannadaWidth,
@@ -98,14 +97,16 @@ function cleanConsentBodyText(text) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 1. POLICE NOTICE TO PANCH (Sec 179 BNSS / 100(4) CrPC) — 1:1 Match to Official Format
+// 1. POLICE NOTICE TO PANCH (Sec 179 BNSS / 100(4) CrPC) — 100% Dynamic Layout
 // ═══════════════════════════════════════════════════════════════════════════════
 async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data) {
-  const PW = 595, PH = 842; // A4
-  const page = pdfDoc.addPage([PW, PH]);
+  const PW = 595, PH = 842;
+  let page = pdfDoc.addPage([PW, PH]);
   const CX = PW / 2;
   const ML = 55;
-  const CW = PW - ML - 55; // 485 pt
+  const MR = 55;
+  const MB = 50;
+  const CW = PW - ML - MR;
 
   const stationName = data.police_station || data.policeStation || '—';
   const stationArea = data.station_area || data.stationArea || data.place_of_offence || data.placeOfOffence || stationName;
@@ -127,21 +128,32 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
 
   let y = PH - 65;
 
-  // 1. Top Right: Location & Date
-  const locText = `${stationArea}`;
+  function ensureSpace(needed) {
+    if (y - needed < MB) {
+      page = pdfDoc.addPage([PW, PH]);
+      y = PH - 65;
+    }
+  }
+
+  // 1. Top Right: Location & Date (dynamically bounded so it never collides with left margin)
+  const maxHeaderW = CW * 0.45;
+  const locLines = wrapTextByWidth(String(stationArea || '—'), maxHeaderW, 13, kannadaFont, englishFont);
   const dateText = `ದಿನಾಂಕ: ${noticeDate}`;
-  const locW = getTextWidth(locText, 13, kannadaFont, englishFont);
   const dateW = getTextWidth(dateText, 13, kannadaFont, englishFont);
-  const rightX = PW - 55 - Math.max(locW, dateW);
-  drawText(page, locText, rightX, y, kannadaFont, englishFont, 13);
-  y -= 20;
+  const locWidths = locLines.map(l => getTextWidth(l, 13, kannadaFont, englishFont));
+  const maxTopW = Math.max(...locWidths, dateW);
+  const rightX = Math.max(PW - MR - maxTopW, CX + 10);
+
+  for (const ll of locLines) {
+    drawText(page, ll, rightX, y, kannadaFont, englishFont, 13);
+    y -= 19;
+  }
   drawText(page, dateText, rightX, y, kannadaFont, englishFont, 13);
-  y -= 45;
+  y -= 38;
 
   // 2. Center Heading: -: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-
   const noticeTitle = data.notice_title || '-: ಪೊಲೀಸ್ ನೋಟೀಸ್ :-';
   drawCenteredBold(page, noticeTitle, CX, y, kannadaFont, englishBoldFont, 15);
-  // Underline
   const titleW = getTextWidth(noticeTitle, 15, kannadaFont, englishBoldFont);
   page.drawLine({
     start: { x: CX - titleW / 2, y: y - 3 },
@@ -149,13 +161,12 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
     thickness: 1,
     color: rgb(0, 0, 0)
   });
-  y -= 40;
+  y -= 35;
 
-  // 3. Body Requisition Paragraph (Strictly pure substantive paragraph)
+  // 3. Body Requisition Paragraph (Strictly pure substantive paragraph with pagination)
   const defaultNotice = `    ಈ ಮೂಲಕ ನಿಮಗೆ ತಿಳಿಯಪಡಿಸುವುದೇನೆಂದರೆ, ${stationName} ಅಪರಾಧ ಸಂಖ್ಯೆ ${crimeStr} ${sections} ನೇದ್ದರಲ್ಲಿ ಫಿರ್ಯಾದುದಾರರಾದ ${compName} ವಯಸ್ಸು- ${compAge} ವರ್ಷ, ${compAddr} ಇವರು ತೋರಿಸುವ ಘಟನಾ ಸ್ಥಳವನ್ನು ನೋಡಿ ಆ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಪಂಚನಾಮಾ ಬರೆಯಿಸಿಕೊಡಲು ಕೋರಲಾಗಿದೆ.`;
   const rawNotice = (data.notice_text || data.noticeText || defaultNotice).trim();
 
-  // Dynamic Panch Name Extraction only if pName is missing
   if (!pName || pName === '—') {
     const extractedNoticeName = extractPanchNameFromNotice(rawNotice);
     if (extractedNoticeName) {
@@ -164,13 +175,32 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
   }
 
   const bodyText = cleanNoticeBodyText(rawNotice);
-  y = drawWrappedBlock(page, bodyText, ML, y, CW, kannadaFont, englishFont, 13.5, 23);
-  y -= 35;
+  const bodyParas = bodyText.split('\n');
+  const lineHBody = 23;
+  const fsBody = 13.5;
 
-  // 4. Right Side Signature: ತನಿಖಾಧಿಕಾರಿಗಳು (Official VTU Investigating Officer Signature)
+  for (const para of bodyParas) {
+    if (!para.trim()) {
+      y -= lineHBody * 0.5;
+      continue;
+    }
+    const lines = wrapTextByWidth(para.trim(), CW, fsBody, kannadaFont, englishFont);
+    for (let i = 0; i < lines.length; i++) {
+      ensureSpace(lineHBody);
+      const isLast = (i === lines.length - 1);
+      drawJustifiedMixedText(page, lines[i], isLast, ML, y, CW, fsBody, kannadaFont, englishFont);
+      y -= lineHBody;
+    }
+    y -= 4;
+  }
+  y -= 25;
+
+  // 4. Right Side Signature: ತನಿಖಾಧಿಕಾರಿಗಳು (Official Investigating Officer Signature)
+  ensureSpace(140);
+
   const sigText = 'ತನಿಖಾಧಿಕಾರಿಗಳು';
   const sigW = getTextWidth(sigText, 14, kannadaFont, englishBoldFont);
-  drawBold(page, sigText, PW - 55 - sigW - 30, y, kannadaFont, englishBoldFont, 14);
+  drawBold(page, sigText, PW - MR - sigW - 30, y, kannadaFont, englishBoldFont, 14);
 
   const ioName = data.io_name || data.investigating_officer || '';
   const ioDesig = data.io_designation || data.officer_designation || '';
@@ -178,33 +208,37 @@ async function generatePoliceNoticePdf(pdfDoc, kannadaFont, englishFont, english
   if (ioName && ioName !== '—') {
     const ioText = ioDesig ? `(${ioName}) ${ioDesig}` : `(${ioName})`;
     const ioW = getTextWidth(ioText, 12, kannadaFont, englishBoldFont);
-    drawBold(page, ioText, PW - 55 - ioW - 30, officerY, kannadaFont, englishBoldFont, 12);
+    drawBold(page, ioText, PW - MR - ioW - 30, officerY, kannadaFont, englishBoldFont, 12);
     officerY -= 18;
   }
-  y = Math.min(y - 50, officerY - 15);
+  y = Math.min(y - 45, officerY - 10);
 
-  // 5. Bottom Left Addressee: ಇವರಿಗೆ, ... (Official VTU Addressee Block)
+  // 5. Bottom Left Addressee: ಇವರಿಗೆ, ... (Dynamically wrapped address, never overflow)
   drawBold(page, 'ಇವರಿಗೆ,', ML, y, kannadaFont, englishBoldFont, 14);
   y -= 22;
   drawBold(page, `${pName}`, ML, y, kannadaFont, englishBoldFont, 13.5);
   y -= 20;
 
-  const addrLines = pAddr.split('\n');
+  const cleanAddr = String(pAddr || '—').replace(/\r?\n/g, ', ').trim();
+  const addrLines = wrapTextByWidth(cleanAddr, CW - 50, 13, kannadaFont, englishFont);
   for (const al of addrLines) {
+    ensureSpace(19);
     drawText(page, al.trim(), ML, y, kannadaFont, englishFont, 13);
     y -= 19;
   }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 2. PANCH CONSENT LETTER (ಒಪ್ಪಿಗೆ ಪತ್ರ) — 1:1 Match to Image 2
+// 2. PANCH CONSENT LETTER (ಒಪ್ಪಿಗೆ ಪತ್ರ) — 100% Dynamic Layout
 // ═══════════════════════════════════════════════════════════════════════════════
 async function generatePanchConsentPdf(pdfDoc, kannadaFont, englishFont, englishBoldFont, data) {
-  const PW = 595, PH = 842; // A4
-  const page = pdfDoc.addPage([PW, PH]);
+  const PW = 595, PH = 842;
+  let page = pdfDoc.addPage([PW, PH]);
   const CX = PW / 2;
   const ML = 55;
-  const CW = PW - ML - 55;
+  const MR = 55;
+  const MB = 50;
+  const CW = PW - ML - MR;
 
   const stationName = data.police_station || data.policeStation || '—';
   const stationCity = data.station_city || data.stationCity || data.district || '';
@@ -230,6 +264,13 @@ async function generatePanchConsentPdf(pdfDoc, kannadaFont, englishFont, english
 
   let y = PH - 65;
 
+  function ensureSpace(needed) {
+    if (y - needed < MB) {
+      page = pdfDoc.addPage([PW, PH]);
+      y = PH - 65;
+    }
+  }
+
   // 1. Center Heading: ಒಪ್ಪಿಗೆ ಪತ್ರ
   const consentTitle = data.consent_title || 'ಒಪ್ಪಿಗೆ ಪತ್ರ';
   drawCenteredBold(page, consentTitle, CX, y, kannadaFont, englishBoldFont, 15);
@@ -242,56 +283,74 @@ async function generatePanchConsentPdf(pdfDoc, kannadaFont, englishFont, english
   drawBold(page, toDesig, ML, y, kannadaFont, englishBoldFont, 13.5);
   y -= 20;
 
-  // Format station display: e.g. "APMC ಪೊಲೀಸ್ ಠಾಣೆ" (prevents duplicate raw strings)
+  // Format station display with multi-line auto-wrapping
   const cleanStation = (stationName || '').trim();
   const formattedStation = cleanStation.includes('ಠಾಣೆ') || cleanStation.toLowerCase().includes('police')
     ? cleanStation
     : `${cleanStation} ಪೊಲೀಸ್ ಠಾಣೆ`;
-  drawBold(page, `${formattedStation}`, ML, y, kannadaFont, englishBoldFont, 13.5);
-  y -= 20;
+  
+  const stationLines = wrapTextByWidth(formattedStation, CW - 50, 13.5, kannadaFont, englishBoldFont);
+  for (const sl of stationLines) {
+    drawBold(page, sl, ML, y, kannadaFont, englishBoldFont, 13.5);
+    y -= 19;
+  }
 
-  // Only draw stationCity if it exists AND is DIFFERENT from stationName!
-  // Fixes: "why the double times repeated STATION NAME AND PLACE"
   const cleanCity = (stationCity || '').trim();
   if (cleanCity && cleanCity.toLowerCase() !== cleanStation.toLowerCase() && !cleanStation.toLowerCase().includes(cleanCity.toLowerCase())) {
     drawText(page, `${cleanCity}`, ML, y, kannadaFont, englishFont, 13);
-    y -= 35;
+    y -= 25;
   } else {
-    y -= 20;
+    y -= 10;
   }
 
-  // 3. Body Statement (Strictly pure declaration paragraph)
+  // 3. Body Statement (Strictly pure declaration paragraph with pagination)
   const defaultConsent = `        ನಾನು ${pName} ವಯಸ್ಸು- ${pAge} ವರ್ಷ, ಜಾತಿ- ${pCaste}, ಉದ್ಯೋಗ- ${pOcc} ${pAddr} ಆದ ನಾನು ತಮಗೆ ಹೇಳಿ ಟೈಪ ಮಾಡಿಸಿ ಕೊಡುವುದೇನೆಂದರೆ, ${stationName} ಅಪರಾಧ ಸಂಖ್ಯೆ: ${crimeStr} ${sections} ನೇದ್ದರಲ್ಲಿ ಫಿರ್ಯಾದುದಾರರಾದ ${compName} ವಯಸ್ಸು- ${compAge} ವರ್ಷ, ${compAddr} ಇವರು ತೋರಿಸುವ ಸ್ಥಳವನ್ನು ನೋಡಿ ಆ ಬಗ್ಗೆ ಸವಿಸ್ತಾರ ಪಂಚನಾಮಾ ಬರೆಯಿಸಿಕೊಡಲು ನನ್ನದೂ ಒಪ್ಪಿಗೆ ಇರುತ್ತದೆ.`;
   const rawConsent = (data.consent_text || data.consentText || defaultConsent).trim();
 
-  // DYNAMIC NAME EXTRACTION:
-  // If the officer edited the name in the editor box (e.g. "ನಾನು [New Name], ವಯಸ್ಸು..."),
-  // automatically extract it from the prose so the signature block always matches!
   const extractedConsentName = extractPanchNameFromConsent(rawConsent);
   if (extractedConsentName) {
     pName = extractedConsentName;
   }
 
   const bodyText = cleanConsentBodyText(rawConsent);
-  y = drawWrappedBlock(page, bodyText, ML, y, CW, kannadaFont, englishFont, 13.5, 23);
-  y -= 35;
+  const bodyParas = bodyText.split('\n');
+  const lineHBody = 23;
+  const fsBody = 13.5;
 
-  // 4. Right Side Signature:
-  // Dynamically uses the extracted/edited Panch name from the editor box!
+  for (const para of bodyParas) {
+    if (!para.trim()) {
+      y -= lineHBody * 0.5;
+      continue;
+    }
+    const lines = wrapTextByWidth(para.trim(), CW, fsBody, kannadaFont, englishFont);
+    for (let i = 0; i < lines.length; i++) {
+      ensureSpace(lineHBody);
+      const isLast = (i === lines.length - 1);
+      drawJustifiedMixedText(page, lines[i], isLast, ML, y, CW, fsBody, kannadaFont, englishFont);
+      y -= lineHBody;
+    }
+    y -= 4;
+  }
+
+  // 4. Right Side Signature & Left Side Place/Date with Dynamic Space Check
+  ensureSpace(140);
+  y -= 25;
+
   const wishText = 'ತಮ್ಮ ವಿಶ್ವಾಸಿ.';
   const cleanSignName = pName && pName !== '—'
     ? pName.replace(/^(ಶ್ರೀ|ಶ್ರೀಮತಿ|ಕುಮಾರಿ|Mr\.|Mrs\.|Ms\.)\s+/i, '').trim()
     : '';
   const pSignText = cleanSignName ? `(${cleanSignName})` : '(............................................)';
-  const pSignW = getTextWidth(pSignText, 13.5, kannadaFont, englishBoldFont);
+  
   const wishW = getTextWidth(wishText, 13.5, kannadaFont, englishBoldFont);
-  const blockW = Math.max(wishW, pSignW);
-  const rightX = PW - 55 - blockW - 20;
+  const pSignW = getTextWidth(pSignText, 13.5, kannadaFont, englishBoldFont);
+  const blockW = Math.max(wishW, pSignW, 140);
+  const rightX = Math.max(PW - MR - blockW - 20, CX);
 
   drawBold(page, wishText, rightX + (blockW - wishW) / 2, y, kannadaFont, englishBoldFont, 13.5);
   y -= 45;
   drawBold(page, pSignText, rightX + (blockW - pSignW) / 2, y, kannadaFont, englishBoldFont, 13.5);
-  y -= 40;
+  y -= 35;
 
   // 5. Bottom Left Place & Date:
   const cleanPlace = consentPlace && consentPlace !== '—' && consentPlace.trim().toLowerCase() !== cleanStation.toLowerCase()

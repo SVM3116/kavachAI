@@ -399,33 +399,35 @@ class InquestPdfBuilder {
     const colW = (this.CW - 16) / 2;
     const c1x = this.ML;
     const c2x = this.ML + colW + 16;
-    const l1W = 98;
-    const l2W = 92;
-    const val1W = colW - l1W;
-    const val2W = colW - l2W;
+    const fs = 10.5;
+    const lineH = 15;
+    const l1W = getTextWidth(String(col1Label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4;
+    const l2W = col2Label ? (getTextWidth(String(col2Label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4) : 0;
+    const val1W = Math.max(colW - l1W, 40);
+    const val2W = col2Label ? Math.max(colW - l2W, 40) : 0;
 
     const v1Text = (col1Val !== undefined && col1Val !== null && String(col1Val).trim()) ? String(col1Val).trim() : '—';
     const v2Text = (col2Val !== undefined && col2Val !== null && String(col2Val).trim()) ? String(col2Val).trim() : '—';
 
-    const v1Lines = wrapTextByWidth(v1Text, val1W, 10.5, this.kannadaFont, this.englishFont);
-    const v2Lines = col2Label ? wrapTextByWidth(v2Text, val2W, 10.5, this.kannadaFont, this.englishFont) : [];
+    const v1Lines = wrapTextByWidth(v1Text, val1W, fs, this.kannadaFont, this.englishFont);
+    const v2Lines = col2Label ? wrapTextByWidth(v2Text, val2W, fs, this.kannadaFont, this.englishFont) : [];
 
     const maxLines = Math.max(v1Lines.length, v2Lines.length, 1);
-    const rowHeight = maxLines * 15;
+    const rowHeight = maxLines * lineH;
 
     this.ensureSpace(rowHeight + 4);
 
     // Draw Column 1: Label and all wrapped value lines starting at exact c1x + l1W
-    this.drawBold(col1Label, c1x, this.y, 10.5, this.black);
+    this.drawBold(col1Label, c1x, this.y, fs, this.black);
     for (let i = 0; i < v1Lines.length; i++) {
-      this.drawText(v1Lines[i], c1x + l1W, this.y - (i * 15), 10.5, this.black);
+      this.drawText(v1Lines[i], c1x + l1W, this.y - (i * lineH), fs, this.black);
     }
 
     // Draw Column 2: Label and all wrapped value lines starting at exact c2x + l2W
     if (col2Label) {
-      this.drawBold(col2Label, c2x, this.y, 10.5, this.black);
+      this.drawBold(col2Label, c2x, this.y, fs, this.black);
       for (let j = 0; j < v2Lines.length; j++) {
-        this.drawText(v2Lines[j], c2x + l2W, this.y - (j * 15), 10.5, this.black);
+        this.drawText(v2Lines[j], c2x + l2W, this.y - (j * lineH), fs, this.black);
       }
     }
 
@@ -433,17 +435,19 @@ class InquestPdfBuilder {
   }
 
   drawDocketFullRow(label, val) {
-    const lW = 110;
-    const valW = this.CW - lW;
+    const fs = 10.5;
+    const lineH = 15;
+    const lW = getTextWidth(String(label || ''), fs, this.kannadaFont, this.englishBoldFont) + 4;
+    const valW = Math.max(this.CW - lW, 50);
     const vText = (val !== undefined && val !== null && String(val).trim()) ? String(val).trim() : '—';
-    const vLines = wrapTextByWidth(vText, valW, 10.5, this.kannadaFont, this.englishFont);
-    const rowHeight = Math.max(vLines.length, 1) * 15;
+    const vLines = wrapTextByWidth(vText, valW, fs, this.kannadaFont, this.englishFont);
+    const rowHeight = Math.max(vLines.length, 1) * lineH;
 
     this.ensureSpace(rowHeight + 4);
 
-    this.drawBold(label, this.ML, this.y, 10.5, this.black);
+    this.drawBold(label, this.ML, this.y, fs, this.black);
     for (let i = 0; i < vLines.length; i++) {
-      this.drawText(vLines[i], this.ML + lW, this.y - (i * 15), 10.5, this.black);
+      this.drawText(vLines[i], this.ML + lW, this.y - (i * lineH), fs, this.black);
     }
 
     this.y -= (rowHeight + 3);

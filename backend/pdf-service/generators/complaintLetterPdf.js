@@ -134,33 +134,54 @@ async function generateComplaintLetterPdf(pdfDoc, kannadaFont, englishFont, engl
     }
   }
 
-  // 1. Top Right Meta Header (Bold Labels) - language-aware
-  checkPageSpace(2 * lineSpacing);
+  // 1. Top Right Meta Header (Bold Labels) - dynamically bounded & wrapped
   const placeLabel = `${LBL.place}: `;
   const dateLabel  = `${LBL.date}: `;
-  
-  const placeValWidth = getTextWidth(place, size, kannadaFont, englishFont);
+  const maxHeaderW = Math.min(contentWidth * 0.55, 300);
   const placeLabelWidth = getTextWidth(placeLabel, size, kannadaFont, boldFont);
-  const placeStartX = 595 - marginX - (placeLabelWidth + placeValWidth);
+  const placeAvail = Math.max(maxHeaderW - placeLabelWidth, 60);
+  const placeLines = wrapTextByWidth(String(place || '—'), placeAvail, size, kannadaFont, englishFont);
 
-  drawBoldMixedText(page, placeLabel, placeStartX, y, kannadaFont, boldFont, size, fontColor);
-  drawMixedText(page, place, {
-    x: placeStartX + placeLabelWidth,
-    y: y,
-    size: size,
-    kannadaFont: kannadaFont,
-    latinFont: englishFont,
-    color: fontColor
-  });
-  y -= lineSpacing;
-
-  const dateValWidth = getTextWidth(date, size, kannadaFont, englishFont);
+  const dateValWidth = getTextWidth(String(date || '—'), size, kannadaFont, englishFont);
   const dateLabelWidth = getTextWidth(dateLabel, size, kannadaFont, boldFont);
-  const dateStartX = 595 - marginX - (dateLabelWidth + dateValWidth);
 
-  drawBoldMixedText(page, dateLabel, dateStartX, y, kannadaFont, boldFont, size, fontColor);
+  const maxPlaceLineWidth = placeLines.length > 0 ? Math.max(...placeLines.map(l => getTextWidth(l, size, kannadaFont, englishFont))) : 0;
+  const totalTopBlockW = Math.max(placeLabelWidth + maxPlaceLineWidth, dateLabelWidth + dateValWidth);
+  const topBlockStartX = Math.max(595 - marginX - totalTopBlockW, marginX + contentWidth * 0.4);
+
+  checkPageSpace((placeLines.length + 2) * lineSpacing);
+
+  // Line 0 of place with bold label
+  drawBoldMixedText(page, placeLabel, topBlockStartX, y, kannadaFont, boldFont, size, fontColor);
+  if (placeLines.length > 0) {
+    drawMixedText(page, placeLines[0], {
+      x: topBlockStartX + placeLabelWidth,
+      y: y,
+      size: size,
+      kannadaFont: kannadaFont,
+      latinFont: englishFont,
+      color: fontColor
+    });
+    y -= lineSpacing;
+    for (let pIdx = 1; pIdx < placeLines.length; pIdx++) {
+      drawMixedText(page, placeLines[pIdx], {
+        x: topBlockStartX + placeLabelWidth,
+        y: y,
+        size: size,
+        kannadaFont: kannadaFont,
+        latinFont: englishFont,
+        color: fontColor
+      });
+      y -= lineSpacing;
+    }
+  } else {
+    y -= lineSpacing;
+  }
+
+  // Date line
+  drawBoldMixedText(page, dateLabel, topBlockStartX, y, kannadaFont, boldFont, size, fontColor);
   drawMixedText(page, date, {
-    x: dateStartX + dateLabelWidth,
+    x: topBlockStartX + dateLabelWidth,
     y: y,
     size: size,
     kannadaFont: kannadaFont,

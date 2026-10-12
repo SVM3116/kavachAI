@@ -127,42 +127,74 @@ async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont
 
   /**
    * Draw a labeled field: "ಕನ್ನಡ (English) : Value"
-   * Now page-break-aware: uses global y, calls need(), and moves y down.
-   * Returns actual height consumed.
+   * Strictly bounded and dynamically wrapped.
    */
   function drawField(x, yPos, labelKn, labelEn, value, maxW) {
-    need(LINE_H);
     const label = `${labelKn} (${labelEn}) : `;
     const labelW = getTextWidth(label, FS.l, kannadaFont, englishFont);
-    dText(x, y, label, FS.l, lbl);
-
     const val = cleanVal(value, '');
-    if (!val) { y -= LINE_H; return LINE_H; }
+    const availW = maxW ? Math.max(maxW - labelW, 40) : Math.max(CW - (x - ML) - labelW, 40);
+    const lines = val ? wrapTextByWidth(val, availW, FS.v, kannadaFont, eBold) : [];
+    const maxL = Math.max(lines.length, 1);
+    need(maxL * LINE_H);
 
-    const availW = maxW ? Math.max(maxW - labelW, 60) : Math.max(CW - (x - ML) - labelW, 60);
-    const lines = wrapTextByWidth(val, availW, FS.v, kannadaFont, eBold);
-
-    let totalH = 0;
-    for (let i = 0; i < lines.length; i++) {
-      if (i > 0) need(LINE_H); // page-break check for wrapped lines
-      drawBoldMixedText(page, lines[i], x + labelW, y, kannadaFont, eBold, FS.v, txt);
-      y -= LINE_H;
-      totalH += LINE_H;
+    dText(x, y, label, FS.l, lbl);
+    if (lines.length > 0) {
+      for (let i = 0; i < lines.length; i++) {
+        drawBoldMixedText(page, lines[i], x + labelW, y - (i * LINE_H), kannadaFont, eBold, FS.v, txt);
+      }
     }
-    return Math.max(totalH, LINE_H);
+    y -= (maxL * LINE_H);
+    return maxL * LINE_H;
   }
 
-  /** Draw two side-by-side fields. Since drawField now moves y, we must
-   *  save/restore y for side-by-side layout, then set y to the lower of the two. */
+  /**
+   * Draw two side-by-side fields strictly bounded within their column boxes.
+   * Calculates maximum lines upfront and calls need() once before rendering,
+   * guaranteeing zero page-break artifacts and zero horizontal overlap.
+   */
   function drawFieldPair(x1, x2, yPos, lk1, le1, v1, w1, lk2, le2, v2, w2) {
-    const savedY = y;
-    drawField(x1, y, lk1, le1, v1, w1);
-    const y1 = y;
-    y = savedY; // restore for second field
-    drawField(x2, y, lk2, le2, v2, w2);
-    const y2 = y;
-    y = Math.min(y1, y2); // use the lower position (more space consumed)
-    return savedY - y;
+    // Column 1 is strictly capped so it can NEVER touch Column 2 (min 10pt safety gutter)
+    const col1MaxW = w1 ? Math.min(w1, (x2 - x1 - 10)) : (x2 - x1 - 10);
+    const col2MaxW = w2 ? Math.min(w2, (PW - MR - x2)) : (PW - MR - x2);
+
+    const lbl1 = `${lk1} (${le1}) : `;
+    const lbl2 = `${lk2} (${le2}) : `;
+    const lbl1W = getTextWidth(lbl1, FS.l, kannadaFont, englishFont);
+    const lbl2W = getTextWidth(lbl2, FS.l, kannadaFont, englishFont);
+
+    const val1Clean = cleanVal(v1, '');
+    const val2Clean = cleanVal(v2, '');
+
+    const avail1 = Math.max(col1MaxW - lbl1W, 30);
+    const avail2 = Math.max(col2MaxW - lbl2W, 30);
+
+    const lines1 = val1Clean ? wrapTextByWidth(val1Clean, avail1, FS.v, kannadaFont, eBold) : [];
+    const lines2 = val2Clean ? wrapTextByWidth(val2Clean, avail2, FS.v, kannadaFont, eBold) : [];
+
+    const maxLines = Math.max(lines1.length, lines2.length, 1);
+    const neededH = maxLines * LINE_H;
+
+    need(neededH);
+
+    // Draw Column 1
+    dText(x1, y, lbl1, FS.l, lbl);
+    if (lines1.length > 0) {
+      for (let i = 0; i < lines1.length; i++) {
+        drawBoldMixedText(page, lines1[i], x1 + lbl1W, y - (i * LINE_H), kannadaFont, eBold, FS.v, txt);
+      }
+    }
+
+    // Draw Column 2
+    dText(x2, y, lbl2, FS.l, lbl);
+    if (lines2.length > 0) {
+      for (let j = 0; j < lines2.length; j++) {
+        drawBoldMixedText(page, lines2[j], x2 + lbl2W, y - (j * LINE_H), kannadaFont, eBold, FS.v, txt);
+      }
+    }
+
+    y -= neededH;
+    return neededH;
   }
 
   /** Draw a paragraph of text, wrapping as needed, returns height consumed */
@@ -588,14 +620,18 @@ async function generateComplaintRegistrationPdf(pdfDoc, kannadaFont, englishFont
   dBold(ML, y, '11.'); dText(I1, y, 'ಕೈಗೊಂಡ ಕ್ರಮ (Action Taken)', FS.l, black);
   y -= LINE_H;
 
-  // (a) Action Taken - single clean line
-  dText(I1, y, '(a)  ಕ್ರಮ (Action Taken) :', FS.l, black);
-  dBold(I1 + 180, y, cleanVal(data.actionTaken, 'Investigation'), FS.v, black);
+  // (a) Action Taken - dynamically measured
+  const lTextA = '(a)  ಕ್ರಮ (Action Taken) : ';
+  const lWA = getTextWidth(lTextA, FS.l, kannadaFont, englishFont);
+  dText(I1, y, lTextA, FS.l, black);
+  dBold(I1 + lWA + 4, y, cleanVal(data.actionTaken, 'Investigation'), FS.v, black);
   y -= LINE_H;
 
-  // (b) FIR read - single clean line
-  dText(I1, y, '(b)  ಎಫ್.ಐ.ಆರ್ ಓದಿ ಹೇಳಲಾಯಿತೇ? (FIR read & copy given free?) :', FS.l, black);
-  dBold(I1 + 340, y, cleanVal(data.firReadToComplainant, 'Yes'), FS.v, black);
+  // (b) FIR read - dynamically measured
+  const lTextB = '(b)  ಎಫ್.ಐ.ಆರ್ ಓದಿ ಹೇಳಲಾಯಿತೇ? (FIR read & copy given free?) : ';
+  const lWB = getTextWidth(lTextB, FS.l, kannadaFont, englishFont);
+  dText(I1, y, lTextB, FS.l, black);
+  dBold(I1 + lWB + 4, y, cleanVal(data.firReadToComplainant, 'Yes'), FS.v, black);
   y -= LINE_H;
 
   // (c) Decline reason - single line if empty, paragraph if has value
