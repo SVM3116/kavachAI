@@ -393,34 +393,40 @@ class CleanPanchanamaBuilder {
     const col2W = this.PW - this.MR - col2X; // Bounded width: 195 pt
     const col1W = col2X - col1X - 15;        // Bounded width: 295 pt
 
-    const fs = 11;
-    const lineH = 16;
+    const fsPanch = 12;
+    const lineHPanch = 17;
+
+    const fsIoName = 12;
+    const lineHIo = 17;
+
+    const fsDesig = 11;
+    const lineHDesig = 16;
 
     // 1. Prepare Panch lines (left column)
     const p1Text = `೧) _______________________ (${val(p1Name, 'ಪಂಚ ೧')})`;
     const p2Text = `೨) _______________________ (${val(p2Name, 'ಪಂಚ ೨')})`;
-    const p1Lines = wrapTextByWidth(p1Text, col1W, fs, this.kannadaFont, this.englishFont);
-    const p2Lines = wrapTextByWidth(p2Text, col1W, fs, this.kannadaFont, this.englishFont);
+    const p1Lines = wrapTextByWidth(p1Text, col1W, fsPanch, this.kannadaFont, this.englishFont);
+    const p2Lines = wrapTextByWidth(p2Text, col1W, fsPanch, this.kannadaFont, this.englishFont);
 
     // 2. Prepare Station Officer details (right column)
-    // First line: IO Name
+    // First line: IO Name (strictly 12 pt)
     const cleanIoName = ioName ? `(${ioName.trim()})` : '';
     const ioNameLines = cleanIoName
-      ? wrapTextByWidth(cleanIoName, col2W, fs, this.kannadaFont, this.englishBoldFont)
+      ? wrapTextByWidth(cleanIoName, col2W, fsIoName, this.kannadaFont, this.englishBoldFont)
       : [];
 
-    // Next line: Designation
+    // Next line: Designation (strictly 11 pt)
     const rawDesig = ioDesignation ? ioDesignation.trim() : (cleanIoName ? '' : 'ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು');
     const cleanDesig = rawDesig
       ? (rawDesig.startsWith('(') ? rawDesig : `(${rawDesig})`)
       : '';
     const desigLines = cleanDesig
-      ? wrapTextByWidth(cleanDesig, col2W, fs - 0.5, this.kannadaFont, this.englishFont)
+      ? wrapTextByWidth(cleanDesig, col2W, fsDesig, this.kannadaFont, this.englishFont)
       : [];
 
     // Calculate total required vertical space upfront to prevent awkward page splits
-    const leftContentH = (p1Lines.length * lineH + 6) + (p2Lines.length * lineH);
-    const rightContentH = lineH + 6 + (ioNameLines.length * lineH) + (desigLines.length * (lineH - 1));
+    const leftContentH = (p1Lines.length * lineHPanch + 6) + (p2Lines.length * lineHPanch);
+    const rightContentH = 16 + 5 + (ioNameLines.length * lineHIo) + (desigLines.length * lineHDesig);
     const totalBlockH = 10 + 28 + 22 + Math.max(leftContentH, rightContentH) + 20;
 
     if (this.y - totalBlockH < this.MB) {
@@ -440,31 +446,31 @@ class CleanPanchanamaBuilder {
     // ── Left Column: Panch Witnesses ──
     let curY1 = startY - 22;
     for (let i = 0; i < p1Lines.length; i++) {
-      this.drawText(p1Lines[i], col1X, curY1, fs, this.black);
-      curY1 -= lineH;
+      this.drawText(p1Lines[i], col1X, curY1, fsPanch, this.black);
+      curY1 -= lineHPanch;
     }
     curY1 -= 6; // clean separation between Panch 1 and Panch 2
 
     for (let j = 0; j < p2Lines.length; j++) {
-      this.drawText(p2Lines[j], col1X, curY1, fs, this.black);
-      curY1 -= lineH;
+      this.drawText(p2Lines[j], col1X, curY1, fsPanch, this.black);
+      curY1 -= lineHPanch;
     }
 
     // ── Right Column: Station Officer Details ──
     let curY2 = startY - 22;
-    this.drawBold('ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ', col2X, curY2, fs, this.black);
-    curY2 -= (lineH + 5);
+    this.drawBold('ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ', col2X, curY2, 11, this.black);
+    curY2 -= (16 + 5);
 
-    // FIRST LINE: IO NAME (wrapped dynamically if too long)
+    // FIRST LINE: IO NAME (size 12 pt)
     for (let k = 0; k < ioNameLines.length; k++) {
-      this.drawBold(ioNameLines[k], col2X, curY2, fs, this.black);
-      curY2 -= lineH;
+      this.drawBold(ioNameLines[k], col2X, curY2, fsIoName, this.black);
+      curY2 -= lineHIo;
     }
 
-    // NEXT LINE: DESIGNATION (wrapped dynamically if too long)
+    // NEXT LINE: DESIGNATION (size 11 pt)
     for (let m = 0; m < desigLines.length; m++) {
-      this.drawText(desigLines[m], col2X, curY2, fs - 0.5, this.black);
-      curY2 -= (lineH - 1);
+      this.drawText(desigLines[m], col2X, curY2, fsDesig, this.black);
+      curY2 -= lineHDesig;
     }
 
     this.y = Math.min(curY1, curY2) - 15;
