@@ -626,14 +626,7 @@ async def stream_inquest_record_audio(id: str, request: Request):
                 local_dirs=local_dirs
             )
 
-        # Fallback to synthesized official statement audio
-        synth_name = f"INQUEST_{p.inquest_ref_no or p.id}.mp3".replace("/", "_")
-        return await stream_module_audio(
-            filename=synth_name,
-            request=request,
-            module="inquest",
-            local_dirs=local_dirs
-        )
+        raise HTTPException(status_code=404, detail="Audio statement recording not found for this inquest record")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

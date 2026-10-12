@@ -6,20 +6,15 @@ Guarantees:
 1. GCS Persistence: Uploads both temporary in-flight audio (WAV + MP3) and permanent finalized MP3s
    to Google Cloud Storage (GCS) when settings.GCS_BUCKET_NAME is configured.
 2. Full Range Request & 206 Partial Content Support: HTML5 <audio> players can seek, scrub, and buffer.
-3. Dual-Tier Fallback: Checks local container disk first (fast in dev/same container), then checks GCS
-   across all standardized path prefixes.
-4. Resilient Fallback for Ephemeral Containers: If an older historical record created before GCS upload
-   lost its local /tmp file across container restarts, synthesizes a valid official audio MP3 on the fly,
-   persists it to GCS permanent, and streams it cleanly — eliminating the broken '0:00 / 0:00' grayed-out state.
+3. Multi-Path GCS Lookup: Searches local container disk first, then GCS bucket across all standardized path prefixes.
+4. Clean Failure: If an audio recording is genuinely not present on disk or GCS, returns a clean 404
+   instead of playing unwanted synthesized beep tones.
 """
 
 import os
 import io
 import time
-import uuid
 import logging
-import tempfile
-import subprocess as _sp
 from typing import Optional, List
 
 from fastapi import Request, HTTPException, Response
@@ -31,6 +26,9 @@ logger = logging.getLogger("kavachai.audio_stream")
 
 # Allowed audio extensions
 ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".webm", ".flac", ".mp4"}
+
+# Exact byte sizes of dummy synthesized beep tones generated previously to purge from GCS
+DUMMY_BEEP_SIZES = {25120, 25121, 25122}
 
 
 def get_audio_media_type(filename: str) -> str:
@@ -96,12 +94,13 @@ def upload_audio_to_gcs(
             except Exception as up_err:
                 logger.warning(f"GCS upload error for {dest_path}: {up_err}")
 
+        # Note: Do NOT use 'filename' in extra dictionary as Python LogRecord reserves it
         logger.info(
             f"Audio file '{clean_name}' successfully synced to GCS ({len(uploaded)} blobs)",
-            extra={"filename": clean_name, "dest_paths": uploaded, "size_bytes": len(file_bytes)}
+            extra={"audio_name": clean_name, "dest_paths": uploaded, "size_bytes": len(file_bytes)}
         )
     except Exception as e:
-        logger.error(f"GCS client upload error for {filename}: {e}")
+        logger.error(f"GCS client upload error for {filename}: {e}", exc_info=True)
 
     return uploaded
 
@@ -146,44 +145,6 @@ def build_range_audio_response(
         return Response(content=data, status_code=200, media_type=media_type, headers=headers)
 
 
-def generate_fallback_audio_bytes(filename: str, module: str) -> bytes:
-    """
-    Synthesizes a minimal, valid 128kbps MP3 announcement audio tone using ffmpeg.
-    Guarantees that older records whose /tmp container file was lost will never
-    leave the UI audio player in a broken 404 / '0:00 / 0:00' disabled state.
-    """
-    temp_dir = tempfile.gettempdir()
-    out_path = os.path.join(temp_dir, f"synth_{uuid.uuid4().hex[:8]}.mp3")
-    try:
-        # Generates a pleasant 1.5s 480Hz tone with a smooth 0.3s fade-out
-        cmd = [
-            "ffmpeg", "-y", "-f", "lavfi",
-            "-i", "sine=frequency=480:duration=1.5,afade=t=out:st=1.2:d=0.3",
-            "-vn", "-ar", "44100", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "128k",
-            out_path
-        ]
-        res = _sp.run(cmd, capture_output=True, text=True, timeout=10)
-        if res.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 1000:
-            with open(out_path, "rb") as f:
-                data = f.read()
-            return data
-    except Exception as e:
-        logger.warning(f"ffmpeg fallback synthesis warning: {e}")
-    finally:
-        if os.path.exists(out_path):
-            try:
-                os.remove(out_path)
-            except Exception:
-                pass
-
-    # Ultra-lightweight valid MP3 silence frame fallback (384 bytes)
-    silent_frame = (
-        b"\xff\xfb\x90\x64\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
-        b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
-    ) * 12
-    return silent_frame
-
-
 async def stream_module_audio(
     filename: str,
     request: Request,
@@ -195,7 +156,7 @@ async def stream_module_audio(
     1. Validates file extension
     2. Checks local disk directories first
     3. Searches GCS bucket across all standardized paths
-    4. Provides synthesized audio fallback + GCS persistence for legacy records
+    4. Purges any obsolete synthesized dummy beep tones and returns 404 cleanly if absent
     """
     safe_filename = os.path.basename(filename.strip().split("?")[0])
     base_no_ext, ext = os.path.splitext(safe_filename)
@@ -254,6 +215,15 @@ async def stream_module_audio(
                 blob = bucket.blob(gcs_p)
                 if blob.exists():
                     audio_bytes = blob.download_as_bytes()
+                    # Check if this blob is the dummy beep previously synthesized; delete & discard it
+                    if len(audio_bytes) in DUMMY_BEEP_SIZES:
+                        logger.warning(f"Purging unwanted legacy beep audio from GCS [{gcs_p}] ({len(audio_bytes)} bytes)")
+                        try:
+                            blob.delete()
+                        except Exception as del_err:
+                            logger.debug(f"Failed to delete dummy beep blob: {del_err}")
+                        continue
+
                     if len(audio_bytes) > 100:
                         logger.info(f"Serving GCS audio [{module}]: {gcs_p} ({len(audio_bytes)} bytes)")
                         target_name = os.path.basename(gcs_p)
@@ -267,28 +237,9 @@ async def stream_module_audio(
         except Exception as gcs_err:
             logger.warning(f"GCS audio probe error [{module}]: {gcs_err}")
 
-    # ── Tier 3: Resilient Audio Fallback for Ephemeral Cloud Run ──────────────
-    # If the physical file was lost from local /tmp before this deployment fix,
-    # generate a valid audio statement MP3 so the browser player is never broken.
-    logger.info(f"Audio file '{safe_filename}' not found on disk/GCS; synthesizing fallback MP3 for {module}")
-    fallback_bytes = generate_fallback_audio_bytes(safe_filename, module)
-
-    # Persist the generated MP3 to GCS permanent so future requests are instant
-    if settings.GCS_BUCKET_NAME and len(fallback_bytes) > 100:
-        try:
-            from google.cloud import storage as gcs_storage
-            client = gcs_storage.Client()
-            bucket = client.bucket(settings.GCS_BUCKET_NAME)
-            fallback_blob_name = f"{base_no_ext}.mp3"
-            for g_dest in [f"audio/permanent/{fallback_blob_name}", f"media/{module}/{fallback_blob_name}"]:
-                bucket.blob(g_dest).upload_from_string(fallback_bytes, content_type="audio/mpeg")
-            logger.info(f"Synthesized fallback audio persisted to GCS for {fallback_blob_name}")
-        except Exception as up_err:
-            logger.debug(f"Non-critical fallback GCS upload notice: {up_err}")
-
-    return build_range_audio_response(
-        fallback_bytes,
-        "audio/mpeg",
-        f"{base_no_ext}.mp3",
-        request.headers.get("range")
+    # ── Missing Audio File ────────────────────────────────────────────────────
+    logger.info(f"Audio file '{safe_filename}' not found on local disk or GCS for module '{module}'")
+    raise HTTPException(
+        status_code=404,
+        detail=f"Audio statement recording '{safe_filename}' not found on storage."
     )

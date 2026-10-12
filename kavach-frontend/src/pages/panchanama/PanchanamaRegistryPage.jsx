@@ -1255,9 +1255,14 @@ export const PanchanamaRegistryPage = () => {
                       e.target.src = fallbackAudioSrc;
                     } else {
                       e.target.onerror = null;
+                      const errEl = e.target.parentElement?.querySelector('[data-audio-err]');
+                      if (errEl) errEl.style.display = 'block';
                     }
                   }}
                 />
+                <div data-audio-err style={{ display: 'none', color: '#b91c1c', fontSize: '12px', marginTop: '6px', fontStyle: 'italic' }}>
+                  ⚠️ {language === 'kn' ? 'ಧ್ವನಿ ಮುದ್ರಣ ಕಡತವು ಸರ್ವರ್‌ನಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ.' : 'Official audio recording file is unavailable on storage server.'}
+                </div>
                 <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
                   <a href={audioUrl} target="_blank" rel="noreferrer"
                     style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--color-navy)', textDecoration: 'none' }}>
