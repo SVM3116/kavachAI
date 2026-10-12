@@ -388,27 +388,86 @@ class CleanPanchanamaBuilder {
   }
 
   drawSignatures(p1Name, p2Name, ioName, ioDesignation) {
-    if (this.y < 120) {
+    const col1X = this.ML;
+    const col2X = this.ML + 310;
+    const col2W = this.PW - this.MR - col2X; // Bounded width: 195 pt
+    const col1W = col2X - col1X - 15;        // Bounded width: 295 pt
+
+    const fs = 11;
+    const lineH = 16;
+
+    // 1. Prepare Panch lines (left column)
+    const p1Text = `೧) _______________________ (${val(p1Name, 'ಪಂಚ ೧')})`;
+    const p2Text = `೨) _______________________ (${val(p2Name, 'ಪಂಚ ೨')})`;
+    const p1Lines = wrapTextByWidth(p1Text, col1W, fs, this.kannadaFont, this.englishFont);
+    const p2Lines = wrapTextByWidth(p2Text, col1W, fs, this.kannadaFont, this.englishFont);
+
+    // 2. Prepare Station Officer details (right column)
+    // First line: IO Name
+    const cleanIoName = ioName ? `(${ioName.trim()})` : '';
+    const ioNameLines = cleanIoName
+      ? wrapTextByWidth(cleanIoName, col2W, fs, this.kannadaFont, this.englishBoldFont)
+      : [];
+
+    // Next line: Designation
+    const rawDesig = ioDesignation ? ioDesignation.trim() : (cleanIoName ? '' : 'ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು');
+    const cleanDesig = rawDesig
+      ? (rawDesig.startsWith('(') ? rawDesig : `(${rawDesig})`)
+      : '';
+    const desigLines = cleanDesig
+      ? wrapTextByWidth(cleanDesig, col2W, fs - 0.5, this.kannadaFont, this.englishFont)
+      : [];
+
+    // Calculate total required vertical space upfront to prevent awkward page splits
+    const leftContentH = (p1Lines.length * lineH + 6) + (p2Lines.length * lineH);
+    const rightContentH = lineH + 6 + (ioNameLines.length * lineH) + (desigLines.length * (lineH - 1));
+    const totalBlockH = 10 + 28 + 22 + Math.max(leftContentH, rightContentH) + 20;
+
+    if (this.y - totalBlockH < this.MB) {
       this.addNewPage();
     }
+
     this.y -= 10;
     this.drawCenteredBold('ಓದಿ ಹೇಳಿ ಒಪ್ಪಿಕೊಂಡಿರುತ್ತೇವೆ', this.CX, this.y);
-    this.y -= 28;
+    this.y -= 26;
 
-    this.drawBold('ಪಂಚಾಯತಿದಾರರ ಸಹಿಗಳು:', this.ML, this.y);
-    this.drawBold('ನನ್ನ ಸಮಕ್ಷಮ:', this.ML + 330, this.y);
-    this.y -= 24;
+    const startY = this.y;
 
-    this.drawText(`೧) _______________________ (${val(p1Name, 'ಪಂಚ ೧')})`, this.ML, this.y);
-    this.drawBold('ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ', this.ML + 330, this.y);
-    this.y -= 22;
+    // ── Column Headers ──
+    this.drawBold('ಪಂಚಾಯತಿದಾರರ ಸಹಿಗಳು:', col1X, startY, 12, this.black);
+    this.drawBold('ನನ್ನ ಸಮಕ್ಷಮ:', col2X, startY, 12, this.black);
 
-    this.drawText(`೨) _______________________ (${val(p2Name, 'ಪಂಚ ೨')})`, this.ML, this.y);
-    const ioLabel = ioName
-      ? `(${ioName}${ioDesignation ? `, ${ioDesignation}` : ''})`
-      : `(${val(ioDesignation, 'ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು')})`;
-    this.drawText(ioLabel, this.ML + 330, this.y);
-    this.y -= 15;
+    // ── Left Column: Panch Witnesses ──
+    let curY1 = startY - 22;
+    for (let i = 0; i < p1Lines.length; i++) {
+      this.drawText(p1Lines[i], col1X, curY1, fs, this.black);
+      curY1 -= lineH;
+    }
+    curY1 -= 6; // clean separation between Panch 1 and Panch 2
+
+    for (let j = 0; j < p2Lines.length; j++) {
+      this.drawText(p2Lines[j], col1X, curY1, fs, this.black);
+      curY1 -= lineH;
+    }
+
+    // ── Right Column: Station Officer Details ──
+    let curY2 = startY - 22;
+    this.drawBold('ತನಿಖಾಧಿಕಾರಿಗಳ ಸಹಿ', col2X, curY2, fs, this.black);
+    curY2 -= (lineH + 5);
+
+    // FIRST LINE: IO NAME (wrapped dynamically if too long)
+    for (let k = 0; k < ioNameLines.length; k++) {
+      this.drawBold(ioNameLines[k], col2X, curY2, fs, this.black);
+      curY2 -= lineH;
+    }
+
+    // NEXT LINE: DESIGNATION (wrapped dynamically if too long)
+    for (let m = 0; m < desigLines.length; m++) {
+      this.drawText(desigLines[m], col2X, curY2, fs - 0.5, this.black);
+      curY2 -= (lineH - 1);
+    }
+
+    this.y = Math.min(curY1, curY2) - 15;
   }
 }
 
