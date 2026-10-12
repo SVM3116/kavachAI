@@ -218,9 +218,11 @@ export const RegisterPage = () => {
     <div style={{ width: '100%', maxWidth: '100%', textAlign: 'left', padding: '0.5rem 0' }}>
       
       <div style={{ marginBottom: '1.5rem', borderBottom: '1px solid var(--color-border)', paddingBottom: '1rem' }}>
-        <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '22px', fontWeight: '700', color: 'var(--color-navy)' }}>
-          <Shield size={26} style={{ color: 'var(--color-saffron)' }} />
-          <span>{language === 'kn' ? 'ಠಾಣಾ ಸಿಬ್ಬಂದಿ ಮತ್ತು ಖಾತೆ ನಿರ್ವಹಣೆ' : 'Station Personnel Account Governance'}</span>
+        <h1 style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '22px', fontWeight: '700', color: 'var(--color-navy)' }}>
+          <Shield size={26} style={{ color: 'var(--color-saffron)', flexShrink: 0, marginTop: '3px' }} />
+          <span style={{ flex: '1 1 auto', minWidth: 0, wordBreak: 'break-word' }}>
+            {language === 'kn' ? 'ಠಾಣಾ ಸಿಬ್ಬಂದಿ ಮತ್ತು ಖಾತೆ ನಿರ್ವಹಣೆ' : 'Station Personnel Account Governance'}
+          </span>
         </h1>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px', marginTop: '4px' }}>
           {language === 'kn' 
@@ -371,11 +373,22 @@ export const RegisterPage = () => {
                   <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <span>📱 <strong>Mobile:</strong> {o.mobileNumber || 'N/A'}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
                     <button
                       onClick={() => openEditModal(o)}
                       className="btn btn-outline btn-sm"
-                      style={{ flex: 1, justifyContent: 'center', padding: '8px', fontSize: '12px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      style={{
+                        flex: '1 1 calc(50% - 4px)',
+                        minWidth: '120px',
+                        justifyContent: 'center',
+                        padding: '8px',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        whiteSpace: 'nowrap'
+                      }}
                     >
                       <Edit2 size={13} />
                       <span>{language === 'kn' ? 'ಎಡಿಟ್' : 'Edit Details'}</span>
@@ -384,6 +397,8 @@ export const RegisterPage = () => {
                       onClick={() => handleDeleteUser(o.kgidNumber, o.name)}
                       className="btn btn-outline btn-sm"
                       style={{
+                        flex: '1 1 calc(50% - 4px)',
+                        minWidth: '120px',
                         borderColor: 'var(--color-error)',
                         color: 'var(--color-error)',
                         padding: '8px 12px',
@@ -392,7 +407,8 @@ export const RegisterPage = () => {
                         justifyContent: 'center',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '4px'
+                        gap: '4px',
+                        whiteSpace: 'nowrap'
                       }}
                     >
                       <Trash2 size={13} />

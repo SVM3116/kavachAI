@@ -801,9 +801,9 @@ export const ComplaintRegistryPage = () => {
 
       {/* Page Header */}
       <div style={{ marginBottom: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <FolderLock size={24} style={{ color: 'var(--color-saffron)' }} />
-          <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
+        <div className="ksp-registry-title-row">
+          <FolderLock size={24} style={{ color: 'var(--color-saffron)', flexShrink: 0, marginTop: '3px' }} />
+          <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0, wordBreak: 'break-word' }}>
             {language === 'kn' ? 'ಸಾಮಾನ್ಯ ಠಾಣಾ ದೂರು ನೋಂದಣಿ' : 'General Station Complaint Registry'}
           </h1>
         </div>

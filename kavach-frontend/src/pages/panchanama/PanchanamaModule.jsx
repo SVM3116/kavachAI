@@ -467,15 +467,18 @@ export const PanchanamaModule = () => {
         setPanchanamaId(savedId);
         lastSavedPayloadHashRef.current = fingerprint;
 
-        // Silent sync update without unnecessary state mutation if unchanged
+        // Silent sync update with audio persistence
         setDraftData(prev => {
-          if (prev.id === savedId && (!res.data.panchanama_ref_no || prev.panchanama_ref_no === res.data.panchanama_ref_no)) {
-            return prev;
-          }
+          const preservedAudio = cleanServerAudioPath || prev.audio_path || (prev.type_specific_data && prev.type_specific_data.audio_url);
           return {
             ...prev,
             id: savedId,
-            panchanama_ref_no: res.data.panchanama_ref_no || prev.panchanama_ref_no
+            panchanama_ref_no: res.data.panchanama_ref_no || prev.panchanama_ref_no,
+            ...(preservedAudio ? { audio_path: preservedAudio } : {}),
+            type_specific_data: {
+              ...(prev.type_specific_data || {}),
+              ...(preservedAudio ? { audio_url: preservedAudio } : {})
+            }
           };
         });
 
@@ -537,12 +540,22 @@ export const PanchanamaModule = () => {
         ? validServerAudio
         : `${API_BASE_URL}${validServerAudio.startsWith('/') ? '' : '/'}${validServerAudio}`;
       setAudioUrl(fullAudioUrl);
+      setDraftData(prev => ({
+        ...prev,
+        audio_path: validServerAudio,
+        audioUrl: fullAudioUrl,
+        type_specific_data: {
+          ...(prev.type_specific_data || {}),
+          audio_url: validServerAudio
+        }
+      }));
     }
 
     // Auto-save transcription to PostgreSQL DB
     const draftRes = await handleSaveDraft({
       rawTranscriptText: cleanText,
       cleanedAudioPath: validServerAudio,
+      audio_path: validServerAudio,
       draftStep: 3
     }, true);
 
@@ -622,6 +635,7 @@ export const PanchanamaModule = () => {
         const resolvedAiIoDesig = aiDraft.io_designation || draftData.io_designation || resolveOfficerDesigKn(user);
 
         const aiType = aiDraft.panchanama_type || selectedType || 'spot_panchanama';
+        const existingAudioUrl = draftData.audio_path || audioUrl || (draftData.type_specific_data && draftData.type_specific_data.audio_url) || null;
         const typeSpecificPayload = {
           boundaries: aiDraft.boundaries || draftData.boundaries || null,
           vehicle_details: aiDraft.vehicle_details || null,
@@ -637,7 +651,8 @@ export const PanchanamaModule = () => {
           court_order_date: aiDraft.court_order_date || '',
           mutual_search_clause: aiDraft.mutual_search_clause || '',
           isolation_seal_clause: aiDraft.isolation_seal_clause || '',
-          handover_clause: aiDraft.handover_clause || ''
+          handover_clause: aiDraft.handover_clause || '',
+          ...(existingAudioUrl ? { audio_url: existingAudioUrl } : {})
         };
 
         setDraftData(prev => ({
@@ -692,6 +707,8 @@ export const PanchanamaModule = () => {
           boundaries_data: aiDraft.boundaries || draftData.boundaries,
           type_specific_data: typeSpecificPayload,
           companion_docs: aiDraft.companion_docs || draftData.companion_docs,
+          cleanedAudioPath: existingAudioUrl || undefined,
+          audio_path: existingAudioUrl || undefined,
           draftStep: 4
         }, true);
 
@@ -781,13 +798,13 @@ export const PanchanamaModule = () => {
       )}
 
       {/* ── Module Title Header (Strictly from ComplaintModule) ──────────── */}
-      <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', textAlign: 'left' }}>
-        <Shield size={24} style={{ color: 'var(--color-navy)' }} />
-        <div>
-          <h1 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '2px' }}>
+      <div className="ksp-page-header-row no-print">
+        <Shield size={24} style={{ color: 'var(--color-navy)', flexShrink: 0, marginTop: '3px' }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '2px', wordBreak: 'break-word' }}>
             {language === 'kn' ? 'ಸ್ಥಳ ಪಂಚನಾಮೆ ಮತ್ತು ಮಹಜರ್ ಕಾರ್ಯಕ್ಷೇತ್ರ' : 'Panchanama & Spot Inspection Workstation'}
           </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px' }}>
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px', margin: 0 }}>
             {language === 'kn'
               ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಅಧಿಕೃತ ಸ್ಥಳ ಪರಿಶೀಲನೆ, ಚಕ್‌ಬಂದಿ ಹಾಗೂ ಜಪ್ತಿ ಪಂಚನಾಮೆ ಸಿದ್ಧಪಡಿಸುವ ಶಾಸನಬದ್ಧ ಕಾರ್ಯವ್ಯವಸ್ಥೆ.'
               : 'Official Karnataka Police pipeline to record spot observations, draft authentic panchanamas, and finalize statutory mahazars.'}

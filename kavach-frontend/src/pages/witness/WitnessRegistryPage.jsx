@@ -700,19 +700,7 @@ export const WitnessRegistryPage = () => {
     return (
       <div style={{ width: '100%', maxWidth: '100%', padding: '0.5rem 0' }}>
         {/* Top Header & Action Toolbar */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-            marginBottom: '20px',
-            paddingBottom: '14px',
-            borderBottom: '2px solid var(--color-navy)'
-          }}
-          className="mobile-action-dock"
-        >
+        <div className="ksp-dossier-dock">
           <button
             type="button"
             onClick={() => { setSelectedRecord(null); navigate('/witness-registry'); }}
@@ -757,7 +745,7 @@ export const WitnessRegistryPage = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
+          <div className="ksp-dossier-dock-actions">
             {p.status !== 'finalized' && (
               <button
                 type="button"
@@ -804,7 +792,7 @@ export const WitnessRegistryPage = () => {
                 onClick={() => { setDeleteTarget(p); setShowDeleteModal(true); }}
                 className="btn btn-outline"
                 style={{
-                  padding: '7px 12px',
+                  padding: '7px 14px',
                   fontSize: '13px',
                   color: '#dc2626',
                   borderColor: '#fca5a5',
@@ -815,6 +803,7 @@ export const WitnessRegistryPage = () => {
                 title="Delete Statement"
               >
                 <Trash2 size={15} />
+                <span>{isKn ? 'ಅಳಿಸಿ' : 'Delete'}</span>
               </button>
             )}
           </div>
@@ -1336,9 +1325,9 @@ export const WitnessRegistryPage = () => {
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <FolderLock size={26} style={{ color: 'var(--color-saffron)' }} />
-            <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
+          <div className="ksp-registry-title-row">
+            <FolderLock size={26} style={{ color: 'var(--color-saffron)', flexShrink: 0, marginTop: '3px' }} />
+            <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0, wordBreak: 'break-word' }}>
               {isKn ? 'ಸಾಕ್ಷಿದಾರರ ಹೇಳಿಕೆಗಳ ಶಾಸನಬದ್ಧ ನೋಂದಣಿ ಪುಸ್ತಕ (ಕಲಂ 180 ಬಿ.ಎನ್.ಎಸ್.ಎಸ್.)' : 'Official Witness Statements Statutory Registry (Sec 180 BNSS)'}
             </h1>
           </div>
@@ -1726,18 +1715,12 @@ export const WitnessRegistryPage = () => {
                 {/* Case Accordion Header */}
                 <div
                   onClick={() => toggleFolder(grp.key)}
+                  className="ksp-crime-accordion-header"
                   style={{
-                    padding: '12px 16px',
-                    background: '#f8fafc',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    borderBottom: !isCollapsed ? '1px solid var(--color-border)' : 'none',
-                    userSelect: 'none'
+                    borderBottom: !isCollapsed ? '1px solid var(--color-border)' : 'none'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <div className="ksp-accordion-left">
                     <span
                       style={{
                         background: 'var(--color-navy)',
@@ -1746,7 +1729,9 @@ export const WitnessRegistryPage = () => {
                         borderRadius: '5px',
                         fontSize: '11.5px',
                         fontWeight: '800',
-                        letterSpacing: '0.04em'
+                        letterSpacing: '0.04em',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap'
                       }}
                     >
                       {grp.crime_number
@@ -1756,22 +1741,22 @@ export const WitnessRegistryPage = () => {
                         : (isKn ? 'ಕರಡು ಹೇಳಿಕೆ' : 'WITNESS DRAFT')}
                     </span>
 
-                    <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                    <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--color-navy)', wordBreak: 'break-word' }}>
                       {primaryRec.witness_name
                         ? `${primaryRec.witness_name} (${primaryRec.witness_relative_name ? `${primaryRec.witness_relation_type || 'ತಂದೆ'}: ${primaryRec.witness_relative_name}` : ''})`
                         : (isKn ? 'ಸಾಕ್ಷಿದಾರರ ವಿವರ ಲಭ್ಯವಿಲ್ಲ' : 'Unassigned Witness')}
                     </span>
 
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       • {grp.police_station_name || user?.stationKn || user?.station || (isKn ? 'ಪೊಲೀಸ್ ಠಾಣೆ' : 'Police Station')}
                     </span>
 
-                    <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                    <span style={{ fontSize: '11.5px', color: '#64748b', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       • {safeDate(grp.latestDate)}
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div className="ksp-accordion-right">
                     <span
                       style={{
                         background: '#e0f2fe',
@@ -1779,7 +1764,9 @@ export const WitnessRegistryPage = () => {
                         padding: '2px 8px',
                         borderRadius: '10px',
                         fontSize: '11px',
-                        fontWeight: '700'
+                        fontWeight: '700',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap'
                       }}
                     >
                       {grp.items.length} {isKn ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗಳು' : 'Statements'}
@@ -1799,7 +1786,9 @@ export const WitnessRegistryPage = () => {
                         minHeight: '26px',
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '3px'
+                        gap: '3px',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap'
                       }}
                     >
                       <Plus size={12} />
@@ -1807,9 +1796,9 @@ export const WitnessRegistryPage = () => {
                     </button>
 
                     {!isCollapsed ? (
-                      <ChevronDown size={18} style={{ color: '#64748b' }} />
+                      <ChevronDown size={18} style={{ color: '#64748b', flexShrink: 0 }} />
                     ) : (
-                      <ChevronRight size={18} style={{ color: '#64748b' }} />
+                      <ChevronRight size={18} style={{ color: '#64748b', flexShrink: 0 }} />
                     )}
                   </div>
                 </div>

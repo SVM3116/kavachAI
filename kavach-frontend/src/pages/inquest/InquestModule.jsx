@@ -623,13 +623,13 @@ export const InquestModule = () => {
       )}
 
       {/* Module Title Header */}
-      <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', textAlign: 'left' }}>
-        <Shield size={24} style={{ color: 'var(--color-navy)' }} />
-        <div>
-          <h1 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '2px' }}>
+      <div className="ksp-page-header-row no-print">
+        <Shield size={24} style={{ color: 'var(--color-navy)', flexShrink: 0, marginTop: '3px' }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '2px', wordBreak: 'break-word' }}>
             {language === 'kn' ? 'ಇನ್‌ಕ್ವೆಸ್ಟ್ ವರದಿ ಕಾರ್ಯಕ್ಷೇತ್ರ (ನಮೂನೆ 145)' : 'Inquest Report Workstation (Form 145)'}
           </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px' }}>
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px', margin: 0 }}>
             {language === 'kn'
               ? 'ಬಿಎನ್‌ಎಸ್ ಕಲಂ 194 ರ ಅಡಿಯಲ್ಲಿ ಅಧಿಕೃತ ಶವದ ಇನ್‌ಕ್ವೆಸ್ಟ್ ಪಂಚನಾಮಾ ಸಿದ್ಧಪಡಿಸುವ ಶಾಸನಬದ್ಧ ಕಾರ್ಯವ್ಯವಸ್ಥೆ.'
               : 'Official pipeline to generate Form 145 Dead Body Inquest Reports under BNS Section 194.'}

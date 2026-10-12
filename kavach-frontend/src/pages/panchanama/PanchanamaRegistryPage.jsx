@@ -1400,9 +1400,9 @@ export const PanchanamaRegistryPage = () => {
         marginBottom: '20px'
       }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <FolderLock size={26} style={{ color: 'var(--color-saffron)' }} />
-            <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
+          <div className="ksp-registry-title-row">
+            <FolderLock size={26} style={{ color: 'var(--color-saffron)', flexShrink: 0, marginTop: '3px' }} />
+            <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0, wordBreak: 'break-word' }}>
               {language === 'kn' ? 'ಪಂಚನಾಮೆ ಶಾಸನಬದ್ಧ ನೋಂದಣಿ ಪುಸ್ತಕ' : 'Official Panchanama Statutory Registry'}
             </h1>
           </div>
@@ -1817,7 +1817,7 @@ export const PanchanamaRegistryPage = () => {
                     </div>
 
                     {/* Right: Attached Count + Add Panchanama + Chevron */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: 'auto' }}>
                       <span style={{
                         background: '#eff6ff',
                         color: '#1d4ed8',
@@ -1828,7 +1828,9 @@ export const PanchanamaRegistryPage = () => {
                         fontWeight: '700',
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '5px'
+                        gap: '5px',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap'
                       }}>
                         <FolderCheck size={13} />
                         <span>
@@ -1864,7 +1866,9 @@ export const PanchanamaRegistryPage = () => {
                           fontSize: '11.5px',
                           fontWeight: '700',
                           cursor: 'pointer',
-                          boxShadow: '0 1px 3px rgba(214, 115, 16, 0.25)'
+                          boxShadow: '0 1px 3px rgba(214, 115, 16, 0.25)',
+                          flexShrink: 0,
+                          whiteSpace: 'nowrap'
                         }}
                         title={language === 'kn' ? 'ಈ ಅಪರಾಧಕ್ಕೆ ಹೊಸ ಪಂಚನಾಮೆ ಸೇರಿಸಿ' : 'Add Inspection to this Crime Case'}
                       >

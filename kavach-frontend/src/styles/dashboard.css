@@ -80,12 +80,19 @@
     gap: 0.5rem !important;
   }
 
-  .dashboard-panel-header button,
-  .dashboard-panel button,
+  .dashboard-panel-header button:not(.ksp-tab-btn),
+  .dashboard-panel button:not(.ksp-tab-btn):not(.ksp-table-btn-view):not(.ksp-table-btn-pdf):not(.ksp-table-btn-delete):not(.btn-sm),
   .quick-action-link {
     width: 100% !important;
     justify-content: center !important;
     box-sizing: border-box !important;
+  }
+
+  .ksp-tabs-nav .ksp-tab-btn {
+    width: auto !important;
+    max-width: none !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
   }
 
   .stat-widget-value {
@@ -520,6 +527,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+  word-break: break-word;
 }
 
 .ksp-kpi-number {
@@ -533,6 +542,8 @@
   font-size: 11.5px;
   font-weight: 600;
   margin-top: 4px;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* Tabs Navigation */
@@ -546,6 +557,13 @@
   white-space: nowrap;
   padding-bottom: 2px;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ksp-tabs-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .ksp-tab-btn {
@@ -562,6 +580,8 @@
   gap: 6px;
   transition: all 0.2s ease;
   border-radius: 4px 4px 0 0;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
 }
 
 .ksp-tab-btn:hover {

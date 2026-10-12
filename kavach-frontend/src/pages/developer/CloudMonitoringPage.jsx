@@ -267,10 +267,10 @@ export const CloudMonitoringPage = () => {
         alignItems: 'center',
         gap: '1rem'
       }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
-            <Activity size={24} color="#38bdf8" />
-            <h1 style={{ fontSize: '1.35rem', fontWeight: 700, margin: 0, color: '#ffffff' }}>
+        <div style={{ flex: '1 1 300px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+            <Activity size={24} color="#38bdf8" style={{ flexShrink: 0, marginTop: '3px' }} />
+            <h1 style={{ fontSize: '1.35rem', fontWeight: 700, margin: 0, color: '#ffffff', flex: '1 1 200px', minWidth: 0, wordBreak: 'break-word' }}>
               Cloud Health & Infrastructure Monitoring
             </h1>
             <span style={{
@@ -280,32 +280,35 @@ export const CloudMonitoringPage = () => {
               fontWeight: 700,
               padding: '3px 8px',
               borderRadius: '999px',
-              border: '1px solid rgba(56, 189, 248, 0.3)'
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              flexShrink: 0,
+              whiteSpace: 'nowrap'
             }}>
               DEVELOPER ONLY
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.8rem', color: '#94a3b8' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.8rem', color: '#94a3b8', flexWrap: 'wrap' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0, whiteSpace: 'nowrap' }}>
               <span style={{
                 width: '8px',
                 height: '8px',
                 borderRadius: '50%',
                 backgroundColor: healthData?.status === 'HEALTHY' ? '#10b981' : (healthData?.status === 'DEGRADED' ? '#f59e0b' : '#ef4444'),
-                display: 'inline-block'
+                display: 'inline-block',
+                flexShrink: 0
               }} />
               Status: <strong style={{ color: '#ffffff' }}>{healthData?.status || 'PROBING...'}</strong>
             </span>
-            <span>•</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <Zap size={13} color="#f59e0b" />
+            <span style={{ color: '#475569' }}>•</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <Zap size={13} color="#f59e0b" style={{ flexShrink: 0 }} />
               On-Demand Telemetry: <strong style={{ color: '#cbd5e1' }}>Zero Idle Cloud Cost</strong>
             </span>
             {lastUpdated && (
               <>
-                <span>•</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Clock size={13} />
+                <span style={{ color: '#475569' }}>•</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  <Clock size={13} style={{ flexShrink: 0 }} />
                   Updated: {lastUpdated.toLocaleTimeString()}
                 </span>
               </>
@@ -661,14 +664,15 @@ export const CloudMonitoringPage = () => {
           gap: '0.75rem',
           marginBottom: '0.75rem'
         }}>
-          <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Terminal size={16} color="#38bdf8" /> In-App Live Log Streamer (Ring Buffer)
+          <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0, display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+            <Terminal size={16} color="#38bdf8" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span style={{ wordBreak: 'break-word' }}>In-App Live Log Streamer (Ring Buffer)</span>
           </h2>
 
           {/* Terminal Filters & Actions */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             {/* Level Filter Tabs */}
-            <div style={{ display: 'flex', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '6px', padding: '2px' }}>
+            <div style={{ display: 'flex', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '6px', padding: '2px', flexShrink: 0 }}>
               {['ALL', 'ERROR', 'WARN', 'INFO'].map(lvl => (
                 <button
                   key={lvl}
@@ -681,7 +685,8 @@ export const CloudMonitoringPage = () => {
                     borderRadius: '4px',
                     fontSize: '0.72rem',
                     fontWeight: 600,
-                    cursor: 'pointer'
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
                   }}
                 >
                   {lvl}
@@ -691,7 +696,7 @@ export const CloudMonitoringPage = () => {
             </div>
 
             {/* Keyword Search Filter */}
-            <div style={{ position: 'relative' }}>
+            <div style={{ position: 'relative', flex: '1 1 140px', minWidth: '140px' }}>
               <input
                 type="text"
                 placeholder="Search log records..."
@@ -704,7 +709,8 @@ export const CloudMonitoringPage = () => {
                   color: '#ffffff',
                   fontSize: '0.75rem',
                   padding: '5px 10px 5px 28px',
-                  width: '180px',
+                  width: '100%',
+                  boxSizing: 'border-box',
                   outline: 'none'
                 }}
               />
@@ -779,18 +785,7 @@ export const CloudMonitoringPage = () => {
         {/* Terminal Window */}
         <div
           ref={logTerminalRef}
-          style={{
-            background: '#060a12',
-            border: '1px solid #1e293b',
-            borderRadius: '10px',
-            padding: '1rem',
-            height: '380px',
-            overflowY: 'auto',
-            fontFamily: 'Consolas, Monaco, "Courier New", monospace',
-            fontSize: '0.8rem',
-            lineHeight: '1.6',
-            boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.6)'
-          }}
+          className="ksp-terminal-window"
         >
           {logsData.length === 0 ? (
             <div style={{ color: '#475569', textAlign: 'center', padding: '4rem 0' }}>
@@ -809,36 +804,31 @@ export const CloudMonitoringPage = () => {
               return (
                 <div
                   key={log.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '10px',
-                    padding: '2px 0',
-                    borderBottom: '1px solid rgba(255,255,255,0.03)'
-                  }}
+                  className="ksp-terminal-line"
                 >
-                  <span style={{ color: '#64748b', whiteSpace: 'nowrap', userSelect: 'none', fontSize: '0.75rem' }}>
-                    {log.timestamp}
-                  </span>
-                  <span style={{
-                    background: badgeBg,
-                    color: badgeColor,
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    minWidth: '52px',
-                    textAlign: 'center',
-                    userSelect: 'none'
-                  }}>
-                    {log.level}
-                  </span>
-                  <span style={{ color: '#0ea5e9', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
-                    [{log.logger}]
-                  </span>
-                  <span style={{ color: color, wordBreak: 'break-all', flex: 1 }}>
+                  <div className="ksp-terminal-meta">
+                    <span className="ksp-terminal-timestamp">
+                      {log.timestamp}
+                    </span>
+                    <span
+                      className="ksp-terminal-badge"
+                      style={{
+                        background: badgeBg,
+                        color: badgeColor
+                      }}
+                    >
+                      {log.level}
+                    </span>
+                    <span className="ksp-terminal-logger">
+                      [{log.logger}]
+                    </span>
+                  </div>
+                  <div
+                    className="ksp-terminal-msg"
+                    style={{ color: color }}
+                  >
                     {log.message}
-                  </span>
+                  </div>
                 </div>
               );
             })

@@ -613,6 +613,11 @@ async def stream_inquest_record_audio(id: str, request: Request):
         audio_candidates = []
         if p.audio_path and not str(p.audio_path).startswith("blob:"):
             audio_candidates.append(p.audio_path)
+        form_audio = (p.form_145_data or {}).get("audio_url") if isinstance(p.form_145_data, dict) else None
+        if form_audio and not str(form_audio).startswith("blob:"):
+            audio_candidates.append(form_audio)
+        if hasattr(p, "audio_url") and p.audio_url and not str(p.audio_url).startswith("blob:"):
+            audio_candidates.append(p.audio_url)
 
         from app.core.audio_stream_service import stream_module_audio
         local_dirs = [STORAGE_INQUEST_DIR, settings.AUDIO_UPLOAD_DIR, TEMP_DIR]
@@ -694,31 +699,57 @@ async def transcribe_inquest_audio(
         fname = input_file.filename or "statement.wav"
         ext = os.path.splitext(fname)[1].lower()
         temp_input = os.path.join(TEMP_DIR, f"inq_direct_{unique_id}{ext}")
+        perm_input = os.path.join(STORAGE_INQUEST_DIR, f"inq_direct_{unique_id}{ext}")
         contents = await input_file.read()
         if len(contents) > 0:
             with open(temp_input, "wb") as f:
+                f.write(contents)
+            with open(perm_input, "wb") as f:
                 f.write(contents)
             
             if ext == ".wav":
                 target_path = temp_input
                 cleaned_audio_path = f"/api/v1/inquest/audio/{os.path.basename(temp_input)}"
             else:
-                # Compulsorily convert non-WAV to 128k MP3 in TEMP_DIR
+                # Compulsorily convert non-WAV to 128k MP3
                 mp3_name = f"INQUEST_DIRECT_{unique_id}.mp3"
                 mp3_temp = os.path.join(TEMP_DIR, mp3_name)
+                mp3_perm = os.path.join(STORAGE_INQUEST_DIR, mp3_name)
                 ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_input, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
                 _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
                 if os.path.exists(mp3_temp) and os.path.getsize(mp3_temp) > 100:
                     target_path = mp3_temp
-                    if os.path.exists(temp_input):
-                        try:
-                            os.remove(temp_input)
-                        except Exception:
-                            pass
+                    try:
+                        shutil.copy2(mp3_temp, mp3_perm)
+                    except Exception:
+                        pass
                 else:
                     target_path = temp_input
                 cleaned_audio_path = f"/api/v1/inquest/audio/{os.path.basename(target_path)}"
             should_cleanup = False
+
+            # Register in media_station_files immediately
+            from app.core.station_isolation import register_media_station_file
+            st_id = user.get("station_id") or user.get("stationId") if user else None
+            st_code = user.get("stationCode") or user.get("station_code") if user else None
+            u_id = user.get("id") or user.get("user_id") or user.get("userId") if user else None
+            async with AsyncSessionLocal() as session:
+                if target_path and os.path.exists(target_path):
+                    await register_media_station_file(
+                        file_identifier=os.path.basename(target_path),
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
+                if ext != ".wav":
+                    await register_media_station_file(
+                        file_identifier=f"INQUEST_DIRECT_{unique_id}.mp3",
+                        session=session,
+                        station_id=st_id,
+                        station_code=st_code,
+                        uploader_id=u_id
+                    )
 
             if target_path and os.path.exists(target_path):
                 from app.core.audio_stream_service import upload_audio_to_gcs
@@ -1226,10 +1257,14 @@ async def save_inquest_draft(request: Request):
                     existing[k] = v
             inquest.form_145_data = existing
 
-        # Audio persistence
+        # Audio persistence — never nullify existing audio_path if new payload is empty
         clean_audio = payload.get("audio_path") or payload.get("cleaned_audio_path") or payload.get("audio_url")
         if clean_audio and isinstance(clean_audio, str) and not clean_audio.startswith("blob:"):
             inquest.audio_path = clean_audio
+            if isinstance(inquest.form_145_data, dict):
+                inquest.form_145_data["audio_url"] = clean_audio
+        elif not inquest.audio_path and form_data and isinstance(form_data, dict) and form_data.get("audio_url"):
+            inquest.audio_path = form_data.get("audio_url")
 
         if inquest.audio_path and not str(inquest.audio_path).startswith("blob:"):
             from app.core.audio_stream_service import upload_audio_to_gcs
@@ -1623,35 +1658,61 @@ async def finalize_inquest(request: Request, payload: Dict[str, Any]):
             }
 
         # Promote audio from TEMP_DIR to STORAGE_INQUEST_DIR for permanent storage
-        if inquest.audio_path:
-            clean_name = os.path.basename(str(inquest.audio_path).split("?")[0])
+        raw_audio = inquest.audio_path or (inquest.form_145_data or {}).get("audio_url")
+        if raw_audio and not str(raw_audio).startswith("blob:"):
+            clean_name = os.path.basename(str(raw_audio).split("?")[0])
             base_no_ext, ext = os.path.splitext(clean_name)
             mp3_name = f"{base_no_ext}.mp3" if ext.lower() == ".wav" else clean_name
             temp_mp3 = os.path.join(TEMP_DIR, mp3_name)
             temp_wav = os.path.join(TEMP_DIR, clean_name)
             perm_mp3 = os.path.join(STORAGE_INQUEST_DIR, mp3_name)
 
-            if os.path.exists(temp_mp3):
-                shutil.copy2(temp_mp3, perm_mp3)
-                try:
-                    os.remove(temp_mp3)
-                except Exception:
-                    pass
-                inquest.audio_path = f"/api/v1/inquest/audio/{mp3_name}"
-            elif os.path.exists(temp_wav) and not os.path.exists(perm_mp3):
-                ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_wav, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", perm_mp3]
-                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
-                inquest.audio_path = f"/api/v1/inquest/audio/{mp3_name}"
+            # Check alias variations in TEMP_DIR and STORAGE_INQUEST_DIR
+            alias_candidates = [temp_mp3, perm_mp3, temp_wav]
+            stem = base_no_ext
+            for pfx in ["inq_direct_", "INQUEST_DIRECT_", "INQUEST_ORIGINAL_"]:
+                if stem.startswith(pfx):
+                    uuid_part = stem[len(pfx):]
+                    alias_candidates.extend([
+                        os.path.join(TEMP_DIR, f"inq_direct_{uuid_part}.mp3"),
+                        os.path.join(TEMP_DIR, f"inq_direct_{uuid_part}.webm"),
+                        os.path.join(TEMP_DIR, f"inq_direct_{uuid_part}.wav"),
+                        os.path.join(STORAGE_INQUEST_DIR, f"inq_direct_{uuid_part}.mp3"),
+                        os.path.join(STORAGE_INQUEST_DIR, f"inq_direct_{uuid_part}.webm"),
+                        os.path.join(STORAGE_INQUEST_DIR, f"inq_direct_{uuid_part}.wav"),
+                        os.path.join(STORAGE_INQUEST_DIR, f"INQUEST_DIRECT_{uuid_part}.mp3"),
+                    ])
+
+            found_src = None
+            for cand in alias_candidates:
+                if cand and os.path.exists(cand) and os.path.getsize(cand) > 100:
+                    found_src = cand
+                    break
+
+            if found_src and found_src != perm_mp3:
+                src_ext = os.path.splitext(found_src)[1].lower()
+                if src_ext == ".mp3":
+                    shutil.copy2(found_src, perm_mp3)
+                else:
+                    ffmpeg_cmd = ["ffmpeg", "-y", "-i", found_src, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", perm_mp3]
+                    _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
 
             if os.path.exists(perm_mp3):
+                inquest.audio_path = f"/api/v1/inquest/audio/{mp3_name}"
                 from app.core.audio_stream_service import upload_audio_to_gcs
                 upload_audio_to_gcs(perm_mp3, mp3_name, subfolder="inquest", is_temp=False)
 
-            if os.path.exists(temp_wav):
-                try:
-                    os.remove(temp_wav)
-                except Exception:
-                    pass
+                from app.core.station_isolation import register_media_station_file
+                st_id = user.get("station_id") or user.get("stationId") if user else None
+                st_code = user.get("stationCode") or user.get("station_code") if user else None
+                u_id = user.get("id") or user.get("user_id") or user.get("userId") if user else None
+                await register_media_station_file(
+                    file_identifier=mp3_name,
+                    session=session,
+                    station_id=st_id,
+                    station_code=st_code,
+                    uploader_id=u_id
+                )
 
         # Concurrency-safe reference number allocation scoped to station tenancy
         crime_no = inquest.crime_number or "0"

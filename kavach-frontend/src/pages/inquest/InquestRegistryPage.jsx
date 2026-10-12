@@ -575,18 +575,7 @@ export const InquestRegistryPage = () => {
     return (
       <div style={{ width: '100%', maxWidth: '100%', padding: '0.5rem 0' }}>
         {/* ── Top Executive Action Dock (Matching Panchanama Registry Dossier Dock) ─ */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-            marginBottom: '20px',
-            paddingBottom: '14px',
-            borderBottom: '2px solid var(--color-navy)'
-          }}
-        >
+        <div className="ksp-dossier-dock">
           {/* Back Button */}
           <button
             type="button"
@@ -660,7 +649,7 @@ export const InquestRegistryPage = () => {
           </div>
 
           {/* Right Action Dock */}
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
+          <div className="ksp-dossier-dock-actions">
             {/* Print Form 145 PDF Button */}
             <button
               type="button"
@@ -1495,9 +1484,9 @@ export const InquestRegistryPage = () => {
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <FolderLock size={26} style={{ color: 'var(--color-saffron)' }} />
-            <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0 }}>
+          <div className="ksp-registry-title-row">
+            <FolderLock size={26} style={{ color: 'var(--color-saffron)', flexShrink: 0, marginTop: '3px' }} />
+            <h1 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--color-navy)', margin: 0, wordBreak: 'break-word' }}>
               {isKn ? 'ಇನ್‌ಕ್ವೆಸ್ಟ್ ಶಾಸನಬದ್ಧ ನೋಂದಣಿ ಪುಸ್ತಕ (ನಮೂನೆ 145)' : 'Official Inquest Statutory Registry (Form 145)'}
             </h1>
           </div>
@@ -1880,18 +1869,12 @@ export const InquestRegistryPage = () => {
                 {/* Case Accordion Header */}
                 <div
                   onClick={() => toggleFolder(grp.key)}
+                  className="ksp-crime-accordion-header"
                   style={{
-                    padding: '12px 16px',
-                    background: '#f8fafc',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    borderBottom: !isCollapsed ? '1px solid var(--color-border)' : 'none',
-                    userSelect: 'none'
+                    borderBottom: !isCollapsed ? '1px solid var(--color-border)' : 'none'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <div className="ksp-accordion-left">
                     <span
                       style={{
                         background: 'var(--color-navy)',
@@ -1900,7 +1883,9 @@ export const InquestRegistryPage = () => {
                         borderRadius: '5px',
                         fontSize: '11.5px',
                         fontWeight: '800',
-                        letterSpacing: '0.04em'
+                        letterSpacing: '0.04em',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap'
                       }}
                     >
                       {grp.crime_number
@@ -1910,22 +1895,22 @@ export const InquestRegistryPage = () => {
                         : 'INQUEST DRAFT'}
                     </span>
 
-                    <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--color-navy)' }}>
+                    <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--color-navy)', wordBreak: 'break-word' }}>
                       {primaryRec.deceased_name
                         ? `${primaryRec.deceased_name} (${primaryRec.deceased_gender || (isKn ? 'ವ್ಯಕ್ತಿ' : 'Person')})`
                         : (isKn ? 'ಅಜ್ಞಾತ ಮೃತ ವ್ಯಕ್ತಿ' : 'Unknown Deceased')}
                     </span>
 
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       • {grp.police_station_name || (isKn ? 'ಪೊಲೀಸ್ ಠಾಣೆ' : 'Police Station')}
                     </span>
 
-                    <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                    <span style={{ fontSize: '11.5px', color: '#64748b', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       • {safeDate(grp.latestDate)}
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div className="ksp-accordion-right">
                     <span
                       style={{
                         background: '#e0f2fe',
@@ -1933,15 +1918,17 @@ export const InquestRegistryPage = () => {
                         padding: '2px 8px',
                         borderRadius: '10px',
                         fontSize: '11px',
-                        fontWeight: '700'
+                        fontWeight: '700',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap'
                       }}
                     >
                       {grp.items.length} {isKn ? 'ದಾಖಲೆಗಳು' : 'Reports'}
                     </span>
                     {!isCollapsed ? (
-                      <ChevronDown size={18} style={{ color: '#64748b' }} />
+                      <ChevronDown size={18} style={{ color: '#64748b', flexShrink: 0 }} />
                     ) : (
-                      <ChevronRight size={18} style={{ color: '#64748b' }} />
+                      <ChevronRight size={18} style={{ color: '#64748b', flexShrink: 0 }} />
                     )}
                   </div>
                 </div>

@@ -434,22 +434,116 @@ async def stream_module_audio(
 
     media_type = get_audio_media_type(safe_filename)
 
-    # ── Tier 1: Check Local Disk Directories ─────────────────────────────────
-    for dir_path in local_dirs:
-        if not dir_path:
+    # ── Tier 1: Check Local Disk Directories (With Smart Candidate Resolution) ──
+    import tempfile
+    all_local_dirs: List[str] = []
+    for d in (local_dirs or []):
+        if d and d not in all_local_dirs:
+            all_local_dirs.append(d)
+
+    fallback_system_dirs = [
+        os.path.join(settings.UPLOAD_DIR, module),
+        os.path.join(settings.UPLOAD_DIR, "panchanama"),
+        os.path.join(settings.UPLOAD_DIR, "inquest"),
+        os.path.join(settings.UPLOAD_DIR, "witness"),
+        os.path.join(settings.UPLOAD_DIR, "audio"),
+        settings.AUDIO_UPLOAD_DIR,
+        os.path.join(tempfile.gettempdir(), "kavach_audio"),
+        "/tmp/kavach_temp"
+    ]
+    for d in fallback_system_dirs:
+        if d and d not in all_local_dirs and os.path.exists(d):
+            all_local_dirs.append(d)
+
+    # Candidate filenames to match
+    candidate_names = [safe_filename]
+    alt_ext = ".wav" if ext == ".mp3" else (".mp3" if ext == ".wav" else "")
+    if alt_ext:
+        candidate_names.append(f"{base_no_ext}{alt_ext}")
+
+    # Extract hex UUID or ID pattern from safe_filename
+    uid_match = re.search(r'[0-9a-fA-F]{16,36}', safe_filename)
+    uid = uid_match.group(0).lower() if uid_match else None
+    if uid:
+        for prefix in [
+            "panch_direct_", "PANCHANAMA_DIRECT_", "PANCHANAMA_ORIGINAL_", "PANCHANAMA_ENHANCED_",
+            "inq_direct_", "INQUEST_DIRECT_", "INQUEST_ORIGINAL_", "INQUEST_ENHANCED_",
+            "wit_direct_", "WITNESS_DIRECT_", "WITNESS_ORIGINAL_", "WITNESS_ENHANCED_",
+            "COMPLAINT_ORIGINAL_", "COMPLAINT_ENHANCED_", "audio_enhanced_", "cleaned_"
+        ]:
+            for e_cand in [".mp3", ".wav", ".m4a", ".ogg", ".webm"]:
+                c_name = f"{prefix}{uid}{e_cand}"
+                if c_name not in candidate_names:
+                    candidate_names.append(c_name)
+
+    # 1. Direct candidate matching across all local directories
+    found_path = None
+    for dir_path in all_local_dirs:
+        if not dir_path or not os.path.exists(dir_path):
             continue
-        cand = os.path.abspath(os.path.join(dir_path, safe_filename))
-        if os.path.exists(cand) and os.path.isfile(cand) and os.path.getsize(cand) > 1000 and os.path.getsize(cand) not in DUMMY_BEEP_SIZES:
-            logger.info(f"Serving local audio [{module}]: {safe_filename} ({os.path.getsize(cand)} bytes)")
-            return FileResponse(
-                cand,
-                media_type=media_type,
-                headers={
-                    "Content-Disposition": f'inline; filename="{safe_filename}"',
-                    "Accept-Ranges": "bytes",
-                    "Cache-Control": "public, max-age=3600"
-                }
-            )
+        for c_name in candidate_names:
+            cand = os.path.abspath(os.path.join(dir_path, c_name))
+            if os.path.exists(cand) and os.path.isfile(cand) and os.path.getsize(cand) > 1000 and os.path.getsize(cand) not in DUMMY_BEEP_SIZES:
+                found_path = cand
+                break
+        if found_path:
+            break
+
+    # 2. If still not found by name, scan all_local_dirs for any file containing the unique UID
+    if not found_path and uid:
+        for dir_path in all_local_dirs:
+            if not dir_path or not os.path.exists(dir_path):
+                continue
+            try:
+                for entry in os.listdir(dir_path):
+                    if uid in entry.lower() and os.path.splitext(entry)[1].lower() in ALLOWED_AUDIO_EXTENSIONS:
+                        cand = os.path.abspath(os.path.join(dir_path, entry))
+                        if os.path.isfile(cand) and os.path.getsize(cand) > 1000 and os.path.getsize(cand) not in DUMMY_BEEP_SIZES:
+                            found_path = cand
+                            break
+            except Exception:
+                pass
+            if found_path:
+                break
+
+    if found_path:
+        # Cache / Mirror to permanent directory if found in a temp directory or under an alias
+        target_perm_dir = local_dirs[0] if (local_dirs and os.path.exists(local_dirs[0])) else os.path.join(settings.UPLOAD_DIR, module)
+        os.makedirs(target_perm_dir, exist_ok=True)
+        permanent_cand = os.path.join(target_perm_dir, safe_filename)
+
+        # If extension conversion is needed (e.g. found WAV, requested MP3)
+        found_ext = os.path.splitext(found_path)[1].lower()
+        if ext == ".mp3" and found_ext == ".wav" and not os.path.exists(permanent_cand):
+            try:
+                import subprocess as _sp
+                ffmpeg_cmd = ["ffmpeg", "-y", "-i", found_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", permanent_cand]
+                _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=30)
+                if os.path.exists(permanent_cand) and os.path.getsize(permanent_cand) > 1000:
+                    found_path = permanent_cand
+            except Exception as conv_err:
+                logger.warning(f"Audio conversion error on the fly: {conv_err}")
+
+        # If file was found in temp or under an alias, mirror as safe_filename into permanent storage
+        if not os.path.exists(permanent_cand) and found_ext == ext:
+            try:
+                import shutil
+                shutil.copy2(found_path, permanent_cand)
+                found_path = permanent_cand
+            except Exception:
+                pass
+
+        logger.info(f"Serving local audio [{module}]: {found_path} ({os.path.getsize(found_path)} bytes)")
+        actual_media_type = get_audio_media_type(found_path)
+        return FileResponse(
+            found_path,
+            media_type=actual_media_type,
+            headers={
+                "Content-Disposition": f'inline; filename="{os.path.basename(found_path)}"',
+                "Accept-Ranges": "bytes",
+                "Cache-Control": "public, max-age=3600"
+            }
+        )
 
     # ── Tier 2: Search Google Cloud Storage (Production) ──────────────────────
     if settings.GCS_BUCKET_NAME:

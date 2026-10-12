@@ -119,6 +119,7 @@ VTU/
 vtu/
 VTU*
 scratch/
+issues_images/
 
 # 11. Root Markdown Reports & Inventories (Excluded from Git push, only README.md kept)
 /*.md
