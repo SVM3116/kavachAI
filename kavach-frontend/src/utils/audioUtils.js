@@ -89,7 +89,11 @@ export const resolveAuthenticatedMediaUrl = (url, customToken = null) => {
     const cleanPath = cleanUrl.startsWith('/') ? cleanUrl : `/${cleanUrl}`;
     fullUrl = `${API_BASE_URL}${cleanPath}`;
   }
-  const token = customToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('kavach_token') : null);
+  const token = customToken || (
+    typeof localStorage !== 'undefined'
+      ? (localStorage.getItem('kavach_token') || localStorage.getItem('token') || localStorage.getItem('ksp_token') || sessionStorage.getItem('kavach_token'))
+      : null
+  );
   if (token && !fullUrl.includes('token=')) {
     fullUrl += `${fullUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
   }

@@ -695,7 +695,7 @@ export const WitnessRegistryPage = () => {
     const primaryAudioSrc = rawAudio ? resolveAuthenticatedMediaUrl(rawAudio, authToken) : '';
     const fallbackAudioSrc = p.id ? resolveAuthenticatedMediaUrl(`/api/v1/witness/${encodeURIComponent(p.id)}/audio`, authToken) : '';
     const audioSrc = primaryAudioSrc || fallbackAudioSrc;
-    const hasAudio = !!primaryAudioSrc || !!p.audio_path;
+    const hasAudio = !!primaryAudioSrc || !!p.audio_path || !!fallbackAudioSrc;
 
     return (
       <div style={{ width: '100%', maxWidth: '100%', padding: '0.5rem 0' }}>

@@ -536,10 +536,10 @@ export const PanchanamaRegistryPage = () => {
         ? typeSpec.audio_url
         : ((p.audio_url && !p.audio_url.startsWith('blob:')) ? p.audio_url : ''));
 
-    let primaryAudioSrc = rawAudio ? resolveAuthenticatedMediaUrl(rawAudio) : '';
-    const fallbackAudioSrc = p.id ? resolveAuthenticatedMediaUrl(`/api/v1/panchanama/${encodeURIComponent(p.id)}/audio`) : '';
+    let primaryAudioSrc = rawAudio ? resolveAuthenticatedMediaUrl(rawAudio, authToken) : '';
+    const fallbackAudioSrc = p.id ? resolveAuthenticatedMediaUrl(`/api/v1/panchanama/${encodeURIComponent(p.id)}/audio`, authToken) : '';
     const audioUrl = primaryAudioSrc || fallbackAudioSrc;
-    const hasAudio = !!primaryAudioSrc || !!p.audio_path;
+    const hasAudio = !!primaryAudioSrc || !!p.audio_path || !!fallbackAudioSrc;
 
     // Supporting docs parsing with authenticated streaming URLs
     const rawDocs = Array.isArray(p.supporting_documents) ? p.supporting_documents

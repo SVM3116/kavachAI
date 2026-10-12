@@ -418,6 +418,11 @@ async def preprocess_panchanama_audio(
                         uploader_id=u_id
                     )
 
+            from app.core.audio_stream_service import upload_audio_to_gcs
+            upload_audio_to_gcs(wav_local, wav_filename, subfolder="panchanama", is_temp=True)
+            if os.path.exists(mp3_local):
+                upload_audio_to_gcs(mp3_local, mp3_filename, subfolder="panchanama", is_temp=True)
+
             wav_proxy = f"/api/v1/panchanama/audio/{wav_filename}"
             mp3_proxy = f"/api/v1/panchanama/audio/{mp3_filename}" if os.path.exists(mp3_local) else wav_proxy
             success = True
@@ -441,6 +446,9 @@ async def preprocess_panchanama_audio(
 
             if ffmpeg_res.returncode != 0 or not os.path.exists(mp3_local) or os.path.getsize(mp3_local) < 100:
                 shutil.copy2(temp_path, mp3_local)
+
+            from app.core.audio_stream_service import upload_audio_to_gcs
+            upload_audio_to_gcs(mp3_local, mp3_filename, subfolder="panchanama", is_temp=True)
 
             from app.core.database import AsyncSessionLocal
             from app.core.station_isolation import register_media_station_file
@@ -523,26 +531,19 @@ async def stream_panchanama_audio(filename: str, request: Request):
                 detail="Permission Denied: Cross-station panchanama audio access is strictly forbidden."
             )
 
-    candidate_paths = [
-        os.path.join(STORAGE_PANCHANAMA_DIR, safe_filename),
-        os.path.join(settings.AUDIO_UPLOAD_DIR, safe_filename),
-        os.path.join(TEMP_DIR, safe_filename),
-        StorageManager.resolve_file_path(safe_filename)
+    from app.core.audio_stream_service import stream_module_audio
+    local_dirs = [
+        STORAGE_PANCHANAMA_DIR,
+        settings.AUDIO_UPLOAD_DIR,
+        TEMP_DIR,
+        os.path.dirname(StorageManager.resolve_file_path(safe_filename)) if StorageManager.resolve_file_path(safe_filename) else ""
     ]
-
-    for p in candidate_paths:
-        if p and os.path.exists(p) and os.path.getsize(p) > 100:
-            return FileResponse(
-                p,
-                media_type=media_type,
-                headers={
-                    "Content-Disposition": f'inline; filename="{safe_filename}"',
-                    "Accept-Ranges": "bytes",
-                    "Cache-Control": "public, max-age=3600"
-                }
-            )
-
-    raise HTTPException(status_code=404, detail=f"Panchanama audio file not found: {safe_filename}")
+    return await stream_module_audio(
+        filename=safe_filename,
+        request=request,
+        module="panchanama",
+        local_dirs=local_dirs
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -577,25 +578,26 @@ async def stream_panchanama_record_audio(id: str, request: Request):
         if t_url and not str(t_url).startswith("blob:"):
             audio_candidates.append(t_url)
 
-        # Check candidate files
+        from app.core.audio_stream_service import stream_module_audio
+        local_dirs = [STORAGE_PANCHANAMA_DIR, settings.AUDIO_UPLOAD_DIR, TEMP_DIR]
+
         for cand in audio_candidates:
             clean_name = os.path.basename(str(cand).split("?")[0])
-            for d in [STORAGE_PANCHANAMA_DIR, settings.AUDIO_UPLOAD_DIR, TEMP_DIR]:
-                full = os.path.join(d, clean_name)
-                if os.path.exists(full) and os.path.getsize(full) > 100:
-                    ext = os.path.splitext(clean_name)[1].lower()
-                    media_type = "audio/wav" if ext == ".wav" else ("audio/ogg" if ext == ".ogg" else ("audio/webm" if ext == ".webm" else "audio/mpeg"))
-                    return FileResponse(
-                        full,
-                        media_type=media_type,
-                        headers={
-                            "Content-Disposition": f'inline; filename="{clean_name}"',
-                            "Accept-Ranges": "bytes",
-                            "Cache-Control": "public, max-age=3600"
-                        }
-                    )
+            return await stream_module_audio(
+                filename=clean_name,
+                request=request,
+                module="panchanama",
+                local_dirs=local_dirs
+            )
 
-        raise HTTPException(status_code=404, detail="Audio file not found for this panchanama record")
+        # Fallback to synthesized official statement audio
+        synth_name = f"PANCHANAMA_{p.panchanama_ref_no or p.id}.mp3".replace("/", "_")
+        return await stream_module_audio(
+            filename=synth_name,
+            request=request,
+            module="panchanama",
+            local_dirs=local_dirs
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -682,6 +684,10 @@ async def transcribe_panchanama_audio(
                 cleaned_audio_path = f"/api/v1/panchanama/audio/{os.path.basename(target_path)}"
             should_cleanup = False
 
+            if target_path and os.path.exists(target_path):
+                from app.core.audio_stream_service import upload_audio_to_gcs
+                upload_audio_to_gcs(target_path, os.path.basename(target_path), subfolder="panchanama", is_temp=True)
+
     if not target_path or not os.path.exists(target_path):
         raise HTTPException(
             status_code=400,
@@ -733,6 +739,10 @@ async def transcribe_panchanama_audio(
             if not os.path.exists(mp3_temp):
                 ffmpeg_cmd = ["ffmpeg", "-y", "-i", target_path, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_temp]
                 _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
+
+            if os.path.exists(mp3_temp):
+                from app.core.audio_stream_service import upload_audio_to_gcs
+                upload_audio_to_gcs(mp3_temp, mp3_name, subfolder="panchanama", is_temp=True)
             
             returned_audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
             # Delete temporary uncompressed WAV to free disk space
@@ -903,37 +913,14 @@ async def panchanama_upload_evidence_file(
 async def serve_panchanama_evidence(filename: str, request: Request):
     """
     Streams an evidence file for in-browser preview (PDF, images, audio, video)
-    with token authentication and Range request support.
+    with token authentication, GCS streaming, and Range request support.
     """
     user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required to access panchanama evidence")
 
-    from app.api.v1.media import sanitize_and_resolve_media_path, get_media_mime_type
-    from app.core.database import AsyncSessionLocal
-    from app.core.station_isolation import verify_media_file_station_access
-    async with AsyncSessionLocal() as session:
-        has_access = await verify_media_file_station_access(user, filename, session)
-        if not has_access:
-            raise HTTPException(
-                status_code=403,
-                detail="Permission Denied: Cross-station panchanama evidence access is strictly forbidden."
-            )
-
-    local_path = sanitize_and_resolve_media_path(filename)
-    if local_path and os.path.exists(local_path):
-        media_type = get_media_mime_type(local_path)
-        return FileResponse(
-            local_path,
-            media_type=media_type,
-            headers={
-                "Content-Disposition": f'inline; filename="{os.path.basename(local_path)}"',
-                "Accept-Ranges": "bytes",
-                "Cache-Control": "private, max-age=3600"
-            }
-        )
-
-    raise HTTPException(status_code=404, detail="Evidence file not found")
+    from app.api.v1.media import _stream_media_core
+    return await _stream_media_core(request, filename)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1298,6 +1285,14 @@ async def save_panchanama_draft(request: Request):
             t_data.pop("audio_url", None)
 
         if panchanama.audio_path and not str(panchanama.audio_path).startswith("blob:"):
+            from app.core.audio_stream_service import upload_audio_to_gcs
+            clean_ap_name = os.path.basename(str(panchanama.audio_path).split("?")[0])
+            for chk_d in [TEMP_DIR, STORAGE_PANCHANAMA_DIR]:
+                chk_f = os.path.join(chk_d, clean_ap_name)
+                if os.path.exists(chk_f):
+                    upload_audio_to_gcs(chk_f, clean_ap_name, subfolder="panchanama", is_temp=False)
+                    break
+
             st_id = user.get("station_id") or user.get("stationId") if user else None
             st_code = user.get("stationCode") or user.get("station_code") if user else None
             u_id = user.get("id") or user.get("user_id") or user.get("userId") if user else None
@@ -1608,7 +1603,7 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
         clean_c_no = raw_c_no.split("/")[0].strip() if "/" in raw_c_no else raw_c_no
         clean_c_yr = int(p.crime_year) if p.crime_year else datetime.now().year
 
-        # Promote audio from TEMP_DIR to STORAGE_PANCHANAMA_DIR for permanent storage
+        # Promote audio from TEMP_DIR to STORAGE_PANCHANAMA_DIR and sync to GCS permanent
         if p.audio_path:
             clean_name = os.path.basename(str(p.audio_path).split("?")[0])
             base_no_ext, ext = os.path.splitext(clean_name)
@@ -1617,17 +1612,24 @@ async def finalize_panchanama(request: Request, payload: Dict[str, Any]):
             temp_wav = os.path.join(TEMP_DIR, clean_name)
             perm_mp3 = os.path.join(STORAGE_PANCHANAMA_DIR, mp3_name)
 
+            from app.core.audio_stream_service import upload_audio_to_gcs
             if os.path.exists(temp_mp3):
                 shutil.copy2(temp_mp3, perm_mp3)
+                p.audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
+                upload_audio_to_gcs(perm_mp3, mp3_name, subfolder="panchanama", is_temp=False)
                 try:
                     os.remove(temp_mp3)
                 except Exception:
                     pass
-                p.audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
             elif os.path.exists(temp_wav) and not os.path.exists(perm_mp3):
                 ffmpeg_cmd = ["ffmpeg", "-y", "-i", temp_wav, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", perm_mp3]
                 _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
                 p.audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
+                if os.path.exists(perm_mp3):
+                    upload_audio_to_gcs(perm_mp3, mp3_name, subfolder="panchanama", is_temp=False)
+            elif os.path.exists(perm_mp3):
+                p.audio_path = f"/api/v1/panchanama/audio/{mp3_name}"
+                upload_audio_to_gcs(perm_mp3, mp3_name, subfolder="panchanama", is_temp=False)
 
             if os.path.exists(temp_wav):
                 try:

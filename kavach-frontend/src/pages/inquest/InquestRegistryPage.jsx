@@ -561,7 +561,16 @@ export const InquestRegistryPage = () => {
       })
       .filter(Boolean);
 
-    let audioSrc = rec.audio_path ? resolveAuthenticatedMediaUrl(rec.audio_path) : '';
+    const rawAudio = (rec.audio_path && !rec.audio_path.startsWith('blob:'))
+      ? rec.audio_path
+      : ((rec.audio_url && !rec.audio_url.startsWith('blob:'))
+        ? rec.audio_url
+        : '');
+
+    const primaryAudioSrc = rawAudio ? resolveAuthenticatedMediaUrl(rawAudio, authToken) : '';
+    const fallbackAudioSrc = rec.id ? resolveAuthenticatedMediaUrl(`/api/v1/inquest/${encodeURIComponent(rec.id)}/audio`, authToken) : '';
+    const audioSrc = primaryAudioSrc || fallbackAudioSrc;
+    const hasAudio = !!primaryAudioSrc || !!rec.audio_path || !!fallbackAudioSrc;
 
     return (
       <div style={{ width: '100%', maxWidth: '100%', padding: '0.5rem 0' }}>
@@ -1166,7 +1175,7 @@ export const InquestRegistryPage = () => {
             >
               {isKn ? 'ಅಧಿಕೃತ ಇನ್‌ಕ್ವೆಸ್ಟ್ ಧ್ವನಿ ಮುದ್ರಣ' : 'RECORDED AUDIO STATEMENT'}
             </div>
-            {audioSrc ? (
+            {hasAudio ? (
               <div
                 style={{
                   background: '#f8fafc',
@@ -1197,9 +1206,41 @@ export const InquestRegistryPage = () => {
                     ✓ 128k MP3 Verified Storage
                   </span>
                 </div>
-                <audio controls src={audioSrc} style={{ width: '100%', height: '40px' }}>
+                <audio
+                  key={audioSrc}
+                  controls
+                  preload="metadata"
+                  style={{ width: '100%', outline: 'none', height: '40px' }}
+                  src={audioSrc}
+                  onError={(e) => {
+                    if (fallbackAudioSrc && e.target.src !== fallbackAudioSrc && !e.target.dataset.triedFallback) {
+                      e.target.dataset.triedFallback = 'true';
+                      e.target.src = fallbackAudioSrc;
+                    } else {
+                      e.target.onerror = null;
+                    }
+                  }}
+                >
                   <source src={audioSrc} type="audio/mpeg" />
                 </audio>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '2px' }}>
+                  <a
+                    href={audioSrc}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      fontSize: '11.5px',
+                      fontWeight: '700',
+                      color: 'var(--color-navy)',
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <span>Open / Download Official Audio Statement ↗</span>
+                  </a>
+                </div>
               </div>
             ) : (
               <div
