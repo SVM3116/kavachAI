@@ -356,3 +356,370 @@
   background-color: rgba(255, 255, 255, 0.1);
   color: var(--color-saffron);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   UNIFIED OPERATIONAL DASHBOARD ENHANCEMENTS
+   Karnataka State Police • Official Workstation Design Language
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+.ksp-unified-banner {
+  background: var(--color-navy, #0D2137);
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(13, 33, 55, 0.12);
+  border-top: 3px solid var(--color-saffron, #D4860B);
+}
+
+.ksp-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.ksp-btn-primary {
+  background: var(--color-saffron, #D4860B);
+  color: #0D2137;
+  border: none;
+  border-radius: 6px;
+  padding: 0.65rem 1.15rem;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(212, 134, 11, 0.25);
+  transition: all 0.2s ease;
+  min-height: 40px;
+}
+
+.ksp-btn-primary:hover {
+  background: var(--color-saffron-light, #F1A334);
+  transform: translateY(-1px);
+}
+
+.ksp-btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  padding: 0.65rem 0.95rem;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  min-height: 40px;
+}
+
+.ksp-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* KPI Grids */
+.ksp-kpi-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin-bottom: 1.15rem;
+}
+
+.ksp-kpi-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 1200px) {
+  .ksp-kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .ksp-kpi-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ksp-kpi-grid-4,
+  .ksp-kpi-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
+  }
+}
+
+/* Operational KPI Card */
+.ksp-kpi-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 1.15rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.ksp-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(13, 33, 55, 0.08);
+  border-color: #94a3b8;
+}
+
+.ksp-kpi-card.border-green {
+  border-left: 4px solid #166534;
+}
+
+.ksp-kpi-card.border-amber {
+  border-left: 4px solid #d97706;
+}
+
+.ksp-kpi-card.border-navy {
+  border-left: 4px solid #0D2137;
+}
+
+.ksp-kpi-card.border-blue {
+  border-left: 4px solid #2563eb;
+}
+
+.ksp-kpi-card.border-purple {
+  border-left: 4px solid #7c3aed;
+}
+
+.ksp-kpi-card.border-teal {
+  border-left: 4px solid #0d9488;
+}
+
+.ksp-kpi-card.border-indigo {
+  border-left: 4px solid #4f46e5;
+}
+
+.ksp-kpi-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ksp-kpi-number {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-top: 4px;
+}
+
+.ksp-kpi-subtitle {
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+/* Tabs Navigation */
+.ksp-tabs-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ksp-tab-btn {
+  background: none;
+  border: none;
+  padding: 0.65rem 0.95rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  border-radius: 4px 4px 0 0;
+}
+
+.ksp-tab-btn:hover {
+  color: var(--color-navy, #0D2137);
+  background: #f8fafc;
+}
+
+.ksp-tab-btn.active {
+  color: var(--color-navy, #0D2137);
+  font-weight: 700;
+  border-bottom-color: var(--color-saffron, #D4860B);
+  background: #f1f5f9;
+}
+
+.ksp-tab-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #e2e8f0;
+  color: #334155;
+  font-weight: 700;
+}
+
+.ksp-tab-btn.active .ksp-tab-badge {
+  background: var(--color-navy, #0D2137);
+  color: #ffffff;
+}
+
+/* Search and Filter Toolbar */
+.ksp-search-bar-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.ksp-search-input-box {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+
+.ksp-search-input-box input {
+  width: 100%;
+  padding: 0.5rem 0.75rem 0.5rem 2.25rem;
+  font-size: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.ksp-search-input-box input:focus {
+  border-color: var(--color-navy, #0D2137);
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(13, 33, 55, 0.1);
+}
+
+.ksp-search-input-box .search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+/* Status Badges */
+.ksp-status-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ksp-status-pill.registered,
+.ksp-status-pill.finalized {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.ksp-status-pill.draft {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.ksp-status-pill.pending {
+  background: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+/* Progress bar */
+.ksp-progress-track {
+  width: 100%;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.ksp-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+/* Mobile adjustments */
+@media (max-width: 768px) {
+  .ksp-unified-banner {
+    padding: 1rem;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ksp-banner-actions {
+    width: 100%;
+  }
+
+  .ksp-btn-primary,
+  .ksp-btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ksp-search-bar-wrap {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .desktop-only-table {
+    display: none !important;
+  }
+
+  .mobile-only-cards {
+    display: block !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .desktop-only-table {
+    display: block !important;
+  }
+
+  .mobile-only-cards {
+    display: none !important;
+  }
+}
+

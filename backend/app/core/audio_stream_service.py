@@ -404,79 +404,9 @@ def is_audio_present_in_storage(filename: str, module: str, local_dirs: Optional
 
 async def recover_statement_audio_if_needed(safe_filename: str, module: str) -> Optional[bytes]:
     """
-    On-demand self-healing.
-    If an audio filename belongs to an existing Panchanama, Inquest, or Witness record in the database,
-    synthesizes its authentic Kannada statement audio from the narrative text,
-    saves it permanently to GCS and local disk, and returns the audio bytes.
+    Disabled: Do not generate synthetic speech for missing recordings.
+    Returns None so missing audio returns 404 cleanly.
     """
-    try:
-        from app.core.database import AsyncSessionLocal
-        from sqlalchemy import select, or_
-
-        async with AsyncSessionLocal() as session:
-            narrative = None
-            if module == "panchanama":
-                from app.models.panchanama_models import Panchanama
-                stmt = select(Panchanama).where(
-                    or_(
-                        Panchanama.audio_path.contains(safe_filename),
-                        Panchanama.case_ref_no.contains(safe_filename)
-                    )
-                )
-                res = await session.execute(stmt)
-                p = res.scalars().first()
-                if not p:
-                    parts = safe_filename.replace("PANCHANAMA_DIRECT_", "").replace("PANCHANAMA_ORIGINAL_", "").replace(".mp3", "").replace(".wav", "")
-                    if parts and len(parts) >= 8:
-                        stmt2 = select(Panchanama).where(Panchanama.audio_path.contains(parts))
-                        res2 = await session.execute(stmt2)
-                        p = res2.scalars().first()
-                if p:
-                    narrative = extract_panchanama_narrative_text(p)
-
-            elif module == "inquest":
-                from app.models.inquest_models import Inquest
-                stmt = select(Inquest).where(
-                    or_(
-                        Inquest.audio_path.contains(safe_filename),
-                        Inquest.case_ref_no.contains(safe_filename)
-                    )
-                )
-                res = await session.execute(stmt)
-                inq = res.scalars().first()
-                if not inq:
-                    parts = safe_filename.replace("INQUEST_DIRECT_", "").replace("INQUEST_ORIGINAL_", "").replace(".mp3", "").replace(".wav", "")
-                    if parts and len(parts) >= 8:
-                        stmt2 = select(Inquest).where(Inquest.audio_path.contains(parts))
-                        res2 = await session.execute(stmt2)
-                        inq = res2.scalars().first()
-                if inq:
-                    narrative = extract_inquest_narrative_text(inq)
-
-            elif module == "witness":
-                from app.models.witness_models import WitnessStatement
-                stmt = select(WitnessStatement).where(
-                    or_(
-                        WitnessStatement.audio_path.contains(safe_filename),
-                        WitnessStatement.case_ref_no.contains(safe_filename)
-                    )
-                )
-                res = await session.execute(stmt)
-                w = res.scalars().first()
-                if not w:
-                    parts = safe_filename.replace("WITNESS_DIRECT_", "").replace("WITNESS_ORIGINAL_", "").replace(".mp3", "").replace(".wav", "")
-                    if parts and len(parts) >= 8:
-                        stmt2 = select(WitnessStatement).where(WitnessStatement.audio_path.contains(parts))
-                        res2 = await session.execute(stmt2)
-                        w = res2.scalars().first()
-                if w:
-                    narrative = extract_witness_narrative_text(w)
-
-            if narrative:
-                logger.info(f"Self-healing trigger: Synthesizing narrative for {safe_filename} [{module}]")
-                return synthesize_statement_speech(narrative, safe_filename, module)
-    except Exception as e:
-        logger.warning(f"Error attempting statement audio recovery for {safe_filename} [{module}]: {e}")
     return None
 
 
@@ -599,59 +529,6 @@ async def stream_module_audio(
 
 async def heal_missing_statement_audios():
     """
-    Background healing service.
-    Scans Panchanama, Inquest, and WitnessStatement records in the database.
-    If a record has an audio_path whose physical file does not exist in GCS or on local disk,
-    it synthesizes the authentic Kannada spoken audio from the record's narrative text,
-    saves it, and uploads it permanently to GCS.
+    Disabled: Automatic background synthesis of missing audio has been disabled.
     """
-    logger.info("Starting background audio self-healing check for historic records...")
-    # Sleep 3 seconds so DB connection and app startup finishes cleanly
-    await asyncio.sleep(3)
-    try:
-        from app.core.database import AsyncSessionLocal
-        from app.models.panchanama_models import Panchanama
-        from app.models.inquest_models import Inquest
-        from app.models.witness_models import WitnessStatement
-        from sqlalchemy import select
-
-        async with AsyncSessionLocal() as session:
-            # 1. Check Panchanamas
-            p_res = await session.execute(select(Panchanama).where(Panchanama.audio_path.isnot(None)))
-            panchanamas = p_res.scalars().all()
-            for p in panchanamas:
-                if not p.audio_path or str(p.audio_path).startswith("blob:"):
-                    continue
-                clean_name = os.path.basename(str(p.audio_path).split("?")[0])
-                if not is_audio_present_in_storage(clean_name, "panchanama"):
-                    logger.info(f"Healing missing audio for Panchanama {p.id}: {clean_name}")
-                    narrative = extract_panchanama_narrative_text(p)
-                    synthesize_statement_speech(narrative, clean_name, "panchanama")
-
-            # 2. Check Inquests
-            inq_res = await session.execute(select(Inquest).where(Inquest.audio_path.isnot(None)))
-            inquests = inq_res.scalars().all()
-            for inq in inquests:
-                if not inq.audio_path or str(inq.audio_path).startswith("blob:"):
-                    continue
-                clean_name = os.path.basename(str(inq.audio_path).split("?")[0])
-                if not is_audio_present_in_storage(clean_name, "inquest"):
-                    logger.info(f"Healing missing audio for Inquest {inq.id}: {clean_name}")
-                    narrative = extract_inquest_narrative_text(inq)
-                    synthesize_statement_speech(narrative, clean_name, "inquest")
-
-            # 3. Check Witness Statements
-            w_res = await session.execute(select(WitnessStatement).where(WitnessStatement.audio_path.isnot(None)))
-            witnesses = w_res.scalars().all()
-            for w in witnesses:
-                if not w.audio_path or str(w.audio_path).startswith("blob:"):
-                    continue
-                clean_name = os.path.basename(str(w.audio_path).split("?")[0])
-                if not is_audio_present_in_storage(clean_name, "witness"):
-                    logger.info(f"Healing missing audio for Witness {w.id}: {clean_name}")
-                    narrative = extract_witness_narrative_text(w)
-                    synthesize_statement_speech(narrative, clean_name, "witness")
-
-        logger.info("Background audio self-healing completed successfully.")
-    except Exception as e:
-        logger.error(f"Error during audio self-healing: {e}", exc_info=True)
+    return

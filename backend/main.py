@@ -108,12 +108,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error("Error probing PDF microservice", exc_info=True)
 
-    # 3. Audio Statement Self-Healing Service for historical records
-    try:
-        from app.core.audio_stream_service import heal_missing_statement_audios
-        asyncio.create_task(heal_missing_statement_audios())
-    except Exception as e:
-        logger.warning(f"Could not spawn audio self-healing task: {e}")
 
     yield  # Application is running
 

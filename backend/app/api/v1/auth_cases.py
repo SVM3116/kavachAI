@@ -365,9 +365,25 @@ async def api_get_cases(request: Request):
                     last_edit_at    = ""
                     last_edit_reason = ""
 
+                    # Derive incident nature category for reporting
+                    txt_combined = f"{c.act_and_section or ''} {c.fir_contents or ''} {c.formal_complaint_letter or ''}".lower()
+                    derived_nature = "other"
+                    if any(k in txt_combined for k in ["theft", "burglary", "robbery", "stolen", "ಕಳ್ಳತನ"]):
+                        derived_nature = "theft"
+                    elif any(k in txt_combined for k in ["accident", "281", "106", "rash", "collision", "hit and run", "ಅಪಘಾತ", "ವಾಹನ"]):
+                        derived_nature = "accident"
+                    elif any(k in txt_combined for k in ["assault", "fight", "115", "118", "attack", "ಗಾಯ", "ಹಲ್ಲೆ"]):
+                        derived_nature = "assault"
+                    elif any(k in txt_combined for k in ["cyber", "fraud", "cheating", "318", "316", "ವಂಚನೆ"]):
+                        derived_nature = "fraud"
+                    elif any(k in txt_combined for k in ["property", "dispute", "damage", "trespass", "324", "ಆಸ್ತಿ"]):
+                        derived_nature = "property"
+
                     case_list.append({
                         "complaintReferenceNumber": c.complaint_reference_number,
                         "caseRefNo": c.complaint_reference_number,
+                        "incidentNature": derived_nature,
+                        "nature": derived_nature,
                         "complainantName": c.complainant_name or "",
                         "fatherHusbandName": c.father_husband_name or "",
                         "complainantAge": c.complainant_age or "",
@@ -2511,9 +2527,26 @@ async def api_get_dashboard_stats(request: Request):
                             "pending_complaints": 0,
                             "registered_complaints": 0,
                             "draft_complaints": 0,
-                            "total_officers": 0
+                            "today_complaints": 0,
+                            "total_officers": 0,
+                            "total_station_records": 0,
+                            "total_all_filings": 0,
+                            "total_pending": 0,
+                            "today_total": 0,
+                            "panchanama": {"total": 0, "finalized": 0, "draft": 0, "today": 0},
+                            "inquest": {"total": 0, "finalized": 0, "draft": 0, "today": 0},
+                            "witness": {"total": 0, "finalized": 0, "draft": 0, "today": 0},
+                            "categories": {"theft": 0, "accident": 0, "assault": 0, "fraud": 0, "property": 0, "other": 0},
+                            "station_info": {},
+                            "station_comparisons": [],
+                            "station": user.get("station", ""),
                         }
                     }
+
+                from app.models.panchanama_models import Panchanama
+                from app.models.inquest_models import Inquest
+                from app.models.witness_models import WitnessStatement
+                from datetime import datetime, time
 
                 # Compute live stats from DB strictly filtered by station
                 base_filter = Complaint.police_station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
@@ -2522,13 +2555,100 @@ async def api_get_dashboard_stats(request: Request):
                 registered = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Registered"))).scalar() or 0
                 draft = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.complaint_status == "Draft"))).scalar() or 0
 
+                # Today's midnight in IST
+                now_dt = now_ist_naive()
+                today_midnight = datetime.combine(now_dt.date(), time.min)
+                try:
+                    today_complaints = (await session.execute(select(func.count(Complaint.complaint_id)).where(base_filter).where(Complaint.created_at >= today_midnight))).scalar() or 0
+                except Exception:
+                    today_complaints = 0
+
+                # Panchanama
+                p_filter = Panchanama.station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
+                try:
+                    total_panch = (await session.execute(select(func.count(Panchanama.id)).where(p_filter))).scalar() or 0
+                    fin_panch = (await session.execute(select(func.count(Panchanama.id)).where(p_filter).where(func.lower(Panchanama.status) == "finalized"))).scalar() or 0
+                    draft_panch = max(0, total_panch - fin_panch)
+                    today_panch = (await session.execute(select(func.count(Panchanama.id)).where(p_filter).where(Panchanama.created_at >= today_midnight))).scalar() or 0
+                except Exception:
+                    total_panch, fin_panch, draft_panch, today_panch = 0, 0, 0, 0
+
+                # Inquest
+                i_filter = Inquest.station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
+                try:
+                    total_inq = (await session.execute(select(func.count(Inquest.id)).where(i_filter))).scalar() or 0
+                    fin_inq = (await session.execute(select(func.count(Inquest.id)).where(i_filter).where(func.lower(Inquest.status) == "finalized"))).scalar() or 0
+                    draft_inq = max(0, total_inq - fin_inq)
+                    today_inq = (await session.execute(select(func.count(Inquest.id)).where(i_filter).where(Inquest.created_at >= today_midnight))).scalar() or 0
+                except Exception:
+                    total_inq, fin_inq, draft_inq, today_inq = 0, 0, 0, 0
+
+                # Witness Statement
+                w_filter = WitnessStatement.station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
+                try:
+                    total_wit = (await session.execute(select(func.count(WitnessStatement.id)).where(w_filter))).scalar() or 0
+                    fin_wit = (await session.execute(select(func.count(WitnessStatement.id)).where(w_filter).where(func.lower(WitnessStatement.status) == "finalized"))).scalar() or 0
+                    draft_wit = max(0, total_wit - fin_wit)
+                    today_wit = (await session.execute(select(func.count(WitnessStatement.id)).where(w_filter).where(WitnessStatement.created_at >= today_midnight))).scalar() or 0
+                except Exception:
+                    total_wit, fin_wit, draft_wit, today_wit = 0, 0, 0, 0
+
                 # Officers at station
                 officer_filter = User.station_id.in_(list(st_ctx["station_ids"])) if st_ctx.get("station_ids") else True
                 officers = (await session.execute(select(func.count(User.user_id)).where(User.role == "officer").where(officer_filter))).scalar() or 0
 
-                # Upsert stats into dashboard_statistics table (if assigned to a specific station)
+                # Cumulative calculations
+                total_official_records = registered + fin_panch + fin_inq + fin_wit
+                total_all_records = total + total_panch + total_inq + total_wit
+                total_pending = draft + pending + draft_panch + draft_inq + draft_wit
+                today_total = today_complaints + today_panch + today_inq + today_wit
+
+                # Categories distribution for complaints
+                cat_counts = {"theft": 0, "accident": 0, "assault": 0, "fraud": 0, "property": 0, "other": 0}
+                try:
+                    res_complaints = await session.execute(select(Complaint.act_and_section, Complaint.fir_contents, Complaint.formal_complaint_letter).where(base_filter))
+                    rows = res_complaints.all() if hasattr(res_complaints, "all") else []
+                    for row in rows:
+                        txt_comb = f"{row[0] or ''} {row[1] or ''} {row[2] or ''}".lower()
+                        if any(k in txt_comb for k in ["theft", "burglary", "robbery", "stolen", "ಕಳ್ಳತನ"]):
+                            cat_counts["theft"] += 1
+                        elif any(k in txt_comb for k in ["accident", "281", "106", "rash", "collision", "hit and run", "ಅಪಘಾತ", "ವಾಹನ"]):
+                            cat_counts["accident"] += 1
+                        elif any(k in txt_comb for k in ["assault", "fight", "115", "118", "attack", "ಗಾಯ", "ಹಲ್ಲೆ"]):
+                            cat_counts["assault"] += 1
+                        elif any(k in txt_comb for k in ["cyber", "fraud", "cheating", "318", "316", "ವಂಚನೆ"]):
+                            cat_counts["fraud"] += 1
+                        elif any(k in txt_comb for k in ["property", "dispute", "damage", "trespass", "324", "ಆಸ್ತಿ"]):
+                            cat_counts["property"] += 1
+                        else:
+                            cat_counts["other"] += 1
+                except Exception:
+                    pass
+
+                # Station Profile Metadata
+                st_info = {}
                 st_ids = list(st_ctx.get("station_ids") or [])
                 target_station_id = st_ids[0] if st_ids else None
+                if target_station_id:
+                    try:
+                        st_obj = (await session.execute(select(PoliceStation).where(PoliceStation.station_id == target_station_id))).scalar_one_or_none()
+                        if st_obj:
+                            st_info = {
+                                "station_code": st_obj.station_code,
+                                "station_name": st_obj.station_name,
+                                "district": st_obj.district,
+                                "circle_sub_division": st_obj.circle_sub_division or "",
+                                "court_name": st_obj.court_name or "",
+                                "sho_name": st_obj.sho_name or "",
+                                "sho_designation": st_obj.sho_designation or "Inspector"
+                            }
+                    except Exception:
+                        pass
+
+                # Station Comparisons: strictly empty in station dashboard to maintain absolute station isolation
+                station_comparisons = []
+
+                # Upsert stats into dashboard_statistics table (if assigned to a specific station)
                 if target_station_id:
                     stats_res = await session.execute(select(DashboardStatistics).where(DashboardStatistics.station_id == target_station_id))
                     stats_row = stats_res.scalar_one_or_none()
@@ -2545,12 +2665,38 @@ async def api_get_dashboard_stats(request: Request):
                 return {
                     "status": "success",
                     "stats": {
-                        "total_complaints":     total,
-                        "pending_complaints":   pending,
-                        "registered_complaints":registered,
-                        "draft_complaints":     draft,
-                        "total_officers":       officers,
-                        "station":              user.get("station", ""),
+                        "total_complaints":       total,
+                        "pending_complaints":     pending,
+                        "registered_complaints":  registered,
+                        "draft_complaints":       draft,
+                        "today_complaints":       today_complaints,
+                        "total_officers":         officers,
+                        "total_station_records":  total_official_records,
+                        "total_all_filings":      total_all_records,
+                        "total_pending":          total_pending,
+                        "today_total":            today_total,
+                        "panchanama": {
+                            "total": total_panch,
+                            "finalized": fin_panch,
+                            "draft": draft_panch,
+                            "today": today_panch,
+                        },
+                        "inquest": {
+                            "total": total_inq,
+                            "finalized": fin_inq,
+                            "draft": draft_inq,
+                            "today": today_inq,
+                        },
+                        "witness": {
+                            "total": total_wit,
+                            "finalized": fin_wit,
+                            "draft": draft_wit,
+                            "today": today_wit,
+                        },
+                        "categories": cat_counts,
+                        "station_info": st_info,
+                        "station_comparisons": station_comparisons,
+                        "station": user.get("station", ""),
                     }
                 }
         except Exception as e:
