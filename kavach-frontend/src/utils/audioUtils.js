@@ -347,12 +347,7 @@ export const openAuthenticatedPdf = async (url, fallbackTitle = 'kavach_document
       throw new Error(errMsg);
     }
 
-    const rawBlob = await res.blob();
-    // Enforce explicit application/pdf MIME type
-    const pdfBlob = new Blob([rawBlob], { type: 'application/pdf' });
-    const blobUrl = URL.createObjectURL(pdfBlob);
-
-    // Stop timer and set 100% completion before rendering PDF
+    // Stop timer and set 100% completion before navigating to PDF
     clearInterval(progressInterval);
     try {
       if (newTab && !newTab.closed) {
@@ -367,20 +362,21 @@ export const openAuthenticatedPdf = async (url, fallbackTitle = 'kavach_document
     } catch (_) {}
 
     // Brief smooth transition pause so the user sees 100% complete
-    await new Promise(resolve => setTimeout(resolve, 60));
+    await new Promise(resolve => setTimeout(resolve, 80));
+
+    // Construct the direct authenticated PDF URL for top-level navigation.
+    // Navigating top-level instead of injecting an iframe ensures Android Chrome,
+    // iOS Safari, and Desktop Chrome render the PDF using the browser's native viewer
+    // with real document metadata, without showing 'about:blank', iframe fallbacks,
+    // or cryptic Blob UUIDs.
+    const targetUrl = token
+      ? `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
+      : cleanUrl;
 
     if (newTab && !newTab.closed) {
-      // In new tab, embed the PDF via a full-viewport iframe so it renders inline in native PDF viewer
-      newTab.document.title = `${fallbackTitle}.pdf`;
-      newTab.document.body.style.margin = '0';
-      newTab.document.body.style.padding = '0';
-      newTab.document.body.style.height = '100vh';
-      newTab.document.body.style.overflow = 'hidden';
-      newTab.document.body.style.background = '#525659';
-      newTab.document.body.innerHTML = `<iframe src="${blobUrl}" type="application/pdf" style="width: 100%; height: 100%; border: none; display: block;" title="${fallbackTitle}"></iframe>`;
+      newTab.location.replace(targetUrl);
     } else {
-      // Fallback: direct window.open without triggering a download
-      window.open(blobUrl, '_blank');
+      window.open(targetUrl, '_blank');
     }
   } catch (err) {
     clearInterval(progressInterval);

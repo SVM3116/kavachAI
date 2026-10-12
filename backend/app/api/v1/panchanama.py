@@ -1867,6 +1867,8 @@ def extract_panch_name_from_notice(text: str) -> Optional[str]:
 # 7.1 GET & POST /pdf/notice — Police Notice to Panch (Sec 179 BNSS) PDF Stream
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/pdf/notice/{id}/{panch_order}")
+@router.get("/pdf/{id}/notice/{panch_order}")
+@router.get("/{id}/notice/{panch_order}/pdf")
 async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
     """
     Renders the official Police Notice to Panch (Sec 179 BNSS) PDF for Panch 1 or 2 on the fly.
@@ -1965,7 +1967,12 @@ async def stream_panch_notice_pdf(id: str, panch_order: int, request: Request):
                 return StreamingResponse(
                     io.BytesIO(resp.content),
                     media_type="application/pdf",
-                    headers={"Content-Disposition": f"inline; filename=notice_panch_{panch_order}.pdf"}
+                    headers={
+                        "Content-Disposition": f"inline; filename=notice_panch_{panch_order}.pdf",
+                        "Content-Type": "application/pdf",
+                        "Cache-Control": "private, no-cache, no-store, must-revalidate",
+                        "Pragma": "no-cache"
+                    }
                 )
         except httpx.RequestError as e:
             logger.error(f"Failed to connect to PDF microservice: {e}")
@@ -2006,6 +2013,8 @@ async def preview_panch_notice_pdf(request: Request, payload: Dict[str, Any]):
 # 7.2 GET & POST /pdf/consent — Panch Consent Letter (KSP Form 29) PDF Stream
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/pdf/consent/{id}/{panch_order}")
+@router.get("/pdf/{id}/consent/{panch_order}")
+@router.get("/{id}/consent/{panch_order}/pdf")
 async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
     """
     Renders the official Panch Consent Letter / Oppige Patra (KSP Form 29 / Sec 190(2) BNSS) PDF on the fly.
@@ -2119,7 +2128,12 @@ async def stream_panch_consent_pdf(id: str, panch_order: int, request: Request):
                 return StreamingResponse(
                     io.BytesIO(resp.content),
                     media_type="application/pdf",
-                    headers={"Content-Disposition": f"inline; filename=consent_panch_{panch_order}.pdf"}
+                    headers={
+                        "Content-Disposition": f"inline; filename=consent_panch_{panch_order}.pdf",
+                        "Content-Type": "application/pdf",
+                        "Cache-Control": "private, no-cache, no-store, must-revalidate",
+                        "Pragma": "no-cache"
+                    }
                 )
         except httpx.RequestError as e:
             logger.error(f"Failed to connect to PDF microservice: {e}")
@@ -2159,7 +2173,14 @@ async def preview_panch_consent_pdf(request: Request, payload: Dict[str, Any]):
 # 7.3 GET /pdf/{id:path} — Dynamic On-Demand Panchanama PDF Stream (Zero Files)
 # ═══════════════════════════════════════════════════════════════════════════════
 @router.get("/pdf/{id:path}")
+@router.get("/{id}/pdf")
 async def stream_panchanama_pdf(id: str, request: Request):
+    if "/notice/" in id:
+        parts = id.split("/notice/")
+        return await stream_panch_notice_pdf(parts[0], int(parts[1]) if parts[1].isdigit() else 1, request)
+    if "/consent/" in id:
+        parts = id.split("/consent/")
+        return await stream_panch_consent_pdf(parts[0], int(parts[1]) if parts[1].isdigit() else 1, request)
     """
     Renders the official Panchanama PDF on the fly directly from DB fields
     using the Node.js PDF service on port 3001. Zero files saved on disk.
@@ -2276,7 +2297,10 @@ async def stream_panchanama_pdf(id: str, request: Request):
                     io.BytesIO(resp.content),
                     media_type="application/pdf",
                     headers={
-                        "Content-Disposition": f"inline; filename=panchanama_{safe_crime}.pdf"
+                        "Content-Disposition": f"inline; filename=panchanama_{safe_crime}.pdf",
+                        "Content-Type": "application/pdf",
+                        "Cache-Control": "private, no-cache, no-store, must-revalidate",
+                        "Pragma": "no-cache"
                     }
                 )
         except httpx.RequestError as e:

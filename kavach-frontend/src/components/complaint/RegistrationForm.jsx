@@ -377,6 +377,14 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
   const currentDateTimeString = fmtIST(new Date());
 
   const handlePrintPdf = async () => {
+    let pdfWindow = null;
+    try {
+      pdfWindow = window.open('about:blank', '_blank');
+      if (pdfWindow) {
+        pdfWindow.document.title = language === 'kn' ? 'ಕರಡು ಪರಿಶೀಲನೆ | ಕವಚ AI' : 'Draft Preview | Kavach AI';
+      }
+    } catch (_) {}
+
     try {
       const currentValues = watch();
       const token = localStorage.getItem('kavach_token');
@@ -413,16 +421,15 @@ export const RegistrationForm = ({ onBack, onComplete, initialData, letterText, 
       const file = new Blob([response.data], { type: 'application/pdf' });
       const fileURL = URL.createObjectURL(file);
 
-      const pdfWindow = window.open();
-      if (pdfWindow) {
-        pdfWindow.location.href = fileURL;
+      if (pdfWindow && !pdfWindow.closed) {
+        pdfWindow.location.replace(fileURL);
       } else {
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `complaint_draft_${Date.now()}.pdf`;
-        link.click();
+        window.open(fileURL, '_blank');
       }
     } catch (err) {
+      if (pdfWindow && !pdfWindow.closed) {
+        try { pdfWindow.close(); } catch (_) {}
+      }
       console.error("PDF draft generation failed:", err);
       alert(language === 'kn' ? "ಪಿಡಿಎಫ್ ಕರಡು ಪ್ರತಿ ಮುದ್ರಿಸಲು ವಿಫಲವಾಗಿದೆ." : "Failed to generate PDF draft.");
     }
