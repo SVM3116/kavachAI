@@ -26,9 +26,11 @@ google-cloud-storage>=2.14.0
 # ── HTTP Client ─────────────────────────────────────────────────────────────
 httpx>=0.27.0
 
-# ── Audio Processing ───────────────────────────────────────────────────────
+# ── Audio Processing & Speech Synthesis ────────────────────────────────────
 pydub>=0.25.1
 numpy>=1.26.0
+gTTS>=2.5.0
+google-cloud-texttospeech>=2.16.0
 
 # ── Cloud Health & System Monitoring ───────────────────────────────────────
 psutil>=5.9.0

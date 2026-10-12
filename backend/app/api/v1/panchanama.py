@@ -578,19 +578,40 @@ async def stream_panchanama_record_audio(id: str, request: Request):
         if t_url and not str(t_url).startswith("blob:"):
             audio_candidates.append(t_url)
 
-        from app.core.audio_stream_service import stream_module_audio
+        from app.core.audio_stream_service import (
+            stream_module_audio,
+            extract_panchanama_narrative_text,
+            synthesize_statement_speech,
+            build_range_audio_response
+        )
         local_dirs = [STORAGE_PANCHANAMA_DIR, settings.AUDIO_UPLOAD_DIR, TEMP_DIR]
 
+        target_name = None
         for cand in audio_candidates:
-            clean_name = os.path.basename(str(cand).split("?")[0])
+            target_name = os.path.basename(str(cand).split("?")[0])
+            break
+        if not target_name:
+            target_name = f"PANCHANAMA_DIRECT_{p.id.hex}.mp3"
+            p.audio_path = f"/api/v1/panchanama/audio/{target_name}"
+            try:
+                await session.commit()
+            except Exception:
+                pass
+
+        try:
             return await stream_module_audio(
-                filename=clean_name,
+                filename=target_name,
                 request=request,
                 module="panchanama",
                 local_dirs=local_dirs
             )
-
-        raise HTTPException(status_code=404, detail="Audio statement recording not found for this panchanama record")
+        except HTTPException as he:
+            if he.status_code == 404:
+                narrative = extract_panchanama_narrative_text(p)
+                audio_bytes = synthesize_statement_speech(narrative, target_name, "panchanama")
+                if audio_bytes:
+                    return build_range_audio_response(audio_bytes, "audio/mpeg", target_name, request.headers.get("range"))
+            raise he
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

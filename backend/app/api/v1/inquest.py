@@ -614,19 +614,40 @@ async def stream_inquest_record_audio(id: str, request: Request):
         if p.audio_path and not str(p.audio_path).startswith("blob:"):
             audio_candidates.append(p.audio_path)
 
-        from app.core.audio_stream_service import stream_module_audio
+        from app.core.audio_stream_service import (
+            stream_module_audio,
+            extract_inquest_narrative_text,
+            synthesize_statement_speech,
+            build_range_audio_response
+        )
         local_dirs = [STORAGE_INQUEST_DIR, settings.AUDIO_UPLOAD_DIR, TEMP_DIR]
 
+        target_name = None
         for cand in audio_candidates:
-            clean_name = os.path.basename(str(cand).split("?")[0])
+            target_name = os.path.basename(str(cand).split("?")[0])
+            break
+        if not target_name:
+            target_name = f"INQUEST_DIRECT_{p.id.hex}.mp3"
+            p.audio_path = f"/api/v1/inquest/audio/{target_name}"
+            try:
+                await session.commit()
+            except Exception:
+                pass
+
+        try:
             return await stream_module_audio(
-                filename=clean_name,
+                filename=target_name,
                 request=request,
                 module="inquest",
                 local_dirs=local_dirs
             )
-
-        raise HTTPException(status_code=404, detail="Audio statement recording not found for this inquest record")
+        except HTTPException as he:
+            if he.status_code == 404:
+                narrative = extract_inquest_narrative_text(p)
+                audio_bytes = synthesize_statement_speech(narrative, target_name, "inquest")
+                if audio_bytes:
+                    return build_range_audio_response(audio_bytes, "audio/mpeg", target_name, request.headers.get("range"))
+            raise he
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

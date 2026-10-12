@@ -1213,9 +1213,11 @@ export const InquestRegistryPage = () => {
                   style={{ width: '100%', outline: 'none', height: '40px' }}
                   src={audioSrc}
                   onError={(e) => {
-                    if (fallbackAudioSrc && e.target.src !== fallbackAudioSrc && !e.target.dataset.triedFallback) {
+                    const tried = e.target.dataset.triedFallback === 'true';
+                    if (fallbackAudioSrc && !tried) {
                       e.target.dataset.triedFallback = 'true';
                       e.target.src = fallbackAudioSrc;
+                      try { e.target.load(); } catch (_) {}
                     } else {
                       e.target.onerror = null;
                       const errEl = e.target.parentElement?.querySelector('[data-audio-err]');
