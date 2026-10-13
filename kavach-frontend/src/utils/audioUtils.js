@@ -364,14 +364,11 @@ export const openAuthenticatedPdf = async (url, fallbackTitle = 'kavach_document
     // Brief smooth transition pause so the user sees 100% complete
     await new Promise(resolve => setTimeout(resolve, 80));
 
-    // Construct the direct authenticated PDF URL for top-level navigation.
-    // Navigating top-level instead of injecting an iframe ensures Android Chrome,
-    // iOS Safari, and Desktop Chrome render the PDF using the browser's native viewer
-    // with real document metadata, without showing 'about:blank', iframe fallbacks,
-    // or cryptic Blob UUIDs.
-    const targetUrl = token
-      ? `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
-      : cleanUrl;
+    // Navigate top-level to the canonical PDF URL with ZERO token in the query string.
+    // Authentication is transmitted securely via the HttpOnly 'kavach_token' cookie,
+    // completely preventing sensitive JWT credential exposure in browser address bars,
+    // history, shoulder-surfing, bookmarks, and server proxy access logs.
+    const targetUrl = cleanUrl;
 
     if (newTab && !newTab.closed) {
       newTab.location.replace(targetUrl);
