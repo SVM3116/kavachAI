@@ -8,7 +8,7 @@ import { LanguageSwitch } from '../components/common/LanguageSwitch';
 import { Footer } from '../components/layout/Footer';
 import { 
   Shield, ShieldCheck, FileText, MapPin, Users, Search, 
-  ArrowRight, ChevronDown, Scale, AlertTriangle 
+  ArrowRight, ChevronDown, Scale, AlertTriangle, BookOpen 
 } from 'lucide-react';
 
 export const LandingPage = () => {
@@ -84,11 +84,22 @@ export const LandingPage = () => {
             </div>
           </div>
 
-          {/* Right: Language Switch + Pilot Pill + Auth Action */}
+          {/* Right: Language Switch + User Manual + Pilot Pill + Auth Action */}
           <div className="gov-header-actions">
             <div className="gov-header-lang-wrapper">
               <LanguageSwitch />
             </div>
+
+            <button 
+              type="button" 
+              onClick={() => navigate('/user-manual')} 
+              className="gov-header-manual-btn"
+              title={language === 'kn' ? 'ಬಳಕೆದಾರ ಕೈಪಿಡಿ ತೆರೆಯಿರಿ' : 'Open User Manual'}
+            >
+              <BookOpen size={14} />
+              <span className="gov-header-manual-text-full">{language === 'kn' ? 'ಬಳಕೆದಾರ ಕೈಪಿಡಿ' : 'User Manual'}</span>
+              <span className="gov-header-manual-text-short">{language === 'kn' ? 'ಕೈಪಿಡಿ' : 'Manual'}</span>
+            </button>
 
             <span className="gov-pilot-pill">
               {t('landing.pilotBadge')}
@@ -154,6 +165,16 @@ export const LandingPage = () => {
               <ShieldCheck size={18} />
               <span>{user ? t('landing.stationDashboard') : t('landing.officerLogin')}</span>
               <ArrowRight size={15} />
+            </button>
+
+            <button 
+              type="button" 
+              onClick={() => navigate('/user-manual')} 
+              className="gov-btn-manual-hero"
+              title={language === 'kn' ? 'ಸಂಪೂರ್ಣ ಸಂವಾದಾತ್ಮಕ ಬಳಕೆದಾರ ಕೈಪಿಡಿ' : 'Interactive User Manual'}
+            >
+              <BookOpen size={17} />
+              <span>{language === 'kn' ? 'ಬಳಕೆದಾರ ಕೈಪಿಡಿ' : 'User Manual'}</span>
             </button>
 
             <button 

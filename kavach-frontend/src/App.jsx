@@ -41,6 +41,7 @@ const RegisterPage = safeLazy(() => import('./pages/RegisterPage').then(m => ({ 
 const PrivacyPolicyPage = safeLazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const TermsPage = safeLazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
 const DisclaimerPage = safeLazy(() => import('./pages/DisclaimerPage').then(m => ({ default: m.DisclaimerPage })));
+const UserManualPage = safeLazy(() => import('./pages/UserManualPage').then(m => ({ default: m.UserManualPage })));
 
 // Components
 import { Sidebar } from './components/layout/Sidebar';
@@ -218,6 +219,7 @@ export const App = () => {
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/user-manual" element={<UserManualPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
         <Route path="/terms-and-conditions" element={<TermsPage />} />
         <Route path="/disclaimer" element={<DisclaimerPage />} />

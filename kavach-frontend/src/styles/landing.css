@@ -253,6 +253,37 @@
   display: none;
 }
 
+.gov-header-manual-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(212, 134, 11, 0.12);
+  color: #fde68a;
+  border: 1px solid rgba(212, 134, 11, 0.45);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  text-decoration: none;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.gov-header-manual-btn:hover {
+  background: rgba(212, 134, 11, 0.22);
+  border-color: rgba(212, 134, 11, 0.75);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(212, 134, 11, 0.25);
+}
+
+.gov-header-manual-text-short {
+  display: none;
+}
+
 /* ── 3. Cinematic Vidhana Soudha Hero Section ─────────────────────────────────── */
 .gov-hero-cinematic {
   position: relative;
@@ -375,6 +406,33 @@
   background-color: #e09214;
   transform: translateY(-2px);
   box-shadow: 0 6px 18px rgba(212, 134, 11, 0.5);
+}
+
+.gov-btn-manual-hero {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(11, 25, 44, 0.82);
+  color: #fef08a;
+  font-weight: 700;
+  font-size: 14.5px;
+  padding: 12px 22px;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-saffron, #d4860b);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  height: 46px;
+}
+
+.gov-btn-manual-hero:hover {
+  background-color: rgba(212, 134, 11, 0.22);
+  border-color: #f59e0b;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(212, 134, 11, 0.35);
 }
 
 .gov-btn-secondary-hero {
@@ -869,6 +927,22 @@
     display: inline !important;
   }
 
+  .gov-header-manual-btn {
+    height: 33px;
+    padding: 5px 9px;
+    font-size: 11px;
+    gap: 4px;
+    border-radius: 5px;
+  }
+
+  .gov-header-manual-text-full {
+    display: none !important;
+  }
+
+  .gov-header-manual-text-short {
+    display: inline !important;
+  }
+
   /* Hero Section */
   .gov-hero-cinematic {
     padding: 2.75rem 1rem 2.5rem;
@@ -918,6 +992,7 @@
   }
 
   .gov-btn-primary-hero,
+  .gov-btn-manual-hero,
   .gov-btn-secondary-hero {
     width: 100%;
     justify-content: center;
@@ -993,6 +1068,10 @@
   .gov-header-subtitle {
     font-size: 8.5px;
     max-width: 120px;
+  }
+
+  .gov-header-manual-btn {
+    display: none !important;
   }
 
   .gov-landing-shell .language-switch-container {

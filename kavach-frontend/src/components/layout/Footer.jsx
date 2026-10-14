@@ -95,8 +95,12 @@ export const Footer = () => {
             </button>
           </div>
 
-          {/* Center: Legal Policy Links */}
+          {/* Center: Legal Policy Links & User Manual */}
           <nav className="ksp-micro-center" aria-label="Legal and policy links">
+            <Link to="/user-manual" className="ksp-micro-link" style={{ color: 'var(--color-saffron, #d4860b)', fontWeight: 650 }}>
+              {language === 'kn' ? '📖 ಬಳಕೆದಾರ ಕೈಪಿಡಿ' : '📖 User Manual'}
+            </Link>
+            <span className="ksp-micro-dot" aria-hidden="true">•</span>
             <Link to="/privacy-policy" className="ksp-micro-link">
               {language === 'kn' ? 'ಗೌಪ್ಯತೆ ನೀತಿ' : 'Privacy Policy'}
             </Link>
