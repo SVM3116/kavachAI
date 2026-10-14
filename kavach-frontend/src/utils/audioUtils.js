@@ -364,18 +364,31 @@ export const openAuthenticatedPdf = async (url, fallbackTitle = 'kavach_document
     // Brief smooth transition pause so the user sees 100% complete
     await new Promise(resolve => setTimeout(resolve, 80));
 
-    // Construct the direct authenticated PDF URL for top-level navigation.
-    // Navigating top-level ensures Android Chrome, iOS Safari, and Desktop Chrome
-    // render the PDF using the browser's native viewer with real document metadata.
-    const targetUrl = token
-      ? `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
-      : cleanUrl;
+    // Convert the fetched binary response to an application/pdf Blob and create an in-memory Blob URL.
+    // This completely eliminates JWT tokens from browser address bars, history, and server logs.
+    const blob = await res.blob();
+    const pdfBlob = new Blob([blob], { type: 'application/pdf' });
+    const blobUrl = URL.createObjectURL(pdfBlob);
+
+    const safeFilename = fallbackTitle.toLowerCase().endsWith('.pdf')
+      ? fallbackTitle
+      : `${fallbackTitle}.pdf`;
 
     if (newTab && !newTab.closed) {
-      newTab.location.replace(targetUrl);
+      newTab.location.replace(blobUrl);
     } else {
-      window.open(targetUrl, '_blank');
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = safeFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     }
+
+    // Retain the blob in memory for 10 minutes so officers can view, zoom, and print freely
+    setTimeout(() => {
+      try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+    }, 10 * 60 * 1000);
   } catch (err) {
     clearInterval(progressInterval);
     console.error("Failed to load authenticated PDF:", err);
