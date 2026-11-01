@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { LanguageProvider } from './context/LanguageContext';
+import { KannadaInputProvider } from './context/KannadaInputContext';
 import { AuthProvider } from './context/AuthContext';
 import { ComplaintProvider } from './context/ComplaintContext';
 import App from './App.jsx';
@@ -19,11 +20,13 @@ if (navigator.webdriver) {
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <LanguageProvider>
-      <AuthProvider>
-        <ComplaintProvider>
-          <App />
-        </ComplaintProvider>
-      </AuthProvider>
+      <KannadaInputProvider>
+        <AuthProvider>
+          <ComplaintProvider>
+            <App />
+          </ComplaintProvider>
+        </AuthProvider>
+      </KannadaInputProvider>
     </LanguageProvider>
   </React.StrictMode>
 );

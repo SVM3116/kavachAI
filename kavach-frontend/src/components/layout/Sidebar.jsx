@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useKannadaInput } from '../../context/KannadaInputContext';
 import { KspLogo } from '../common/KspLogo';
 import {
   LayoutDashboard,
@@ -21,12 +22,14 @@ import {
   ShieldAlert,
   ShieldCheck,
   Skull,
-  Activity
+  Activity,
+  Keyboard
 } from 'lucide-react';
 
 export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen }) => {
   const { user, logout } = useAuth();
   const { language, t } = useLanguage();
+  const { isNudiActive, toggleNudi } = useKannadaInput();
   const location = useLocation();
   const navigate = useNavigate();
   const [time, setTime] = useState(new Date());
@@ -483,6 +486,87 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
 
             return null;
           })}
+
+          {/* 🌟 Option 1: Pinned Station Kannada Typing Utility Card (Nudi/Baraha/Phonetic) */}
+          <div
+            onClick={toggleNudi}
+            style={{
+              background: isNudiActive ? 'linear-gradient(90deg, rgba(212, 134, 11, 0.14) 0%, rgba(212, 134, 11, 0.04) 100%)' : 'rgba(255, 255, 255, 0.03)',
+              border: `1px solid ${isNudiActive ? 'rgba(212, 134, 11, 0.35)' : 'rgba(255, 255, 255, 0.08)'}`,
+              borderRadius: '8px',
+              margin: isCollapsed ? '0.4rem 0.4rem' : '0.4rem 0.8rem',
+              padding: isCollapsed ? '0.55rem 0.2rem' : '0.55rem 0.75rem',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              userSelect: 'none'
+            }}
+            title={
+              language === 'kn'
+                ? `ಕನ್ನಡ ಕೀಲಿಮಣೆ (ನುಡಿ / ಬರಹ - F12) [${isNudiActive ? 'ಸಕ್ರಿಯ' : 'ನಿಷ್ಕ್ರಿಯ'}]`
+                : `Kannada Typing (Nudi / Baraha - F12) [${isNudiActive ? 'Active' : 'Off'}]`
+            }
+          >
+            {isCollapsed ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                <Keyboard size={18} style={{ color: isNudiActive ? 'var(--color-saffron, #D4860B)' : '#94a3b8' }} />
+                <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: isNudiActive ? 'var(--color-saffron, #D4860B)' : '#64748b' }} />
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{
+                      width: '26px',
+                      height: '26px',
+                      borderRadius: '6px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: isNudiActive ? 'rgba(212, 134, 11, 0.18)' : 'rgba(255, 255, 255, 0.06)',
+                      color: isNudiActive ? 'var(--color-saffron, #D4860B)' : '#94a3b8',
+                      transition: 'all 0.2s ease'
+                    }}>
+                      <Keyboard size={15} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: '#ffffff', lineHeight: 1.2 }}>
+                        {language === 'kn' ? 'ಕನ್ನಡ ಕೀಲಿಮಣೆ' : 'Kannada Typing'}
+                      </div>
+                      <div style={{ fontSize: '10px', color: isNudiActive ? 'var(--color-saffron, #D4860B)' : '#94a3b8', fontWeight: '500' }}>
+                        {isNudiActive ? '● ಸಕ್ರಿಯ (Nudi / F12)' : '○ ನಿಷ್ಕ್ರಿಯ (Off: F12)'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Sleek Toggle Switch matching existing palette */}
+                  <div
+                    style={{
+                      width: '32px',
+                      height: '18px',
+                      borderRadius: '10px',
+                      background: isNudiActive ? 'var(--color-saffron, #D4860B)' : 'rgba(255, 255, 255, 0.2)',
+                      position: 'relative',
+                      padding: '2px',
+                      transition: 'background-color 0.2s ease',
+                      flexShrink: 0
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '14px',
+                        height: '14px',
+                        borderRadius: '50%',
+                        background: '#ffffff',
+                        transform: isNudiActive ? 'translateX(14px)' : 'translateX(0)',
+                        transition: 'transform 0.2s ease',
+                        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3)'
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Thin Divider before Logout Navigation Item */}
           <div className="sidebar-divider" style={{ height: '1px', background: 'rgba(255, 255, 255, 0.08)', margin: '0.6rem 1rem' }} />
