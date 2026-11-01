@@ -60,7 +60,7 @@ def make_mock_request(json_data: dict = None, auth_token: str = None) -> Request
 
 
 def test_alembic_migration_chain_integrity():
-    """Verify Alembic migration chain contains 0001 -> 0002 -> 0003 with exactly one head."""
+    """Verify Alembic migration chain contains 0001 -> 0002 -> 0003 -> 0004 with exactly one head."""
     backend_dir = Path(__file__).resolve().parent.parent
     cfg = Config(str(backend_dir / "alembic.ini"))
     cfg.set_main_option("script_location", str(backend_dir / "alembic"))
@@ -68,7 +68,10 @@ def test_alembic_migration_chain_integrity():
     script_dir = ScriptDirectory.from_config(cfg)
     heads = script_dir.get_heads()
     assert len(heads) == 1, f"Expected exactly 1 migration head, got: {heads}"
-    assert heads[0] == "0003_panchanama_witness_concurrency_hardening"
+    assert heads[0] == "0004_rename_dharwad_to_hubballi_dharwad"
+
+    rev_0004 = script_dir.get_revision("0004_rename_dharwad_to_hubballi_dharwad")
+    assert rev_0004.down_revision == "0003_panchanama_witness_concurrency_hardening"
 
     rev_0003 = script_dir.get_revision("0003_panchanama_witness_concurrency_hardening")
     assert rev_0003.down_revision == "0002_inquest_reference_unique_index"

@@ -58,6 +58,10 @@ def do_run_migrations(connection: Connection) -> None:
         version_table_column_type=sa.String(128),
     )
     with context.begin_transaction():
+        try:
+            connection.execute(sa.text("ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(128);"))
+        except Exception:
+            pass
         context.run_migrations()
 
 

@@ -68,6 +68,8 @@ DISTRICT_KN_MAP = {
     "Chitradurga": "ಚಿತ್ರದುರ್ಗ",
     "Dakshina Kannada": "ದಕ್ಷಿಣ ಕನ್ನಡ",
     "Davanagere": "ದಾವಣಗೆರೆ",
+    "Hubballi-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
+    "Hubbali-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
     "Dharwad": "ಧಾರವಾಡ",
     "Gadag": "ಗದಗ",
     "Hassan": "ಹಾಸನ",

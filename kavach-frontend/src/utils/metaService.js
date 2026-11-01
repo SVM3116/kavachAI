@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../config';
 export const FALLBACK_DISTRICTS = [
   "Bagalkote", "Ballari", "Belagavi", "Bengaluru Urban", "Bengaluru Rural", "Bidar", 
   "Chamarajanagara", "Chikkamagaluru", "Chitradurga", "Dakshina Kannada", "Davanagere", 
-  "Dharwad", "Gadag", "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar", "Koppal", 
+  "Hubballi-Dharwad", "Gadag", "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar", "Koppal", 
   "Mandya", "Mysuru", "Raichur", "Ramanagara", "Shivamogga", "Tumakuru", "Udupi", 
   "Uttara Kannada", "Vijayanagara", "Vijayapura", "Yadgir"
 ];
@@ -127,6 +127,8 @@ export const DISTRICT_KN_MAP = {
   "Chitradurga": "ಚಿತ್ರದುರ್ಗ",
   "Dakshina Kannada": "ದಕ್ಷಿಣ ಕನ್ನಡ",
   "Davanagere": "ದಾವಣಗೆರೆ",
+  "Hubballi-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
+  "Hubbali-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
   "Dharwad": "ಧಾರವಾಡ",
   "Gadag": "ಗದಗ",
   "Hassan": "ಹಾಸನ",

@@ -5,7 +5,7 @@ router = APIRouter(prefix="/api/v1/meta", tags=["Metadata & Lookups"])
 KARNATAKA_DISTRICTS = [
     "Bagalkote", "Ballari", "Belagavi", "Bengaluru Urban", "Bengaluru Rural", "Bidar", 
     "Chamarajanagara", "Chikkamagaluru", "Chitradurga", "Dakshina Kannada", "Davanagere", 
-    "Dharwad", "Gadag", "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar", "Koppal", 
+    "Hubballi-Dharwad", "Gadag", "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar", "Koppal", 
     "Mandya", "Mysuru", "Raichur", "Ramanagara", "Shivamogga", "Tumakuru", "Udupi", 
     "Uttara Kannada", "Vijayanagara", "Vijayapura", "Yadgir"
 ]

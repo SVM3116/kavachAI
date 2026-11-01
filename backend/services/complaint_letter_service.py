@@ -272,6 +272,8 @@ def translate_station_details_to_kannada(station_name: str, district_name: str):
         "Mysore": "ಮೈಸೂರು",
         "Hubballi": "ಹುಬ್ಬಳ್ಳಿ",
         "Hubli": "ಹುಬ್ಬಳ್ಳಿ",
+        "Hubballi-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
+        "Hubbali-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
         "Dharwad": "ಧಾರವಾಡ",
         "Kalaburagi": "ಕಲಬುರಗಿ",
         "Gulbarga": "ಕಲಬುರಗಿ",
