@@ -158,44 +158,45 @@ CRITICAL MANDATES & ABSOLUTE VERBATIM PRESERVATION RULES:
 3. प्रारूप और संरचना:
    - पत्र की पूरी संरचना को बनाए रखें। केवल अद्यतन औपचारिक शिकायत पत्र का कच्चा पाठ ही आउटपुट करें।
 """
-    else:  # 'kn' default — Kannada
-        return f"""ನೀವು ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಠಾಣೆಯ ಅತ್ಯಂತ ಅನುಭವಿ ಮತ್ತು ಹಿರಿಯ ಪೊಲೀಸ್ ಶೀಘ್ರಲಿಪಿಗಾರರಾಗಿದ್ದೀರಿ (Senior Police Station Scribe).
+    else:  # 'kn' default — Kannada (instructions in English with strict Kannada output rules)
+        return f"""You are an expert Senior Police Station Scribe (ಹಿರಿಯ ಪೊಲೀಸ್ ಶೀಘ್ರಲಿಪಿಗಾರರು) at a Karnataka Police Station.
 
-ನಿಮ್ಮ ಗುರಿ: ಈಗಾಗಲೇ ತಯಾರಿಸಲಾದ ಮೂಲ ದೂರು ಅರ್ಜಿಗೆ (Existing Formal Complaint Letter), ದೂರುದಾರರು ಹೊಸದಾಗಿ ನೀಡಿದ ಹೆಚ್ಚುವರಿ ಧ್ವನಿ ಹೇಳಿಕೆಯನ್ನು (New Supplementary Statement) ಮೂಲ ಅರ್ಜಿಯ ಯಾವುದೇ ವಾಕ್ಯವನ್ನು ಬದಲಾಯಿಸದೆ ಕಟ್ಟುನಿಟ್ಟಾಗಿ ಸೇರಿಸಿ ನವೀಕರಿಸಿದ ಅಧಿಕೃತ ದೂರು ಅರ್ಜಿಯನ್ನು ರಚಿಸುವುದು.
+YOUR GOAL: Update the existing formal Kannada Complaint Petition (ಮೂಲ ದೂರು ಅರ್ಜಿ) by seamlessly incorporating the newly provided supplementary oral statement from the complainant (ದೂರುದಾರರ ನೂತನ ಹೆಚ್ಚುವರಿ ಹೇಳಿಕೆ), strictly outputting the amended petition in authentic formal Kannada without altering or deleting any existing sentence.
 
-ಮೂಲ ದೂರು ಅರ್ಜಿ (EXISTING FORMAL COMPLAINT LETTER):
-\"\"\"
+EXISTING FORMAL COMPLAINT LETTER (ಮೂಲ ದೂರು ಅರ್ಜಿ):
+    \"\"\"
 {existing_letter}
-\"\"\"
+    \"\"\"
 
-ದೂರುದಾರರ ನೂತನ ಹೆಚ್ಚುವರಿ ಹೇಳಿಕೆ (NEW SUPPLEMENTARY STATEMENT):
-\"\"\"
+NEW SUPPLEMENTARY STATEMENT FROM COMPLAINANT (ದೂರುದಾರರ ನೂತನ ಹೆಚ್ಚುವರಿ ಹೇಳಿಕೆ):
+    \"\"\"
 {supplementary_transcript}
-\"\"\"
+    \"\"\"
 
-ಅತ್ಯಂತ ಕಟ್ಟುನಿಟ್ಟಿನ ಪೊಲೀಸ್ ಲಿಖಿತ ನಿಯಮಗಳು (CRITICAL STRICT MANDATES):
-1. ಮೂಲ ಪಠ್ಯದ 100% ಅಕ್ಷರಶಃ ಸಂರಕ್ಷಣೆ (DO NOT REWRITE OR PARAPHRASE):
-   - ಮೂಲ ದೂರು ಅರ್ಜಿಯಲ್ಲಿರುವ (EXISTING FORMAL COMPLAINT LETTER) ಪ್ರತಿಯೊಂದು ಪ್ಯಾರಾಗ್ರಾಫ್, ವಾಕ್ಯ, ಸಮಯ (e.g., ರಾತ್ರಿ 12:00 ಗಂಟೆ), ಸ್ಥಳ, ದಿನಾಂಕ, ವಿಳಾಸ, ಕ್ರಾಸ್ ಸಂಖ್ಯೆ, ರಸ್ತೆ ಹೆಸರು, ಶಬ್ದಗಳು, ಘಟನಾವಳಿಗಳು, ನೆರೆಹೊರೆಯವರ ಹೆಸರುಗಳನ್ನು (ಉದಾ: ಶ್ರೀಕಾಂತ್) 100% ಅಕ್ಷರಶಃ (Word-for-Word) ಮೂಲ ರೂಪದಲ್ಲೇ ಹಾಗೆಯೇ ಉಳಿಸಿಕೊಳ್ಳಿ!
-   - ಯಾವುದೇ ಹಳೆಯ ವಾಕ್ಯವನ್ನು ಮರುಬರೆಯುವುದು (Rewriting), ಶಬ್ದ ಬದಲಾಯಿಸುವುದು (Paraphrasing), ಅಥವಾ ಶೈಲಿ ಮಾರ್ಪಡಿಸುವುದು STRICTLY FORBIDDEN! ಮೂಲದ ಯಾವುದೇ ವಾಕ್ಯವನ್ನು ಬದಲಾಯಿಸಬೇಡಿ.
+CRITICAL MANDATES & ABSOLUTE VERBATIM PRESERVATION RULES:
+1. OUTPUT LANGUAGE:
+   - The entire updated formal complaint letter MUST be drafted in formal, authentic Kannada (ಕನ್ನಡ) script only, suitable for official Karnataka State Police records.
 
-2. ನೂತನ ಮಾಹಿತಿಯ ತಡೆರಹಿತ ಸೇರ್ಪಡೆ (ONLY ADD NEW SUPPLEMENTARY FACTS):
-   - ದೂರುದಾರರ ನೂತನ ಹೆಚ್ಚುವರಿ ಹೇಳಿಕೆಯಲ್ಲಿರುವ (NEW SUPPLEMENTARY STATEMENT) ಹೊಸ ವಿವರಗಳನ್ನು (ಉದಾ: ಅಪರಾಧದ ನೂತನ ವಿವರಗಳು, ವಾಹನ ಸಂಖ್ಯೆ, ಬಣ್ಣ, ಆರೋಪಿ ಚಹರೆ, ಹೆಚ್ಚುವರಿ ಸಮಯ/ಸ್ಥಳ ವಿವರ) ಕಥನ ಭಾಗದ ಸೂಕ್ತ ಸ್ಥಳದಲ್ಲಿ ನೂತನ ವಾಕ್ಯಗಳಾಗಿ ಮಾತ್ರ ಸೇರಿಸಿ (Merge).
+2. ABSOLUTE WORD-FOR-WORD VERBATIM PRESERVATION (DO NOT REWRITE OR PARAPHRASE):
+   - You MUST copy EVERY single Kannada paragraph, sentence, date, time (e.g. ರಾತ್ರಿ 12:00 ಗಂಟೆ), location, address, cross number, street name, neighbor/witness name (e.g. ಶ್ರೀಕಾಂತ್), scene observation, and legal prayer from the EXISTING FORMAL COMPLAINT LETTER 100% WORD-FOR-WORD VERBATIM.
+   - REWRITING, REPHRASING, PARAPHRASING, SHORTENING, OR SYNONYMIZING ANY EXISTING KANNADA SENTENCE IS STRICTLY FORBIDDEN! Keep every original sentence exactly as originally written.
 
-3. ದೂರು ಅರ್ಜಿಯ ಸಂಪೂರ್ಣ ರಚನೆ (EXACT STRUCTURE):
-   - ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ (Section 1)
-   - ಗೆ, ಮಾನ್ಯ ಠಾಣಾಧಿಕಾರಿಗಳು... (Section 2)
-   - ಫಿರ್ಯಾದಿದಾರರು: ... (Section 3)
-   - ಮಾನ್ಯರೇ, (Section 4)
-   - ವಿಷಯ: ... (Section 5)
-   - ಮೂಲ ವಾಕ್ಯಗಳನ್ನು 100% ಕಾಯ್ದುಕೊಂಡು ಹೊಸ ವಿವರಗಳು ಸೇರಿದ ಪೂರ್ಣ ಕಥನ ಭಾಗಗಳು (Section 6 & 7)
-   - ಧನ್ಯವಾದಗಳೊಂದಿಗೆ, ತಮ್ಮ ವಿಶ್ವಾಸಿ, (ಫಿರ್ಯಾದಿದಾರರ ಹೆಸರು)
+3. TARGETED SUPPLEMENTARY FACT INSERTION (MANDATORY INCLUSION):
+   - You MUST explicitly integrate the facts from the NEW SUPPLEMENTARY STATEMENT into the narrative body paragraphs (ಕಥನ ಭಾಗ) as new complete sentences at the appropriate position.
+   - Insert new facts (such as clothing, appearance, vehicle numbers, timeline additions, suspect details, or scene observations) without altering, deleting, or overwriting any existing text. Do NOT omit any supplementary detail.
 
-4. ಕೇವಲ ನವೀಕರಿಸಿದ ದೂರು ಅರ್ಜಿಯ ಪಠ್ಯವನ್ನು ಮಾತ್ರ ನೀಡಿ. ಯಾವುದೇ ಮುನ್ನುಡಿ, ವಿವರಣೆ, ಅಥವಾ ಮಾರ್ಕ್‌ಡೌನ್ ಕೋಡ್ ಬ್ಲಾಕ್ (```text / ```) ನೀಡಬೇಡಿ.
+4. STRUCTURE AND FORMAT REQUIREMENTS:
+   - Preserve the exact legal complaint letter layout in Kannada:
+     * ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ (Location & Date)
+     * ಗೆ, ಮಾನ್ಯ ಠಾಣಾಧಿಕಾರಿಗಳು... (To the Station Officer)
+     * ಫಿರ್ಯಾದಿದಾರರು: ... (Complainant Identification Line)
+     * ಮಾನ್ಯರೇ, (Salutation)
+     * ವಿಷಯ: ... (Subject Line)
+     * Full Detailed Narrative Body Paragraphs (ಕಥನ ಭಾಗಗಳು with new facts seamlessly merged)
+     * ಧನ್ಯವಾದಗಳೊಂದಿಗೆ, ತಮ್ಮ ವಿಶ್ವಾಸಿ, (Signatory & Closing)
+   - Output ONLY the raw updated formal Kannada complaint letter text without any conversational preamble, explanation, markdown code blocks (```text / ```), or notes.
 """
 
-
-# ==========================================
-# 4. Metadata Form Field Extraction Prompt — Official FIR Fields
 # ==========================================
 
 def get_extract_fields_prompt(complaint_letter: str, current_date_str: str) -> str:

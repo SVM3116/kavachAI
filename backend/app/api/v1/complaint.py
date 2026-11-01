@@ -6,6 +6,8 @@ import time
 import shutil
 import logging
 import httpx
+import subprocess as _sp
+from app.core.database import AsyncSessionLocal
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Request
 from pydantic import BaseModel
 from typing import Optional
@@ -95,8 +97,7 @@ async def preprocess_audio_endpoint(
     temp_path = None
     cleaned_path = None
     mp3_preview_path = None
-    import subprocess as _sp
-    import shutil
+    # Subprocess and shutil available via module-level imports
     try:
         start_time = time.time()
         file_ext = os.path.splitext(file.filename)[1].lower() or ".wav"
@@ -515,7 +516,6 @@ async def transcribe_audio_endpoint(
             raise HTTPException(status_code=400,
                                 detail="No valid audio file or path provided for transcription.")
 
-        from app.core.database import AsyncSessionLocal
         from app.core.station_isolation import register_media_station_file
         if user and target_path:
             st_id = user.get("station_id") or user.get("stationId")
@@ -556,7 +556,6 @@ async def transcribe_audio_endpoint(
         # ── STEP 3: Post-transcription WAV→MP3 compression ───────────────────
         # Cloud: download WAV from GCS temp → compress → upload MP3 to GCS permanent → delete WAV
         # Local: compress local WAV → MP3 in place
-        import subprocess as _sp
         compressed_audio_path = None
 
         if cleaned_audio_path and cleaned_audio_path.startswith("/api/v1/complaint/audio/"):

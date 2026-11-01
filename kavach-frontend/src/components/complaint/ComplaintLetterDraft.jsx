@@ -8,6 +8,21 @@ import { API_BASE_URL } from '../../config';
 import { PoliceWorkstationLoading } from '../common/PoliceWorkstationLoading';
 import { fmtISTDate } from '../../utils/istTime';
 
+const resolveAudioUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  if (url.startsWith('blob:')) return url;
+  let fullUrl = url;
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    const cleanPath = url.startsWith('/') ? url : `/${url}`;
+    fullUrl = `${API_BASE_URL}${cleanPath}`;
+  }
+  const token = localStorage.getItem('kavach_token');
+  if (token && !fullUrl.includes('token=')) {
+    fullUrl += `${fullUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+  }
+  return fullUrl;
+};
+
 export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtractedData, onSaveDraft, letterText, setLetterText, transcriptText, setTranscriptText, letterLanguage = 'kn' }) => {
   const { language, t } = useLanguage();
   const { user } = useAuth();
@@ -62,13 +77,20 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
   const [suppError, setSuppError] = useState('');
   const [suppSuccessMsg, setSuppSuccessMsg] = useState('');
   const [suppRecordTime, setSuppRecordTime] = useState(0);
+  const [suppTotalDuration, setSuppTotalDuration] = useState(0);
+  const [suppPlaybackTime, setSuppPlaybackTime] = useState(0);
 
   useEffect(() => {
     let timer;
     if (suppRecording) {
       setSuppRecordTime(0);
+      setSuppPlaybackTime(0);
       timer = setInterval(() => {
-        setSuppRecordTime(prev => prev + 1);
+        setSuppRecordTime(prev => {
+          const next = prev + 1;
+          setSuppTotalDuration(next);
+          return next;
+        });
       }, 1000);
     } else {
       clearInterval(timer);
@@ -77,35 +99,81 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
   }, [suppRecording]);
 
   const formatTime = (secs) => {
-    const m = Math.floor(secs / 60).toString().padStart(2, '0');
-    const s = (secs % 60).toString().padStart(2, '0');
+    if (!secs || isNaN(secs) || secs < 0) return '0:00';
+    const m = Math.floor(secs / 60);
+    const s = Math.floor(secs % 60).toString().padStart(2, '0');
     return `${m}:${s}`;
+  };
+
+  const handleAudioLoadedMetadata = (e) => {
+    const audio = e.target;
+    if (!audio) return;
+    if (audio.duration === Infinity) {
+      audio.currentTime = 1e101;
+      audio.ontimeupdate = () => {
+        audio.ontimeupdate = (ev) => {
+          setSuppPlaybackTime(Math.floor(ev.target.currentTime));
+        };
+        audio.currentTime = 0;
+        if (audio.duration && isFinite(audio.duration)) {
+          setSuppTotalDuration(Math.round(audio.duration));
+        }
+      };
+    } else if (audio.duration && isFinite(audio.duration)) {
+      setSuppTotalDuration(Math.round(audio.duration));
+    }
   };
 
   const suppMediaRecorderRef = useRef(null);
   const suppAudioChunksRef = useRef([]);
+  const suppStreamRef = useRef(null);
 
   const startSuppRecording = async () => {
     try {
       setSuppError('');
+      setSuppAudioBlob(null);
+      setSuppAudioUrl('');
+      setSuppPlaybackTime(0);
+      setSuppTotalDuration(0);
+      setSuppTranscript('');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      suppMediaRecorderRef.current = new MediaRecorder(stream);
+      suppStreamRef.current = stream;
       suppAudioChunksRef.current = [];
 
-      suppMediaRecorderRef.current.ondataavailable = (event) => {
-        if (event.data.size > 0) {
+      let recorder;
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      } catch (e) {
+        recorder = new MediaRecorder(stream);
+      }
+      suppMediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
           suppAudioChunksRef.current.push(event.data);
         }
       };
 
-      suppMediaRecorderRef.current.onstop = () => {
-        const audioBlob = new Blob(suppAudioChunksRef.current, { type: 'audio/mp3' });
+      recorder.onstop = () => {
+        const mime = recorder.mimeType || 'audio/webm';
+        const ext = mime.includes('webm') ? 'webm' : (mime.includes('ogg') ? 'ogg' : 'wav');
+        const audioBlob = new Blob(suppAudioChunksRef.current, { type: mime });
         const audioUrl = URL.createObjectURL(audioBlob);
         setSuppAudioBlob(audioBlob);
         setSuppAudioUrl(audioUrl);
+        setSuppPlaybackTime(0);
+        setSuppTotalDuration(prev => prev > 0 ? prev : suppRecordTime);
+        transcribeSupplementaryAudio(audioBlob, ext);
+
+        // Safely release microphone tracks inside onstop after all data chunks are captured!
+        if (suppStreamRef.current) {
+          suppStreamRef.current.getTracks().forEach(track => track.stop());
+          suppStreamRef.current = null;
+        }
       };
 
-      suppMediaRecorderRef.current.start();
+      // Continuous 100ms chunking ensures zero audio data loss in buffers
+      recorder.start(100);
       setSuppRecording(true);
     } catch (err) {
       console.error('Recording failed:', err);
@@ -117,16 +185,69 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
     if (suppMediaRecorderRef.current && suppRecording) {
       suppMediaRecorderRef.current.stop();
       setSuppRecording(false);
-      suppMediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      // NOTE: Stream tracks are stopped inside onstop callback to prevent cutting off audio!
+    }
+  };
+
+  const transcribeSupplementaryAudio = async (blob, fileExt = 'webm') => {
+    if (!blob) return;
+    try {
+      setIsTranscribingSupp(true);
+      setSuppError('');
+      const filename = `supplementary_audio.${fileExt}`;
+      const formData = new FormData();
+      formData.append('audio_file', blob, filename);
+      formData.append('file', blob, filename);
+      formData.append('apply_cleaning', 'true');
+      formData.append('transcription_language', effectiveLang);
+
+      const transcribeRes = await axios.post(`${API_BASE_URL}/api/v1/complaint/transcribe`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      const transcript = transcribeRes.data?.transcript || transcribeRes.data?.raw_transcript || '';
+      if (transcript) {
+        setSuppTranscript(transcript);
+      }
+      if (transcribeRes.data?.cleaned_audio_path) {
+        const serverMp3Url = resolveAudioUrl(transcribeRes.data.cleaned_audio_path);
+        setSuppAudioUrl(serverMp3Url);
+      }
+    } catch (err) {
+      console.error('Supplementary transcribe error:', err);
+      setSuppError(language === 'kn' ? 'ಧ್ವನಿ ಪರಿವರ್ತನೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಪಠ್ಯವನ್ನು ನೇರವಾಗಿ ಟೈಪ್ ಮಾಡಿ.' : 'Transcription failed. Please enter the statement text directly.');
+    } finally {
+      setIsTranscribingSupp(false);
     }
   };
 
   const handleSuppFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
+      const ext = file.name ? file.name.split('.').pop().toLowerCase() : 'mp3';
+      const audioUrl = URL.createObjectURL(file);
       setSuppAudioBlob(file);
-      setSuppAudioUrl(URL.createObjectURL(file));
+      setSuppAudioUrl(audioUrl);
       setSuppError('');
+      setSuppPlaybackTime(0);
+
+      const tempAudio = new Audio(audioUrl);
+      tempAudio.onloadedmetadata = () => {
+        if (tempAudio.duration && isFinite(tempAudio.duration)) {
+          setSuppTotalDuration(Math.round(tempAudio.duration));
+        } else if (tempAudio.duration === Infinity) {
+          tempAudio.currentTime = 1e101;
+          tempAudio.ontimeupdate = () => {
+            tempAudio.ontimeupdate = null;
+            tempAudio.currentTime = 0;
+            if (tempAudio.duration && isFinite(tempAudio.duration)) {
+              setSuppTotalDuration(Math.round(tempAudio.duration));
+            }
+          };
+        }
+      };
+
+      transcribeSupplementaryAudio(file, ext);
     }
   };
 
@@ -137,9 +258,12 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
 
       if (suppAudioBlob && (!finalSuppTranscript || !finalSuppTranscript.trim())) {
         setIsTranscribingSupp(true);
+        const mime = suppAudioBlob.type || '';
+        const ext = mime.includes('webm') ? 'webm' : (mime.includes('ogg') ? 'ogg' : (mime.includes('wav') ? 'wav' : 'mp3'));
+        const filename = `supplementary_audio.${ext}`;
         const formData = new FormData();
-        formData.append('audio_file', suppAudioBlob, 'supplementary_audio.mp3');
-        formData.append('file', suppAudioBlob, 'supplementary_audio.mp3');
+        formData.append('audio_file', suppAudioBlob, filename);
+        formData.append('file', suppAudioBlob, filename);
         formData.append('apply_cleaning', 'true');
         formData.append('transcription_language', effectiveLang);
 
@@ -170,6 +294,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
 
       const amendedText = amendRes.data?.amended_letter || amendRes.data?.formal_complaint_letter;
       if (amendedText) {
+        prevRawTextRef.current = amendedText;
         setLetterText(amendedText);
 
         const fresh = parseLetterSections(amendedText);
@@ -180,6 +305,15 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
         if (fresh.place) setMetaPlace(fresh.place);
         if (fresh.date) setMetaDate(fresh.date);
         if (fresh.signatoryName) setSignatoryName(fresh.signatoryName);
+
+        if (setExtractedData) {
+          setExtractedData(prev => ({
+            ...prev,
+            formalComplaintLetter: amendedText,
+            complaintLetter: amendedText,
+            firContents: fresh.narrativeBody || prev?.firContents
+          }));
+        }
 
         if (setTranscriptText && transcriptText) {
           const updatedFullTranscript = `${transcriptText}\n\n[SUPPLEMENTARY STATEMENT - ${fmtISTDate(new Date())}]:\n${finalSuppTranscript}`;
@@ -206,7 +340,7 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
 
   // Helper to parse AI generated raw complaint letter into exact clean section fields
   const parseLetterSections = (overrideText = null) => {
-    let rawText = overrideText || initialData?.complaintLetter || initialData?.formalComplaintLetter || letterText || '';
+    let rawText = overrideText || letterText || initialData?.formalComplaintLetter || initialData?.complaintLetter || '';
     // Strip markdown bolding and headings from rawText for clean, resilient section parsing
     const cleanRaw = rawText ? rawText.replace(/\*\*/g, '').replace(/^#+\s*/gm, '') : '';
     
@@ -352,14 +486,14 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
 
   const prevRawTextRef = useRef('');
 
-  // Synchronize state ONCE when a new raw letter text arrives (e.g. from Gemini API)
+  // Synchronize state when a new raw letter text arrives (e.g. from Gemini API or amendment)
   useEffect(() => {
-    const rawText = initialData?.complaintLetter || initialData?.formalComplaintLetter || letterText || '';
+    const rawText = letterText || initialData?.formalComplaintLetter || initialData?.complaintLetter || '';
     if (!rawText || rawText.trim() === '' || rawText === prevRawTextRef.current) return;
     
     prevRawTextRef.current = rawText;
 
-    const fresh = parseLetterSections();
+    const fresh = parseLetterSections(rawText);
     if (fresh.narrativeBody) setNarrativeBody(fresh.narrativeBody);
     if (fresh.complainantLine) setComplainantLine(fresh.complainantLine);
     if (fresh.subjectText) setSubjectText(fresh.subjectText);
@@ -1167,11 +1301,18 @@ export const ComplaintLetterDraft = ({ onBack, onComplete, initialData, setExtra
                   {/* Audio Player Preview */}
                   {suppAudioUrl && !suppRecording && (
                     <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--color-navy)', display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.45rem' }}>
                         <Volume2 size={15} style={{ color: 'var(--color-saffron)' }} />
                         <span>{language === 'kn' ? 'ಹೆಚ್ಚುವರಿ ಆಡಿಯೋ ಮುನ್ನೋಟ:' : 'Supplementary Audio Preview:'}</span>
                       </div>
-                      <audio src={suppAudioUrl} controls style={{ width: '100%', height: '38px' }} />
+                      <audio
+                        key={suppAudioUrl}
+                        src={suppAudioUrl}
+                        controls
+                        preload="auto"
+                        onLoadedMetadata={handleAudioLoadedMetadata}
+                        style={{ width: '100%', height: '38px' }}
+                      />
                     </div>
                   )}
 
