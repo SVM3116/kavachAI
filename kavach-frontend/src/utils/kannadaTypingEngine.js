@@ -71,7 +71,7 @@ export const NUDI_INDEPENDENT_VOWELS = {
   'Y': 'ಐ',
   'o': 'ಒ', 'O': 'ಓ',
   'V': 'ಔ',
-  'M': 'ಅಂ', 'H': 'ಅಃ'
+  'M': 'ಂ', 'H': 'ಃ'
 };
 
 // Dependent vowel signs (Matras attached to consonants)
@@ -186,7 +186,19 @@ export function handleNudiKeydown(e) {
   const prevIsVirama = prevChar === VIRAMA;
   const prevIsMatra = isKannadaMatra(prevChar);
 
-  // 1. NUDI 4.0 HALANT / VIRAMA KEY: 'f' or 'F'
+  // 1. Yogavahas: Anusvara (M -> ಂ) and Visarga (H -> ಃ)
+  // In Nudi 4.0, 'M' and 'H' attach to any consonant, vowel matra, or independent vowel!
+  if (key === 'M' || key === 'H') {
+    e.preventDefault();
+    const yogavaha = key === 'M' ? 'ಂ' : 'ಃ';
+    if (prevChar === yogavaha) {
+      return;
+    }
+    insertTextAtCursor(target, yogavaha, 0);
+    return;
+  }
+
+  // 2. NUDI 4.0 HALANT / VIRAMA KEY: 'f' or 'F'
   // When 'f' or 'F' is pressed:
   // - If after a consonant: adds virama '್' (e.g., ಜ + f -> 'ಜ್' in ಮನೋಜ್, ಕ + f -> 'ಕ್').
   // - If after virama: already has halant, prevent duplicate.
