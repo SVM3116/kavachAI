@@ -379,8 +379,7 @@ async def preprocess_inquest_audio(
             ffmpeg_cmd = ["ffmpeg", "-y", "-i", wav_local, "-vn", "-ar", "44100", "-ac", "2", "-b:a", "128k", mp3_local]
             _sp.run(ffmpeg_cmd, capture_output=True, text=True, timeout=120)
 
-            from app.core.database import AsyncSessionLocal
-            from app.core.station_isolation import register_media_station_file
+            # Station isolation registration (using module-level imports)
             if user:
                 st_id = user.get("station_id") or user.get("stationId")
                 st_code = user.get("stationCode") or user.get("station_code")
@@ -432,8 +431,7 @@ async def preprocess_inquest_audio(
             from app.core.audio_stream_service import upload_audio_to_gcs
             upload_audio_to_gcs(mp3_local, mp3_filename, subfolder="inquest", is_temp=True)
 
-            from app.core.database import AsyncSessionLocal
-            from app.core.station_isolation import register_media_station_file
+            # Station isolation registration (using module-level imports)
             if user:
                 st_id = user.get("station_id") or user.get("stationId")
                 st_code = user.get("stationCode") or user.get("station_code")
@@ -658,6 +656,7 @@ async def transcribe_inquest_audio(
 
     logger.info(f"Inquest audio transcription for user: {user.get('kgidNumber') or user.get('name')}")
 
+    unique_id = uuid.uuid4().hex
     target_path = None
     temp_path = None
     temp_input = None
@@ -675,27 +674,49 @@ async def transcribe_inquest_audio(
         except Exception:
             pass
 
-    # 2. Resolve from cleaned_audio_path
+    # 2. Resolve from cleaned_audio_path (with GCS multi-instance Cloud Run resilience)
     if cleaned_audio_path:
         clean_url = cleaned_audio_path.split("?")[0]
         fname = os.path.basename(clean_url)
-        candidate_paths = [
-            os.path.join(STORAGE_INQUEST_DIR, fname),
-            os.path.join(settings.AUDIO_UPLOAD_DIR, fname),
-            os.path.join(TEMP_DIR, fname),
-        ]
-        if os.path.isabs(cleaned_audio_path) and os.path.exists(cleaned_audio_path):
-            candidate_paths.insert(0, cleaned_audio_path)
+        if settings.GCS_BUCKET_NAME and fname:
+            try:
+                from google.cloud import storage as gcs_storage
+                gcs_client = gcs_storage.Client()
+                bucket_obj = gcs_client.bucket(settings.GCS_BUCKET_NAME)
+                for gcs_prefix in ["audio/temp", "audio/permanent", "media/inquest"]:
+                    blob = bucket_obj.blob(f"{gcs_prefix}/{fname}")
+                    if blob.exists():
+                        logger.info("Downloading inquest audio from GCS for transcription",
+                                    extra={"path": f"{gcs_prefix}/{fname}"})
+                        audio_bytes = blob.download_as_bytes()
+                        ext = os.path.splitext(fname)[1] or ".wav"
+                        temp_path = os.path.join(TEMP_DIR, f"transcribe_{unique_id}{ext}")
+                        with open(temp_path, "wb") as f:
+                            f.write(audio_bytes)
+                        target_path = temp_path
+                        should_cleanup = True
+                        break
+            except Exception as gcs_err:
+                logger.warning(f"GCS download failed for inquest transcription ({fname}): {gcs_err}")
 
-        for cp in candidate_paths:
-            if cp and os.path.exists(cp) and os.path.getsize(cp) > 100:
-                target_path = cp
-                break
+        if not target_path:
+            candidate_paths = [
+                os.path.join(STORAGE_INQUEST_DIR, fname),
+                os.path.join(settings.AUDIO_UPLOAD_DIR, fname),
+                os.path.join(TEMP_DIR, fname),
+                StorageManager.resolve_file_path(fname)
+            ]
+            if os.path.isabs(cleaned_audio_path) and os.path.exists(cleaned_audio_path):
+                candidate_paths.insert(0, cleaned_audio_path)
+
+            for cp in candidate_paths:
+                if cp and os.path.exists(cp) and os.path.getsize(cp) > 100:
+                    target_path = cp
+                    break
 
     # 3. Resolve from directly uploaded file (store in TEMP_DIR)
     input_file = audio_file or file
     if not target_path and input_file:
-        unique_id = uuid.uuid4().hex
         fname = input_file.filename or "statement.wav"
         ext = os.path.splitext(fname)[1].lower()
         temp_input = os.path.join(TEMP_DIR, f"inq_direct_{unique_id}{ext}")
@@ -704,8 +725,11 @@ async def transcribe_inquest_audio(
         if len(contents) > 0:
             with open(temp_input, "wb") as f:
                 f.write(contents)
-            with open(perm_input, "wb") as f:
-                f.write(contents)
+            try:
+                with open(perm_input, "wb") as f:
+                    f.write(contents)
+            except Exception:
+                pass
             
             if ext == ".wav":
                 target_path = temp_input
@@ -728,29 +752,6 @@ async def transcribe_inquest_audio(
                 cleaned_audio_path = f"/api/v1/inquest/audio/{os.path.basename(target_path)}"
             should_cleanup = False
 
-            # Register in media_station_files immediately
-            from app.core.station_isolation import register_media_station_file
-            st_id = user.get("station_id") or user.get("stationId") if user else None
-            st_code = user.get("stationCode") or user.get("station_code") if user else None
-            u_id = user.get("id") or user.get("user_id") or user.get("userId") if user else None
-            async with AsyncSessionLocal() as session:
-                if target_path and os.path.exists(target_path):
-                    await register_media_station_file(
-                        file_identifier=os.path.basename(target_path),
-                        session=session,
-                        station_id=st_id,
-                        station_code=st_code,
-                        uploader_id=u_id
-                    )
-                if ext != ".wav":
-                    await register_media_station_file(
-                        file_identifier=f"INQUEST_DIRECT_{unique_id}.mp3",
-                        session=session,
-                        station_id=st_id,
-                        station_code=st_code,
-                        uploader_id=u_id
-                    )
-
             if target_path and os.path.exists(target_path):
                 from app.core.audio_stream_service import upload_audio_to_gcs
                 upload_audio_to_gcs(target_path, os.path.basename(target_path), subfolder="inquest", is_temp=True)
@@ -761,8 +762,7 @@ async def transcribe_inquest_audio(
             detail="No valid audio file or path provided for transcription."
         )
 
-    from app.core.database import AsyncSessionLocal
-    from app.core.station_isolation import register_media_station_file
+    # Station isolation: register uploaded media files
     if user and target_path:
         st_id = user.get("station_id") or user.get("stationId")
         st_code = user.get("stationCode") or user.get("station_code")
@@ -775,6 +775,14 @@ async def transcribe_inquest_audio(
                 station_code=st_code,
                 uploader_id=u_id
             )
+            if temp_input and os.path.exists(temp_input):
+                await register_media_station_file(
+                    file_identifier=os.path.basename(temp_input),
+                    session=session,
+                    station_id=st_id,
+                    station_code=st_code,
+                    uploader_id=u_id
+                )
 
     api_key = os.getenv("GEMINI_API_KEY", "")
     chosen_model = model_name or "gemini-3.5-flash"
