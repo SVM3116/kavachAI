@@ -351,7 +351,7 @@ export const StationDashboard = () => {
 
   return (
     <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      
+
       {/* ── A. Solid KSP Navy Header & Station Identity Card ──────────────── */}
       <div className="ksp-unified-banner">
         <div>
@@ -537,7 +537,7 @@ export const StationDashboard = () => {
             </span>
           </div>
           <div className="ksp-kpi-subtitle" style={{ color: '#6d28d9' }}>
-            {language === 'kn' ? 'ಬಿಎನ್‌ಎಸ್‌ಎಸ್ §105/§185 ಸ್ಥಳ ಪರಿಶೀಲನೆ' : 'BNSS §105/§185 Field Mahazar'}
+            {language === 'kn' ? 'ಬಿಎನ್‌ಎಸ್‌ಎಸ್ 105/185 ಸ್ಥಳ ಪರಿಶೀಲನೆ' : 'BNSS 105/185 Field Mahazar'}
           </div>
         </div>
 
@@ -559,7 +559,7 @@ export const StationDashboard = () => {
             </span>
           </div>
           <div className="ksp-kpi-subtitle" style={{ color: '#0f766e' }}>
-            {language === 'kn' ? 'ಬಿಎನ್‌ಎಸ್‌ಎಸ್ §194 (ಕೆಪಿಎಂ ೧೩೭೯) ತನಿಖೆ' : 'BNSS §194 (KPM 1379) Inquiry'}
+            {language === 'kn' ? 'ಬಿಎನ್‌ಎಸ್‌ಎಸ್ 194 (ಕೆಪಿಎಂ ೧೩೭೯) ತನಿಖೆ' : 'BNSS 194 (KPM 1379) Inquiry'}
           </div>
         </div>
 
@@ -569,7 +569,7 @@ export const StationDashboard = () => {
           onClick={() => { setActiveTab('witness'); }}
         >
           <div className="ksp-kpi-title" style={{ color: '#4f46e5' }}>
-            <span>{language === 'kn' ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗಳು' : 'Witness Statements §180'}</span>
+            <span>{language === 'kn' ? 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆಗಳು' : 'Witness Statements (BNSS 180)'}</span>
             <BookOpen size={16} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
@@ -581,7 +581,7 @@ export const StationDashboard = () => {
             </span>
           </div>
           <div className="ksp-kpi-subtitle" style={{ color: '#4338ca' }}>
-            {language === 'kn' ? 'ಬಿಎನ್‌ಎಸ್‌ಎಸ್ §180 ಸಾಕ್ಷಿ ವಿಚಾರಣೆ' : 'BNSS §180 Statutory Examination'}
+            {language === 'kn' ? 'ಬಿಎನ್‌ಎಸ್‌ಎಸ್ 180 ಸಾಕ್ಷಿ ವಿಚಾರಣೆ' : 'BNSS 180 Statutory Examination'}
           </div>
         </div>
       </div>
@@ -596,7 +596,7 @@ export const StationDashboard = () => {
 
         {/* ═══ Left Column: Interactive Recent Operational Records Console ═══ */}
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1.25rem', display: 'flex', flexDirection: 'column' }}>
-          
+
           {/* Header & Registry Link */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', paddingBottom: '0.5rem', borderBottom: '1px solid #e2e8f0' }}>
             <h2 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--color-navy)', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -691,12 +691,12 @@ export const StationDashboard = () => {
                   activeTab === 'complaints'
                     ? (language === 'kn' ? 'ಪ್ರಕರಣ ಸಂಖ್ಯೆ, ಫಿರ್ಯಾದಿ, ಅಧಿಕಾರಿ ಅಥವಾ ಸ್ವರೂಪ ಹುಡುಕಿ…' : 'Search by Ref No, Complainant, or Officer…')
                     : activeTab === 'panchanama'
-                    ? (language === 'kn' ? 'ಪಂಚನಾಮೆ ಸಂಖ್ಯೆ, ಅಪರಾಧ ಸಂಖ್ಯೆ, ಐ.ಓ. ಹೆಸರು ಹುಡುಕಿ…' : 'Search by Panchanama Ref, Crime No, or IO…')
-                    : activeTab === 'inquest'
-                    ? (language === 'kn' ? 'ವಿಚಾರಣೆ ಸಂಖ್ಯೆ, ಮೃತರ ಹೆಸರು ಹುಡುಕಿ…' : 'Search by Inquest Ref or Deceased Name…')
-                    : activeTab === 'witness'
-                    ? (language === 'kn' ? 'ಸಾಕ್ಷಿದಾರರ ಹೆಸರು ಅಥವಾ ಹೇಳಿಕೆ ಸಂಖ್ಯೆ ಹುಡುಕಿ…' : 'Search by Witness Name or WS Ref…')
-                    : (language === 'kn' ? 'ಬಾಕಿ ಇರುವ ಕಡತಗಳನ್ನು ಹುಡುಕಿ…' : 'Search pending items…')
+                      ? (language === 'kn' ? 'ಪಂಚನಾಮೆ ಸಂಖ್ಯೆ, ಅಪರಾಧ ಸಂಖ್ಯೆ, ಐ.ಓ. ಹೆಸರು ಹುಡುಕಿ…' : 'Search by Panchanama Ref, Crime No, or IO…')
+                      : activeTab === 'inquest'
+                        ? (language === 'kn' ? 'ವಿಚಾರಣೆ ಸಂಖ್ಯೆ, ಮೃತರ ಹೆಸರು ಹುಡುಕಿ…' : 'Search by Inquest Ref or Deceased Name…')
+                        : activeTab === 'witness'
+                          ? (language === 'kn' ? 'ಸಾಕ್ಷಿದಾರರ ಹೆಸರು ಅಥವಾ ಹೇಳಿಕೆ ಸಂಖ್ಯೆ ಹುಡುಕಿ…' : 'Search by Witness Name or WS Ref…')
+                          : (language === 'kn' ? 'ಬಾಕಿ ಇರುವ ಕಡತಗಳನ್ನು ಹುಡುಕಿ…' : 'Search pending items…')
                 }
               />
             </div>
@@ -785,7 +785,7 @@ export const StationDashboard = () => {
                     let officer = '';
                     let dateStr = '';
                     let isDraft = false;
-                    let viewAction = () => {};
+                    let viewAction = () => { };
 
                     if (activeTab === 'complaints') {
                       refNo = item.caseRefNo || item.complaintReferenceNumber;
@@ -892,7 +892,7 @@ export const StationDashboard = () => {
                 let officer = '';
                 let dateStr = '';
                 let isDraft = false;
-                let viewAction = () => {};
+                let viewAction = () => { };
 
                 if (activeTab === 'complaints') {
                   refNo = item.caseRefNo || item.complaintReferenceNumber;
