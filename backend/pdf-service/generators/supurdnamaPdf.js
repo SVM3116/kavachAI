@@ -42,8 +42,18 @@ async function generateSupurdnamaPdf(pdfDoc, kannadaFont, englishFont, englishBo
     }
   }
 
-  // 1. Header Titles
-  drawCenteredBold(page, 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)', CX, y, kannadaFont, englishBoldFont, 14);
+  // 1. Dynamic District Police Header Title
+  const headerKn = (data.header_district_kn || (data.district_kn ? `${data.district_kn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್` : '')).trim();
+  const headerEn = (data.header_district_en || (data.district_en ? `${String(data.district_en).toUpperCase()} DISTRICT POLICE` : (data.district && !data.district.match(/[\u0C80-\u0CFF]/) ? `${String(data.district).toUpperCase()} DISTRICT POLICE` : ''))).trim();
+
+  let headerTitle = 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)';
+  if (headerKn && headerEn) {
+    headerTitle = `${headerKn} (${headerEn})`;
+  } else if (headerKn) {
+    headerTitle = headerKn;
+  }
+  const headerFs = headerTitle.length > 55 ? 12 : 13.5;
+  drawCenteredBold(page, headerTitle, CX, y, kannadaFont, englishBoldFont, headerFs);
   y -= 25;
   drawCenteredBold(page, 'ಮುದ್ದೇಮಾಲು ಹಸ್ತಾಂತರ ಸುಪರ್ದನಾಮಾ ಬಾಂಡ್ (SUPURDNAMA BOND)', CX, y, kannadaFont, englishBoldFont, 14);
   y -= 15;

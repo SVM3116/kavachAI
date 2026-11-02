@@ -37,14 +37,14 @@ app.use('/generate-pdf', (req, res, next) => {
 
 app.post('/generate-pdf', async (req, res) => {
   const { type, data } = req.body;
-  
+
   if (!type || !data) {
     return res.status(400).json({ error: 'Missing type or data' });
   }
 
   try {
     const pdfDoc = await PDFDocument.create();
-    
+
     // Set clean PDF document metadata title using Reference Number or Crime Number
     const rawRef = data.witness_ref_no || data.witnessRefNo || data.crime_number || data.complaintReferenceNumber || data.caseRefNo || data.case_reference_number || 'UNKNOWN';
     const cleanRef = String(rawRef).replace(/[\/\\:\*\?"<>\|]/g, '_');
@@ -58,10 +58,14 @@ app.post('/generate-pdf', async (req, res) => {
     else if (type === 'inquest') docTitle = `Inquest_Report_${cleanRef}`;
     else if (type === 'witness') docTitle = `Witness_Statement_${cleanRef}`;
 
+    const policeEntityEn = (type === 'registration' || type === 'letter')
+      ? 'Karnataka State Police'
+      : (data.header_district_en || (data.district_en ? `${data.district_en} District Police` : (data.district && !data.district.match(/[\u0C80-\u0CFF]/) ? `${data.district} District Police` : 'Karnataka State Police')));
+
     pdfDoc.setTitle(docTitle);
-    pdfDoc.setSubject('Karnataka State Police Official Investigation Record');
-    pdfDoc.setProducer('Karnataka State Police - Kavach AI Workstation');
-    pdfDoc.setCreator('Karnataka State Police');
+    pdfDoc.setSubject(`${policeEntityEn} Official Investigation Record`);
+    pdfDoc.setProducer(`${policeEntityEn} - Kavach AI Workstation`);
+    pdfDoc.setCreator(policeEntityEn);
 
     // Read explicit letter language strictly from user selection / DB
     const rawLang = (data.letter_language || data.letterLanguage || 'kn').toLowerCase();
@@ -99,7 +103,7 @@ app.post('/generate-pdf', async (req, res) => {
     }
 
     const pdfBytes = await pdfDoc.save();
-    
+
     const safeFilename = String(docTitle).replace(/[^\x20-\x7E]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${safeFilename}.pdf"; filename*=UTF-8''${encodeURIComponent(docTitle)}.pdf`);

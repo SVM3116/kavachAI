@@ -511,7 +511,18 @@ async function generatePanchanamaPdf(pdfDoc, kannadaFont, englishFont, englishBo
     borderWidth: 1.5,
     borderColor: builder.black
   });
-  builder.drawCenteredBold('ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)', builder.CX, builder.y - 18, 13);
+  // Dynamic District Police Title
+  const headerKn = (data.header_district_kn || (data.district_kn ? `${data.district_kn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್` : '')).trim();
+  const headerEn = (data.header_district_en || (data.district_en ? `${String(data.district_en).toUpperCase()} DISTRICT POLICE` : (data.district && !data.district.match(/[\u0C80-\u0CFF]/) ? `${String(data.district).toUpperCase()} DISTRICT POLICE` : ''))).trim();
+
+  let headerTitle = 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)';
+  if (headerKn && headerEn) {
+    headerTitle = `${headerKn} (${headerEn})`;
+  } else if (headerKn) {
+    headerTitle = headerKn;
+  }
+  const headerFs = headerTitle.length > 55 ? 11.5 : 12.5;
+  builder.drawCenteredBold(headerTitle, builder.CX, builder.y - 18, headerFs);
   builder.drawCenteredBold('ಪಂಚನಾಮಾ ವರದಿ (OFFICIAL PANCHANAMA RECORD)', builder.CX, builder.y - 34, 11);
   builder.y -= (boxH + 24);
 

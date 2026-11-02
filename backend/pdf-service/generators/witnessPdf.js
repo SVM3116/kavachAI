@@ -426,7 +426,18 @@ async function generateWitnessPdf(pdfDoc, kannadaFont, englishFont, englishBoldF
     borderWidth: 1.5,
     borderColor: builder.black
   });
-  builder.drawCenteredBold('ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)', builder.CX, builder.y - 17, 13);
+  // Dynamic District Police Title
+  const headerKn = (data.header_district_kn || (data.district_kn ? `${data.district_kn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್` : '')).trim();
+  const headerEn = (data.header_district_en || (data.district_en ? `${String(data.district_en).toUpperCase()} DISTRICT POLICE` : (data.district && !data.district.match(/[\u0C80-\u0CFF]/) ? `${String(data.district).toUpperCase()} DISTRICT POLICE` : ''))).trim();
+
+  let headerTitle = 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)';
+  if (headerKn && headerEn) {
+    headerTitle = `${headerKn} (${headerEn})`;
+  } else if (headerKn) {
+    headerTitle = headerKn;
+  }
+  const headerFs = headerTitle.length > 55 ? 11.5 : 12.5;
+  builder.drawCenteredBold(headerTitle, builder.CX, builder.y - 17, headerFs);
   builder.drawCenteredBold('ಸಾಕ್ಷಿದಾರರ ಅಧಿಕೃತ ಹೇಳಿಕೆ ದಾಖಲೆ (OFFICIAL WITNESS STATEMENT RECORD)', builder.CX, builder.y - 33, 10.5);
   builder.y -= (boxH + 20);
 

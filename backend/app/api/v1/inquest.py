@@ -7,7 +7,7 @@ import hashlib
 import time
 import httpx
 from datetime import datetime, date, time as dt_time
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form, Depends
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
@@ -68,8 +68,8 @@ DISTRICT_KN_MAP = {
     "Chitradurga": "ಚಿತ್ರದುರ್ಗ",
     "Dakshina Kannada": "ದಕ್ಷಿಣ ಕನ್ನಡ",
     "Davanagere": "ದಾವಣಗೆರೆ",
-    "Hubballi-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
     "Hubbali-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
+    "Hubballi-Dharwad": "ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ",
     "Dharwad": "ಧಾರವಾಡ",
     "Gadag": "ಗದಗ",
     "Hassan": "ಹಾಸನ",
@@ -92,11 +92,34 @@ DISTRICT_KN_MAP = {
     "Yadgir": "ಯಾದಗಿರಿ"
 }
 
+DISTRICT_EN_MAP = {v: k for k, v in DISTRICT_KN_MAP.items()}
+
 def resolve_district_kn(district_name: Optional[str]) -> str:
     if not district_name:
         return ""
     d_clean = str(district_name).strip()
     return DISTRICT_KN_MAP.get(d_clean, d_clean)
+
+def resolve_district_details(raw_district: Optional[str]) -> Tuple[str, str, str, str]:
+    """
+    Given any district input (English, Kannada, or empty), dynamically resolves:
+    (district_en, district_kn, header_district_kn, header_district_en)
+    Without hardcoding any specific district.
+    """
+    if not raw_district:
+        return ("", "", "ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್", "KARNATAKA STATE POLICE")
+    
+    clean = str(raw_district).strip()
+    district_kn = DISTRICT_KN_MAP.get(clean, clean)
+    district_en = DISTRICT_EN_MAP.get(clean, DISTRICT_EN_MAP.get(district_kn, clean))
+    
+    kn_base = re.sub(r'\s*(?:ಜಿಲ್ಲೆ|ಜಿಲ್ಲಾ\s*ಪೊಲೀಸ್)$', '', district_kn).strip()
+    en_base = re.sub(r'\s*(?:District|District\s*Police)$', '', district_en, flags=re.IGNORECASE).strip()
+    
+    header_kn = f"{kn_base} ಜಿಲ್ಲಾ ಪೊಲೀಸ್" if kn_base else "ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್"
+    header_en = f"{en_base.upper()} DISTRICT POLICE" if en_base else "KARNATAKA STATE POLICE"
+    
+    return (en_base, kn_base, header_kn, header_en)
 
 router = APIRouter(prefix="/api/v1/inquest", tags=["AI Inquest Workstation"])
 
@@ -1935,7 +1958,8 @@ async def stream_inquest_pdf(id: str, request: Request):
                     effective_district = st_obj.district
             if not effective_district and user:
                 effective_district = user.get("districtKn") or user.get("district") or ""
-        effective_district = resolve_district_kn(effective_district)
+        
+        dist_en, dist_kn, header_dist_kn, header_dist_en = resolve_district_details(effective_district)
 
         pdf_data = {
             "type": "inquest",
@@ -1944,7 +1968,11 @@ async def stream_inquest_pdf(id: str, request: Request):
                 "crime_year": inquest.crime_year,
                 "udr_number": inquest.udr_number,
                 "police_station_name": inquest.police_station_name,
-                "district": effective_district,
+                "district": dist_kn or effective_district,
+                "district_en": dist_en,
+                "district_kn": dist_kn,
+                "header_district_kn": header_dist_kn,
+                "header_district_en": header_dist_en,
                 "sub_division": inquest.sub_division or "",
                 "sections_of_law": inquest.sections_of_law,
                 "inspection_date": inquest.inspection_date.strftime("%d-%m-%Y") if inquest.inspection_date else "",

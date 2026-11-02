@@ -37,6 +37,7 @@ from app.core.station_isolation import (
     verify_media_file_station_access
 )
 from app.api.v1.auth_cases import resolve_receiving_officer_id
+from app.api.v1.inquest import resolve_district_details
 from services.panchanama_service import (
     extract_panchanama_data,
     transcribe_audio_gemini_sync,
@@ -2213,6 +2214,28 @@ async def stream_panchanama_pdf(id: str, request: Request):
         p1 = next((pan for pan in panchas if pan.panch_order == 1), (panchas[0] if len(panchas) > 0 else None))
         p2 = next((pan for pan in panchas if pan.panch_order == 2), (panchas[1] if len(panchas) > 1 else None))
 
+        # Resolve station district dynamically
+        raw_district = ""
+        if p.station_id:
+            st_res = await session.execute(select(PoliceStation).where(PoliceStation.station_id == p.station_id))
+            st_obj = st_res.scalar_one_or_none()
+            if st_obj and st_obj.district:
+                raw_district = st_obj.district
+        elif p.police_station_name:
+            st_res = await session.execute(
+                select(PoliceStation).where(
+                    (PoliceStation.station_name == p.police_station_name) |
+                    (PoliceStation.station_name.ilike(f"%{p.police_station_name}%"))
+                ).limit(1)
+            )
+            st_obj = st_res.scalars().first()
+            if st_obj and st_obj.district:
+                raw_district = st_obj.district
+        if not raw_district and user:
+            raw_district = user.get("district") or user.get("districtKn") or ""
+
+        dist_en, dist_kn, header_dist_kn, header_dist_en = resolve_district_details(raw_district)
+
         type_spec = p.type_specific_data or {}
         pdf_payload = {
             "type": "panchanama",
@@ -2220,6 +2243,11 @@ async def stream_panchanama_pdf(id: str, request: Request):
                 "crime_number": p.crime_number,
                 "crime_year": p.crime_year,
                 "police_station": p.police_station_name,
+                "district": dist_kn or dist_en or raw_district,
+                "district_en": dist_en,
+                "district_kn": dist_kn,
+                "header_district_kn": header_dist_kn,
+                "header_district_en": header_dist_en,
                 "sections_of_law": p.sections_of_law,
                 "panchanama_type": p.panchanama_type,
                 "inspection_date": p.inspection_date.strftime("%d-%m-%Y") if p.inspection_date else "",

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
+import { resolveDistrictKn } from '../../utils/metaService';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { CustomTimePicker } from '../../components/common/CustomTimePicker';
 import {
@@ -154,6 +155,12 @@ export const Step4_PanchanamaDraftEditor = ({
   );
 
   const { user } = useAuth();
+  const rawDistrict = docket?.district || draftData?.district || user?.districtKn || user?.district || '';
+  const districtKn = resolveDistrictKn(rawDistrict) || rawDistrict;
+  const districtEn = user?.district || (rawDistrict && !rawDistrict.match(/[\u0C80-\u0CFF]/) ? rawDistrict : '');
+  const dynamicHeaderTitle = (districtKn && districtEn)
+    ? `${districtKn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್ (${districtEn.toUpperCase()} DISTRICT POLICE)`
+    : (districtKn ? `${districtKn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್` : 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಇಲಾಖೆ');
   const defaultOfficerName = draftData?.io_name || draftData?.io_details?.name || (user?.name === 'NIRANJAN' ? 'ನಿರಂಜನ್' : (user?.nameKn || user?.name || ''));
   const defaultOfficerDesig = draftData?.io_designation || draftData?.io_details?.designation || (user?.designation === 'Sub-Inspector' ? 'ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)' : (user?.designationKn || user?.designation || 'ಪೊಲೀಸ್ ಉಪ-ನಿರೀಕ್ಷಕರು (PSI)'));
 
@@ -1259,7 +1266,7 @@ export const Step4_PanchanamaDraftEditor = ({
             {/* 1. Header */}
             <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
               <div style={{ fontSize: '15px', fontWeight: '800', letterSpacing: '0.02em', marginBottom: '4px' }}>
-                ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಇಲಾಖೆ
+                {dynamicHeaderTitle}
               </div>
               <div style={{ fontSize: '15px', fontWeight: '800', textDecoration: 'underline', marginBottom: '4px' }}>
                 {currentTypeInfo.kn} ({currentTypeInfo.en})

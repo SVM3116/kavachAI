@@ -37,6 +37,7 @@ from app.core.station_isolation import (
 )
 from audio.processor import clean_audio_file, clean_audio_file_async, get_audio_duration_minutes
 from services.witness_service import generate_authentic_witness_statement
+from app.api.v1.inquest import resolve_district_details
 
 TEMP_DIR = os.path.join(tempfile.gettempdir(), "kavach_audio")
 os.makedirs(TEMP_DIR, exist_ok=True)
@@ -1904,7 +1905,8 @@ async def stream_witness_pdf(id: str, request: Request):
                     effective_district = st_obj.district
             if not effective_district and user:
                 effective_district = user.get("districtKn") or user.get("district") or ""
-        effective_district = resolve_district_kn(effective_district)
+        
+        dist_en, dist_kn, header_dist_kn, header_dist_en = resolve_district_details(effective_district)
 
         pdf_data = {
             "type": "witness",
@@ -1915,7 +1917,11 @@ async def stream_witness_pdf(id: str, request: Request):
                 "crime_number": witness.crime_number or "",
                 "crime_year": witness.crime_year or 2026,
                 "police_station_name": witness.police_station_name or "",
-                "district": effective_district,
+                "district": dist_kn or effective_district,
+                "district_en": dist_en,
+                "district_kn": dist_kn,
+                "header_district_kn": header_dist_kn,
+                "header_district_en": header_dist_en,
                 "sections_of_law": witness.sections_of_law or "",
                 "statement_category": witness.statement_category or "general_witness",
                 "witness_name": witness.witness_name or "",

@@ -37,6 +37,12 @@ export const Step5_InquestEvidencePreview = ({
   const { language } = useLanguage();
   const { user } = useAuth();
 
+  const rawDistrict = draftData?.district || inquestRecord?.district || user?.districtKn || user?.district || '';
+  const districtKn = resolveDistrictKn(rawDistrict) || rawDistrict;
+  const districtEn = user?.district || (rawDistrict && !rawDistrict.match(/[\u0C80-\u0CFF]/) ? rawDistrict : '');
+  const displayTitleKn = districtKn ? `${districtKn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್` : 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್';
+  const displayTitleEn = districtEn ? `${districtEn.toUpperCase()} DISTRICT POLICE` : 'KARNATAKA STATE POLICE';
+
   const initialFiles =
     draftData?.supporting_documents ||
     draftData?.files ||
@@ -824,13 +830,13 @@ export const Step5_InquestEvidencePreview = ({
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="draft-preview-panel">
           <div className="paper-document">
-            {/* 1. Official Government Header */}
+            {/* 1. Official Government Header (Dynamic District Police) */}
             <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
               <div style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '0.02em', marginBottom: '3px', color: '#000000' }}>
-                ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್
+                {displayTitleKn}
               </div>
               <div style={{ fontSize: '12px', fontWeight: '800', letterSpacing: '0.04em', marginBottom: '4px', color: '#000000' }}>
-                KARNATAKA STATE POLICE
+                {displayTitleEn}
               </div>
               <div style={{ fontSize: '15px', fontWeight: '800', textDecoration: 'underline', marginBottom: '3px', color: '#000000' }}>
                 ನಮೂನೆ 145 — ಶವದ ಇನ್‌ಕ್ವೆಸ್ಟ್ ಪಂಚನಾಮಾ

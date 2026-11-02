@@ -236,11 +236,18 @@ const FORM_145_QUESTIONS = [
 // INQUEST PDF BUILDER CLASS
 // ═══════════════════════════════════════════════════════════════════════════════
 class InquestPdfBuilder {
-  constructor(pdfDoc, kannadaFont, englishFont, englishBoldFont) {
+  constructor(pdfDoc, kannadaFont, englishFont, englishBoldFont, data) {
     this.pdfDoc = pdfDoc;
     this.kannadaFont = kannadaFont;
     this.englishFont = englishFont;
     this.englishBoldFont = englishBoldFont;
+    this.data = data || {};
+
+    const headerKn = (this.data.header_district_kn || (this.data.district_kn ? `${this.data.district_kn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್` : '')).trim();
+    const headerEn = (this.data.header_district_en || (this.data.district_en ? `${String(this.data.district_en).toUpperCase()} DISTRICT POLICE` : (this.data.district && !this.data.district.match(/[\u0C80-\u0CFF]/) ? `${String(this.data.district).toUpperCase()} DISTRICT POLICE` : ''))).trim();
+
+    this.headerDistrictKn = headerKn || 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್';
+    this.headerDistrictEn = headerEn || 'KARNATAKA STATE POLICE';
 
     this.PW = 595;
     this.PH = 842; // Standard A4
@@ -270,8 +277,8 @@ class InquestPdfBuilder {
     this.pages.push(this.currentPage);
 
     if (this.pages.length > 1) {
-      // Continuation running header
-      this.drawText('ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ — ನಮೂನೆ 145 ಶವದ ಇನ್‌ಕ್ವೆಸ್ಟ್ ಪಂಚನಾಮಾ (ಮುಂದುವರಿದಿದೆ)', this.ML, this.PH - 28, 9, this.grayText);
+      // Continuation running header (Dynamic District Police)
+      this.drawText(`${this.headerDistrictKn} — ನಮೂನೆ 145 ಶವದ ಇನ್‌ಕ್ವೆಸ್ಟ್ ಪಂಚನಾಮಾ (ಮುಂದುವರಿದಿದೆ)`, this.ML, this.PH - 28, 9, this.grayText);
       this.currentPage.drawLine({
         start: { x: this.ML, y: this.PH - 34 },
         end: { x: this.PW - this.MR, y: this.PH - 34 },
@@ -458,10 +465,10 @@ class InquestPdfBuilder {
   drawHeader(d) {
     this.addNewPage();
 
-    // 1. Official Government Header
-    this.drawCenteredBold('ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್', this.CX, this.y, this.MAIN_TITLE_SIZE, this.black);
+    // 1. Official Government Header (Dynamic District Police)
+    this.drawCenteredBold(this.headerDistrictKn, this.CX, this.y, this.MAIN_TITLE_SIZE, this.black);
     this.y -= 19;
-    this.drawCenteredBold('KARNATAKA STATE POLICE', this.CX, this.y, 11, this.black);
+    this.drawCenteredBold(this.headerDistrictEn, this.CX, this.y, 11, this.black);
     this.y -= 17;
     this.drawCenteredBold('ನಮೂನೆ 145 — ಶವದ ಇನ್‌ಕ್ವೆಸ್ಟ್ ಪಂಚನಾಮಾ', this.CX, this.y, this.HEADING_SIZE, this.black);
     this.y -= 16;
@@ -755,8 +762,8 @@ class InquestPdfBuilder {
         color: this.lightBdr
       });
 
-      // Left label
-      drawMixedText(p, 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಅಧಿಕೃತ ಶಾಸನಬದ್ಧ ದಾಖಲೆ (Form 145 - BNSS §194)', {
+      // Left label (Dynamic District Police)
+      drawMixedText(p, `${this.headerDistrictKn} ಅಧಿಕೃತ ಶಾಸನಬದ್ಧ ದಾಖಲೆ (Form 145 - BNSS §194)`, {
         x: this.ML, y: 22, size: 8.5, kannadaFont: this.kannadaFont, latinFont: this.englishFont, color: this.grayText
       });
 
@@ -778,7 +785,7 @@ async function generateInquestPdf(pdfDoc, kannadaFont, englishFont, englishBoldF
   const form = d.form_145_data || {};
   const panchas = d.panchas || [];
 
-  const builder = new InquestPdfBuilder(pdfDoc, kannadaFont, englishFont, englishBoldFont);
+  const builder = new InquestPdfBuilder(pdfDoc, kannadaFont, englishFont, englishBoldFont, d);
 
   // 1. Draw Official Header & Case Metadata
   builder.drawHeader(d);

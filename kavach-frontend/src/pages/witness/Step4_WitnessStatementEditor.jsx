@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
+import { resolveDistrictKn } from '../../utils/metaService';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import {
@@ -292,9 +293,16 @@ export const Step4_WitnessStatementEditor = ({
   const p3 = cleanMd(statementBody3);
   const fullFallback = (!p1 && !p2 && !p3) ? cleanMd(draftData?.full_statement_text || draftData?.raw_transcript_text) : '';
 
+  const rawDistrict = docket.district || draftData?.district || user?.districtKn || user?.district || '';
+  const districtKn = resolveDistrictKn(rawDistrict) || rawDistrict;
+  const districtEn = user?.district || (rawDistrict && !rawDistrict.match(/[\u0C80-\u0CFF]/) ? rawDistrict : '');
+  const dynamicHeaderTitle = (districtKn && districtEn)
+    ? `${districtKn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್ (${districtEn.toUpperCase()} DISTRICT POLICE)`
+    : (districtKn ? `${districtKn} ಜಿಲ್ಲಾ ಪೊಲೀಸ್` : 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)');
+
   const handleCopyStatement = () => {
     const textParts = [
-      `ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)`,
+      dynamicHeaderTitle,
       `ಸಾಕ್ಷಿದಾರರ ಅಧಿಕೃತ ಹೇಳಿಕೆ ದಾಖಲೆ (OFFICIAL WITNESS STATEMENT RECORD)\n`,
       `ಸಾಕ್ಷಿದಾರರ ಹೇಳಿಕೆ – ಕಲಂ 180 ಬಿ.ಎನ್.ಎಸ್.ಎಸ್.`,
       `(Under Section 180 Bharatiya Nagarik Suraksha Sanhita, 2023 / former Sec 161 CrPC)`,
@@ -807,7 +815,7 @@ export const Step4_WitnessStatementEditor = ({
                 letterSpacing: '0.4px',
                 fontFamily: "'Noto Sans Kannada', 'NudiUni01e', sans-serif"
               }}>
-                ಕರ್ನಾಟಕ ರಾಜ್ಯ ಪೊಲೀಸ್ (KARNATAKA STATE POLICE)
+                {dynamicHeaderTitle}
               </div>
               <div style={{
                 fontSize: '12px',
