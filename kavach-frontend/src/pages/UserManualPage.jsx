@@ -127,7 +127,7 @@ export const UserManualPage = () => {
                          (s.titleKn && s.titleKn.includes(q));
       const matchSub = (s.subtitleEn && s.subtitleEn.toLowerCase().includes(q)) || 
                        (s.subtitleKn && s.subtitleKn.includes(q));
-      const matchNum = `figure ${s.figNum}`.includes(q) || `screen ${s.screenNum}`.includes(q) || `${s.figNum}` === q;
+      const matchNum = `screen ${s.screenNum}`.includes(q) || `ಸ್ಕ್ರೀನ್ ${s.screenNum}`.includes(q) || `figure ${s.figNum}`.includes(q) || `${s.screenNum}` === q;
       const matchSteps = s.stepsEn.some(step => step.toLowerCase().includes(q)) ||
                          s.stepsKn.some(step => step.includes(q));
       return matchTitle || matchSub || matchNum || matchSteps;
@@ -181,7 +181,7 @@ export const UserManualPage = () => {
             <button 
               type="button" 
               onClick={() => window.print()} 
-              className="manual-btn-home no-print"
+              className="manual-btn-home manual-btn-print no-print"
               title={isKn ? 'ಮುದ್ರಿಸಿ / ಪಿಡಿಎಫ್ ಉಳಿಸಿ' : 'Print / Save PDF'}
             >
               <Printer size={14} />
@@ -191,7 +191,8 @@ export const UserManualPage = () => {
             <button 
               type="button" 
               onClick={() => navigate('/')} 
-              className="manual-btn-home"
+              className="manual-btn-home manual-btn-nav-home"
+              title={isKn ? 'ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ' : 'Go to Home'}
             >
               <ArrowLeft size={14} />
               <span className="gov-btn-text-full">{isKn ? 'ಮುಖಪುಟ' : 'Home'}</span>
@@ -201,18 +202,19 @@ export const UserManualPage = () => {
               type="button" 
               onClick={() => navigate('/login')} 
               className="manual-btn-login"
+              title={isKn ? 'ಅಧಿಕಾರಿ ಲಾಗಿನ್' : 'Officer Login'}
             >
               <ShieldCheck size={14} />
-              <span>{isKn ? 'ಅಧಿಕಾರಿ ಲಾಗಿನ್' : 'Officer Login'}</span>
+              <span className="manual-btn-login-text">{isKn ? 'ಅಧಿಕಾರಿ ಲಾಗಿನ್' : 'Officer Login'}</span>
             </button>
 
             <button 
               type="button" 
-              onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+              onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)} 
               className="manual-mobile-menu-btn"
               aria-label="Toggle navigation"
             >
-              <Menu size={22} />
+              {isMobileSidebarOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
         </div>
@@ -227,7 +229,38 @@ export const UserManualPage = () => {
 
         {/* ── Sticky Sidebar (Table of Contents) ────────────────────────────── */}
         <aside className={`manual-sidebar ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
-          <div className="manual-search-wrapper">
+          {/* Mobile Quick Action Strip */}
+        <div className="manual-sidebar-mobile-actions">
+          <button 
+            type="button" 
+            onClick={() => { setIsMobileSidebarOpen(false); navigate('/'); }} 
+            className="manual-sidebar-action-btn"
+            title={isKn ? 'ಮುಖಪುಟ' : 'Home'}
+          >
+            <ArrowLeft size={13} />
+            <span>{isKn ? 'ಮುಖಪುಟ' : 'Home'}</span>
+          </button>
+          <button 
+            type="button" 
+            onClick={() => { setIsMobileSidebarOpen(false); navigate('/login'); }} 
+            className="manual-sidebar-action-btn manual-sidebar-action-login"
+            title={isKn ? 'ಅಧಿಕಾರಿ ಲಾಗಿನ್' : 'Officer Login'}
+          >
+            <ShieldCheck size={13} />
+            <span>{isKn ? 'ಲಾಗಿನ್' : 'Login'}</span>
+          </button>
+          <button 
+            type="button" 
+            onClick={() => { setIsMobileSidebarOpen(false); window.print(); }} 
+            className="manual-sidebar-action-btn"
+            title={isKn ? 'ಮುದ್ರಿಸಿ' : 'Print PDF'}
+          >
+            <Printer size={13} />
+            <span>{isKn ? 'ಮುದ್ರಿಸಿ' : 'Print'}</span>
+          </button>
+        </div>
+
+        <div className="manual-search-wrapper">
             <Search size={15} className="manual-search-icon" />
             <input 
               type="text" 
@@ -350,8 +383,8 @@ export const UserManualPage = () => {
                 </h2>
                 <div className="manual-chapter-subtitle">
                   {isKn 
-                    ? 'ಸಾರ್ವಜನಿಕ ಪ್ರವೇಶ ದ್ವಾರ, ಕೆಜಿಐಡಿ ಸುರಕ್ಷಿತ ಲಾಗಿನ್ ಮತ್ತು ಠಾಣಾ ಕಮಾಂಡರ್ ಲೈವ್ ಕಂಟ್ರೋಲ್ ಕಾಕ್‌ಪಿಟ್ (Figure 1 to 3)'
-                    : 'Public landing gateway, KGID secure authentication, and Station House Commander live cockpit (Figures 1–3)'}
+                    ? 'ಸಾರ್ವಜನಿಕ ಪ್ರವೇಶ ದ್ವಾರ, ಕೆಜಿಐಡಿ ಸುರಕ್ಷಿತ ಲಾಗಿನ್ ಮತ್ತು ಠಾಣಾ ಕಮಾಂಡರ್ ಲೈವ್ ಕಂಟ್ರೋಲ್ ಕಾಕ್‌ಪಿಟ್ (ಸ್ಕ್ರೀನ್ 1 ರಿಂದ 3)'
+                    : 'Public landing gateway, KGID secure authentication, and Station House Commander live cockpit (Screens 1–3)'}
                 </div>
               </div>
             </div>
@@ -375,8 +408,8 @@ export const UserManualPage = () => {
                 </h2>
                 <div className="manual-chapter-subtitle">
                   {isKn 
-                    ? 'ಆಡಿಯೋ ಇಂಜೆಷನ್, ಕನ್ನಡ ದೂರು ಪತ್ರ, 6-ವಿಭಾಗಗಳ ಎಫ್‌ಐಆರ್, ಅಂತಿಮ ಸೀಲಿಂಗ್, ರಿಜಿಸ್ಟರ್ & ಕಡತ ವೀಕ್ಷಣೆ (Figure 4 to 9)'
-                    : 'Multimodal audio recording, formal complaint letter drafting, 6-section FIR template, registry audit, and single dossier view (Figures 4–9)'}
+                    ? 'ಆಡಿಯೋ ಇಂಜೆಷನ್, ಕನ್ನಡ ದೂರು ಪತ್ರ, 6-ವಿಭಾಗಗಳ ಎಫ್‌ಐಆರ್, ಅಂತಿಮ ಸೀಲಿಂಗ್, ರಿಜಿಸ್ಟರ್ & ಕಡತ ವೀಕ್ಷಣೆ (ಸ್ಕ್ರೀನ್ 4 ರಿಂದ 9)'
+                    : 'Multimodal audio recording, formal complaint letter drafting, 6-section FIR template, registry audit, and single dossier view (Screens 4–9)'}
                 </div>
               </div>
             </div>
@@ -400,8 +433,8 @@ export const UserManualPage = () => {
                 </h2>
                 <div className="manual-chapter-subtitle">
                   {isKn 
-                    ? 'ಪ್ರಕರಣ ಲಿಂಕ್, ಸ್ಥಳ ಆಡಿಯೋ, ಕನ್ನಡ ಟ್ರಾನ್ಸ್‌ಕ್ರಿಪ್ಟ್, ವಿಭಜಿತ ಸಂಪಾದಕ, ಕಲಂ 179 ನೋಟಿಸ್‌ಗಳು, ಸಾಕ್ಷ್ಯ ಹ್ಯಾಶಿಂಗ್, ಅಂತಿಮ ಪ್ರಿಂಟ್ & ರಿಜಿಸ್ಟರ್ (Figure 10 to 17)'
-                    : 'Case linking, spot dictation, verbatim Kannada transcript, dual-pane editor, Section 179 summons, SHA-256 evidence, registration & registry audit (Figures 10–17)'}
+                    ? 'ಪ್ರಕರಣ ಲಿಂಕ್, ಸ್ಥಳ ಆಡಿಯೋ, ಕನ್ನಡ ಟ್ರಾನ್ಸ್‌ಕ್ರಿಪ್ಟ್, ವಿಭಜಿತ ಸಂಪಾದಕ, ಕಲಂ 179 ನೋಟಿಸ್‌ಗಳು, ಸಾಕ್ಷ್ಯ ಹ್ಯಾಶಿಂಗ್, ಅಂತಿಮ ಪ್ರಿಂಟ್ & ರಿಜಿಸ್ಟರ್ (ಸ್ಕ್ರೀನ್ 10 ರಿಂದ 17)'
+                    : 'Case linking, spot dictation, verbatim Kannada transcript, dual-pane editor, Section 179 summons, SHA-256 evidence, registration & registry audit (Screens 10–17)'}
                 </div>
               </div>
             </div>
@@ -425,8 +458,8 @@ export const UserManualPage = () => {
                 </h2>
                 <div className="manual-chapter-subtitle">
                   {isKn 
-                    ? 'ಯುಡಿಆರ್ ಲಿಂಕಿಂಗ್, ಶವಾಗಾರ ಆಡಿಯೋ, ಟ್ರಾನ್ಸ್‌ಕ್ರಿಪ್ಟ್, 28-ಪ್ರಶ್ನೆಗಳ ಶಾಸನಬದ್ಧ ಫಾರ್ಮ್ 145, ವೈದ್ಯರ ಮೆಮೊ, ಅಂತಿಮ ಸೀಲಿಂಗ್ & ರಿಜಿಸ್ಟರ್ (Figure 18 to 24)'
-                    : 'UDR docket linking, mortuary audio ingestion, 28-question statutory Form 145 questionnaire, doctor requisition, registration & registry vault (Figures 18–24)'}
+                    ? 'ಯುಡಿಆರ್ ಲಿಂಕಿಂಗ್, ಶವಾಗಾರ ಆಡಿಯೋ, ಟ್ರಾನ್ಸ್‌ಕ್ರಿಪ್ಟ್, 28-ಪ್ರಶ್ನೆಗಳ ಶಾಸನಬದ್ಧ ಫಾರ್ಮ್ 145, ವೈದ್ಯರ ಮೆಮೊ, ಅಂತಿಮ ಸೀಲಿಂಗ್ & ರಿಜಿಸ್ಟರ್ (ಸ್ಕ್ರೀನ್ 18 ರಿಂದ 24)'
+                    : 'UDR docket linking, mortuary audio ingestion, 28-question statutory Form 145 questionnaire, doctor requisition, registration & registry vault (Screens 18–24)'}
                 </div>
               </div>
             </div>
@@ -450,8 +483,8 @@ export const UserManualPage = () => {
                 </h2>
                 <div className="manual-chapter-subtitle">
                   {isKn 
-                    ? 'ಸಾಕ್ಷಿ ಪ್ರೊಫೈಲಿಂಗ್, ಆಡಿಯೋ ಹೇಳಿಕೆ, ಲಿಪ್ಯಂತರ, ಪ್ರಶ್ನೋತ್ತರ ನಮೂನೆ, ಗುರುತಿನ ಚೀಟಿ ಹ್ಯಾಶಿಂಗ್, ಕಲಂ 63 ಬಿಎಸ್‌ಎ ಪ್ರಮಾಣಪತ್ರ & ರಿಜಿಸ್ಟರ್ (Figure 25 to 31)'
-                    : 'Deponent profiling, audio deposition, transcript review, structured Q&A statement, identity media vault, Section 63 BSA certificate sealing & registry vault (Figures 25–31)'}
+                    ? 'ಸಾಕ್ಷಿ ಪ್ರೊಫೈಲಿಂಗ್, ಆಡಿಯೋ ಹೇಳಿಕೆ, ಲಿಪ್ಯಂತರ, ಪ್ರಶ್ನೋತ್ತರ ನಮೂನೆ, ಗುರುತಿನ ಚೀಟಿ ಹ್ಯಾಶಿಂಗ್, ಕಲಂ 63 ಬಿಎಸ್‌ಎ ಪ್ರಮಾಣಪತ್ರ & ರಿಜಿಸ್ಟರ್ (ಸ್ಕ್ರೀನ್ 25 ರಿಂದ 31)'
+                    : 'Deponent profiling, audio deposition, transcript review, structured Q&A statement, identity media vault, Section 63 BSA certificate sealing & registry vault (Screens 25–31)'}
                 </div>
               </div>
             </div>
@@ -475,8 +508,8 @@ export const UserManualPage = () => {
                 </h2>
                 <div className="manual-chapter-subtitle">
                   {isKn 
-                    ? 'ಎಪಿಐ ರೆಸ್ಪಾನ್ಸ್ ವೇಗ, ಎಐ ಮಾದರಿ ಟ್ಯೂನಿಂಗ್, ಸೆಕ್ಯೂರಿಟಿ ಆಡಿಟ್ ಮತ್ತು ಗೂಗಲ್ ಕ್ಲೌಡ್ ರನ್ ಮೂಲಸೌಕರ್ಯ ಮಾನಿಟರಿಂಗ್ (Figure 32 & 33)'
-                    : 'Internal engineering diagnostic console, model latencies, audit trails, and Google Cloud Run infrastructure monitoring (Figures 32–33)'}
+                    ? 'ಎಪಿಐ ರೆಸ್ಪಾನ್ಸ್ ವೇಗ, ಎಐ ಮಾದರಿ ಟ್ಯೂನಿಂಗ್, ಸೆಕ್ಯೂರಿಟಿ ಆಡಿಟ್ ಮತ್ತು ಗೂಗಲ್ ಕ್ಲೌಡ್ ರನ್ ಮೂಲಸೌಕರ್ಯ ಮಾನಿಟರಿಂಗ್ (ಸ್ಕ್ರೀನ್ 32 ಮತ್ತು 33)'
+                    : 'Internal engineering diagnostic console, model latencies, audit trails, and Google Cloud Run infrastructure monitoring (Screens 32–33)'}
                 </div>
               </div>
             </div>
@@ -700,9 +733,7 @@ const ScreenCard = ({ screen, isKn, onOpenZoom }) => {
       {/* Screen Header Bar */}
       <div className="manual-screen-header">
         <div className="manual-screen-header-left">
-          <div className="manual-screen-fig-badge">
-            Figure {screen.figNum} • Screen {screen.screenNum}
-          </div>
+          <div className="manual-screen-fig-badge">{isKn ? `ಸ್ಕ್ರೀನ್ ${screen.screenNum}` : `Screen ${screen.screenNum}`}</div>
           <span className="manual-screen-module-badge">{badge}</span>
         </div>
         <div className="manual-screen-header-right">
@@ -719,12 +750,12 @@ const ScreenCard = ({ screen, isKn, onOpenZoom }) => {
       <div className="manual-screen-image-wrapper">
         <div 
           className="manual-screen-image-box" 
-          onClick={() => onOpenZoom(screen.image, `Figure ${screen.figNum} (Screen ${screen.screenNum}): ${title}`)}
+          onClick={() => onOpenZoom(screen.image, isKn ? `ಸ್ಕ್ರೀನ್ ${screen.screenNum}: ${title}` : `Screen ${screen.screenNum}: ${title}`)}
           title={isKn ? 'ಚಿತ್ರವನ್ನು ದೊಡ್ಡದಾಗಿ ನೋಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ' : 'Click to inspect full resolution image'}
         >
           <img 
             src={screen.image} 
-            alt={`Figure ${screen.figNum}: ${title}`} 
+            alt={isKn ? `ಸ್ಕ್ರೀನ್ ${screen.screenNum}: ${title}` : `Screen ${screen.screenNum}: ${title}`} 
             className="manual-screen-img"
             loading="lazy" 
           />
@@ -733,9 +764,7 @@ const ScreenCard = ({ screen, isKn, onOpenZoom }) => {
             <span>{isKn ? 'ಪೂರ್ಣ ವೀಕ್ಷಣೆಗಾಗಿ ಕ್ಲಿಕ್ ಮಾಡಿ' : 'Click to Zoom Inspection'}</span>
           </div>
         </div>
-        <div className="manual-image-caption">
-          Figure {screen.figNum} (Screen {screen.screenNum}): {title}
-        </div>
+        <div className="manual-image-caption">{isKn ? `ಸ್ಕ್ರೀನ್ ${screen.screenNum}: ${title}` : `Screen ${screen.screenNum}: ${title}`}</div>
       </div>
 
       {/* Operator Steps Container */}

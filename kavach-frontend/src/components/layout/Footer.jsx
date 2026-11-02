@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, MapPin, Users, Scale, AlertCircle } from 'lucide-react';
+import { FileText, MapPin, Users, Scale, AlertCircle, BookOpen } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import PoliceModal from '../common/PoliceModal';
 import '../../styles/footer.css';
@@ -97,8 +97,9 @@ export const Footer = () => {
 
           {/* Center: Legal Policy Links & User Manual */}
           <nav className="ksp-micro-center" aria-label="Legal and policy links">
-            <Link to="/user-manual" className="ksp-micro-link" style={{ color: 'var(--color-saffron, #d4860b)', fontWeight: 650 }}>
-              {language === 'kn' ? '📖 ಬಳಕೆದಾರ ಕೈಪಿಡಿ' : '📖 User Manual'}
+            <Link to="/user-manual" className="ksp-micro-link" style={{ color: 'var(--color-saffron, #d4860b)', fontWeight: 650, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <BookOpen size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+              <span>{language === 'kn' ? 'ಬಳಕೆದಾರ ಕೈಪಿಡಿ' : 'User Manual'}</span>
             </Link>
             <span className="ksp-micro-dot" aria-hidden="true">•</span>
             <Link to="/privacy-policy" className="ksp-micro-link">
