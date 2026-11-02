@@ -881,8 +881,7 @@ export const AudioCapture = ({
                       </label>
                       <CustomSelect value={transcriptionModel} onChange={(val) => setTranscriptionModel(val)}
                         options={[
-                          { value: 'gemini-3.5-flash', label: 'Kavach High-Speed Engine (Compulsory Gemini 3.5 Flash)' },
-                          { value: 'gemini-2.5-pro', label: 'Kavach High-Precision Engine (Gemini Pro)' }
+                          { value: 'gemini-3.5-flash', label: 'Kavach High-Speed Engine (Compulsory Gemini 3.5 Flash)' }
                         ]}
                       />
                     </div>
@@ -892,8 +891,7 @@ export const AudioCapture = ({
                       </label>
                       <CustomSelect value={letterModel} onChange={(val) => setLetterModel(val)}
                         options={[
-                          { value: 'gemini-3.5-flash', label: 'Kavach High-Speed Engine (Compulsory Gemini 3.5 Flash)' },
-                          { value: 'gemini-2.5-pro', label: 'Kavach High-Precision Engine (Gemini Pro)' }
+                          { value: 'gemini-3.5-flash', label: 'Kavach High-Speed Engine (Compulsory Gemini 3.5 Flash)' }
                         ]}
                       />
                     </div>
@@ -903,8 +901,7 @@ export const AudioCapture = ({
                       </label>
                       <CustomSelect value={extractionModel} onChange={(val) => setExtractionModel(val)}
                         options={[
-                          { value: 'gemini-3.5-flash', label: 'Kavach High-Speed Engine (Compulsory Gemini 3.5 Flash)' },
-                          { value: 'gemini-2.5-pro', label: 'Kavach High-Precision Engine (Gemini Pro)' }
+                          { value: 'gemini-3.5-flash', label: 'Kavach High-Speed Engine (Compulsory Gemini 3.5 Flash)' }
                         ]}
                       />
                     </div>

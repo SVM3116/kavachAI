@@ -45,6 +45,16 @@ def prepare_uncompressed_pcm_audio(input_path: str) -> Tuple[str, bool]:
         return input_path, False
 
 
+def sanitize_model_name(model_name: Optional[str]) -> str:
+    """
+    Strictly coerces any legacy (2.5, 2.0, 1.5) or invalid model name to 'gemini-3.5-flash'.
+    Prevents deprecated 2.5 endpoint calls on Google Vertex AI.
+    """
+    if not model_name or "2.5" in model_name or "2.0" in model_name or "gemini-3.5-flash" not in model_name:
+        return "gemini-3.5-flash"
+    return "gemini-3.5-flash"
+
+
 def _create_vertex_client(location: Optional[str] = None, model_name: Optional[str] = None):
     """
     Creates a Vertex AI GenAI client using GCP Application Default Credentials (ADC).
@@ -76,8 +86,7 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
     Synchronous function — safe to call from thread pool executors.
     Returns (transcript, latency_seconds).
     """
-    if not model_name or "gemini" not in model_name:
-        model_name = "gemini-3.5-flash"
+    model_name = sanitize_model_name(model_name)
     from google.genai import types
 
     abs_path = os.path.abspath(file_path)
@@ -130,11 +139,12 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
                     cfg = types.GenerateContentConfig(
                         system_instruction=prompt,
                         temperature=0.0,
-                        max_output_tokens=65536,
+                        max_output_tokens=8192,
+                        thinking_config=types.ThinkingConfig(thinking_budget=0),
                     )
                     res = client.models.generate_content(
                         model=model_name,
-                        contents=[part, prompt],
+                        contents=[part, "Transcribe this official police audio recording completely and accurately into the specified language."],
                         config=cfg
                     )
                     if res and res.text and len(res.text.strip()) > 10:

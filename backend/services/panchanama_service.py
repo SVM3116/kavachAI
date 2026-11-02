@@ -225,7 +225,11 @@ def call_gemini_35_flash(prompt: str, json_mode: bool = True, system_instruction
             "[VERTEX_AI] Missing GCP_PROJECT_ID. Configure GCP_PROJECT_ID or GOOGLE_CLOUD_PROJECT in environment or Secret Manager."
         )
     
-    cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=65536)
+    cfg = types.GenerateContentConfig(
+        temperature=0.0,
+        max_output_tokens=8192,
+        thinking_config=types.ThinkingConfig(thinking_budget=1024),
+    )
     if system_instruction:
         cfg.system_instruction = system_instruction
     if json_mode:

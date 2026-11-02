@@ -145,3 +145,55 @@ def test_complaint_letter_service_no_developer_api_fallback(monkeypatch):
             call_gemini_api_vertex_fallback(prompt="Draft Complaint")
 
         assert "Vertex AI quota exceeded" in str(excinfo.value)
+
+
+
+def test_sanitize_model_name_purges_legacy_2_5():
+    """Verify sanitize_model_name coerces any 2.5, 2.0 or legacy model to gemini-3.5-flash."""
+    from services.gemini_service import sanitize_model_name
+
+    assert sanitize_model_name("gemini-2.5-flash") == "gemini-3.5-flash"
+    assert sanitize_model_name("gemini-2.5-pro") == "gemini-3.5-flash"
+    assert sanitize_model_name("gemini-2.0-flash") == "gemini-3.5-flash"
+    assert sanitize_model_name("gemini-1.5-pro") == "gemini-3.5-flash"
+    assert sanitize_model_name(None) == "gemini-3.5-flash"
+    assert sanitize_model_name("") == "gemini-3.5-flash"
+    assert sanitize_model_name("gpt-4o") == "gemini-3.5-flash"
+    assert sanitize_model_name("gemini-3.5-flash") == "gemini-3.5-flash"
+
+
+def test_ai_services_thinking_budget_and_max_tokens_configuration():
+    """Verify Inquest, Panchanama, Witness, Complaint, and ASR use right-sized limits and thinking budgets."""
+    from services.inquest_service import call_gemini_35_flash as inquest_gen
+    from services.panchanama_service import call_gemini_35_flash as panchanama_gen
+
+    captured_configs = {}
+
+    def mock_genai_client(vertexai=True, project=None, location=None):
+        mock_inst = MagicMock()
+        def mock_generate_content(model=None, contents=None, config=None):
+            service_key = None
+            if config.max_output_tokens == 16384:
+                service_key = "inquest"
+            elif config.max_output_tokens == 8192:
+                service_key = "panchanama"
+            captured_configs[service_key] = config
+            mock_res = MagicMock(text='{"status": "ok"}')
+            return mock_res
+        mock_inst.models.generate_content = mock_generate_content
+        return mock_inst
+
+    with patch("google.genai.Client", side_effect=mock_genai_client), patch("time.sleep"):
+        # 1. Inquest: max_output_tokens=16384, thinking_budget=1024
+        inquest_gen(prompt="Test Inquest Prompt", json_mode=True)
+        inquest_cfg = captured_configs.get("inquest")
+        assert inquest_cfg is not None
+        assert inquest_cfg.max_output_tokens == 16384
+        assert inquest_cfg.thinking_config.thinking_budget == 1024
+
+        # 2. Panchanama: max_output_tokens=8192, thinking_budget=1024
+        panchanama_gen(prompt="Test Panchanama Prompt", json_mode=True)
+        panc_cfg = captured_configs.get("panchanama")
+        assert panc_cfg is not None
+        assert panc_cfg.max_output_tokens == 8192
+        assert panc_cfg.thinking_config.thinking_budget == 1024

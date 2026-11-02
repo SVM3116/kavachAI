@@ -14,6 +14,7 @@ from typing import Optional
 from fastapi.responses import StreamingResponse, FileResponse
 
 from app.core.config import settings
+from services.gemini_service import sanitize_model_name
 
 logger = logging.getLogger("kavachai.complaint")
 from app.core.storage import StorageManager
@@ -543,7 +544,7 @@ async def transcribe_audio_endpoint(
             transcript, latency = await asyncio.wait_for(
                 loop.run_in_executor(
                     None,
-                    functools.partial(transcribe_audio, settings.GEMINI_API_KEY, model_name, target_path, transcription_language)
+                    functools.partial(transcribe_audio, settings.GEMINI_API_KEY, sanitize_model_name(model_name), target_path, transcription_language)
                 ),
                 timeout=300.0
             )
@@ -705,7 +706,7 @@ async def generate_letter_endpoint(request: Request, payload: LetterRequestPaylo
 
     try:
         start_time = time.time()
-        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
+        resolved_model = sanitize_model_name(payload.model)
 
         print_job_start("AI Complaint Letter Generation", {
             "AI Model": resolved_model,
@@ -756,7 +757,7 @@ async def extract_fields_endpoint(request: Request, payload: ExtractionPayload):
 
     try:
         start_time = time.time()
-        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
+        resolved_model = sanitize_model_name(payload.model)
 
         if not payload.complaint_letter or not payload.complaint_letter.strip():
             raise HTTPException(status_code=400,
@@ -818,7 +819,7 @@ async def amend_letter_endpoint(request: Request, payload: AmendLetterPayload):
 
     try:
         start_time = time.time()
-        resolved_model = payload.model if "gemini" in (payload.model or "") else "gemini-3.5-flash"
+        resolved_model = sanitize_model_name(payload.model)
         lang = payload.letter_language or "kn"
 
         if not payload.existing_letter or not payload.existing_letter.strip():
@@ -846,7 +847,8 @@ async def amend_letter_endpoint(request: Request, payload: AmendLetterPayload):
             cfg = types.GenerateContentConfig(
                 system_instruction=prompt_text,
                 temperature=0.0,
-                max_output_tokens=65536,
+                max_output_tokens=8192,
+                thinking_config=types.ThinkingConfig(thinking_budget=1024),
             )
             res = cl.models.generate_content(
                 model=resolved_model,

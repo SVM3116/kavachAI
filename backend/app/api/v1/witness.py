@@ -607,9 +607,8 @@ async def transcribe_witness_audio(
                 )
 
     api_key = os.getenv("GEMINI_API_KEY", "")
-    chosen_model = model_name or "gemini-3.5-flash"
-    if not chosen_model or "gemini" not in chosen_model:
-        chosen_model = "gemini-3.5-flash"
+    from services.gemini_service import sanitize_model_name
+    chosen_model = sanitize_model_name(model_name)
 
     try:
         from services.gemini_service import transcribe_audio_gemini_sync

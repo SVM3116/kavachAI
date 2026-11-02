@@ -6,10 +6,12 @@ from config.config import config
 from app.core.json_utils import clean_json_wrapping
 
 logger = logging.getLogger("kavachai.letter_service")
+from services.gemini_service import sanitize_model_name
 from config.prompts import (
     get_chronological_fact_list_prompt,
     get_name_alignment_prompt,
     get_extract_fields_prompt,
+    EXTRACTION_SYSTEM_INSTRUCTION,
     get_complaint_letter_prompt,
     get_names_extraction_prompt
 )
@@ -52,7 +54,11 @@ def call_gemini_api_vertex_fallback(prompt: str, model_name: str = "gemini-3.5-f
         raise ValueError(
             "[VERTEX_AI] Missing GCP_PROJECT_ID. Configure GCP_PROJECT_ID or GOOGLE_CLOUD_PROJECT in environment or Secret Manager."
         )
-    cfg = types.GenerateContentConfig(temperature=0.0, max_output_tokens=65536)
+    cfg = types.GenerateContentConfig(
+        temperature=0.0,
+        max_output_tokens=8192,
+        thinking_config=types.ThinkingConfig(thinking_budget=1024),
+    )
     if system_instruction:
         cfg.system_instruction = system_instruction
     if json_mode:
@@ -111,7 +117,7 @@ def extract_chronological_fact_list(client, transcript: str, model_name: str = "
     """
     transcript = strip_transcript_metadata(transcript)
     prompt = get_chronological_fact_list_prompt(transcript, language=language)
-    target_model = force_model if (force_model and "gemini" in force_model) else model_name
+    target_model = sanitize_model_name(force_model or model_name)
     return call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model)
 
 
@@ -181,7 +187,7 @@ def check_and_align_narrative_names(client, letter_text: str, incident_desc: str
         
         all_required_names = list(norm_letter_names.union(norm_desc_names))
         prompt = get_name_alignment_prompt(fact_list, all_required_names)
-        target_model = force_model if (force_model and "gemini" in force_model) else model_name
+        target_model = sanitize_model_name(force_model or model_name)
         new_desc = call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model)
         if new_desc.startswith("```"):
             new_desc = re.sub(r'^```[a-zA-Z]*\n|```$', '', new_desc).strip()
@@ -197,9 +203,21 @@ def extract_complaint_fields(client, complaint_letter: str, model_name: str = "g
     from datetime import datetime
     current_date_str = datetime.now().strftime("%Y-%m-%d")
 
-    prompt = get_extract_fields_prompt(complaint_letter, current_date_str)
-    target_model = force_model if (force_model and "gemini" in force_model) else model_name
-    content = call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model, json_mode=True, log_metrics=True)
+    dynamic_prompt = (
+        f"Current Received Date: {current_date_str}\n\n"
+        f"### Complaint Letter (Approved by Complainant):\n"
+        f"\"\"\"\n{complaint_letter}\n\"\"\"\n\n"
+        f"Output ONLY valid raw JSON matching the schema specified in the system instructions. Do not wrap in markdown code blocks."
+    )
+
+    target_model = sanitize_model_name(force_model or model_name)
+    content = call_gemini_api_vertex_fallback(
+        prompt=dynamic_prompt,
+        model_name=target_model,
+        json_mode=True,
+        log_metrics=True,
+        system_instruction=EXTRACTION_SYSTEM_INSTRUCTION
+    )
 
 
         
@@ -451,7 +469,7 @@ Verified Case Metadata:
         district, station, c_id_line, c_name, transcript,
         language=letter_language
     )
-    target_model = force_model if (force_model and "gemini" in force_model) else model_name
+    target_model = sanitize_model_name(force_model or model_name)
     raw_text = call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model, log_metrics=True)
     cleaned_letter = clean_json_wrapping(raw_text)
     letter_out = cleaned_letter or raw_text.strip()
@@ -465,7 +483,7 @@ def extract_names_from_narrative(client, narrative_text: str, letter_text: str =
     """
     combined_text = f"{narrative_text}\n{letter_text}"
     prompt = get_names_extraction_prompt(combined_text)
-    target_model = force_model if (force_model and "gemini" in force_model) else model_name
+    target_model = sanitize_model_name(force_model or model_name)
     content = call_gemini_api_vertex_fallback(prompt=prompt, model_name=target_model, json_mode=True)
     try:
         data = json.loads(content)
