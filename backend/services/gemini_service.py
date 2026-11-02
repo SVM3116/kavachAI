@@ -139,7 +139,7 @@ def transcribe_audio_gemini_sync(api_key: str, file_path: str, model_name: str =
                     cfg = types.GenerateContentConfig(
                         system_instruction=prompt,
                         temperature=0.0,
-                        max_output_tokens=32768,
+                        max_output_tokens=16384,
                         thinking_config=types.ThinkingConfig(thinking_budget=0),
                     )
                     res = client.models.generate_content(
