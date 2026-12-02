@@ -2,13 +2,76 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
 import { useLanguage } from '../../context/LanguageContext';
-import { Shield, Settings, Server, Plus, UserCheck, AlertTriangle, Trash2, Edit2 } from 'lucide-react';
+import { Shield, Settings, Server, Plus, UserCheck, AlertTriangle, Trash2, Edit2, FileText, FolderLock, BookOpen, ClipboardList } from 'lucide-react';
 import { fetchMetaLookup, FALLBACK_DISTRICTS, FALLBACK_POLICE_RANKS } from '../../utils/metaService';
 import { PoliceModal } from '../../components/common/PoliceModal';
 import '../../styles/variables.css';
 import '../../styles/global.css';
 
 export const KARNATAKA_DISTRICTS = FALLBACK_DISTRICTS;
+
+const STATION_MODULE_TILES = [
+  {
+    key: 'complaints',
+    borderClass: 'border-green',
+    accentColor: '#166534',
+    labelEn: 'Complaints / FIR',
+    labelKn: 'ದೂರುಗಳು / ಎಫ್‌ಐಆರ್',
+    finalizedLabelEn: 'Reg',
+    finalizedLabelKn: 'ದಾಖಲು',
+    pillClass: 'registered',
+    Icon: FileText
+  },
+  {
+    key: 'panchanamas',
+    borderClass: 'border-purple',
+    accentColor: '#7c3aed',
+    labelEn: 'Panchanama',
+    labelKn: 'ಪಂಚನಾಮೆ',
+    finalizedLabelEn: 'Final',
+    finalizedLabelKn: 'ಅಂತಿಮ',
+    pillClass: 'finalized',
+    Icon: FolderLock
+  },
+  {
+    key: 'witnessStatements',
+    borderClass: 'border-indigo',
+    accentColor: '#4f46e5',
+    labelEn: 'Witness',
+    labelKn: 'ಸಾಕ್ಷಿ ಹೇಳಿಕೆ',
+    finalizedLabelEn: 'Final',
+    finalizedLabelKn: 'ಅಂತಿಮ',
+    pillClass: 'finalized',
+    Icon: BookOpen
+  },
+  {
+    key: 'inquests',
+    borderClass: 'border-teal',
+    accentColor: '#0d9488',
+    labelEn: 'Inquest (145)',
+    labelKn: 'ಮರಣೋತ್ತರ ೧೪೫',
+    finalizedLabelEn: 'Final',
+    finalizedLabelKn: 'ಅಂತಿಮ',
+    pillClass: 'finalized',
+    Icon: ClipboardList
+  }
+];
+
+const getModuleMetrics = (station, moduleKey) => {
+  const counts = station?.moduleCounts?.[moduleKey];
+  if (counts) {
+    return {
+      total: counts.total ?? 0,
+      finalized: counts.finalized ?? 0,
+      draft: counts.draft ?? 0
+    };
+  }
+  if (moduleKey === 'complaints') {
+    const fallback = station?.casesCount ?? 0;
+    return { total: fallback, finalized: fallback, draft: 0 };
+  }
+  return { total: 0, finalized: 0, draft: 0 };
+};
 
 export const DeveloperPanel = () => {
   const { language } = useLanguage();
@@ -485,7 +548,9 @@ export const DeveloperPanel = () => {
                 {language === 'kn' ? 'ಕರ್ನಾಟಕ ಪೊಲೀಸ್ ಠಾಣೆಗಳ ಡೈರೆಕ್ಟರಿ' : 'Karnataka Police Station Directory'}
               </h2>
               <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px', margin: 0 }}>
-                {language === 'kn' ? 'ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿರುವ ಎಲ್ಲಾ ನೋಂದಾಯಿತ ಠಾಣೆಗಳು ಮತ್ತು ಅವುಗಳ ಅಡ್ಮಿನ್ (SI) ವಿವರಗಳು.' : 'Overview of all active stations, assigned Station Inspectors, and registered complaints.'}
+                {language === 'kn'
+                  ? 'ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿರುವ ಎಲ್ಲಾ ನೋಂದಾಯಿತ ಠಾಣೆಗಳು, ಅವುಗಳ ಅಡ್ಮಿನ್ (SI) ಮತ್ತು ಎಲ್ಲಾ 4 ಮಾಡ್ಯೂಲ್ ದಾಖಲೆಗಳ ವಿವರಗಳು.'
+                  : 'Overview of all active stations, assigned Station Inspectors, and records across all 4 modules.'}
               </p>
             </div>
             <span className="badge dev-panel-header-badge" style={{ backgroundColor: 'var(--color-navy)', color: 'white', fontSize: '13px', padding: '6px 12px' }}>
@@ -565,13 +630,51 @@ export const DeveloperPanel = () => {
                       )}
                     </div>
 
-                    {/* Stats & Controls */}
-                    <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '6px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                      <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
-                        {language === 'kn' ? 'ದಾಖಲಾದ ದೂರುಗಳು:' : 'Registered Complaints Count:'}
+                    {/* Station Module Counts (All 4 Modules Side-by-Side) */}
+                    <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '6px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.65rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                        <h4 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-navy)', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <ClipboardList size={16} style={{ color: 'var(--color-saffron)' }} />
+                          <span>{language === 'kn' ? 'ಠಾಣಾ ದಾಖಲೆಗಳು (ಎಲ್ಲಾ ಮಾಡ್ಯೂಲ್‌ಗಳು)' : 'Station Module Records'}</span>
+                        </h4>
+                        <span className="badge" style={{ backgroundColor: '#e2e8f0', color: 'var(--color-navy)', fontWeight: '700' }}>
+                          {st.moduleCounts?.totalAllModules ?? (st.casesCount || 0)} {language === 'kn' ? 'ಒಟ್ಟು' : 'Total'}
+                        </span>
                       </div>
-                      <div style={{ fontSize: '28px', fontWeight: '800', color: 'var(--color-navy)' }}>
-                        {st.casesCount} <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--color-text-secondary)' }}>Complaints</span>
+
+                      <div className="dev-module-grid">
+                        {STATION_MODULE_TILES.map((tile) => {
+                          const metrics = getModuleMetrics(st, tile.key);
+                          const label = language === 'kn' ? tile.labelKn : tile.labelEn;
+                          const finalizedLabel = language === 'kn' ? tile.finalizedLabelKn : tile.finalizedLabelEn;
+                          const TileIcon = tile.Icon;
+                          return (
+                            <div
+                              key={tile.key}
+                              className={`ksp-kpi-card ${tile.borderClass}`}
+                              style={{ padding: '0.6rem 0.75rem', cursor: 'default', gap: '4px' }}
+                              title={`${label}: ${metrics.total} Total | ${metrics.finalized} ${finalizedLabel} | ${metrics.draft} Draft`}
+                            >
+                              <div className="ksp-kpi-title" style={{ color: tile.accentColor, fontSize: '10.5px' }}>
+                                <span>{label}</span>
+                                <TileIcon size={13} />
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px', marginTop: '2px' }}>
+                                <span style={{ fontSize: '20px', fontWeight: '800', color: 'var(--color-navy)', lineHeight: 1.1 }}>
+                                  {metrics.total}
+                                </span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                                  <span className={`ksp-status-pill ${tile.pillClass}`} style={{ fontSize: '10px', padding: '2px 5px' }}>
+                                    {metrics.finalized} {finalizedLabel}
+                                  </span>
+                                  <span className="ksp-status-pill draft" style={{ fontSize: '10px', padding: '2px 5px' }}>
+                                    {metrics.draft} {language === 'kn' ? 'ಡ್ರಾಫ್ಟ್' : 'Draft'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>

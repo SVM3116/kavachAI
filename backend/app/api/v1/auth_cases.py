@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 try:
-    from sqlalchemy import select, func, delete, and_
+    from sqlalchemy import select, func, delete, and_, case
     from app.core.database import AsyncSessionLocal
     from app.models.models import PoliceStation, User, Complaint, RolePermission, DashboardStatistics, AuditLog
     from app.core.reference_generator import generate_official_complaint_number
@@ -1981,20 +1981,130 @@ async def api_create_station_and_si(request: Request, payload: dict):
     raise HTTPException(status_code=500, detail="Database session not active.")
 
 
-@router.get("/api/developer/stations")
+def _empty_module_count() -> dict:
+    """Return an initialized per-module count bucket."""
+    return {"total": 0, "finalized": 0, "draft": 0}
 
+
+def _build_unlinked_station_matchers(stations, all_users):
+    """Build deterministic lookups to attribute station_id-NULL legacy/draft records."""
+    user_station_map = {str(u.user_id): str(u.station_id) for u in all_users if u.station_id}
+
+    name_freq = {}
+    for st in stations:
+        if st.station_name:
+            norm = st.station_name.strip().lower()
+            name_freq[norm] = name_freq.get(norm, 0) + 1
+    station_name_map = {
+        st.station_name.strip().lower(): str(st.station_id)
+        for st in stations
+        if st.station_name and name_freq.get(st.station_name.strip().lower()) == 1
+    }
+
+    code_patterns = [
+        (
+            re.compile(rf"(?<![A-Z0-9_-]){re.escape(st.station_code.strip().upper())}(?![A-Z0-9_-])"),
+            str(st.station_id),
+        )
+        for st in sorted(
+            (s for s in stations if s.station_code and len(s.station_code.strip()) >= 3),
+            key=lambda s: len(s.station_code.strip()),
+            reverse=True,
+        )
+    ]
+    return user_station_map, code_patterns, station_name_map
+
+
+def _resolve_unlinked_station_id(io_id, ref_values, police_station_name, matchers) -> Optional[str]:
+    """Resolve owning station_id for records where station_id is NULL."""
+    user_station_map, code_patterns, station_name_map = matchers
+
+    for raw_ref in ref_values:
+        if raw_ref:
+            ref_upper = str(raw_ref).strip().upper()
+            for pat, sid in code_patterns:
+                if pat.search(ref_upper):
+                    return sid
+
+    if police_station_name:
+        norm_name = str(police_station_name).strip().lower()
+        if norm_name in station_name_map:
+            return station_name_map[norm_name]
+
+    if io_id and str(io_id) in user_station_map:
+        return user_station_map[str(io_id)]
+
+    return None
+
+
+async def _collect_workstation_counts_by_station(session, model, ref_col, matchers) -> dict:
+    """Batch-count total, finalized, and draft records per station across workstation tables."""
+    is_finalized = func.lower(func.coalesce(model.status, "")) == "finalized"
+    grouped_res = await session.execute(
+        select(
+            model.station_id,
+            func.count(model.id),
+            func.count(case((is_finalized, 1))),
+        )
+        .where(model.station_id.is_not(None))
+        .group_by(model.station_id)
+    )
+
+    counts = {}
+    for st_id, total_cnt, fin_cnt in grouped_res.all():
+        tot = int(total_cnt or 0)
+        fin = int(fin_cnt or 0)
+        counts[str(st_id)] = {
+            "total": tot,
+            "finalized": fin,
+            "draft": max(0, tot - fin),
+        }
+
+    unlinked_res = await session.execute(
+        select(
+            model.io_id,
+            model.case_ref_no,
+            ref_col,
+            model.police_station_name,
+            model.status,
+        ).where(model.station_id.is_(None))
+    )
+    for io_id, case_ref_no, rec_ref_no, ps_name, status_val in unlinked_res.all():
+        resolved_sid = _resolve_unlinked_station_id(
+            io_id=io_id,
+            ref_values=(case_ref_no, rec_ref_no),
+            police_station_name=ps_name,
+            matchers=matchers,
+        )
+        if not resolved_sid:
+            continue
+        bucket = counts.setdefault(resolved_sid, _empty_module_count())
+        bucket["total"] += 1
+        if (status_val or "").strip().lower() == "finalized":
+            bucket["finalized"] += 1
+        else:
+            bucket["draft"] += 1
+
+    return counts
+
+
+@router.get("/api/developer/stations")
 async def api_get_developer_stations(request: Request):
-    """Developer endpoint: Returns all provisioned Police Stations, their SI admin info, and case counts."""
+    """Developer endpoint: Returns all provisioned Police Stations, SI admins, and 4-module case counts."""
     user = get_current_user_from_req(request)
-    if not user or user.get("role") != "developer":
+    if not user or (user.get("role") or "").lower() != "developer":
         raise HTTPException(status_code=403, detail="Developer access required.")
-        
+
     if HAS_DB:
         try:
             async with AsyncSessionLocal() as session:
+                from app.models.panchanama_models import Panchanama
+                from app.models.inquest_models import Inquest
+                from app.models.witness_models import WitnessStatement
+
                 st_res = await session.execute(select(PoliceStation).order_by(PoliceStation.created_at.desc()))
                 stations = st_res.scalars().all()
-                
+
                 # Bulk fetch all users and group by station_id to prevent N+1 query degradation
                 users_res = await session.execute(select(User))
                 all_users = users_res.scalars().all()
@@ -2003,16 +2113,46 @@ async def api_get_developer_stations(request: Request):
                     if u.station_id:
                         users_by_station.setdefault(str(u.station_id), []).append(u)
 
-                # Bulk fetch complaint counts grouped by station_id
+                # Bulk fetch Complaint counts (Total, Registered, Draft) grouped by station
+                is_registered = and_(
+                    func.lower(func.coalesce(Complaint.complaint_status, "")) == "registered",
+                    ~func.coalesce(Complaint.complaint_reference_number, "").ilike("DRAFT-%"),
+                )
                 counts_res = await session.execute(
-                    select(Complaint.police_station_id, func.count(Complaint.complaint_id))
+                    select(
+                        Complaint.police_station_id,
+                        func.count(Complaint.complaint_id),
+                        func.count(case((is_registered, 1))),
+                    )
+                    .where(Complaint.police_station_id.is_not(None))
                     .group_by(Complaint.police_station_id)
                 )
-                counts_by_station = {str(st_id): cnt for st_id, cnt in counts_res.all() if st_id}
+                complaints_by_station = {}
+                for st_id, tot_cnt, reg_cnt in counts_res.all():
+                    tot = int(tot_cnt or 0)
+                    reg = int(reg_cnt or 0)
+                    complaints_by_station[str(st_id)] = {
+                        "total": tot,
+                        "finalized": reg,
+                        "draft": max(0, tot - reg),
+                    }
+
+                # Bulk fetch Panchanama, Witness Statement, and Inquest counts grouped by station
+                matchers = _build_unlinked_station_matchers(stations, all_users)
+                panchanamas_by_station = await _collect_workstation_counts_by_station(
+                    session, Panchanama, Panchanama.panchanama_ref_no, matchers
+                )
+                witness_by_station = await _collect_workstation_counts_by_station(
+                    session, WitnessStatement, WitnessStatement.witness_ref_no, matchers
+                )
+                inquests_by_station = await _collect_workstation_counts_by_station(
+                    session, Inquest, Inquest.inquest_ref_no, matchers
+                )
 
                 station_list = []
                 for st in stations:
-                    st_users = users_by_station.get(str(st.station_id), [])
+                    sid = str(st.station_id)
+                    st_users = users_by_station.get(sid, [])
                     si_users = [u for u in st_users if u.role == "system_admin"]
                     sub_users = [u for u in st_users if u.role == "officer"]
 
@@ -2033,10 +2173,32 @@ async def api_get_developer_stations(request: Request):
                         "status": u.status
                     } for u in sub_users]
 
-                    cases_count = counts_by_station.get(str(st.station_id), 0)
+                    comp_stats = complaints_by_station.get(sid) or _empty_module_count()
+                    panch_stats = panchanamas_by_station.get(sid) or _empty_module_count()
+                    wit_stats = witness_by_station.get(sid) or _empty_module_count()
+                    inq_stats = inquests_by_station.get(sid) or _empty_module_count()
+
+                    total_all_modules = (
+                        comp_stats["total"]
+                        + panch_stats["total"]
+                        + wit_stats["total"]
+                        + inq_stats["total"]
+                    )
+                    total_finalized = (
+                        comp_stats["finalized"]
+                        + panch_stats["finalized"]
+                        + wit_stats["finalized"]
+                        + inq_stats["finalized"]
+                    )
+                    total_draft = (
+                        comp_stats["draft"]
+                        + panch_stats["draft"]
+                        + wit_stats["draft"]
+                        + inq_stats["draft"]
+                    )
 
                     station_list.append({
-                        "stationId": str(st.station_id),
+                        "stationId": sid,
                         "stationCode": st.station_code,
                         "stationName": st.station_name,
                         "district": st.district,
@@ -2045,7 +2207,16 @@ async def api_get_developer_stations(request: Request):
                         "adminInfo": mapped_sis[0] if mapped_sis else None,
                         "allAdmins": mapped_sis,
                         "subordinates": mapped_subs,
-                        "casesCount": cases_count
+                        "casesCount": comp_stats["total"],
+                        "moduleCounts": {
+                            "complaints": comp_stats,
+                            "panchanamas": panch_stats,
+                            "witnessStatements": wit_stats,
+                            "inquests": inq_stats,
+                            "totalAllModules": total_all_modules,
+                            "totalFinalized": total_finalized,
+                            "totalDraft": total_draft,
+                        },
                     })
 
                 return {"status": "success", "stations": station_list}

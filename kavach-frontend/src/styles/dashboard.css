@@ -54,6 +54,18 @@
   margin-bottom: 1rem;
 }
 
+.dev-module-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 480px) {
+  .dev-module-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 768px) {
   .dashboard-main-grid,
   .dashboard-grid,
